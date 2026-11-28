@@ -21,8 +21,7 @@
 | 2 | App Store Connect'te uygulamayı oluştur. "Baggage Belt" adının boş olduğunu kontrol et. | App Store Connect |
 | 3 | 5 uygulama içi satın alma ürününü aynı kimliklerle oluştur, fiyatlarını seç, her birine inceleme görseli ekle. | `src/config.ts` → `PRODUCTS` |
 | 4 | AdMob'da uygulamayı ve 2 reklam birimini (ödüllü, geçiş) oluştur. GDPR ve IDFA mesajlarını yayınla. | admob.google.com |
-| 5 | Gizlilik politikasına iletişim e-postanı yaz, herkese açık bir adreste yayınla (GitHub Pages yeterli). | `docs/privacy-policy.html` |
-| 6 | Basit bir destek sayfası yayınla (e-posta ve birkaç SSS). | — |
+| 5–6 | `site/` klasörünü herkese açık bir adreste yayınla (GitHub Pages yeterli). İçinde ana sayfa, `privacy/` ve `support/` var, e-posta dolduruldu. Gizlilik adresi `…/privacy/`, destek adresi `…/support/`. | `site/` |
 | 7 | `.env.production` dosyasını doldur: reklam birimleri, gizlilik ve destek adresleri. | `.env.example` |
 | 8 | AdMob uygulama kimliğini gir. | `scripts/ios-setup.py` → `GAD_APP_ID` |
 | 9 | İsteğe bağlı: istatistik sunucusunu kur. Kurmazsan oyun hiç veri göndermez, ama gerçek zorluğu ölçemeyiz. | `server/analytics`, `ANALYTICS.md` |

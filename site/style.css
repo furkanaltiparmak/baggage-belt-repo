@@ -1,0 +1,11 @@
+body { margin: 0; font-family: -apple-system, system-ui, sans-serif; line-height: 1.55; color: #e9ecff; background: radial-gradient(90% 50% at 50% 0, #3a42a8, transparent 70%), linear-gradient(#1a1e57, #0f1236) fixed; min-height: 100vh; }
+main { max-width: 760px; margin: 0 auto; padding: 28px 22px 60px; }
+a { color: #ffcd3c; }
+h1 { font-size: 1.7em; margin: .3em 0; } h2 { font-size: 1.15em; margin-top: 1.6em; color: #fff; }
+.card { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 6px 20px 14px; margin: 18px 0; }
+.muted { color: rgba(226,231,255,.7); }
+.hero { text-align: center; padding-top: 30px; }
+.hero img { width: 120px; height: 120px; border-radius: 27px; box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+.links { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.links a { background: linear-gradient(165deg, #ffd45c, #ff8f1f 55%, #ff5f3d); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 14px; }
+hr { margin: 40px 0; border: 0; border-top: 1px solid rgba(255,255,255,.15); }
