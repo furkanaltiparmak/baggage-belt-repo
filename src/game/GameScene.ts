@@ -119,6 +119,18 @@ export class GameScene extends Phaser.Scene {
     this.hooks = data.hooks;
     this.city = data.city;
     this.sim = new Sim(this.lvl);
+    // Send a tapped cart to a dock that is empty on screen right now, not one whose last cart is
+    // still boarding or driving off (the rules already count that dock as free).
+    this.sim.dockPicker = (free) => {
+      const now = this.time.now;
+      let best = free[0];
+      for (const d of free) {
+        const readyBest = this.dockFreeAt[best] <= now, ready = this.dockFreeAt[d] <= now;
+        if (ready && !readyBest) best = d;
+        else if (!ready && !readyBest && this.dockFreeAt[d] < this.dockFreeAt[best]) best = d;
+      }
+      return best;
+    };
     this.carts.clear();
     this.bags.clear();
     this.slotOfBag.clear();

@@ -21,6 +21,7 @@ export class Sim {
   belt: (Item | null)[];
   queue: Item[];
   qi = 0;
+  dockSeq = 0;
   departed = 0;
   boarded: Uint8Array;
   minUnboarded = 0;
@@ -62,6 +63,7 @@ export class Sim {
     s.queue = this.queue.slice();
     s.boarded = this.boarded.slice();
     s.events = null;
+    s.dockPicker = null;
     return s;
   }
 
@@ -129,9 +131,22 @@ export class Sim {
     return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, c.dir);
   }
 
+  /**
+   * Which free dock a sent cart takes. Docks are interchangeable for the rules, so the renderer
+   * may pick one (for example the one whose last cart has already driven off on screen).
+   * Without a picker: the first free dock.
+   */
+  dockPicker: ((free: number[]) => number) | null = null;
+
   freeDock(): number {
-    for (let d = 0; d < this.dockCount; d++) if (!this.docks[d]) return d;
-    return -1;
+    const free: number[] = [];
+    for (let d = 0; d < this.dockCount; d++) if (!this.docks[d]) free.push(d);
+    if (!free.length) return -1;
+    if (this.dockPicker) {
+      const d = this.dockPicker(free);
+      if (free.includes(d)) return d;
+    }
+    return free[0];
   }
 
   openCarts(): number[] {
@@ -158,7 +173,7 @@ export class Sim {
         this.revealed[cid] = 1;
         this.emit({ t: 'reveal', cartId: cid });
       }
-      this.docks[d] = { cartId: cid, color: c.color, filled: 0 };
+      this.docks[d] = { cartId: cid, color: c.color, filled: 0, seq: this.dockSeq++ };
       this.emit({ t: 'exit', cartId: cid, dock: d, crane });
     }
     this.settle();
@@ -232,14 +247,20 @@ export class Sim {
     return true;
   }
 
+  /** Occupied docks, earliest arrival first. */
+  private dockOrder(): number[] {
+    const out: number[] = [];
+    for (let d = 0; d < this.dockCount; d++) if (this.docks[d]) out.push(d);
+    return out.sort((a, b) => this.docks[a]!.seq - this.docks[b]!.seq);
+  }
+
   private settle() {
     const cap = this.belt.length;
     let changed = true;
     while (changed) {
       changed = false;
-      for (let d = 0; d < this.dockCount; d++) {
-        const ds = this.docks[d];
-        if (!ds) continue;
+      for (const d of this.dockOrder()) {
+        const ds = this.docks[d]!;
         for (let s = 0; s < cap && ds.filled < CAP; s++) {
           const it = this.belt[s];
           if (it && it.color === ds.color) {

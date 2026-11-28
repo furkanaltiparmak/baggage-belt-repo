@@ -26,6 +26,11 @@ for (let L = 1; L <= N; L++) {
   const sim = new Sim(lvl, false);
   for (const id of s.path) sim.send(id);
   if (sim.status !== 'win') { console.log('PATH REPLAY FAILED', L); failures++; }
+  // Docks are interchangeable: the same taps win whichever free dock the renderer picks.
+  const picked = new Sim(lvl, false);
+  picked.dockPicker = (free) => free[free.length - 1];
+  for (const id of s.path) picked.send(id);
+  if (picked.status !== 'win') { console.log('DOCK PICKER CHANGED THE OUTCOME', L); failures++; }
   const wr = winRate(lvl, makeRng(999 + L), 100);
   const [lo, hi] = TARGET[lvl.tier];
   const mark = wr < lo || wr > hi ? ' (off target)' : '';

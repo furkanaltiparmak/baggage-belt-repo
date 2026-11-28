@@ -79,6 +79,8 @@ export interface DockSlot {
   cartId: number;
   color: number;
   filled: number;
+  /** Arrival order: bags board the cart that docked first, whichever dock it is on. */
+  seq: number;
 }
 
 export type SimEvent =
