@@ -8,8 +8,9 @@ import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyO
 import { setMusic, sfx, unlockAudio } from '../services/audio.ts';
 import { airportSvg, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName } from './airport.ts';
 import {
-  addCoins, addLives, claimDaily, dailyAvailable, loseLife, nextLifeIn, refreshLives, spendCoins, unlockFor,
+  addCoins, bestStars, claimDaily, dailyAvailable, recordWin, spendCoins, unlockFor,
 } from '../services/economy.ts';
+import { tierFor } from '../core/tier.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
@@ -79,28 +80,15 @@ export function initUi(g: Phaser.Game) {
   });
   onSave(renderTopBars);
   onGrant(() => toast(t('thanks')));
-  setInterval(renderTopBars, 1000);
   showHome();
 }
 
-function fmtTime(ms: number) {
-  const s = Math.ceil(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-function livesPill() {
-  refreshLives();
-  const left = nextLifeIn();
-  return `<button class="pill" data-act="lives">${icon.heart}<b>${save.lives}</b><span class="sub">${left ? fmtTime(left) : t('fullLives')}</span></button>`;
-}
 function coinsPill() {
   return `<button class="pill" data-act="shop">${icon.coin}<b>${num(save.coins)}</b><span class="plus">${icon.plus}</span></button>`;
 }
 
 let shownCoins = -1;
 function renderTopBars() {
-  const l = $('[data-slot="lives"]');
-  if (l) l.innerHTML = livesPill();
   const bump = shownCoins >= 0 && save.coins !== shownCoins;
   shownCoins = save.coins;
   document.querySelectorAll('[data-slot="coins"]').forEach((c) => {
@@ -116,7 +104,6 @@ function bindPills(root: HTMLElement) {
     if (!b) return;
     const act = b.dataset.act;
     if (act === 'shop') showShop();
-    if (act === 'lives') showLives();
   });
 }
 
@@ -143,12 +130,13 @@ export function showHome() {
     }
   });
   scr.innerHTML = `
-    <div class="topbar"><div data-slot="lives"></div><div data-slot="coins"></div><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button></div>
+    <div class="topbar"><button class="pill" data-go="levels" aria-label="${t('levels')}">${icon.star}<b>${save.levelStars.reduce((a, b) => a + b, 0)}</b></button><div data-slot="coins"></div><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button></div>
     <div class="sky"><i class="rays"></i>${[1, 2, 3, 4].map((i) => `<i class="twinkle tw${i}"></i>`).join('')}<i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><div class="fly">${planeSvg()}</div></div>
     <div class="logo"><div class="logo-bags">${[0, 1, 2, 3].map((i) => `<span class="lb lb${i}">${icon.bag}</span>`).join('')}</div><h1>${t('title')}</h1><p>${t('tagline')}</p></div>
     ${airportCard()}
     <button class="play big" data-go="play"><span class="badge" hidden></span><span>${t('level', { n: lvl })}</span></button>
     <div class="homerow">
+      <button class="tile" data-go="levels">${icon.levels}<span>${t('levels')}</span></button>
       <button class="tile" data-go="shop">${icon.shop}<span>${t('shop')}</span></button>
       <button class="tile" data-go="daily">${icon.gift}<span>${t('daily')}</span>${dailyAvailable() ? '<i class="dot"></i>' : ''}</button>
       ${save.noAds ? '' : `<button class="tile" data-go="noads">${icon.noads}<span>${t('noAdsTitle')}</span></button>`}
@@ -162,6 +150,7 @@ export function showHome() {
     if (go === 'shop' || go === 'noads') showShop();
     if (go === 'daily') showDaily();
     if (go === 'airport') showAirport();
+    if (go === 'levels') showLevels();
   };
   if (dailyAvailable() && save.level > 2) setTimeout(() => !scene && !$('#modal').childElementCount && showDaily(), 600);
 }
@@ -225,6 +214,66 @@ function showAirport() {
   });
 }
 
+// ---------------------------------------------------------------- level map
+
+/**
+ * Every level by city. Level 1 is open from the start; winning a level opens the next one, and a
+ * finished level shows its best stars. Replays are allowed at any time.
+ */
+function showLevels(focus = save.level) {
+  scene = null;
+  current = null;
+  if (game.scene.isActive('game')) game.scene.stop('game');
+  closeModal();
+  $('#hud').hidden = true;
+  $('#boosters').hidden = true;
+  const top = save.level;
+  const cities = cityOf(top) + 2;
+  const cell = (n: number) => {
+    const locked = n > top;
+    const st = bestStars(n);
+    const tier = tierFor(n);
+    const cls = ['lv', locked ? 'locked' : st ? 'done' : '', n === top ? 'current' : '', tier === 'hard' || tier === 'super' ? tier : ''].join(' ');
+    const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
+    return `<button class="${cls}" data-lv="${n}" aria-disabled="${locked}" aria-label="${esc(t('level', { n }))}">
+      ${locked ? `<span class="lk">${icon.lock}</span>` : ''}<b>${n}</b><span class="lvst">${locked ? '' : stars}</span></button>`;
+  };
+  const sections = Array.from({ length: cities }, (_, c) => {
+    const first = c * LEVELS_PER_CITY + 1;
+    const nums = Array.from({ length: LEVELS_PER_CITY }, (_, i) => first + i);
+    const got = nums.reduce((a, n) => a + bestStars(n), 0);
+    const open = first <= top;
+    return `<section class="lvcity ${open ? '' : 'closed'}">
+      <header><b>${esc(cityName(c))}</b><span>${icon.star}${got}/${LEVELS_PER_CITY * 3}</span></header>
+      <div class="lvgrid">${nums.map(cell).join('')}</div></section>`;
+  }).join('');
+  const total = save.levelStars.reduce((a, b) => a + b, 0);
+  const scr = $('#screen');
+  scr.hidden = false;
+  scr.className = 'levels';
+  scr.innerHTML = `
+    <div class="topbar"><button class="round" data-go="home" aria-label="${t('home')}">${icon.back}</button>
+      <div class="lvtitle"><b>${t('levels')}</b><span>${icon.star}${total}</span></div><div data-slot="coins"></div></div>
+    <div class="lvscroll">${sections}<p class="lvhint">${t('levelsHint')}</p></div>`;
+  renderTopBars();
+  bindPills(scr);
+  scr.onclick = (e) => {
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-go="home"]')) return showHome();
+    const b = el.closest('[data-lv]') as HTMLElement | null;
+    if (!b) return;
+    const n = Number(b.dataset.lv);
+    if (n > save.level) {
+      haptic.light();
+      b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+      return toast(t('levelLocked', { n: n - 1 }));
+    }
+    startLevel(n);
+  };
+  const target = scr.querySelector(`[data-lv="${Math.min(focus, top)}"]`);
+  requestAnimationFrame(() => target?.scrollIntoView({ block: 'center' }));
+}
+
 function planeSvg() {
   return `<svg viewBox="0 0 128 68"><rect x="6" y="22" width="104" height="22" rx="11" fill="#fff"/><path d="M108 33h18l-16-9zM110 44l16-11h-18z" fill="#fff"/><path d="M40 30h38L50 4zM40 38h38L52 64zM6 30h18L6 10z" fill="#dbe7f5"/>${[0, 1, 2, 3, 4, 5].map((k) => `<circle cx="${30 + k * 12}" cy="30" r="3" fill="#3b82f6"/>`).join('')}</svg>`;
 }
@@ -232,8 +281,7 @@ function planeSvg() {
 // ---------------------------------------------------------------- level
 
 async function startLevel(n: number) {
-  refreshLives();
-  if (save.lives <= 0) return showLives();
+  if (n > save.level) return;
   const level = await getLevel(n);
   current = level;
   attempt = freshAttempt();
@@ -243,7 +291,7 @@ async function startLevel(n: number) {
   }
   save.tries++;
   commit();
-  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak });
+  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n) });
   craneActive = false;
   $('#screen').hidden = true;
   closeModal();
@@ -304,6 +352,10 @@ async function startLevel(n: number) {
   if (level.carts.some((c) => c.lock) && !localStorage.getItem('seen-lock')) {
     localStorage.setItem('seen-lock', '1');
     queue.push(() => infoModal(t('newLock'), t('newLockDesc'), `<div class="introart lock">${icon.lock}<b>3</b></div>`));
+  }
+  if (level.carts.some((c) => c.dir >= 4) && !localStorage.getItem('seen-diag')) {
+    localStorage.setItem('seen-diag', '1');
+    queue.push(() => infoModal(t('newDiag'), t('newDiagDesc'), `<div class="introart diag"><i class="c"></i><i class="t"></i><i class="go">${icon.play}</i><i class="c"></i></div>`));
   }
   if (level.carts.some((c) => c.role === 1) && !localStorage.getItem('seen-train')) {
     localStorage.setItem('seen-train', '1');
@@ -485,7 +537,7 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
     fails: attempt.fails, cont: attempt.continues, adCont: attempt.adContinues,
     coinCont: attempt.coinContinues, iapCont: attempt.iapContinues,
     crane: attempt.used.crane, sorter: attempt.used.sorter, dock: attempt.used.dock,
-    streak: save.lossStreak, help: attempt.helpStage,
+    streak: save.lossStreak, help: attempt.helpStage, best: bestStars(current.id),
   });
 }
 
@@ -495,13 +547,14 @@ async function onWin() {
   // Stars reward playing without help; they build the airport.
   const helps = attempt.continues + attempt.boosters;
   const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
-  const base = ECONOMY.winCoins[lvl.tier];
-  const comboBonus = Math.min(scene.comboBonus, base * 2);
-  const reward = base + comboBonus;
-  addCoins(reward);
-  save.stars += stars;
-  save.stats.wins++;
+  // Pays once per star: a replay pays only for stars beyond the best so far (see recordWin).
   endAttempt('win', stars);
+  const won = recordWin(lvl.id, lvl.tier, stars);
+  const comboBonus = won.first ? Math.min(scene.comboBonus, ECONOMY.winCoins[lvl.tier] * 2) : 0;
+  const reward = won.coins + comboBonus;
+  if (reward) addCoins(reward);
+  save.stars += won.gained;
+  save.stats.wins++;
   save.lossStreak = 0;
   const prevCity = cityOf(lvl.id);
   save.level = Math.max(save.level, lvl.id + 1);
@@ -510,11 +563,12 @@ async function onWin() {
     <div class="ribbon gold">${t('win')}</div>
     <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
     <p>${t('winSub')}</p>
-    <div class="reward">${icon.coin}<b data-count>+0</b></div>
+    ${won.first ? '' : `<p class="best-line ${won.gained ? 'up' : ''}">${won.gained ? t('newBest', { n: won.gained }) : t('replayNoReward', { n: won.prev })}</p>`}
+    ${reward ? `<div class="reward">${icon.coin}<b data-count>+0</b></div>` : ''}
     ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
-    <p class="star-line">+${stars} ${icon.star} · ${esc(t('airport'))}</p>
+    ${won.gained ? `<p class="star-line">+${won.gained} ${icon.star} · ${esc(t('airport'))}</p>` : ''}
     <button class="btn green" data-a="next">${t('next')}</button>
-    ${rewardedAvailable() ? `<button class="btn blue" data-a="double">${icon.ad}${t('double')}</button>` : ''}`, false);
+    ${reward && rewardedAvailable() ? `<button class="btn blue" data-a="double">${icon.ad}${t('double')}</button>` : ''}`, false);
   const card = m.el.querySelector('.mcard') as HTMLElement;
   const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
   const cf = document.createElement('div');
@@ -542,7 +596,7 @@ async function onWin() {
     counter.textContent = `+${shown}`;
     if (shown < reward) setTimeout(step, 40);
   };
-  setTimeout(() => {
+  if (reward) setTimeout(() => {
     step();
     sfx.coin();
     flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
@@ -550,7 +604,9 @@ async function onWin() {
   const goNext = async () => {
     m.close();
     await maybeInterstitial(lvl.id);
-    if (cityOf(lvl.id + 1) !== prevCity) {
+    // A replay goes back to the level map, where the new stars show.
+    if (!won.first) showLevels(lvl.id);
+    else if (cityOf(lvl.id + 1) !== prevCity) {
       await infoModal(t('newCity'), t('city', { city: cityName(cityOf(lvl.id + 1)) }), `<div class="cityart">${planeSvg()}</div>`);
       showHome();
     } else if (lvl.id % 10 === 0) showHome();
@@ -629,7 +685,7 @@ function showFail() {
     ${rewardedAvailable() && attempt.adContinues < 2 ? `<button class="btn blue" data-a="ad">${icon.ad}${dockHelps ? t('continueAd') : t('continueSortAd')}</button>` : ''}
     <button class="btn green" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${dockHelps ? t('continueCoins') : t('continueSortCoins')}</button>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
-    <button class="link" data-a="giveup">${t('giveUp')}</button><small>${t('giveUpLife')}</small>`, false);
+    <button class="link" data-a="giveup">${t('giveUp')}</button>`, false);
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
@@ -658,7 +714,6 @@ function showFail() {
   });
   m.on('giveup', () => {
     m.close();
-    loseLife();
     endAttempt('giveup');
     save.lossStreak++;
     save.stats.fails++;
@@ -668,19 +723,19 @@ function showFail() {
 }
 
 function showRetry() {
-  refreshLives();
   const m = modal(`
     <div class="ribbon red">${t('fail')}</div>
-    <div class="lifebig">${icon.heart}<b>${save.lives}</b></div>
+    <p>${t('retrySub')}</p>
     <button class="btn green" data-a="retry">${t('retry')}</button>
+    <button class="link" data-a="levels">${t('levels')}</button>
     <button class="link" data-a="home">${t('home')}</button>`, false);
   m.on('retry', () => {
     m.close();
-    if (save.lives > 0) startLevel(current!.id);
-    else {
-      showHome();
-      showLives();
-    }
+    startLevel(current!.id);
+  });
+  m.on('levels', () => {
+    m.close();
+    showLevels(current?.id);
   });
   m.on('home', () => {
     m.close();
@@ -695,7 +750,6 @@ function confirmQuit() {
   m.on('quit', () => {
     m.close();
     if (scene && scene.sim.status !== 'win') {
-      loseLife();
       endAttempt('quit');
       save.lossStreak++;
       save.stats.fails++;
@@ -705,37 +759,7 @@ function confirmQuit() {
   });
 }
 
-// ---------------------------------------------------------------- lives / shop / settings / daily
-
-function showLives() {
-  refreshLives();
-  const full = save.lives >= ECONOMY.maxLives;
-  const m = modal(`
-    <h2>${save.lives > 0 ? t('lives') : t('noLives')}</h2>
-    <div class="lifebig">${icon.heart}<b>${save.lives}</b></div>
-    <p data-timer>${full ? t('fullLives') : t('nextLife', { t: fmtTime(nextLifeIn()) })}</p>
-    ${full ? '' : `${rewardedAvailable() ? `<button class="btn blue" data-a="ad">${icon.ad}${t('oneLifeAd')}</button>` : ''}
-    <button class="btn green" data-a="refill" ${save.coins < ECONOMY.refillCoins ? 'disabled' : ''}>${icon.coin}${ECONOMY.refillCoins} · ${t('refill')}</button>`}`, true);
-  const iv = setInterval(() => {
-    const el = $('[data-timer]', m.el);
-    if (!el) return clearInterval(iv);
-    const left = nextLifeIn();
-    el.textContent = left ? t('nextLife', { t: fmtTime(left) }) : t('fullLives');
-  }, 1000);
-  m.on('ad', async () => {
-    const ok = await showRewarded();
-    track('ad_reward', { place: 'life', ok, lv: save.level });
-    if (!ok) return toast(t('adUnavailable'));
-    addLives(1);
-    m.close();
-  });
-  m.on('refill', () => {
-    if (spendCoins(ECONOMY.refillCoins)) {
-      addLives(ECONOMY.maxLives);
-      m.close();
-    }
-  });
-}
+// ---------------------------------------------------------------- shop / settings / daily
 
 function showShop() {
   const ready = storeReady();

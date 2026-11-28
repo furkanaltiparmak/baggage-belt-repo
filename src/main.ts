@@ -6,7 +6,6 @@ import { IS_NATIVE } from './config.ts';
 import { GameScene, H, W } from './game/GameScene.ts';
 import { initAds } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
-import { refreshLives } from './services/economy.ts';
 import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
 import { setLang } from './ui/i18n.ts';
@@ -18,7 +17,6 @@ async function boot() {
   setLang(save.lang);
   await initAnalytics();
   track('app_open', { lv: save.level, wins: save.stats.wins });
-  refreshLives();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -50,7 +48,6 @@ async function boot() {
       setMuted(!isActive);
       if (isActive) {
         game.loop.wake();
-        refreshLives();
       } else {
         game.loop.sleep();
         void flush();

@@ -11,9 +11,9 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, *
 | Olay | Ne zaman | Önemli alanlar |
 |---|---|---|
 | `app_open` | Oyun açılınca | ulaşılan seviye, toplam galibiyet |
-| `level_start` | Bölüm başlayınca | seviye, zorluk, **kaçıncı deneme**, üst üste kayıp |
+| `level_start` | Bölüm başlayınca | seviye, zorluk, **kaçıncı deneme**, üst üste kayıp, o bölümdeki en iyi yıldız (`best`, 0 = ilk kez) |
 | `level_fail` | Rampalar dolunca veya hamle kalmayınca | seviye, deneme, bu denemedeki kaçıncı kayıp, kalan araba, rampa sayısı, rampa açmak işe yarar mıydı |
-| `level_end` | Kazanınca, pes edince veya bölümden çıkınca (her denemede bir kez) | sonuç, yıldız, süre, dokunuş, **önü kapalı arabaya dokunuş**, kilitliye dokunuş, rampa doluyken dokunuş, **en sıkışık anda boş rampa**, kalan araba, kayıp ve devam sayıları (reklam / jeton / satın alma), kullanılan jokerler, alınan yardım paketi aşaması (`help`) |
+| `level_end` | Kazanınca, pes edince veya bölümden çıkınca (her denemede bir kez) | sonuç, yıldız, süre, dokunuş, **önü kapalı arabaya dokunuş**, kilitliye dokunuş, rampa doluyken dokunuş, **en sıkışık anda boş rampa**, kalan araba, kayıp ve devam sayıları (reklam / jeton / satın alma), kullanılan jokerler, alınan yardım paketi aşaması (`help`), bu denemeden önceki en iyi yıldız (`best`) |
 | `booster` | Joker kullanılınca | joker, kaynağı (stoktan / jetonla / reklamla) |
 | `ad_reward` | Ödüllü reklam bitince | yer (devam / 2 kat / joker / can), izlendi mi |
 | `build` | Havalimanında bina yapılınca | adım, maliyet |

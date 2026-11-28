@@ -3,7 +3,8 @@ const svg = (body: string, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidde
 
 export const icon = {
   coin: svg('<circle cx="12" cy="12" r="10" fill="#f8c33a"/><circle cx="12" cy="12" r="7.2" fill="#fbd35d" stroke="#e0a21b" stroke-width="1.4"/><path d="M10 8.5h3.2a2 2 0 0 1 0 4H10.6v3" fill="none" stroke="#c9860c" stroke-width="2" stroke-linecap="round"/>'),
-  heart: svg('<path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.1 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.1 1.8-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.6 4.2 7.1C19.5 16.4 12 21 12 21z" fill="#f43f5e"/><path d="M6.5 7.3c-1 .2-1.9 1.1-2 2.3" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+  levels: svg('<rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><path d="M17.25 13.6l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z" fill="currentColor"/>'),
+  back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'),
   gear: svg('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-1.9.6a6.8 6.8 0 0 1-.6 1.5l.9 1.8-1.7 1.7-1.8-.9a6.8 6.8 0 0 1-1.5.6l-.6 1.9h-2.4l-.6-1.9a6.8 6.8 0 0 1-1.5-.6l-1.8.9-1.7-1.7.9-1.8a6.8 6.8 0 0 1-.6-1.5l-1.9-.6v-2.4l1.9-.6c.1-.5.3-1 .6-1.5l-.9-1.8 1.7-1.7 1.8.9c.5-.3 1-.5 1.5-.6l.6-1.9h2.4l.6 1.9c.5.1 1 .3 1.5.6l1.8-.9 1.7 1.7-.9 1.8c.3.5.5 1 .6 1.5l1.9.6z" fill="currentColor"/>'),
   home: svg('<path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'),

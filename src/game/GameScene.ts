@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { Sim } from '../core/sim.ts';
 import { hint } from '../core/solver.ts';
-import { CAP, DX, DY, MAX_DOCKS, type LevelDef, type SimEvent } from '../core/types.ts';
+import { CAP, DIR_DEG, DX, DY, MAX_DOCKS, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
+
+const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import { BAG_H, CART_H, COLORS, FONT, SEATS, makeTextures, shade } from './textures.ts';
@@ -227,8 +229,10 @@ export class GameScene extends Phaser.Scene {
     return new Phaser.Math.Vector2(this.gx0 + (x + 0.5) * this.cs, this.gy0 + (y + 0.5) * this.cs);
   }
 
-  private cartScale() {
-    return (this.cs * 0.9) / CART_H;
+  /** A diagonal cart is drawn a little smaller so its corners stay inside its cell. */
+  private cartScale(id = -1) {
+    const diag = id >= 0 && isDiagonal(this.lvl.carts[id].dir);
+    return ((this.cs * 0.9) / CART_H) * (diag ? 0.8 : 1);
   }
 
   // ---------- Static drawing ----------
@@ -402,13 +406,13 @@ export class GameScene extends Phaser.Scene {
     const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '26px', color: '#78350f', fontStyle: '900' }).setOrigin(0.5);
     const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock'), lockText]);
     lockUi.setVisible(def.lock > 0);
-    lockUi.setRotation(-(def.dir * Math.PI) / 2);
+    lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
     const c = this.add.container(p.x, p.y, parts);
     c.setData({ id, body, seats, q, lockUi, lockText, filled: 0 });
-    c.setScale(this.cartScale());
-    c.setRotation((def.dir * Math.PI) / 2);
-    q.setRotation(-(def.dir * Math.PI) / 2);
+    c.setScale(this.cartScale(id));
+    c.setRotation(headingOf(def.dir));
+    q.setRotation(-headingOf(def.dir));
     c.setSize(84, 96);
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', (p: Phaser.Input.Pointer) => this.onCanvas(p) && this.tapCart(id));
@@ -445,10 +449,10 @@ export class GameScene extends Phaser.Scene {
     this.crane = on;
     this.carts.forEach((c, id) => {
       if (!this.sim.inGarage[id]) return;
-      if (on) this.tweens.add({ targets: c, scale: this.cartScale() * 1.06, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.inOut' });
+      if (on) this.tweens.add({ targets: c, scale: this.cartScale(id) * 1.06, yoyo: true, repeat: -1, duration: 420, ease: 'Sine.inOut' });
       else {
         this.tweens.killTweensOf(c);
-        c.setScale(this.cartScale());
+        c.setScale(this.cartScale(id));
       }
     });
   }
@@ -738,6 +742,19 @@ export class GameScene extends Phaser.Scene {
     else if (def.dir === 1 || def.dir === 3) {
       const lx = def.dir === 1 ? right : left;
       pts.push(new Phaser.Math.Vector2(lx, p.y), new Phaser.Math.Vector2(lx, road));
+    } else if (isDiagonal(def.dir)) {
+      // Drive diagonally until the edge of the garage, then join the lanes like the others.
+      const dx = DX[def.dir], dy = DY[def.dir];
+      const top = this.gy0 - cs * 0.42;
+      const tx = dx > 0 ? (right - p.x) / dx : (p.x - left) / -dx;
+      const ty = dy < 0 ? (p.y - top) / -dy : (bottom - p.y) / dy;
+      const k = Math.min(tx, ty);
+      const q = new Phaser.Math.Vector2(p.x + dx * k, p.y + dy * k);
+      const lx = dx > 0 ? right : left;
+      pts.push(q);
+      if (ty <= tx && dy < 0) pts.push(new Phaser.Math.Vector2(q.x, road));
+      else if (tx < ty) pts.push(new Phaser.Math.Vector2(lx, road));
+      else pts.push(new Phaser.Math.Vector2(lx, bottom), new Phaser.Math.Vector2(lx, road));
     } else {
       const lx = p.x > 390 ? right : left;
       pts.push(new Phaser.Math.Vector2(p.x, bottom), new Phaser.Math.Vector2(lx, bottom), new Phaser.Math.Vector2(lx, road));
@@ -989,7 +1006,7 @@ export class GameScene extends Phaser.Scene {
       this.hintTween.stop();
       this.hintTween = null;
       const c = this.carts.get(this.hintCart);
-      if (c && this.sim.inGarage[this.hintCart]) c.setScale(this.cartScale());
+      if (c && this.sim.inGarage[this.hintCart]) c.setScale(this.cartScale(this.hintCart));
     }
   }
 
@@ -1050,7 +1067,7 @@ export class GameScene extends Phaser.Scene {
       const c = this.carts.get(id);
       if (c) {
         this.hintCart = id;
-        this.hintTween = this.tweens.add({ targets: c, scale: this.cartScale() * 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        this.hintTween = this.tweens.add({ targets: c, scale: this.cartScale(this.hintCart) * 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
     }
   }

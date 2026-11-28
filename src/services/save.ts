@@ -8,8 +8,6 @@ export interface SaveData {
   v: 1;
   level: number;
   coins: number;
-  lives: number;
-  livesAt: number;
   boosters: Record<BoosterId, number>;
   unlocked: BoosterId[];
   noAds: boolean;
@@ -38,6 +36,8 @@ export interface SaveData {
   /** Help pack: level it was last offered on, and which stage (1 boosters, 2 boosters + dock). */
   helpLevel: number;
   helpStage: number;
+  /** Best stars per level (index = level - 1, 0 = not finished yet). */
+  levelStars: number[];
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -47,8 +47,6 @@ function fresh(): SaveData {
     v: 1,
     level: 1,
     coins: ECONOMY.startCoins,
-    lives: ECONOMY.maxLives,
-    livesAt: Date.now(),
     boosters: { crane: 0, sorter: 0, dock: 0 },
     unlocked: [],
     noAds: false,
@@ -71,6 +69,7 @@ function fresh(): SaveData {
     lossStreak: 0,
     helpLevel: 0,
     helpStage: 0,
+    levelStars: [],
   };
 }
 
@@ -80,7 +79,15 @@ const listeners = new Set<() => void>();
 export async function loadSave() {
   try {
     const { value } = await Preferences.get({ key: KEY });
-    if (value) save = { ...fresh(), ...JSON.parse(value) };
+    if (value) {
+      const old = JSON.parse(value);
+      save = { ...fresh(), ...old };
+      // Saves from before the level map: levels already passed count as 1 star, so they can
+      // still be improved. Lives are gone, drop their fields.
+      if (!Array.isArray(old.levelStars)) save.levelStars = Array.from({ length: Math.max(0, save.level - 1) }, () => 1);
+      delete (save as unknown as Record<string, unknown>).lives;
+      delete (save as unknown as Record<string, unknown>).livesAt;
+    }
   } catch {
     save = fresh();
   }

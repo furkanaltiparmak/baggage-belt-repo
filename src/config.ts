@@ -54,12 +54,10 @@ export const ANALYTICS_URL = (import.meta.env.VITE_ANALYTICS_URL as string | und
 
 export const ECONOMY = {
   startCoins: 200,
-  winCoins: { easy: 20, normal: 25, hard: 45, super: 70 },
+  /** Coins for winning with 3 stars; 1 and 2 stars pay a third and two thirds of it. */
+  winCoins: { easy: 21, normal: 27, hard: 45, super: 72 },
   price: { crane: 120, sorter: 150, dock: 180 },
   continueCoins: [200, 300, 450],
-  maxLives: 5,
-  lifeRegenMs: 25 * 60 * 1000,
-  refillCoins: 300,
   /** Level a booster unlocks at, with two free uses. */
   unlock: { crane: 5, sorter: 9, dock: 13 },
   interstitialFromLevel: 8,

@@ -1,4 +1,4 @@
-import { CAP, DX, DY, MAX_DOCKS, type DockSlot, type Item, type LevelDef, type SimEvent } from './types.ts';
+import { CAP, MAX_DOCKS, firstBlocker, type DockSlot, type Item, type LevelDef, type SimEvent } from './types.ts';
 
 export type Status = 'play' | 'win' | 'fail';
 
@@ -119,31 +119,14 @@ export class Sim {
 
   private pathClear(id: number): boolean {
     const c = this.lvl.carts[id];
-    const { cols, rows } = this.lvl;
-    let x = c.x + DX[c.dir];
-    let y = c.y + DY[c.dir];
-    while (x >= 0 && y >= 0 && x < cols && y < rows) {
-      if (this.grid[y * cols + x] !== -1) return false;
-      x += DX[c.dir];
-      y += DY[c.dir];
-    }
-    return true;
+    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, c.dir) === -1;
   }
 
   /** The cart standing first in the way of `id`, or -1. */
   blockerOf(id: number): number {
     if (this.lvl.carts[id].role === 2) return this.blockerOf(this.lvl.carts[id].link);
     const c = this.lvl.carts[id];
-    const { cols, rows } = this.lvl;
-    let x = c.x + DX[c.dir];
-    let y = c.y + DY[c.dir];
-    while (x >= 0 && y >= 0 && x < cols && y < rows) {
-      const g = this.grid[y * cols + x];
-      if (g !== -1) return g;
-      x += DX[c.dir];
-      y += DY[c.dir];
-    }
-    return -1;
+    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, c.dir);
   }
 
   freeDock(): number {

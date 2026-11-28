@@ -1,37 +1,6 @@
 import { ECONOMY } from '../config.ts';
+import type { Tier } from '../core/types.ts';
 import { commit, save, type BoosterId } from './save.ts';
-
-export function refreshLives() {
-  const now = Date.now();
-  if (save.lives >= ECONOMY.maxLives) {
-    save.livesAt = now;
-    return;
-  }
-  while (save.lives < ECONOMY.maxLives && now - save.livesAt >= ECONOMY.lifeRegenMs) {
-    save.lives++;
-    save.livesAt += ECONOMY.lifeRegenMs;
-  }
-  if (save.lives >= ECONOMY.maxLives) save.livesAt = now;
-}
-
-/** Milliseconds until the next life, or 0 when full. */
-export function nextLifeIn(): number {
-  refreshLives();
-  if (save.lives >= ECONOMY.maxLives) return 0;
-  return Math.max(0, ECONOMY.lifeRegenMs - (Date.now() - save.livesAt));
-}
-
-export function loseLife() {
-  refreshLives();
-  if (save.lives >= ECONOMY.maxLives) save.livesAt = Date.now();
-  save.lives = Math.max(0, save.lives - 1);
-  commit();
-}
-
-export function addLives(n: number) {
-  save.lives = Math.min(ECONOMY.maxLives, save.lives + n);
-  commit();
-}
 
 export function addCoins(n: number) {
   save.coins += n;
@@ -82,4 +51,29 @@ export function claimDaily(): number | 'crane' | 'sorter' {
   save.dailyLast = today();
   commit();
   return r;
+}
+
+/** Coins a win with `stars` stars is worth on a level of this tier (3 stars = the full amount). */
+export function coinsFor(tier: Tier, stars: number) {
+  return Math.round((ECONOMY.winCoins[tier] * stars) / 3);
+}
+
+export function bestStars(level: number) {
+  return save.levelStars[level - 1] ?? 0;
+}
+
+/**
+ * Records a win. A level pays only once per star: replaying pays nothing, unless it ends with
+ * more stars than before, and then only the difference (1 to 3 stars pays the 2-star and 3-star
+ * share, never the first star again).
+ */
+export function recordWin(level: number, tier: Tier, stars: number) {
+  const prev = bestStars(level);
+  const gained = Math.max(0, stars - prev);
+  const coins = coinsFor(tier, Math.max(prev, stars)) - coinsFor(tier, prev);
+  if (gained) {
+    while (save.levelStars.length < level) save.levelStars.push(0);
+    save.levelStars[level - 1] = stars;
+  }
+  return { prev, gained, coins, first: prev === 0 };
 }

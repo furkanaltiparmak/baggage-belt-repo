@@ -1,9 +1,36 @@
 // Core data types. Pure TypeScript: no engine imports, so the rules can be tested in Node.
 
-/** 0 = up, 1 = right, 2 = down, 3 = left */
-export type Dir = 0 | 1 | 2 | 3;
-export const DX = [0, 1, 0, -1] as const;
-export const DY = [-1, 0, 1, 0] as const;
+/** 0 = up, 1 = right, 2 = down, 3 = left; diagonals 4 = up-right, 5 = down-right, 6 = down-left, 7 = up-left. */
+export type Dir = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export const DX = [0, 1, 0, -1, 1, 1, -1, -1] as const;
+export const DY = [-1, 0, 1, 0, -1, 1, 1, -1] as const;
+/** Heading of each direction in degrees, clockwise from up. */
+export const DIR_DEG = [0, 90, 180, 270, 45, 135, 225, 315] as const;
+export const isDiagonal = (d: Dir) => d >= 4;
+
+/**
+ * The first cart in the way of a cart at (x, y) heading `dir`, or -1 if the way out is clear.
+ * `grid` holds a cart id per cell (-1 = empty). A diagonal cart cannot slip between two corners:
+ * each diagonal step also needs both cells beside it empty (for up-right: the one above and the
+ * one to the right), so it can only go once those carts have left.
+ */
+export function firstBlocker(grid: ArrayLike<number>, cols: number, rows: number, x: number, y: number, dir: Dir): number {
+  const dx = DX[dir], dy = DY[dir];
+  const at = (a: number, b: number) => (a >= 0 && b >= 0 && a < cols && b < rows ? grid[b * cols + a] : -1);
+  let cx = x, cy = y;
+  for (;;) {
+    const nx = cx + dx, ny = cy + dy;
+    if (dx && dy) {
+      const side = at(nx, cy) !== -1 ? at(nx, cy) : at(cx, ny);
+      if (side !== -1) return side;
+    }
+    if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) return -1;
+    const g = grid[ny * cols + nx];
+    if (g !== -1) return g;
+    cx = nx;
+    cy = ny;
+  }
+}
 
 /** Seats per luggage cart. */
 export const CAP = 3;

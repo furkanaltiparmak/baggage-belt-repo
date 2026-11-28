@@ -2,7 +2,7 @@ import { generateLevel, TARGET } from '../src/core/generator.ts';
 import { solve, winRate } from '../src/core/solver.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { Sim } from '../src/core/sim.ts';
-import { CAP } from '../src/core/types.ts';
+import { CAP, firstBlocker } from '../src/core/types.ts';
 import { pack, unpack } from '../src/core/pack.ts';
 import { readFileSync } from 'node:fs';
 
@@ -53,6 +53,25 @@ for (let L = 1; L <= N; L++) {
     if (sim.status === 'fail') { fails++; if (sim.addDock() && sim.status === 'play') rescued++; }
   }
   if (rescued !== fails) { console.log('extra dock did not resume play'); failures++; }
+}
+// Diagonal rule: an up-right cart at the bottom-left of a 3x3 garage needs its corners free too.
+{
+  const g = (cells: Record<number, number>) => Array.from({ length: 9 }, (_, i) => cells[i] ?? -1);
+  const cases: [Record<number, number>, number][] = [
+    [{}, -1], // nothing in the way
+    [{ 3: 7 }, 7], // cell above (0,1)
+    [{ 7: 8 }, 8], // cell to the right (1,2)
+    [{ 4: 5 }, 5], // the diagonal cell (1,1)
+    [{ 2: 9 }, 9], // further along the diagonal (2,0)
+    [{ 1: 4 }, 4], // corner of the second step (1,0)
+    [{ 0: 3, 8: 6 }, -1], // off the path entirely
+  ];
+  for (const [cells, want] of cases) {
+    const got = firstBlocker(g(cells), 3, 3, 0, 2, 4);
+    if (got !== want) { console.log('DIAGONAL RULE', cells, 'want', want, 'got', got); failures++; }
+  }
+  const diag = JSON.parse(readFileSync(new URL('../src/levels/levels.json', import.meta.url), 'utf8')).slice(40, 60).reduce((a: number, p: any) => a + p.g.filter((c: number[]) => c[2] >= 4).length, 0);
+  if (!diag) { console.log('NO DIAGONAL CARTS FROM LEVEL 41'); failures++; }
 }
 console.log(`${N} levels, ${failures} failures, total ${(performance.now() - t0).toFixed(0)}ms, slowest generation ${slowest.toFixed(0)}ms`);
 process.exit(failures ? 1 : 0);

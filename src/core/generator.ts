@@ -1,16 +1,9 @@
-import { CAP, DX, DY, type CartDef, type Dir, type LevelDef, type Tier } from './types.ts';
+import { CAP, DX, DY, firstBlocker, type CartDef, type Dir, type LevelDef, type Tier } from './types.ts';
 import { makeRng, type Rng } from './rng.ts';
 import { solve, winRate } from './solver.ts';
+import { tierFor } from './tier.ts';
 
-/** Ten-level rhythm: mostly relaxed levels, a "hard" twice, a "super hard" to close each set. */
-const RHYTHM: Tier[] = ['easy', 'normal', 'normal', 'hard', 'easy', 'normal', 'normal', 'hard', 'normal', 'super'];
-
-export function tierFor(level: number): Tier {
-  if (level <= 3) return 'easy';
-  const t = RHYTHM[(level - 1) % 10];
-  if (level <= 10) return t === 'super' ? 'hard' : t === 'hard' ? 'normal' : t;
-  return t;
-}
+export { tierFor };
 
 /** Share of bot runs that should win, per tier (the bot plays roughly like a casual player). */
 export const TARGET: Record<Tier, [number, number]> = {
@@ -34,7 +27,12 @@ interface Params {
   trains: number;
   /** Chance that a single cart gets a customs lock. */
   locks: number;
+  /** Chance that a single cart is tried on a diagonal first. */
+  diag: number;
 }
+
+/** First level with diagonal carts. */
+export const DIAG_FROM = 41;
 
 export function paramsFor(level: number, tier: Tier): Params {
   const p = Math.min(1, (level - 1) / 70);
@@ -65,6 +63,7 @@ export function paramsFor(level: number, tier: Tier): Params {
     upBias: level <= 3 ? 1 : level <= 8 ? 0.75 : 0.5,
     trains: level < 31 ? 0 : level === 31 ? 0.35 : { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }[tier],
     locks: level < 21 ? 0 : level === 21 ? 0.3 : { easy: 0.04, normal: 0.08, hard: 0.12, super: 0.15 }[tier],
+    diag: level < DIAG_FROM ? 0 : level === DIAG_FROM ? 0.4 : { easy: 0.2, normal: 0.25, hard: 0.3, super: 0.32 }[tier],
   };
 }
 
@@ -76,16 +75,7 @@ export function paramsFor(level: number, tier: Tier): Params {
 function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] } | null {
   const grid = new Int16Array(P.cols * P.rows).fill(-1);
   const inGrid = (x: number, y: number) => x >= 0 && y >= 0 && x < P.cols && y < P.rows;
-  const clearPath = (x: number, y: number, dir: Dir) => {
-    let cx = x + DX[dir];
-    let cy = y + DY[dir];
-    while (inGrid(cx, cy)) {
-      if (grid[cy * P.cols + cx] !== -1) return false;
-      cx += DX[dir];
-      cy += DY[dir];
-    }
-    return true;
-  };
+  const clearPath = (x: number, y: number, dir: Dir) => firstBlocker(grid, P.cols, P.rows, x, y, dir) === -1;
   const placed: CartDef[] = [];
   // Placement units in reverse removal order: each is one cart or a [tug, trailer] pair.
   const units: number[][] = [];
@@ -96,7 +86,10 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] }
       const x = rng.int(P.cols);
       const y = rng.int(P.rows);
       if (grid[y * P.cols + x] !== -1) continue;
-      const dirs: Dir[] = rng.next() < P.upBias ? [0] : (rng.shuffle([0, 1, 2, 3]) as Dir[]);
+      let dirs: Dir[] = rng.next() < P.upBias ? [0] : (rng.shuffle([0, 1, 2, 3]) as Dir[]);
+      // Diagonals: single carts only (a train needs a straight tow line). The rng is only drawn
+      // when diagonals are on, so levels before DIAG_FROM stay exactly as they were.
+      if (!wantTrain && P.diag > 0 && rng.next() < P.diag) dirs = [...(rng.shuffle([4, 5, 6, 7]) as Dir[]), ...dirs];
       for (const dir of dirs) {
         if (!clearPath(x, y, dir)) continue;
         if (wantTrain) {
@@ -176,14 +169,7 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
     const grid = new Int16Array(P.cols * P.rows).fill(-1);
     for (const c of g.carts) grid[c.y * P.cols + c.x] = c.id;
     for (const c of g.carts) {
-      let x = c.x + DX[c.dir];
-      let y = c.y + DY[c.dir];
-      let blocked = false;
-      while (x >= 0 && y >= 0 && x < P.cols && y < P.rows) {
-        if (grid[y * P.cols + x] !== -1) blocked = true;
-        x += DX[c.dir];
-        y += DY[c.dir];
-      }
+      const blocked = firstBlocker(grid, P.cols, P.rows, c.x, c.y, c.dir) !== -1;
       if (blocked && rng.next() < P.hidden) c.hidden = true;
     }
   }
