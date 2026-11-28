@@ -5,13 +5,19 @@ import { tierFor } from './tier.ts';
 
 export { tierFor };
 
-/** Share of bot runs that should win, per tier (the bot plays roughly like a casual player). */
+/**
+ * Share of bot runs that should win, per tier (the bot plays roughly like a casual player).
+ * The bands are kept narrow and apart, so a tier always means the same thing: every shipped level
+ * is generated until its measured win rate lands inside its band (tests/levels.test.ts checks it).
+ */
 export const TARGET: Record<Tier, [number, number]> = {
-  easy: [0.7, 1],
-  normal: [0.4, 0.75],
-  hard: [0.14, 0.38],
-  super: [0.04, 0.16],
+  easy: [0.8, 1],
+  normal: [0.55, 0.75],
+  hard: [0.3, 0.45],
+  super: [0.12, 0.22],
 };
+/** Bot runs for the final check of a candidate (and for the test). */
+export const MEASURE_RUNS = 400;
 
 interface Params {
   colors: number;
@@ -34,7 +40,7 @@ interface Params {
 /** First level with diagonal carts. */
 export const DIAG_FROM = 41;
 
-export function paramsFor(level: number, tier: Tier): Params {
+export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0): Params {
   const p = Math.min(1, (level - 1) / 70);
   const tierCarts = { easy: -2, normal: 0, hard: 4, super: 6 }[tier];
   let colors: number;
@@ -45,6 +51,10 @@ export function paramsFor(level: number, tier: Tier): Params {
   else {
     colors = Math.min(8, Math.round(3 + p * 5 + (tier === 'super' ? 1 : 0)));
     carts = Math.min(42, Math.round(11 + p * 25 + tierCarts));
+  }
+  if (level > 3) {
+    carts += cartBias;
+    colors = Math.max(3, Math.min(8, colors + colorBias));
   }
   carts = Math.max(carts, colors * 2);
   const cells = Math.ceil(carts / (level <= 3 ? 0.75 : 0.72));
@@ -193,48 +203,71 @@ export function generateLevel(level: number): LevelDef {
   const hit = cache.get(level);
   if (hit) return structuredClone(hit);
   const tier = tierFor(level);
-  const base = paramsFor(level, tier);
   const [lo, hi] = TARGET[tier];
   const mid = (lo + hi) / 2;
   let best: LevelDef | null = null;
   let bestErr = Infinity;
-  // Hill-climb on the two difficulty knobs (belt size, interleaving), fresh layout each try.
+  // Hill-climb on three difficulty knobs, a fresh layout each try: interleaving of the queue
+  // (mix), belt size, and, once those run out, a few carts more or less.
+  let cartBias = 0;
+  let colorBias = 0;
+  let base = paramsFor(level, tier, cartBias);
   let mix = base.mix;
   let belt = base.beltCap;
-  const beltMin = level < 21 && (tier === 'hard' || tier === 'super') ? 7 : 8;
-  for (let attempt = 0; attempt < 30; attempt++) {
+  const beltMin = tier === 'hard' || tier === 'super' ? 6 : 7;
+  const quickRuns = level <= 3 ? 40 : 60;
+  for (let attempt = 0; attempt < 90; attempt++) {
     const P = { ...base, mix, beltCap: belt };
     const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729);
-    if (!lvl) continue;
+    if (!lvl) {
+      if (cartBias > -6) base = paramsFor(level, tier, --cartBias, colorBias);
+      continue;
+    }
     const s = solve(lvl, 30000);
     if (s.solvable !== true) {
       // Too tight to be solvable: loosen a little.
-      if (belt < 16) belt++;
+      if (belt < 18) belt++;
       continue;
     }
-    const wr = winRate(lvl, makeRng(level * 31 + attempt), level <= 3 ? 20 : 50);
-    const err = wr < lo ? lo - wr : wr > hi ? wr - hi : Math.abs(wr - mid) * 0.1;
+    let wr = winRate(lvl, makeRng(level * 31 + attempt), quickRuns);
+    // Close to the band: measure properly before deciding.
+    if (wr >= lo - 0.05 && wr <= hi + 0.05) wr = winRate(lvl, makeRng(level * 977 + attempt), MEASURE_RUNS);
+    const err = Math.abs(wr - mid) / (hi - lo);
     if (err < bestErr) {
       bestErr = err;
       best = lvl;
     }
-    if (wr >= lo && wr <= hi) break;
+    // Accept only clearly inside the band, confirmed by a second, independent measurement.
+    const m = 0.025;
+    const inside = (w: number) => w >= (lo > 0 ? lo + m : lo) && w <= (hi < 1 ? hi - m : hi);
+    if (inside(wr) && inside(winRate(lvl, makeRng(level * 4409 + attempt), MEASURE_RUNS))) break;
+    const step = attempt % 3;
     if (wr > hi) {
-      if (mix < 14 && (attempt % 2 === 0 || belt <= beltMin)) mix++;
-      else if (belt > beltMin) belt--;
+      // Too easy.
+      if (step === 0 && mix < 16) mix++;
+      else if (step === 1 && belt > beltMin) belt--;
+      else if (cartBias < 10) base = paramsFor(level, tier, ++cartBias, colorBias);
+      else if (colorBias < 2) base = paramsFor(level, tier, cartBias, ++colorBias);
+      else if (mix < 16) mix++;
     } else {
-      if (mix > 1 && (attempt % 2 === 0 || belt >= 16)) mix--;
-      else if (belt < 16) belt++;
+      // Too hard.
+      if (step === 0 && mix > 1) mix--;
+      else if (step === 1 && belt < 18) belt++;
+      else if (cartBias > -6) base = paramsFor(level, tier, --cartBias, colorBias);
+      else if (colorBias > -1) base = paramsFor(level, tier, cartBias, --colorBias);
+      else if (belt < 18) belt++;
     }
   }
   if (!best) {
     // Very unlikely: fall back to an easier, surely solvable layout.
-    const P = { ...base, mix: 1, hidden: 0 };
+    const P = { ...paramsFor(level, tier), mix: 1, hidden: 0 };
     for (let a = 0; !best && a < 50; a++) {
       const lvl = candidate(level, tier, P, level * 131 + a);
       if (lvl && solve(lvl, 30000).solvable === true) best = lvl;
     }
   }
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  if (env?.GEN_DEBUG && bestErr > 0.5) console.log(`level ${level} (${tier}) missed its band`);
   cache.set(level, best!);
   return structuredClone(best!);
 }

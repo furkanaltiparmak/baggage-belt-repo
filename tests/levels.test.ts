@@ -1,4 +1,4 @@
-import { generateLevel, TARGET } from '../src/core/generator.ts';
+import { generateLevel, MEASURE_RUNS, TARGET } from '../src/core/generator.ts';
 import { solve, winRate } from '../src/core/solver.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { Sim } from '../src/core/sim.ts';
@@ -43,7 +43,17 @@ for (let L = 1; L <= N; L++) {
   const norm = (o: unknown): string => JSON.stringify(o, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
   if (norm(unpack(5, pack(l5))) !== norm(l5)) { console.log('PACK ROUND TRIP FAILED'); failures++; }
   let unsolved = 0;
-  shipped.forEach((p: any, i: number) => { if (solve(unpack(i + 1, p), 100000).solvable !== true) unsolved++; });
+  // Tier bands stay stable: every shipped level's win rate, measured independently, sits in its band
+  // (a small allowance for measurement noise).
+  const outOfBand: string[] = [];
+  shipped.forEach((p: any, i: number) => {
+    const lvl = unpack(i + 1, p);
+    if (solve(lvl, 100000).solvable !== true) unsolved++;
+    const wr = winRate(lvl, makeRng(5000 + i + 1), MEASURE_RUNS);
+    const [lo, hi] = TARGET[lvl.tier];
+    if (wr < lo - 0.05 || wr > hi + 0.05) outOfBand.push(`L${i + 1} ${lvl.tier} ${(wr * 100).toFixed(0)}%`);
+  });
+  if (outOfBand.length) { console.log('LEVELS OUT OF THEIR TIER BAND:', outOfBand.join(', ')); failures++; }
   if (unsolved) { console.log('SHIPPED LEVELS NOT SOLVABLE:', unsolved); failures++; }
   console.log(`${shipped.length} shipped levels checked`);
 }
