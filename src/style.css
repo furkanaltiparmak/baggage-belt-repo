@@ -513,9 +513,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .buildrow { display: flex; align-items: center; justify-content: space-between; margin: .5em .1em 0; text-align: left; color: #fff; }
 .buildrow small { margin: 0 !important; }
 .buildrow b { font-size: 1.05em; font-weight: 900; }
-.airport .pc.built .f1 { fill: #f8fafc; }
-.airport .pc.built .f2 { fill: #3b82f6; }
-.airport .pc.built .win { fill: #ffe08a; }
+.airport .pc.built .f1 { fill: var(--wall, #f8fafc); }
+.airport .pc.built .f2 { fill: var(--roof, #3b82f6); }
+.airport .pc.built .win { fill: var(--lit, #ffe08a); }
 .airport .pc.built .rw { fill: #374151; }
 .airport .pc.built .dash { fill: #fff; }
 .airport .pc.built .pl { fill: #fff; }
