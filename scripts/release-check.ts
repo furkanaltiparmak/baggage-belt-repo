@@ -11,8 +11,10 @@ for (const k of ['VITE_ADMOB_REWARDED_IOS', 'VITE_ADMOB_INTERSTITIAL_IOS']) {
   const v = val(k);
   if (!v || v.includes('XXXX') || v.startsWith('ca-app-pub-3940256099942544')) issues.push(`${k}: gerçek AdMob reklam birimi değil`);
 }
+const config = read('src/config.ts');
 for (const k of ['VITE_PRIVACY_URL', 'VITE_SUPPORT_URL']) {
-  const v = val(k);
+  // .env.production wins; otherwise the default written in src/config.ts.
+  const v = val(k) || (config.match(new RegExp(`${k} as string \\| undefined\\) \\?\\? '([^']+)'`))?.[1] ?? '');
   if (!/^https:\/\//.test(v) || /example/.test(v)) issues.push(`${k}: herkese açık gerçek bir https adresi değil`);
 }
 const analytics = val('VITE_ANALYTICS_URL');

@@ -43,8 +43,8 @@ export const PRODUCTS: ProductDef[] = [
   { id: `${BUNDLE_ID}.noads`, kind: 'noads', coins: 0, boosters: 0, consumable: false, fallbackPrice: '$3.99' },
 ];
 
-export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://example.com/bagaj-bandi/privacy';
-export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://example.com/bagaj-bandi/support';
+export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/privacy.html';
+export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';
 
 /**
  * Where anonymous gameplay events are posted (server/analytics, see docs/ANALYTICS.md).
