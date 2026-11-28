@@ -84,12 +84,12 @@ Test (`npm test`) gönderilen 500 bölümün her birini üçüncü, bağımsız 
 
 | Kategori | Bölüm | En düşük | Ortanca | En yüksek |
 |---|---|---|---|---|
-| Kolay | 102 | %81 | %95 | %100 |
-| Normal | 250 | %53 | %66 | %78 |
-| Zor | 99 | %31 | %38 | %50 |
-| Çok zor | 49 | %12 | %17 | %25 |
+| Kolay | 102 | %75 | %86 | %90 (öğretici 1–3 hariç) |
+| Normal | 201 | %53 | %66 | %75 |
+| Zor | 148 | %29 | %37 | %46 |
+| Çok zor | 49 | %12 | %16 | %23 |
 
-Önceki bölümlerde 500 bölümün 72'si kendi aralığının dışındaydı. Örneğin 30. bölüm "çok zor" iken bot onu %62 kazanıyordu. Şimdi bağımsız ölçümde yalnızca 2 bölüm aralığın 3 puandan fazla dışında, hiçbiri 5 puandan fazla değil.
+Bağımsız ölçümde öğretici bölümler (1–3) dışında hiçbir bölüm aralığının 3 puandan fazla dışında değil. Hazırlık sırasında 19 bölüm bu kontrolü geçemediği için başka bir yerleşimle yeniden üretildi.
 
 ## Bilinen sınırlar
 
