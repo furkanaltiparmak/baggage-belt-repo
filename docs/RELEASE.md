@@ -25,7 +25,7 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
 1. **Apple Developer Program** üyeliği (yıllık ücretli) ve Xcode'da hesabınla oturum.
 2. **Paket kimliği.** `com.sixfin.bagajbandi` sana uygun değilse üç yerde değiştir: `capacitor.config.ts`, `src/config.ts` (`BUNDLE_ID`) ve `ios/App/Products.storekit`. Sonra `npx cap sync ios` çalıştır.
 3. **Xcode → Signing & Capabilities:** Team'i seç. "In-App Purchase" yeteneğini ekle.
-4. **App Store Connect → Yeni uygulama.** Ad: "Bagaj Bandı" (doluysa "Bagaj Bandı: Sıralama" gibi bir alternatif), birincil dil Türkçe. Oyun 11 dilde: mağaza sayfası için en azından İngilizceyi ekle, diğer dillerin adı ve alt başlığı `docs/store-listing.md` dosyasında.
+4. **App Store Connect → Yeni uygulama.** Ad: "Baggage Belt" (doluysa "Baggage Belt: Sort Puzzle" gibi bir alternatif), **birincil dil İngilizce**. Oyun 11 dilde: diğer dillerin alt başlığı ve tanıtım metni `docs/store-listing.md` dosyasında. Paket kimliği `com.sixfin.bagajbandi` olarak kalabilir, oyunculara görünmez.
 5. **IAP ürünleri** (`src/config.ts` → `PRODUCTS`):
    | Ürün kimliği | Tür | Önerilen fiyat |
    |---|---|---|

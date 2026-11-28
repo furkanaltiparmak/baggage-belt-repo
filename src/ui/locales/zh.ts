@@ -2,7 +2,7 @@ import type { Dict } from './tr.ts';
 
 // Simplified Chinese.
 export const strings: Dict = {
-  title: "行李传送带",
+  title: 'Baggage Belt',
   tagline: "行李上推车，推车上飞机！",
   level: "第{n}关",
   play: "开始",

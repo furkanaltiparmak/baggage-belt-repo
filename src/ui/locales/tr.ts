@@ -1,6 +1,6 @@
 // Turkish: the source language. Every other locale must have the same keys.
 export const strings = {
-  title: 'Bagaj Bandı',
+  title: 'Baggage Belt',
   tagline: 'Valizleri arabalara, arabaları uçağa!',
   level: 'Seviye {n}',
   play: 'Oyna',

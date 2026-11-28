@@ -1,7 +1,7 @@
 import type { Dict } from './tr.ts';
 
 export const strings: Dict = {
-  title: "Tapis à Bagages",
+  title: 'Baggage Belt',
   tagline: "Les valises sur les chariots, les chariots à l'avion !",
   level: "Niveau {n}",
   play: "Jouer",

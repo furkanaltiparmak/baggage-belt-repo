@@ -25,16 +25,16 @@ tl55sbb4fm c3frkrj4fj e5fvkxwrpn 8c4e2ghe7u 3rd42ekr43 97r2b46745 3qcr597p9d""".
 # Home-screen name and the App Tracking Transparency text, per language (same set as src/ui/locales).
 STRINGS = {
     'en': ('Baggage Belt', 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.'),
-    'tr': ('Bagaj Bandı', 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.'),
-    'de': ('Gepäckband', 'So können wir dir passendere Werbung zeigen. Das Spiel funktioniert genauso, wenn du es nicht erlaubst.'),
-    'fr': ('Tapis à Bagages', "Cela nous permet de t'afficher des publicités plus pertinentes. Le jeu fonctionne de la même façon si tu refuses."),
-    'es': ('Cinta de Equipaje', 'Esto nos permite mostrarte anuncios más relevantes. El juego funciona igual si no lo permites.'),
-    'pt-BR': ('Esteira de Bagagem', 'Isso nos permite mostrar anúncios mais relevantes. O jogo funciona do mesmo jeito se você não permitir.'),
-    'it': ('Nastro Bagagli', 'Ci permette di mostrarti pubblicità più pertinenti. Il gioco funziona allo stesso modo se non lo consenti.'),
-    'ru': ('Багажная лента', 'Это позволяет показывать более подходящую рекламу. Если не разрешить, игра будет работать так же.'),
-    'ja': ('バゲッジベルト', 'より関連性の高い広告を表示するために使用します。許可しなくてもゲームは同じように遊べます。'),
-    'ko': ('수하물 벨트', '더 관련성 높은 광고를 보여 드리는 데 사용돼요. 허용하지 않아도 게임은 똑같이 작동해요.'),
-    'zh-Hans': ('行李传送带', '这能让我们为你展示更相关的广告。不允许也不影响游戏。'),
+    'tr': ('Baggage Belt', 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.'),
+    'de': ('Baggage Belt', 'So können wir dir passendere Werbung zeigen. Das Spiel funktioniert genauso, wenn du es nicht erlaubst.'),
+    'fr': ('Baggage Belt', "Cela nous permet de t'afficher des publicités plus pertinentes. Le jeu fonctionne de la même façon si tu refuses."),
+    'es': ('Baggage Belt', 'Esto nos permite mostrarte anuncios más relevantes. El juego funciona igual si no lo permites.'),
+    'pt-BR': ('Baggage Belt', 'Isso nos permite mostrar anúncios mais relevantes. O jogo funciona do mesmo jeito se você não permitir.'),
+    'it': ('Baggage Belt', 'Ci permette di mostrarti pubblicità più pertinenti. Il gioco funziona allo stesso modo se non lo consenti.'),
+    'ru': ('Baggage Belt', 'Это позволяет показывать более подходящую рекламу. Если не разрешить, игра будет работать так же.'),
+    'ja': ('Baggage Belt', 'より関連性の高い広告を表示するために使用します。許可しなくてもゲームは同じように遊べます。'),
+    'ko': ('Baggage Belt', '더 관련성 높은 광고를 보여 드리는 데 사용돼요. 허용하지 않아도 게임은 똑같이 작동해요.'),
+    'zh-Hans': ('Baggage Belt', '这能让我们为你展示更相关的广告。不允许也不影响游戏。'),
 }
 LANGS = list(STRINGS)
 
@@ -55,6 +55,7 @@ def info_plist():
     p = APP / 'Info.plist'
     d = plistlib.loads(p.read_bytes())
     d['CFBundleDevelopmentRegion'] = 'en'
+    d['CFBundleDisplayName'] = STRINGS['en'][0]
     d['CFBundleLocalizations'] = LANGS
     d['UIRequiredDeviceCapabilities'] = ['arm64']
     d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']

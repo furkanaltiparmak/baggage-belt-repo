@@ -18,7 +18,7 @@
 | # | İş | Nerede |
 |---|---|---|
 | 1 | Apple Developer Program üyeliği aktif mi kontrol et (geliştirici hesabın var, mağazaya göndermek için ücretli üyelik şart). | developer.apple.com |
-| 2 | App Store Connect'te uygulamayı oluştur. "Bagaj Bandı" adının boş olduğunu kontrol et. | App Store Connect |
+| 2 | App Store Connect'te uygulamayı oluştur. "Baggage Belt" adının boş olduğunu kontrol et. | App Store Connect |
 | 3 | 5 uygulama içi satın alma ürününü aynı kimliklerle oluştur, fiyatlarını seç, her birine inceleme görseli ekle. | `src/config.ts` → `PRODUCTS` |
 | 4 | AdMob'da uygulamayı ve 2 reklam birimini (ödüllü, geçiş) oluştur. GDPR ve IDFA mesajlarını yayınla. | admob.google.com |
 | 5 | Gizlilik politikasına iletişim e-postanı yaz, herkese açık bir adreste yayınla (GitHub Pages yeterli). | `docs/privacy-policy.html` |

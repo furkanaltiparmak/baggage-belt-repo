@@ -2,7 +2,7 @@ import type { Dict } from './tr.ts';
 
 // Brazilian Portuguese.
 export const strings: Dict = {
-  title: "Esteira de Bagagem",
+  title: 'Baggage Belt',
   tagline: "Malas nos carrinhos, carrinhos no avião!",
   level: "Nível {n}",
   play: "Jogar",

@@ -1,4 +1,4 @@
-# Bagaj Bandı (Baggage Belt)
+# Baggage Belt (Baggage Belt)
 
 A colour-sorting puzzle game for iPhone. Suitcases spin on a baggage belt, carts wait jammed in a garage: tap a cart with a clear way out, it drives to a loading dock, and every suitcase of its colour boards. Run out of docks and the level is lost, unless you open one more (coins, rewarded ad or booster).
 

@@ -2,7 +2,7 @@ import type { Dict } from './tr.ts';
 
 // Counts are phrased as "word: {n}" so no plural forms are needed.
 export const strings: Dict = {
-  title: "Багажная лента",
+  title: 'Baggage Belt',
   tagline: "Чемоданы в тележки, тележки в самолёт!",
   level: "Уровень {n}",
   play: "Играть",
