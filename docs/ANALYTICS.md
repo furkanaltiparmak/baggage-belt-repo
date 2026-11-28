@@ -13,10 +13,11 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, *
 | `app_open` | Oyun açılınca | ulaşılan seviye, toplam galibiyet |
 | `level_start` | Bölüm başlayınca | seviye, zorluk, **kaçıncı deneme**, üst üste kayıp |
 | `level_fail` | Rampalar dolunca veya hamle kalmayınca | seviye, deneme, bu denemedeki kaçıncı kayıp, kalan araba, rampa sayısı, rampa açmak işe yarar mıydı |
-| `level_end` | Kazanınca, pes edince veya bölümden çıkınca (her denemede bir kez) | sonuç, yıldız, süre, dokunuş, **önü kapalı arabaya dokunuş**, kilitliye dokunuş, rampa doluyken dokunuş, **en sıkışık anda boş rampa**, kalan araba, kayıp ve devam sayıları (reklam / jeton / satın alma), kullanılan jokerler |
+| `level_end` | Kazanınca, pes edince veya bölümden çıkınca (her denemede bir kez) | sonuç, yıldız, süre, dokunuş, **önü kapalı arabaya dokunuş**, kilitliye dokunuş, rampa doluyken dokunuş, **en sıkışık anda boş rampa**, kalan araba, kayıp ve devam sayıları (reklam / jeton / satın alma), kullanılan jokerler, alınan yardım paketi aşaması (`help`) |
 | `booster` | Joker kullanılınca | joker, kaynağı (stoktan / jetonla / reklamla) |
 | `ad_reward` | Ödüllü reklam bitince | yer (devam / 2 kat / joker / can), izlendi mi |
 | `build` | Havalimanında bina yapılınca | adım, maliyet |
+| `help_pack` | Yardım paketi gösterilince | aşama (1 veya 2), kaçıncı deneme, verilen jokerler, rampa verildi mi |
 
 Kod: `src/services/analytics.ts` (gönderim), `src/ui/ui.ts` (olaylar), `src/game/GameScene.ts` (`stats`: dokunuş sayıları).
 
@@ -72,3 +73,14 @@ Her bölüm için şunları verir: kaç oyuncu ulaştı, ilk denemede yardımsı
 ## Gizlilik etiketleri
 
 `ios/App/App/PrivacyInfo.xcprivacy` içinde **Ürün etkileşimi** olarak bildirildi: kullanıcıya bağlı değil, takip yok, amaç Analiz. App Store Connect'te de aynısını işaretle (`COMPLIANCE.md`).
+
+## Yardım paketi işe yarıyor mu
+
+`level_end` olayındaki `help` alanıyla, yardım paketi alan denemelerin kazanma oranı aynı bölümde paketsiz 4. denemelerle karşılaştırılabilir:
+
+```sql
+SELECT json_extract(data, '$.help') AS help, COUNT(*) AS attempts,
+  ROUND(100.0 * SUM(res = 'win') / COUNT(*), 1) AS win_pct
+FROM events WHERE name = 'level_end' AND try >= 4
+GROUP BY help;
+```

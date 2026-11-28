@@ -46,7 +46,16 @@ interface Mover {
   done: () => void;
 }
 
-const HALL_TINTS = [0xe8f1fb, 0xf6efe6, 0xf3e9f5, 0xe7f5ef, 0xfbf3df, 0xf8e8e4, 0xe6eef8, 0xeef2e2];
+const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HALL_TINTS = [0xc9e6ff, 0xffdcc2, 0xecd3ff, 0xc4f1dc, 0xfff0ad, 0xffd3cb, 0xcddcff, 0xdcf3bd];
+/** Scene palette: deep indigo ground so the bright suitcases and carts pop. */
+const P = {
+  apron: 0x2a2f6b, apronTop: 0x343a82, road: 0xffd23f,
+  rim: 0x6c7cff, band: 0x22264f, inner: 0xffc93c, core: 0xf1f4ff, slat: 0x363b78,
+  chute: 0x6c7cff, chuteIn: 0x3e4bc2,
+  dock: 0x5867d6, dockIn: 0x4150b8, dockLocked: 0xa7b1f2, dockLockedIn: 0xc7cdf7,
+  garage: 0x232857, cell: 0x30367a, green: 0x2ee86a,
+};
 
 export class GameScene extends Phaser.Scene {
   sim!: Sim;
@@ -229,13 +238,13 @@ export class GameScene extends Phaser.Scene {
     const hall = HALL_TINTS[this.city % HALL_TINTS.length];
     g.fillStyle(hall, 1).fillRect(0, 0, W, L.roadY - 40);
     // floor tiles
-    g.lineStyle(2, shade(hall, -0.06), 1);
+    g.lineStyle(2, shade(hall, -0.08), 1);
     for (let x = 0; x <= W; x += 78) g.lineBetween(x, 0, x, L.roadY - 40);
     for (let y = 0; y <= L.roadY - 40; y += 78) g.lineBetween(0, y, W, y);
     // apron / garage
-    g.fillStyle(0x3a4252, 1).fillRect(0, L.roadY - 40, W, H - L.roadY + 40);
-    g.fillStyle(0x434c5e, 1).fillRect(0, L.roadY - 40, W, 80);
-    g.lineStyle(4, 0xf8d74a, 0.9);
+    g.fillStyle(P.apron, 1).fillRect(0, L.roadY - 40, W, H - L.roadY + 40);
+    g.fillStyle(P.apronTop, 1).fillRect(0, L.roadY - 40, W, 80);
+    g.lineStyle(4, P.road, 0.95);
     for (let x = 20; x < W; x += 60) g.lineBetween(x, L.roadY, x + 30, L.roadY);
     g.fillStyle(0x000000, 0.12).fillRect(0, L.roadY - 40, W, 6);
   }
@@ -252,24 +261,24 @@ export class GameScene extends Phaser.Scene {
     };
     g.fillStyle(0x000000, 0.12);
     g.fillRoundedRect(cx - hl - r - 58, cy - r - 46, 2 * (hl + r) + 116, 2 * r + 108, r + 50);
-    g.fillStyle(0x9aa6b8, 1);
+    g.fillStyle(P.rim, 1);
     loop(r + 54);
     g.fillPath();
-    g.fillStyle(0x2c313d, 1);
+    g.fillStyle(P.band, 1);
     loop(r + 44);
     g.fillPath();
-    g.fillStyle(0xb6c0cf, 1);
+    g.fillStyle(P.inner, 1);
     loop(r - 44);
     g.fillPath();
-    g.fillStyle(0xdfe5ee, 1);
+    g.fillStyle(P.core, 1);
     loop(r - 52);
     g.fillPath();
     this.slats = this.add.graphics();
     // chute
     const c = this.add.graphics();
     c.fillStyle(0x000000, 0.15).fillRoundedRect(cx - 74, L.chuteY - 98, 148, 70, 14);
-    c.fillStyle(0x8994a6, 1).fillRoundedRect(cx - 78, L.chuteY - 104, 156, 70, 14);
-    c.fillStyle(0x5f6a7c, 1).fillRoundedRect(cx - 60, L.chuteY - 92, 120, 46, 10);
+    c.fillStyle(P.chute, 1).fillRoundedRect(cx - 78, L.chuteY - 104, 156, 70, 14);
+    c.fillStyle(P.chuteIn, 1).fillRoundedRect(cx - 60, L.chuteY - 92, 120, 46, 10);
     for (let i = 0; i < 6; i++) {
       c.fillStyle(i % 2 ? 0x1f2937 : 0xfacc15, 1).fillRect(cx - 60 + i * 20, L.chuteY - 46, 20, 8);
     }
@@ -307,7 +316,7 @@ export class GameScene extends Phaser.Scene {
     const { beltCx: cx, beltCy: cy } = L;
     this.boardBar.clear();
     this.boardBar.fillStyle(0x334155, 1).fillRoundedRect(cx - 130, cy + 40, 260, 16, 8);
-    if (p > 0) this.boardBar.fillStyle(0x22c55e, 1).fillRoundedRect(cx - 130, cy + 40, Math.max(16, 260 * p), 16, 8);
+    if (p > 0) this.boardBar.fillStyle(P.green, 1).fillRoundedRect(cx - 130, cy + 40, Math.max(16, 260 * p), 16, 8);
   }
 
   private flightLanded(idx: number) {
@@ -326,7 +335,10 @@ export class GameScene extends Phaser.Scene {
   private drawDocks(animate: boolean) {
     const g = this.dockLayer;
     g.clear();
-    this.dockLabels.forEach((o) => o.destroy());
+    this.dockLabels.forEach((o) => {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    });
     this.dockLabels = [];
     const n = this.visibleDocks();
     const w = this.dockW();
@@ -335,23 +347,26 @@ export class GameScene extends Phaser.Scene {
       const locked = d >= this.sim.dockCount;
       const x = p.x - w / 2 + 6, y = p.y - L.dockH / 2, ww = w - 12;
       g.fillStyle(0x000000, 0.12).fillRoundedRect(x + 3, y + 6, ww, L.dockH, 16);
-      g.fillStyle(locked ? 0xc9d1dc : 0x8b95a7, 1).fillRoundedRect(x, y, ww, L.dockH, 16);
-      g.fillStyle(locked ? 0xdfe4ea : 0x6b7588, 1).fillRoundedRect(x + 6, y + 6, ww - 12, L.dockH - 30, 12);
+      g.fillStyle(locked ? P.dockLocked : P.dock, 1).fillRoundedRect(x, y, ww, L.dockH, 16);
+      g.fillStyle(locked ? P.dockLockedIn : P.dockIn, 1).fillRoundedRect(x + 6, y + 6, ww - 12, L.dockH - 30, 12);
       const stripes = Math.floor((ww - 12) / 16);
       for (let i = 0; i < stripes; i++) {
-        g.fillStyle(locked ? (i % 2 ? 0xb8c0cc : 0xe5e7eb) : i % 2 ? 0x1f2937 : 0xfacc15, 1);
+        g.fillStyle(locked ? (i % 2 ? 0x98a2e8 : 0xe0e4fb) : i % 2 ? 0x1f2937 : 0xffd23f, 1);
         g.fillRect(x + 6 + i * 16, y + L.dockH - 20, 16, 10);
       }
       if (locked) {
-        const t = this.add.text(p.x, p.y - 8, '+', { fontFamily: FONT, fontSize: '60px', color: '#94a3b8', fontStyle: '800' }).setOrigin(0.5);
+        const t = this.add.text(p.x, p.y - 8, '+', { fontFamily: FONT, fontSize: '60px', color: '#5867d6', fontStyle: '900' }).setOrigin(0.5);
+        // The free extra dock gently pulses so players notice it can be opened.
+        this.tweens.add({ targets: t, scale: 1.18, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
         this.dockLabels.push(t);
         const zone = this.add.zone(p.x, p.y, ww, L.dockH).setInteractive();
-        zone.on('pointerdown', () => this.events.emit('lockedDock'));
+        zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.onCanvas(p) && this.events.emit('lockedDock'));
         this.dockLabels.push(zone);
       }
       if (animate && d === this.sim.dockCount - 1) {
-        const fx = this.add.circle(p.x, p.y, 20, 0xffffff, 0.8);
+        const fx = this.add.circle(p.x, p.y, 20, 0xffd23f, 0.9).setDepth(8);
         this.tweens.add({ targets: fx, radius: 90, alpha: 0, duration: 500, onComplete: () => fx.destroy() });
+        this.sparkle(p.x, p.y, [0xffd23f, 0xffffff, 0x6c7cff], 14);
       }
     }
   }
@@ -361,11 +376,11 @@ export class GameScene extends Phaser.Scene {
     const { cols, rows } = this.lvl;
     const cs = this.cs;
     const pad = cs * 0.75;
-    g.fillStyle(0x2f3644, 1).fillRoundedRect(this.gx0 - pad, this.gy0 - pad * 0.6, cols * cs + pad * 2, rows * cs + pad * 1.6, 28);
+    g.fillStyle(P.garage, 1).fillRoundedRect(this.gx0 - pad, this.gy0 - pad * 0.6, cols * cs + pad * 2, rows * cs + pad * 1.6, 28);
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const p = this.cellPos(x, y);
-        g.fillStyle(0x3b4354, 1).fillRoundedRect(p.x - cs / 2 + 4, p.y - cs / 2 + 4, cs - 8, cs - 8, 12);
+        g.fillStyle(P.cell, 1).fillRoundedRect(p.x - cs / 2 + 4, p.y - cs / 2 + 4, cs - 8, cs - 8, 12);
       }
     g.lineStyle(3, 0xffffff, 0.12);
     for (let x = 0; x <= cols; x++) g.lineBetween(this.gx0 + x * cs, this.gy0 + 6, this.gx0 + x * cs, this.gy0 + rows * cs - 6);
@@ -396,7 +411,7 @@ export class GameScene extends Phaser.Scene {
     q.setRotation(-(def.dir * Math.PI) / 2);
     c.setSize(84, 96);
     c.setInteractive({ useHandCursor: true });
-    c.on('pointerdown', () => this.tapCart(id));
+    c.on('pointerdown', (p: Phaser.Input.Pointer) => this.onCanvas(p) && this.tapCart(id));
     this.carts.set(id, c);
     if (def.role === 1) {
       // Train plate: a hazard-striped base under tug + trailer, with a tow bar between them.
@@ -408,7 +423,7 @@ export class GameScene extends Phaser.Scene {
       const x0 = Math.min(a.x, b.x) - cs / 2 + 3, y0 = Math.min(a.y, b.y) - cs / 2 + 3;
       const w = Math.abs(a.x - b.x) + cs - 6, h = Math.abs(a.y - b.y) + cs - 6;
       g.fillStyle(0xfacc15, 0.9).fillRoundedRect(x0, y0, w, h, 14);
-      g.fillStyle(0x3b4354, 1).fillRoundedRect(x0 + 5, y0 + 5, w - 10, h - 10, 11);
+      g.fillStyle(P.cell, 1).fillRoundedRect(x0 + 5, y0 + 5, w - 10, h - 10, 11);
       g.lineStyle(cs * 0.09, 0x1f2430, 1).lineBetween(a.x, a.y, b.x, b.y);
       c.setDepth(1);
       c.setData('plate', g);
@@ -436,6 +451,14 @@ export class GameScene extends Phaser.Scene {
         c.setScale(this.cartScale());
       }
     });
+  }
+
+  /**
+   * Phaser also hit-tests presses that land on HTML over the canvas (a modal's button), so a tap
+   * on a dialog could reach a cart underneath. Only presses that started on the canvas count.
+   */
+  private onCanvas(p: Phaser.Input.Pointer) {
+    return !p.downElement || p.downElement === this.game.canvas;
   }
 
   private noteSend() {
@@ -497,9 +520,30 @@ export class GameScene extends Phaser.Scene {
     }
     sfx.tap();
     haptic.light();
+    this.squash(id);
     this.sim.send(id);
     this.noteSend();
     this.play(this.sim.takeEvents());
+  }
+
+  /** Quick squash-and-stretch on the tapped cart, so a tap always answers at once. */
+  private squash(id: number) {
+    // Squash the body image, not the container: the container's scale is animated on its way out.
+    const body = this.carts.get(id)?.getData('body') as Phaser.GameObjects.Image | undefined;
+    if (!body) return;
+    this.tweens.add({ targets: body, scaleX: 1.14, scaleY: 0.86, duration: 70, yoyo: true, ease: 'Quad.out', onComplete: () => body.setScale(1) });
+  }
+
+  /** A small burst of coloured dots (decoration only). */
+  private sparkle(x: number, y: number, tints: number[], n = 12) {
+    if (REDUCED_MOTION) return;
+    const e = this.add.particles(x, y, 'dot', {
+      speed: { min: 120, max: 320 }, angle: { min: 0, max: 360 }, lifespan: 520,
+      scale: { start: 0.7, end: 0 }, alpha: { start: 1, end: 0 }, tint: tints, gravityY: 260,
+      emitting: false,
+    }).setDepth(45);
+    e.explode(n);
+    this.time.delayedCall(700, () => e.destroy());
   }
 
   /** Nudge a cart (and its train partner) along its arrow, as a "can't go" cue. */
@@ -762,6 +806,8 @@ export class GameScene extends Phaser.Scene {
     sfx.depart();
     haptic.light();
     const target = new Phaser.Math.Vector2(L.beltCx - 104, L.beltCy - 28);
+    const color = COLORS[this.lvl.carts[cartId].color];
+    this.sparkle(c.x, c.y, [color, shade(color, 0.5), 0xffffff], 16);
     this.tweens.add({ targets: c, y: c.y - 30, duration: 120, ease: 'Quad.out' });
     this.tweens.add({
       targets: c, x: target.x, y: target.y, scale: c.scale * 0.35, alpha: 0, delay: 120, duration: 480, ease: 'Quad.in',
@@ -848,6 +894,7 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => {
         this.slotOfBag.set(uid, slot);
         b.setDepth(5);
+        this.tweens.add({ targets: b, scaleX: 1.08, scaleY: 0.84, duration: 80, yoyo: true, ease: 'Quad.out' });
         sfx.drop();
       },
     });
@@ -890,7 +937,7 @@ export class GameScene extends Phaser.Scene {
     sfx.plane();
     this.updateBoard();
     const stamp = this.add
-      .text(L.beltCx + 20, L.beltCy - 6, t('departed'), { fontFamily: FONT, fontSize: '44px', color: '#22c55e', fontStyle: '900', stroke: '#0f172a', strokeThickness: 8 })
+      .text(L.beltCx + 20, L.beltCy - 6, t('departed'), { fontFamily: FONT, fontSize: '44px', color: '#2ee86a', fontStyle: '900', stroke: '#0f172a', strokeThickness: 8 })
       .setOrigin(0.5).setDepth(40).setAngle(-12).setScale(2).setAlpha(0);
     this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 200, ease: 'Quad.in' });
     this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 0, duration: 150 });
@@ -961,7 +1008,7 @@ export class GameScene extends Phaser.Scene {
     // belt slats
     const g = this.slats;
     g.clear();
-    g.lineStyle(3, 0x454c5c, 1);
+    g.lineStyle(3, P.slat, 1);
     const n = 44;
     for (let i = 0; i < n; i++) {
       const u = i / n + this.beltOffset;

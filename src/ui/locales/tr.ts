@@ -121,6 +121,11 @@ export const strings = {
   langAuto: "Otomatik",
   shareStats: 'Oyun istatistiklerini paylaş',
   shareStatsDesc: 'Bölümleri iyileştirmemize yardım eder. İsim, reklam kimliği veya konum gönderilmez.',
+  helpTitle: "Yardım Paketi",
+  helpDesc: "Bu bölüm zorlu geçti. Bu deneme için hediyen:",
+  helpDock: "+1 rampa açık başlar",
+  helpGo: "Hadi başlayalım!",
+  helpNote: "Yalnızca bu denemede geçerli. Yardım alırsan en fazla 2 yıldız.",
 };
 
 export type Dict = typeof strings;

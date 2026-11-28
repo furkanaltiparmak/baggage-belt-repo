@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 /** Colour palette: bright, distinct, each paired with a symbol so colour is never the only cue. */
-export const COLORS = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316, 0xec4899, 0x14b8a6];
+export const COLORS = [0xff3b4f, 0x2f7bff, 0xffcf1f, 0x1fcf5e, 0xa64dff, 0xff7a1a, 0xff4fa8, 0x12c7b4];
 export const FONT = '"SF Pro Rounded", ui-rounded, "Nunito", system-ui, -apple-system, sans-serif';
 
 function shade(c: number, f: number): number {

@@ -29,10 +29,14 @@ const freshAttempt = () => ({
   continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
   fails: 0, startedAt: Date.now(), ended: false,
   used: { crane: 0, sorter: 0, dock: 0 } as Record<BoosterId, number>,
+  /** Help pack boosters for this attempt only (never added to stock). */
+  help: { crane: 0, sorter: 0, dock: 0 } as Record<BoosterId, number>,
+  helpStage: 0,
 });
 let attempt = freshAttempt();
 /** Where the crane being aimed came from, reported once it is used. */
-let craneSrc: 'stock' | 'coins' | 'ad' = 'stock';
+let craneSrc: BoosterSrc = 'stock';
+type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
 let craneActive = false;
 
 const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => string; desc: () => string }[] = [
@@ -40,6 +44,26 @@ const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => 
   { id: 'sorter', icon: icon.sorter, name: () => t('sorter'), short: () => t('sorterShort'), desc: () => t('sorterDesc') },
   { id: 'dock', icon: icon.dock, name: () => t('dock'), short: () => t('dockShort'), desc: () => t('dockDesc') },
 ];
+
+/** Help pack thresholds: offered at the start of the 4th and 6th try at the same level. */
+const HELP_TRIES = [4, 6];
+
+/**
+ * Which help pack (if any) this attempt gets. Depends only on attempts at this level, never on
+ * spending. Stage 1: one crane and one sorter (those unlocked), stage 2: the same plus a dock open
+ * from the start. Each stage is offered once per level.
+ */
+function helpPackFor(n: number): { stage: number; items: BoosterId[]; dock: boolean } | null {
+  if (save.helpLevel !== n) {
+    save.helpLevel = n;
+    save.helpStage = 0;
+  }
+  const stage = HELP_TRIES.filter((x) => save.tries >= x).length;
+  if (stage <= save.helpStage) return null;
+  save.helpStage = stage;
+  const items = (['crane', 'sorter'] as BoosterId[]).filter((b) => save.unlocked.includes(b));
+  return { stage, items, dock: stage >= 2 || items.length === 0 };
+}
 
 const cityOf = (level: number) => Math.floor((level - 1) / LEVELS_PER_CITY);
 const cityName = (i: number) => CITIES[i % CITIES.length] + (i >= CITIES.length ? ` ${Math.floor(i / CITIES.length) + 1}` : '');
@@ -73,10 +97,16 @@ function coinsPill() {
   return `<button class="pill" data-act="shop">${icon.coin}<b>${num(save.coins)}</b><span class="plus">${icon.plus}</span></button>`;
 }
 
+let shownCoins = -1;
 function renderTopBars() {
   const l = $('[data-slot="lives"]');
   if (l) l.innerHTML = livesPill();
-  document.querySelectorAll('[data-slot="coins"]').forEach((c) => (c.innerHTML = coinsPill()));
+  const bump = shownCoins >= 0 && save.coins !== shownCoins;
+  shownCoins = save.coins;
+  document.querySelectorAll('[data-slot="coins"]').forEach((c) => {
+    c.innerHTML = coinsPill();
+    if (bump) c.firstElementChild?.classList.add('bump');
+  });
   if (scene) renderBoosters();
 }
 
@@ -114,7 +144,7 @@ export function showHome() {
   });
   scr.innerHTML = `
     <div class="topbar"><div data-slot="lives"></div><div data-slot="coins"></div><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button></div>
-    <div class="sky"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><div class="fly">${planeSvg()}</div></div>
+    <div class="sky"><i class="rays"></i>${[1, 2, 3, 4].map((i) => `<i class="twinkle tw${i}"></i>`).join('')}<i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><div class="fly">${planeSvg()}</div></div>
     <div class="logo"><div class="logo-bags">${[0, 1, 2, 3].map((i) => `<span class="lb lb${i}">${icon.bag}</span>`).join('')}</div><h1>${t('title')}</h1><p>${t('tagline')}</p></div>
     ${airportCard()}
     <button class="play big" data-go="play"><span class="badge" hidden></span><span>${t('level', { n: lvl })}</span></button>
@@ -237,7 +267,8 @@ async function startLevel(n: number) {
     onFlight: (i, total) => i < total - 1 && banner(t('flightGone', { code: scene!.flightCode(i) })),
     onProgress: () => {},
     onCraneDone: () => {
-      save.boosters.crane = Math.max(0, save.boosters.crane - 1);
+      if (attempt.help.crane > 0) attempt.help.crane--;
+      else save.boosters.crane = Math.max(0, save.boosters.crane - 1);
       attempt.boosters++;
       attempt.used.crane++;
       track('booster', { lv: n, id: 'crane', src: craneSrc });
@@ -254,6 +285,7 @@ async function startLevel(n: number) {
   game.scene.stop('game');
   game.scene.start('game', { level, hooks, city: cityOf(n) });
   scene = game.scene.getScene('game') as GameScene;
+  if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   scene.events.removeAllListeners('lockedDock');
   scene.events.on('lockedDock', () => useBooster('dock'));
   renderBoosters();
@@ -277,8 +309,45 @@ async function startLevel(n: number) {
     localStorage.setItem('seen-train', '1');
     queue.push(() => infoModal(t('newTrain'), t('newTrainDesc'), `<div class="introart train"><i></i><i></i></div>`));
   }
+  const pack = helpPackFor(n);
+  commit();
+  if (pack) queue.unshift(() => helpPackModal(pack));
   if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
+}
+
+function helpPackModal(pack: { stage: number; items: BoosterId[]; dock: boolean }): Promise<void> {
+  const lv = current!.id;
+  track('help_pack', { lv, stage: pack.stage, try: save.tries, items: pack.items.join(','), dock: pack.dock });
+  return new Promise((res) => {
+    const gifts = pack.items.map((id) => {
+      const b = BOOSTERS.find((x) => x.id === id)!;
+      return `<div class="hp-item">${b.icon}<b>${esc(b.name())}</b><i>×1</i></div>`;
+    });
+    if (pack.dock) gifts.push(`<div class="hp-item dock">${icon.dock}<b>${esc(t('helpDock'))}</b></div>`);
+    const m = modal(`
+      <div class="hp-burst"></div>
+      <div class="ribbon green">${t('helpTitle')}</div>
+      <div class="bicon big gift-box">${icon.gift}</div>
+      <p>${t('helpDesc')}</p>
+      <div class="hp-list">${gifts.join('')}</div>
+      <button class="btn green" data-a="go">${t('helpGo')}</button>
+      <small>${t('helpNote')}</small>`, false, res);
+    sfx.star(2);
+    haptic.success();
+    m.on('go', () => {
+      if (current?.id !== lv || !scene) return m.close();
+      for (const id of pack.items) attempt.help[id]++;
+      attempt.helpStage = pack.stage;
+      if (pack.dock && scene.addDock()) {
+        // An extra dock is help, like any booster: the level then gives at most 2 stars.
+        attempt.used.dock++;
+        attempt.boosters++;
+      }
+      renderBoosters();
+      m.close();
+    });
+  });
 }
 
 function tierSplash(tier: 'hard' | 'super'): Promise<void> {
@@ -304,13 +373,14 @@ function renderBoosters() {
   bar.innerHTML = BOOSTERS.map((b) => {
     const unlockAt = ECONOMY.unlock[b.id];
     const locked = !save.unlocked.includes(b.id);
-    const n = save.boosters[b.id];
+    const gift = attempt.help[b.id];
+    const n = save.boosters[b.id] + gift;
     const tag = locked
       ? `<span class="tag lock">${icon.lock}${unlockAt}</span>`
       : n > 0
-        ? `<span class="tag n">${n}</span>`
+        ? `<span class="tag n ${gift ? 'gift' : ''}">${gift ? icon.gift : ''}${n}</span>`
         : `<span class="tag buy">${icon.plus}</span>`;
-    return `<button class="booster ${locked ? 'locked' : ''} ${b.id === 'crane' && craneActive ? 'active' : ''}" data-b="${b.id}">${b.icon}<span class="bn">${b.short()}</span>${tag}</button>`;
+    return `<button class="booster ${locked ? 'locked' : ''} ${gift ? 'gifted' : ''} ${b.id === 'crane' && craneActive ? 'active' : ''}" data-b="${b.id}">${b.icon}<span class="bn">${b.short()}</span>${tag}</button>`;
   }).join('');
   bar.onclick = (e) => {
     const id = ((e.target as HTMLElement).closest('[data-b]') as HTMLElement | null)?.dataset.b as BoosterId | undefined;
@@ -326,7 +396,7 @@ function setCrane(on: boolean, used = false) {
   renderBoosters();
 }
 
-function useBooster(id: BoosterId, src: 'stock' | 'coins' | 'ad' = 'stock') {
+function useBooster(id: BoosterId, src: BoosterSrc = 'stock') {
   if (!scene || !current) return;
   if (scene.sim.status !== 'play') return;
   if (!save.unlocked.includes(id)) {
@@ -336,14 +406,17 @@ function useBooster(id: BoosterId, src: 'stock' | 'coins' | 'ad' = 'stock') {
   if (id === 'crane' && craneActive) return setCrane(false);
   if (id === 'sorter' && !scene.canSort()) return toast(t('useWhen'));
   if (id === 'dock' && scene.sim.dockCount >= 7) return toast(t('dockMax'));
-  if (save.boosters[id] <= 0) return buyBooster(id);
+  const fromHelp = attempt.help[id] > 0;
+  if (!fromHelp && save.boosters[id] <= 0) return buyBooster(id);
+  if (fromHelp) src = 'help';
   if (id === 'crane') {
     craneSrc = src;
     return setCrane(true);
   }
   const ok = id === 'sorter' ? scene.useSorter() : scene.addDock();
   if (ok) {
-    save.boosters[id]--;
+    if (fromHelp) attempt.help[id]--;
+    else save.boosters[id]--;
     attempt.boosters++;
     attempt.used[id]++;
     track('booster', { lv: current.id, id, src });
@@ -412,7 +485,7 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
     fails: attempt.fails, cont: attempt.continues, adCont: attempt.adContinues,
     coinCont: attempt.coinContinues, iapCont: attempt.iapContinues,
     crane: attempt.used.crane, sorter: attempt.used.sorter, dock: attempt.used.dock,
-    streak: save.lossStreak,
+    streak: save.lossStreak, help: attempt.helpStage,
   });
 }
 
@@ -442,6 +515,17 @@ async function onWin() {
     <p class="star-line">+${stars} ${icon.star} · ${esc(t('airport'))}</p>
     <button class="btn green" data-a="next">${t('next')}</button>
     ${rewardedAvailable() ? `<button class="btn blue" data-a="double">${icon.ad}${t('double')}</button>` : ''}`, false);
+  const card = m.el.querySelector('.mcard') as HTMLElement;
+  const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
+  const cf = document.createElement('div');
+  cf.className = 'cfwrap';
+  card.appendChild(cf);
+  for (let i = 0; i < 26; i++) {
+    const c = document.createElement('i');
+    c.className = 'cf';
+    c.style.cssText = `left:${Math.random() * 100}%;background:${tints[i % tints.length]};--dx:${(Math.random() - 0.5) * 6}em;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 0.5}s`;
+    cf.appendChild(c);
+  }
   const counter = $('[data-count]', m.el);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;

@@ -1,7 +1,7 @@
 // Receives anonymous gameplay events from the game and stores them in Cloudflare D1.
 // Deploy: see docs/ANALYTICS.md. No ids are received; the IP address is never stored.
 
-const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build']);
+const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack']);
 const MAX_BODY = 64 * 1024;
 const MAX_EVENTS = 50;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };

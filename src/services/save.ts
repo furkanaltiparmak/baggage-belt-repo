@@ -35,6 +35,9 @@ export interface SaveData {
   tries: number;
   /** Losses in a row across levels (reset by a win). */
   lossStreak: number;
+  /** Help pack: level it was last offered on, and which stage (1 boosters, 2 boosters + dock). */
+  helpLevel: number;
+  helpStage: number;
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -66,6 +69,8 @@ function fresh(): SaveData {
     tryLevel: 0,
     tries: 0,
     lossStreak: 0,
+    helpLevel: 0,
+    helpStage: 0,
   };
 }
 

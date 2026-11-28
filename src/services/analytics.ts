@@ -21,7 +21,8 @@ export type EventName =
   | 'level_fail'
   | 'booster'
   | 'ad_reward'
-  | 'build';
+  | 'build'
+  | 'help_pack';
 
 export interface GameEvent {
   e: EventName;

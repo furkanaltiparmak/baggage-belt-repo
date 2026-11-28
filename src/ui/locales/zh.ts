@@ -123,6 +123,11 @@ export const strings: Dict = {
   langAuto: "自动",
   shareStats: "分享游戏统计",
   shareStatsDesc: "帮助我们改进关卡。不会发送姓名、广告标识符或位置。",
+  helpTitle: "助力礼包",
+  helpDesc: "这关有点难。送你本次挑战的礼物：",
+  helpDock: "开局多开 1 个装货位",
+  helpGo: "出发！",
+  helpNote: "仅限本次挑战。使用帮助最多获得 2 颗星。",
 };
 
 export const cities = ["伊斯坦布尔", "巴黎", "东京", "纽约", "里约", "开罗", "悉尼", "雷克雅未克", "迪拜", "罗马", "首尔", "利马"];

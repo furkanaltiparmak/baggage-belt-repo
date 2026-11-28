@@ -122,6 +122,11 @@ export const strings: Dict = {
   langAuto: "Automatisch",
   shareStats: "Spielstatistiken teilen",
   shareStatsDesc: "Hilft uns, die Levels zu verbessern. Es werden kein Name, keine Werbe-ID und kein Standort gesendet.",
+  helpTitle: "Hilfspaket",
+  helpDesc: "Dieses Level war knifflig. Ein Geschenk für diesen Versuch:",
+  helpDock: "+1 Rampe von Anfang an offen",
+  helpGo: "Los geht’s!",
+  helpNote: "Nur für diesen Versuch. Mit Hilfe gibt es höchstens 2 Sterne.",
 };
 
 export const cities = ["Istanbul", "Paris", "Tokio", "New York", "Rio", "Kairo", "Sydney", "Reykjavík", "Dubai", "Rom", "Seoul", "Lima"];

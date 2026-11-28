@@ -122,6 +122,11 @@ export const strings: Dict = {
   langAuto: "자동",
   shareStats: "게임 통계 공유",
   shareStatsDesc: "레벨 개선에 도움이 돼요. 이름, 광고 ID, 위치는 보내지 않아요.",
+  helpTitle: "도움 꾸러미",
+  helpDesc: "이 레벨이 쉽지 않았죠. 이번 도전을 위한 선물:",
+  helpDock: "처음부터 램프 +1",
+  helpGo: "시작!",
+  helpNote: "이번 도전에만 사용 가능. 도움을 받으면 별은 최대 2개.",
 };
 
 export const cities = ["이스탄불", "파리", "도쿄", "뉴욕", "리우", "카이로", "시드니", "레이캬비크", "두바이", "로마", "서울", "리마"];
