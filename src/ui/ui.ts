@@ -554,7 +554,7 @@ async function onWin() {
   // Pays once per star: a replay pays only for stars beyond the best so far (see recordWin).
   endAttempt('win', stars);
   const won = recordWin(lvl.id, lvl.tier, stars);
-  const comboBonus = won.first ? Math.min(scene.comboBonus, ECONOMY.winCoins[lvl.tier] * 2) : 0;
+  const comboBonus = won.first ? Math.min(scene.comboBonus, Math.round(ECONOMY.winCoins[lvl.tier] * ECONOMY.comboCap)) : 0;
   const reward = won.coins + comboBonus;
   if (reward) addCoins(reward);
   save.stars += won.gained;

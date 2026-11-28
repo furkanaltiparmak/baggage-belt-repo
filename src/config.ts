@@ -54,14 +54,20 @@ export const ANALYTICS_URL = (import.meta.env.VITE_ANALYTICS_URL as string | und
 
 export const ECONOMY = {
   startCoins: 200,
-  /** Coins for winning with 3 stars; 1 and 2 stars pay a third and two thirds of it. */
-  winCoins: { easy: 21, normal: 27, hard: 45, super: 72 },
-  price: { crane: 120, sorter: 150, dock: 180 },
-  continueCoins: [200, 300, 450],
+  /**
+   * Coins for winning with 3 stars; 1 and 2 stars pay a third and two thirds of it. Kept tight on
+   * purpose (docs/ECONOMY.md): play is unlimited, so coins only buy convenience, and the rewarded
+   * ads ("2x", continue, +1 booster) are the generous way to get help.
+   */
+  winCoins: { easy: 15, normal: 18, hard: 30, super: 45 },
+  /** Combo bonus per level is capped at this share of the level's coins. */
+  comboCap: 0.5,
+  price: { crane: 300, sorter: 350, dock: 400 },
+  continueCoins: [450, 700, 950],
   /** Level a booster unlocks at, with two free uses. */
   unlock: { crane: 5, sorter: 9, dock: 13 },
   interstitialFromLevel: 8,
   interstitialEveryWins: 2,
   interstitialMinGapMs: 120_000,
-  daily: [50, 75, 100, 'crane', 150, 'sorter', 300] as (number | 'crane' | 'sorter')[],
+  daily: [30, 40, 60, 'crane', 80, 'sorter', 150] as (number | 'crane' | 'sorter')[],
 };

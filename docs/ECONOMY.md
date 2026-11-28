@@ -52,15 +52,31 @@ Bölüm başı ortalama temel ödül 33,8 jeton. Kombo bonusu ortalama 20 ile 62
 4. **1000 jetonluk paket (1,99 $) 10–18 bölümlük oyuna eşit.** Bu, ilk satın almayı değersiz gösterir.
 5. **Can kalkınca reklam baskısı da azaldı.** Geriye kalan reklam nedenleri: devam (deneme başına en fazla 2), joker için +1, kazanınca 2 katı ve bölüm arası reklamlar.
 
-## Önerilen ayar (henüz uygulanmadı)
+## Uygulanan ayar (2026-11-28)
 
-| Değişiklik | Şimdi | Öneri | Neden |
-|---|---|---|---|
-| Kombo bonusu sınırı | bölüm ödülünün 2 katı | bölüm ödülünün yarısı | gelirin en büyük ve en oynak kalemi |
-| Devam fiyatı | 200 / 300 / 450 | 400 / 600 / 900 | ilk devam ~8–10 bölümlük gelire denk gelsin |
-| Jokerler | 120 / 150 / 180 | 250 / 300 / 350 | aynı oran |
-| Bölüm ödülleri | 21 / 27 / 45 / 72 | aynı kalsın | "2 katı" reklamının değeri korunur |
+Oyun sınırsız oynanabildiği ve can olmadığı için ilk öneriden de sıkı tutuldu. Jeton yalnızca kolaylık satın alıyor. Yardım almanın cömert yolu ödüllü reklamlar ("2 katı", reklamla devam, reklamla +1 joker) ve ücretsiz yardım paketi (4. ve 6. deneme).
 
-Öneriyle bölüm başı gelir ~40–50 jetona iner. Reklamsız oynayan biri ilk devamı ~8–10 bölümde biriktirir. "2 katı" reklamı izleyen biri bu süreyi yarıya indirir. Böylece reklamın oyuncuya somut bir faydası olur. 1000 jetonluk paket 2–3 devam eder.
+| Değer | Önce | Şimdi |
+|---|---|---|
+| Bölüm ödülü (3★) kolay / normal / zor / çok zor | 21 / 27 / 45 / 72 | 15 / 18 / 30 / 45 |
+| Kombo bonusu | adım başına 2 × adım, sınır ödülün 2 katı | adım başına 1 × adım, sınır ödülün yarısı |
+| Devam | 200 / 300 / 450 | 450 / 700 / 950 |
+| Vinç / Düzenleyici / Ekstra rampa | 120 / 150 / 180 | 300 / 350 / 400 |
+| Günlük ödül (7 gün) | 675 jeton + 2 joker | 360 jeton + 2 joker |
+| Şehir tamamlama | 300 | 150 |
 
-Uygulamadan sonra `level_end` olayındaki `coinCont`, `adCont` ve `ad_reward` sayılarıyla, aynı bölümlerde reklamla devam oranının artıp artmadığına bakılmalı (bkz. ANALYTICS.md).
+Aynı bot ölçümüyle yeni gelir:
+
+| Bölümler | Bölüm başı jeton (alt–üst) |
+|---|---|
+| 1–10 | 19–26 |
+| 11–50 | 29–34 |
+| 51–500 | 30–34 |
+
+- Reklamsız oynayan biri ilk devamı (450) ~14 bölümde, bir jokeri ~10 bölümde biriktirir.
+- Her bölümde "2 katı" reklamını izleyen biri bu süreleri yarıya indirir.
+- Günde 15 bölüm: ~480 bölümden + ~50 günlükten + ~100–180 şehirden = ~650–700 jeton, yani günde ~1,5 devam (önce 5–10).
+- 1000 jetonluk paket artık 2 devam ya da 3 joker eder, ~30 bölümlük gelire denk gelir.
+- Başlangıç jetonu (200) hiçbir şeye yetmiyor. İlk jokerler zaten açılınca 2'şer hediye geliyor.
+
+İzlenecekler: `level_end` olayındaki `adCont`, `coinCont` ve `ad_reward` (yer: `double`, `continue`) sayıları. Reklamla devam oranı artmalı. Çok zor bölümlerde (bot kazanma oranı %4–16) pes etme oranı belirgin şekilde artarsa önce yardım paketinin eşiği (`HELP_TRIES`) düşürülmeli, jeton ödülleri değil.

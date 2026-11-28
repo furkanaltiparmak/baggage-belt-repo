@@ -843,7 +843,7 @@ export class GameScene extends Phaser.Scene {
     this.combo = now - this.lastDepartAt < 1400 ? this.combo + 1 : 1;
     this.lastDepartAt = now;
     if (this.combo >= 2) {
-      this.comboBonus += this.combo * 2;
+      this.comboBonus += this.combo;
       this.comboPopup(this.combo);
       this.hooks.onCombo(this.combo);
     }

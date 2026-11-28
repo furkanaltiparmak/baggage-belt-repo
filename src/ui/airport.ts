@@ -4,7 +4,7 @@ import { CITIES, t } from './i18n.ts';
 export const PIECES = ['terminal', 'tower', 'runway', 'hangar', 'plane'] as const;
 export type Piece = (typeof PIECES)[number];
 export const PIECES_PER_CITY = PIECES.length;
-export const CITY_REWARD = 300;
+export const CITY_REWARD = 150;
 
 export function pieceName(p: Piece) {
   return t(`b_${p}` as 'b_terminal');
