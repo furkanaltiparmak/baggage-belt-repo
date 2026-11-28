@@ -82,6 +82,7 @@ export class GameScene extends Phaser.Scene {
   private slotReadyAt: number[] = [];
   private lastSpawnAt = 0;
   private maxEnd = 0;
+  private stampUp = false;
   private movers: Mover[] = [];
   private cs = 90;
   private gx0 = 0;
@@ -143,6 +144,7 @@ export class GameScene extends Phaser.Scene {
     this.slotReadyAt = new Array(this.lvl.beltCap).fill(0);
     this.lastSpawnAt = 0;
     this.maxEnd = 0;
+    this.stampUp = false;
     this.crane = false;
     this.tapped = false;
     this.ended = false;
@@ -711,6 +713,9 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'flight': {
+          // Several flights can fill in one go: celebrate them once, with the last one.
+          const later = events.slice(events.indexOf(e) + 1).some((x) => x.t === 'flight');
+          if (later) break;
           const t = Math.max(now, this.maxEnd) + 100;
           this.bump(t + 300);
           this.at(t, () => this.flightGone(e.index));
@@ -967,16 +972,29 @@ export class GameScene extends Phaser.Scene {
   private flightGone(index: number) {
     sfx.plane();
     this.updateBoard();
-    const stamp = this.add
-      .text(L.beltCx + 20, L.beltCy - 6, t('departed'), { fontFamily: FONT, fontSize: '44px', color: '#2ee86a', fontStyle: '900', stroke: '#0f172a', strokeThickness: 8 })
-      .setOrigin(0.5).setDepth(40).setAngle(-12).setScale(2).setAlpha(0);
-    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 200, ease: 'Quad.in' });
+    this.hooks.onFlight(index, this.lvl.flights.length);
+    // One stamp at a time: a flight that leaves while the last stamp is still up only updates the board.
+    if (this.stampUp) return;
+    this.stampUp = true;
+    this.time.delayedCall(1450, () => (this.stampUp = false));
+    // Stamp: a rounded badge with a light rim, so the word reads on any background.
+    const label = this.add.text(0, 2, t('departed'), { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5);
+    label.setShadow(0, 3, 'rgba(0,60,30,0.45)', 0, false, true);
+    const bw = label.width + 64, bh = 78;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x000000, 0.28).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 39);
+    bg.fillStyle(0xffffff, 1).fillRoundedRect(-bw / 2 - 5, -bh / 2 - 5, bw + 10, bh + 10, 44);
+    bg.fillStyle(0x14b85c, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 39);
+    bg.fillStyle(0x3fe88a, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh * 0.55, { tl: 39, tr: 39, bl: 0, br: 0 });
+    bg.fillStyle(0xffffff, 0.22).fillRoundedRect(-bw / 2 + 14, -bh / 2 + 8, bw - 28, 12, 6);
+    const stamp = this.add.container(L.beltCx, L.beltCy - 4, [bg, label]).setDepth(40).setAngle(-8).setScale(1.8).setAlpha(0);
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
+    this.sparkle(L.beltCx, L.beltCy, [0x3fe88a, 0xffffff, 0xffd23f], 12);
     this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 0, duration: 150 });
     this.tweens.add({ targets: stamp, alpha: 0, delay: 1100, duration: 300, onComplete: () => stamp.destroy() });
     this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 1, delay: 1300, duration: 250 });
     const plane = this.add.image(-120, L.beltCy - 200, 'plane').setDepth(50).setScale(1.2);
     this.tweens.add({ targets: plane, x: W + 160, y: L.beltCy - 330, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
-    this.hooks.onFlight(index, this.lvl.flights.length);
   }
 
   private celebrate() {
