@@ -15,7 +15,9 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 | Geçiş reklamları | 5.6, 4.0 | Yalnızca bölüm kazanıldıktan sonra, 8. seviyeden itibaren, en az iki galibiyet ve iki dakika arayla çıkıyor. Oyun sırasında hiçbir zaman çıkmıyor. "Reklamları kaldır" bunları kalıcı olarak kapatıyor. |
 | App Tracking Transparency | 5.1.2 | IDFA yalnızca ATT izniyle kullanılıyor. İzin metni TR/EN (`InfoPlist.strings`). İzin isteğini teşvik eden bir ödül veya yanıltıcı bir ön ekran yok. Reddedilirse oyun aynı şekilde çalışıyor. |
 | AB/İngiltere onayı (GDPR) | 5.1.1 | İlk reklam isteğinden önce Google UMP onay formu çalışıyor. Gerekliyse Ayarlar'da "Gizlilik tercihleri" butonu çıkıyor (`showPrivacyOptionsForm`). |
-| Gizlilik manifesti | 5.1.1 | `ios/App/App/PrivacyInfo.xcprivacy`: UserDefaults için gerekçe kodu CA92.1. Kendi kodumuz veri toplamıyor ve takip etmiyor. Google Mobile Ads SDK kendi manifestini getiriyor. |
+| Gizlilik manifesti | 5.1.1 | `ios/App/App/PrivacyInfo.xcprivacy`: UserDefaults için gerekçe kodu CA92.1. Kendi kodumuz yalnızca anonim oyun istatistiği topluyor (Ürün etkileşimi, kullanıcıya bağlı değil, takip yok, amaç Analiz) ve takip etmiyor. Google Mobile Ads SDK kendi manifestini getiriyor. |
+| Oyun istatistikleri | 5.1.1, 5.1.2 | Kimlik, reklam kimliği veya konum gönderilmiyor; sunucu IP saklamıyor. Ayarlar'da "Oyun istatistiklerini paylaş" ile kapatılabiliyor. Gizlilik politikasında anlatıldı. Ayrıntı: `ANALYTICS.md`. |
+| Yerelleştirme | 2.3.7 | Oyun 11 dilde. Ana ekran adı ve ATT metni her dilde `InfoPlist.strings` ile veriliyor. Mağaza sayfası metni girilmeyen dillerde App Store İngilizce sayfayı gösterir. |
 | Gizlilik politikası bağlantısı | 5.1.1 | Ayarlar → Gizlilik politikası. Adres `.env.production` dosyasındaki `VITE_PRIVACY_URL`. |
 | Hesap silme | 5.1.1(v) | Hesap sistemi yok, bu yüzden gerekmiyor. Veriler cihazda tutuluyor. Ayarlar → "İlerlemeyi sıfırla" hepsini siliyor. |
 | Çocuklar | 1.3 | "Çocuklar" kategorisinde değil. Reklam içeriği en fazla PG (`maxAdContentRating: ParentalGuidance`). |
@@ -31,7 +33,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 
 1. **Gizlilik politikasını yayınla.** `docs/privacy-policy.html` dosyasına iletişim e-postanı yaz, giriş istemeyen herkese açık bir adreste yayınla (GitHub Pages gibi). Aynı adresi App Store Connect'e ve `.env.production` dosyasına gir.
 2. **Destek sayfası.** Basit bir sayfa yeterli (iletişim e-postası ve SSS). Adresini `VITE_SUPPORT_URL` olarak gir.
-3. **AdMob.** Uygulamayı oluştur, iki reklam birimini al (ödüllü ve geçiş). Uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına, birim kimliklerini `.env.production` dosyasına gir. AdMob → Gizlilik ve mesajlaşma bölümünde **GDPR mesajını** ve **IDFA açıklama mesajını** oluştur, Türkçe ve İngilizce olarak yayınla.
+3. **AdMob.** Uygulamayı oluştur, iki reklam birimini al (ödüllü ve geçiş). Uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına, birim kimliklerini `.env.production` dosyasına gir. AdMob → Gizlilik ve mesajlaşma bölümünde **GDPR mesajını** ve **IDFA açıklama mesajını** oluştur, Oyunun dillerinde yayınla (en azından Türkçe ve İngilizce).
 4. **App Store Connect → Uygulama Gizliliği.** Aşağıdaki "Gizlilik etiketleri" bölümünü kullan.
 5. **Yaş derecelendirmesi.** Anketi dürüstçe doldur. Reklam içeriği PG ile sınırlı olduğu için 9+ önerilir.
 6. **IAP ürünleri.** `PRODUCTS` listesindeki 5 ürünü (`src/config.ts`) aynı kimliklerle oluştur, her birine inceleme ekran görüntüsü ekle ve ilk sürümle birlikte gönder.
@@ -39,7 +41,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 
 ## Gizlilik etiketleri (App Store Connect)
 
-Kendi kodumuz veri toplamıyor. Etiketleri Google Mobile Ads SDK belirliyor. Göndermeden önce Google'ın güncel rehberiyle karşılaştır: <https://developers.google.com/admob/ios/privacy/data-disclosure>
+Kendi kodumuz yalnızca anonim oyun istatistiği topluyor: **Kullanım verileri → Ürün etkileşimi, sana bağlı değil, takip için değil, amaç Analiz** (`VITE_ANALYTICS_URL` boşsa bu da yok). Diğer etiketleri Google Mobile Ads SDK belirliyor. Göndermeden önce Google'ın güncel rehberiyle karşılaştır: <https://developers.google.com/admob/ios/privacy/data-disclosure>
 
 Rehberin özeti (genellikle):
 

@@ -1,0 +1,130 @@
+import { Preferences } from '@capacitor/preferences';
+import { ANALYTICS_URL, IS_DEV, IS_NATIVE } from '../config.ts';
+import { LANG } from '../ui/i18n.ts';
+import { save } from './save.ts';
+
+declare const __APP_VERSION__: string;
+
+/**
+ * Anonymous gameplay statistics, used to find levels that are too hard or too easy.
+ *
+ * Nothing here identifies a person: no user or device id, no advertising id, no location.
+ * Events carry the level, what happened in it, the app version, the language and the day the
+ * game was installed. They are batched on the device and posted to ANALYTICS_URL; with no URL,
+ * or when the player turns statistics off in settings, nothing leaves the device.
+ */
+
+export type EventName =
+  | 'app_open'
+  | 'level_start'
+  | 'level_end'
+  | 'level_fail'
+  | 'booster'
+  | 'ad_reward'
+  | 'build';
+
+export interface GameEvent {
+  e: EventName;
+  /** Seconds since the epoch. */
+  ts: number;
+  v: string;
+  lang: string;
+  os: string;
+  /** Install day (YYYY-MM-DD) and days since then: retention without an id. */
+  inst: string;
+  day: number;
+  [k: string]: unknown;
+}
+
+const KEY = 'bagaj-bandi-events';
+const MAX_QUEUE = 400;
+const BATCH = 50;
+const FLUSH_MS = 30_000;
+
+let queue: GameEvent[] = [];
+let sending = false;
+let timer: ReturnType<typeof setInterval> | null = null;
+const devLog: GameEvent[] = [];
+
+export const analyticsEnabled = () => save.analytics && !!ANALYTICS_URL;
+
+export async function initAnalytics() {
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    if (value) queue = JSON.parse(value);
+  } catch {
+    queue = [];
+  }
+  if (!timer) timer = setInterval(() => void flushEvents(), FLUSH_MS);
+  if (IS_DEV) Object.assign(window, { __events: devLog });
+}
+
+function daysSince(day: string) {
+  return Math.max(0, Math.floor((Date.now() - Date.parse(day + 'T00:00:00Z')) / 86_400_000));
+}
+
+export function track(e: EventName, props: Record<string, unknown> = {}) {
+  const ev: GameEvent = {
+    e,
+    ts: Math.floor(Date.now() / 1000),
+    v: __APP_VERSION__,
+    lang: LANG,
+    os: IS_NATIVE ? 'ios' : 'web',
+    inst: save.installDay,
+    day: daysSince(save.installDay),
+    ...props,
+  };
+  if (IS_DEV) {
+    devLog.push(ev);
+    console.debug('[analytics]', e, props);
+  }
+  if (!analyticsEnabled()) return;
+  queue.push(ev);
+  if (queue.length > MAX_QUEUE) queue.splice(0, queue.length - MAX_QUEUE);
+  void persist();
+  if (queue.length >= BATCH) void flushEvents();
+}
+
+async function persist() {
+  try {
+    await Preferences.set({ key: KEY, value: JSON.stringify(queue) });
+  } catch {
+    /* storage full: events stay in memory */
+  }
+}
+
+/** Post queued events. Called on a timer and when the app goes to the background. */
+export async function flushEvents() {
+  if (sending || !queue.length) return;
+  if (!analyticsEnabled()) {
+    queue = [];
+    await persist();
+    return;
+  }
+  sending = true;
+  const batch = queue.slice(0, BATCH);
+  try {
+    // text/plain keeps this a "simple" request: no CORS preflight from the app's WebView.
+    const r = await fetch(ANALYTICS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ events: batch }),
+      keepalive: true,
+    });
+    if (r.ok || (r.status >= 400 && r.status < 500)) {
+      // Delivered, or rejected for good (bad data): either way do not send it again.
+      queue.splice(0, batch.length);
+      await persist();
+    }
+  } catch {
+    /* offline: try again later */
+  } finally {
+    sending = false;
+  }
+}
+
+/** Player turned statistics off: drop anything not yet sent. */
+export async function clearEvents() {
+  queue = [];
+  await persist();
+}

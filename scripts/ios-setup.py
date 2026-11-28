@@ -2,7 +2,7 @@
 """Applies the App Store settings to the generated iOS project. Safe to run again after `npx cap add ios`.
 
 - iPhone only, portrait only, arm64
-- App Tracking Transparency text (en + tr), AdMob app id, Google's SKAdNetwork list
+- Home-screen name and App Tracking Transparency text in 11 languages, AdMob app id, Google's SKAdNetwork list
 - ITSAppUsesNonExemptEncryption = NO (the app uses only Apple's standard HTTPS)
 - PrivacyInfo.xcprivacy (required-reason API: UserDefaults) and localized InfoPlist.strings
 """
@@ -22,21 +22,30 @@ s39g8k73mm wg4vff78zm 3qy4746246 f38h382jlk hs6bdukanm mlmmfzh3r3 v4nxqhlyqp wzm
 44jx6755aq k674qkevps 4468km3ulz 2u9pt9hc89 8s468mfl3y klf5c3l5u5 ppxm28t8ap kbmxgpxpgc uw77j35x4d 578prtvx9j 4dzt52r2t5
 tl55sbb4fm c3frkrj4fj e5fvkxwrpn 8c4e2ghe7u 3rd42ekr43 97r2b46745 3qcr597p9d""".split()  # Google list, updated 2026-01-30
 
+# Home-screen name and the App Tracking Transparency text, per language (same set as src/ui/locales).
 STRINGS = {
-    'en': {
-        'CFBundleDisplayName': 'Baggage Belt',
-        'NSUserTrackingUsageDescription': 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.',
-    },
-    'tr': {
-        'CFBundleDisplayName': 'Bagaj Bandı',
-        'NSUserTrackingUsageDescription': 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.',
-    },
+    'en': ('Baggage Belt', 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.'),
+    'tr': ('Bagaj Bandı', 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.'),
+    'de': ('Gepäckband', 'So können wir dir passendere Werbung zeigen. Das Spiel funktioniert genauso, wenn du es nicht erlaubst.'),
+    'fr': ('Tapis à Bagages', "Cela nous permet de t'afficher des publicités plus pertinentes. Le jeu fonctionne de la même façon si tu refuses."),
+    'es': ('Cinta de Equipaje', 'Esto nos permite mostrarte anuncios más relevantes. El juego funciona igual si no lo permites.'),
+    'pt-BR': ('Esteira de Bagagem', 'Isso nos permite mostrar anúncios mais relevantes. O jogo funciona do mesmo jeito se você não permitir.'),
+    'it': ('Nastro Bagagli', 'Ci permette di mostrarti pubblicità più pertinenti. Il gioco funziona allo stesso modo se non lo consenti.'),
+    'ru': ('Багажная лента', 'Это позволяет показывать более подходящую рекламу. Если не разрешить, игра будет работать так же.'),
+    'ja': ('バゲッジベルト', 'より関連性の高い広告を表示するために使用します。許可しなくてもゲームは同じように遊べます。'),
+    'ko': ('수하물 벨트', '더 관련성 높은 광고를 보여 드리는 데 사용돼요. 허용하지 않아도 게임은 똑같이 작동해요.'),
+    'zh-Hans': ('行李传送带', '这能让我们为你展示更相关的广告。不允许也不影响游戏。'),
 }
+LANGS = list(STRINGS)
 
 PRIVACY = {
     'NSPrivacyTracking': False,
     'NSPrivacyTrackingDomains': [],
-    'NSPrivacyCollectedDataTypes': [],
+    # Anonymous gameplay statistics (src/services/analytics.ts): not linked to the player, no tracking.
+    'NSPrivacyCollectedDataTypes': [
+        {'NSPrivacyCollectedDataType': 'NSPrivacyCollectedDataTypeProductInteraction', 'NSPrivacyCollectedDataTypeLinked': False,
+         'NSPrivacyCollectedDataTypeTracking': False, 'NSPrivacyCollectedDataTypePurposes': ['NSPrivacyCollectedDataTypePurposeAnalytics']},
+    ],
     'NSPrivacyAccessedAPITypes': [
         {'NSPrivacyAccessedAPIType': 'NSPrivacyAccessedAPICategoryUserDefaults', 'NSPrivacyAccessedAPITypeReasons': ['CA92.1']},
     ],
@@ -46,23 +55,24 @@ def info_plist():
     p = APP / 'Info.plist'
     d = plistlib.loads(p.read_bytes())
     d['CFBundleDevelopmentRegion'] = 'en'
-    d['CFBundleLocalizations'] = ['en', 'tr']
+    d['CFBundleLocalizations'] = LANGS
     d['UIRequiredDeviceCapabilities'] = ['arm64']
     d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
     d.pop('UISupportedInterfaceOrientations~ipad', None)
     d['UIRequiresFullScreen'] = True
     d['UIStatusBarStyle'] = 'UIStatusBarStyleDarkContent'
     d['ITSAppUsesNonExemptEncryption'] = False
-    d['NSUserTrackingUsageDescription'] = STRINGS['en']['NSUserTrackingUsageDescription']
+    d['NSUserTrackingUsageDescription'] = STRINGS['en'][1]
     d['GADApplicationIdentifier'] = GAD_APP_ID
     d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': f'{s}.skadnetwork'} for s in SKAN]
     p.write_bytes(plistlib.dumps(d))
 
 def resources():
     (APP / 'PrivacyInfo.xcprivacy').write_bytes(plistlib.dumps(PRIVACY))
-    for lang, kv in STRINGS.items():
+    for lang, (name, att) in STRINGS.items():
         d = APP / f'{lang}.lproj'
         d.mkdir(exist_ok=True)
+        kv = {'CFBundleDisplayName': name, 'NSUserTrackingUsageDescription': att}
         body = ''.join(f'"{k}" = "{v}";\n' for k, v in kv.items())
         (d / 'InfoPlist.strings').write_text(body, encoding='utf-8')
 
@@ -92,7 +102,28 @@ def pbxproj():
     s = re.sub(r'(knownRegions = \(\n\t+en,\n)', r'\1\t\t\t\ttr,\n', s, count=1)
     PBX.write_text(s)
 
+def pbx_languages():
+    """Adds any language in STRINGS that the InfoPlist.strings variant group does not list yet."""
+    s = PBX.read_text()
+    group = re.search(r'(/\* InfoPlist.strings \*/ = \{\n\t+isa = PBXVariantGroup;\n\t+children = \(\n)', s)
+    if not group:
+        sys.exit('InfoPlist.strings group not found')
+    for n, lang in enumerate(LANGS):
+        if f'path = {lang}.lproj/InfoPlist.strings;' in s or f'path = "{lang}.lproj/InfoPlist.strings";' in s:
+            continue
+        ref = f'B0BA6100000000000000{n:04X}'
+        s = s.replace('/* Begin PBXFileReference section */\n', '/* Begin PBXFileReference section */\n'
+            f'\t\t{ref} /* {lang} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "{lang}"; path = "{lang}.lproj/InfoPlist.strings"; sourceTree = "<group>"; }};\n', 1)
+        group = re.search(r'(/\* InfoPlist.strings \*/ = \{\n\t+isa = PBXVariantGroup;\n\t+children = \(\n)', s)
+        s = s[:group.end(1)] + f'\t\t\t\t{ref} /* {lang} */,\n' + s[group.end(1):]
+    regions = re.search(r'knownRegions = \(\n(.*?\n)\t*\);', s, re.S)
+    have = {x.strip().strip(',').strip('"') for x in regions.group(1).split('\n') if x.strip()}
+    add = ''.join(f'\t\t\t\t"{l}",\n' for l in LANGS if l not in have)
+    s = s[:regions.end(1)] + add + s[regions.end(1):]
+    PBX.write_text(s)
+
 info_plist()
 resources()
 pbxproj()
+pbx_languages()
 print('iOS project configured')

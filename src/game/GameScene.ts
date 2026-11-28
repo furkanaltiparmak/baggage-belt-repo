@@ -91,6 +91,8 @@ export class GameScene extends Phaser.Scene {
   private combo = 0;
   private lastDepartAt = -9999;
   comboBonus = 0;
+  /** What the player did in this attempt, for gameplay statistics. */
+  stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: 0 };
   private danger!: Phaser.GameObjects.Graphics;
   private dangerOn = false;
   private warnedLast = false;
@@ -131,6 +133,7 @@ export class GameScene extends Phaser.Scene {
     this.comboBonus = 0;
     this.dangerOn = false;
     this.warnedLast = false;
+    this.stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: this.lvl.docks };
   }
 
   preload() {
@@ -435,6 +438,11 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private noteSend() {
+    this.stats.taps++;
+    if (this.sim.status === 'play') this.stats.minFree = Math.min(this.stats.minFree, this.sim.freeDocks());
+  }
+
   private tapCart(id: number) {
     if (this.ended || this.sim.status !== 'play' || !this.sim.inGarage[id]) return;
     this.clearHint();
@@ -445,6 +453,7 @@ export class GameScene extends Phaser.Scene {
     const need = this.sim.need(id);
     const free = this.sim.freeDocks();
     if (free < need) {
+      this.stats.full++;
       this.hooks.toast(free === 0 ? 'docksFull' : 'needTwo');
       this.shakeCart(id);
       return;
@@ -452,6 +461,7 @@ export class GameScene extends Phaser.Scene {
     if (this.crane) {
       this.setCrane(false);
       this.sim.send(id, true);
+      this.noteSend();
       this.hooks.onCraneDone();
       sfx.booster();
       haptic.medium();
@@ -466,6 +476,7 @@ export class GameScene extends Phaser.Scene {
       const lc = this.carts.get(lead.id);
       const ui = lc?.getData('lockUi') as Phaser.GameObjects.Container | undefined;
       if (ui) this.tweens.add({ targets: ui, angle: { from: -18, to: 18 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => ui.setAngle(0) });
+      this.stats.locked++;
       this.hooks.onLocked(Math.max(1, lead.lock - this.sim.departed));
       return;
     }
@@ -480,12 +491,14 @@ export class GameScene extends Phaser.Scene {
         body.setTint(0xff9a9a);
         this.time.delayedCall(260, () => body.clearTint());
       }
+      this.stats.blocked++;
       this.hooks.toast('blocked');
       return;
     }
     sfx.tap();
     haptic.light();
     this.sim.send(id);
+    this.noteSend();
     this.play(this.sim.takeEvents());
   }
 

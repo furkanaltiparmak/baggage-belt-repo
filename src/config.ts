@@ -46,6 +46,12 @@ export const PRODUCTS: ProductDef[] = [
 export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://example.com/bagaj-bandi/privacy';
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://example.com/bagaj-bandi/support';
 
+/**
+ * Where anonymous gameplay events are posted (server/analytics, see docs/ANALYTICS.md).
+ * Empty: events are only logged to the console in development and never leave the device.
+ */
+export const ANALYTICS_URL = (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? '';
+
 export const ECONOMY = {
   startCoins: 200,
   winCoins: { easy: 20, normal: 25, hard: 45, super: 70 },

@@ -13,7 +13,8 @@ import {
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
-import { CITIES, LEVELS_PER_CITY, t } from './i18n.ts';
+import { CITIES, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
+import { clearEvents, track } from '../services/analytics.ts';
 import { icon } from './icons.ts';
 
 declare const __APP_VERSION__: string;
@@ -24,7 +25,14 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let game: Phaser.Game;
 let scene: GameScene | null = null;
 let current: LevelDef | null = null;
-let attempt = { continues: 0, adContinues: 0, coinsEarned: 0, boosters: 0 };
+const freshAttempt = () => ({
+  continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
+  fails: 0, startedAt: Date.now(), ended: false,
+  used: { crane: 0, sorter: 0, dock: 0 } as Record<BoosterId, number>,
+});
+let attempt = freshAttempt();
+/** Where the crane being aimed came from, reported once it is used. */
+let craneSrc: 'stock' | 'coins' | 'ad' = 'stock';
 let craneActive = false;
 
 const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => string; desc: () => string }[] = [
@@ -62,7 +70,7 @@ function livesPill() {
   return `<button class="pill" data-act="lives">${icon.heart}<b>${save.lives}</b><span class="sub">${left ? fmtTime(left) : t('fullLives')}</span></button>`;
 }
 function coinsPill() {
-  return `<button class="pill" data-act="shop">${icon.coin}<b>${save.coins.toLocaleString()}</b><span class="plus">${icon.plus}</span></button>`;
+  return `<button class="pill" data-act="shop">${icon.coin}<b>${num(save.coins)}</b><span class="plus">${icon.plus}</span></button>`;
 }
 
 function renderTopBars() {
@@ -165,6 +173,7 @@ function showAirport() {
     save.stars -= cost;
     save.built++;
     commit();
+    track('build', { step: save.built, cost, lv: save.level });
     sfx.build();
     haptic.success();
     const finishedCity = save.built % PIECES_PER_CITY === 0;
@@ -197,7 +206,14 @@ async function startLevel(n: number) {
   if (save.lives <= 0) return showLives();
   const level = await getLevel(n);
   current = level;
-  attempt = { continues: 0, adContinues: 0, coinsEarned: 0, boosters: 0 };
+  attempt = freshAttempt();
+  if (save.tryLevel !== n) {
+    save.tryLevel = n;
+    save.tries = 0;
+  }
+  save.tries++;
+  commit();
+  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak });
   craneActive = false;
   $('#screen').hidden = true;
   closeModal();
@@ -223,6 +239,8 @@ async function startLevel(n: number) {
     onCraneDone: () => {
       save.boosters.crane = Math.max(0, save.boosters.crane - 1);
       attempt.boosters++;
+      attempt.used.crane++;
+      track('booster', { lv: n, id: 'crane', src: craneSrc });
       commit();
       setCrane(false, true);
     },
@@ -308,7 +326,7 @@ function setCrane(on: boolean, used = false) {
   renderBoosters();
 }
 
-function useBooster(id: BoosterId) {
+function useBooster(id: BoosterId, src: 'stock' | 'coins' | 'ad' = 'stock') {
   if (!scene || !current) return;
   if (scene.sim.status !== 'play') return;
   if (!save.unlocked.includes(id)) {
@@ -319,11 +337,16 @@ function useBooster(id: BoosterId) {
   if (id === 'sorter' && !scene.canSort()) return toast(t('useWhen'));
   if (id === 'dock' && scene.sim.dockCount >= 7) return toast(t('dockMax'));
   if (save.boosters[id] <= 0) return buyBooster(id);
-  if (id === 'crane') return setCrane(true);
+  if (id === 'crane') {
+    craneSrc = src;
+    return setCrane(true);
+  }
   const ok = id === 'sorter' ? scene.useSorter() : scene.addDock();
   if (ok) {
     save.boosters[id]--;
     attempt.boosters++;
+    attempt.used[id]++;
+    track('booster', { lv: current.id, id, src });
     commit();
     haptic.medium();
   } else if (id === 'sorter') toast(t('useWhen'));
@@ -343,16 +366,17 @@ function buyBooster(id: BoosterId) {
       save.boosters[id]++;
       commit();
       m.close();
-      useBooster(id);
+      useBooster(id, 'coins');
     }
   });
   m.on('ad', async () => {
     const ok = await showRewarded();
+    track('ad_reward', { place: 'booster', id, ok, lv: current?.id ?? 0 });
     if (!ok) return toast(t('adUnavailable'));
     save.boosters[id]++;
     commit();
     m.close();
-    useBooster(id);
+    useBooster(id, 'ad');
   });
   m.on('shop', () => {
     m.close();
@@ -375,6 +399,23 @@ function infoModal(title: string, desc: string, art: string): Promise<void> {
   });
 }
 
+/** One `level_end` event per attempt, whatever way it ended. */
+function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
+  if (!current || !scene || attempt.ended) return;
+  attempt.ended = true;
+  const st = scene.stats;
+  track('level_end', {
+    lv: current.id, tier: current.tier, try: save.tries, res, stars,
+    sec: Math.round((Date.now() - attempt.startedAt) / 1000),
+    taps: st.taps, blocked: st.blocked, locked: st.locked, full: st.full, minFree: st.minFree,
+    left: scene.sim.cartsLeft(), carts: current.carts.length,
+    fails: attempt.fails, cont: attempt.continues, adCont: attempt.adContinues,
+    coinCont: attempt.coinContinues, iapCont: attempt.iapContinues,
+    crane: attempt.used.crane, sorter: attempt.used.sorter, dock: attempt.used.dock,
+    streak: save.lossStreak,
+  });
+}
+
 async function onWin() {
   if (!current || !scene) return;
   const lvl = current;
@@ -387,6 +428,8 @@ async function onWin() {
   addCoins(reward);
   save.stars += stars;
   save.stats.wins++;
+  endAttempt('win', stars);
+  save.lossStreak = 0;
   const prevCity = cityOf(lvl.id);
   save.level = Math.max(save.level, lvl.id + 1);
   commit();
@@ -433,6 +476,7 @@ async function onWin() {
   m.on('double', async (btn) => {
     btn.disabled = true;
     const ok = await showRewarded();
+    track('ad_reward', { place: 'double', ok, lv: lvl.id });
     if (!ok) {
       btn.disabled = false;
       return toast(t('adUnavailable'));
@@ -489,6 +533,12 @@ function showFail() {
   const price = ECONOMY.continueCoins[Math.min(attempt.continues, ECONOMY.continueCoins.length - 1)];
   const rescue = PRODUCTS.find((p) => p.kind === 'rescue')!;
   const rescuePrice = priceOf(rescue.id);
+  attempt.fails++;
+  track('level_fail', {
+    lv: current.id, tier: current.tier, try: save.tries, n: attempt.fails,
+    left: scene.sim.cartsLeft(), docks: scene.sim.dockCount, docksFull, dockHelps,
+    sec: Math.round((Date.now() - attempt.startedAt) / 1000),
+  });
   const m = modal(`
     <div class="ribbon red">${docksFull ? t('fail') : t('failNoMove')}</div><p>${dockHelps ? t('failSub') : t('failNoMoveSub')}</p>
     <div class="faildocks">${Array.from({ length: Math.min(scene.sim.dockCount, 6) }, () => '<i></i>').join('')}<i class="add">${icon.plus}</i></div>
@@ -496,32 +546,37 @@ function showFail() {
     <button class="btn green" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${dockHelps ? t('continueCoins') : t('continueSortCoins')}</button>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
     <button class="link" data-a="giveup">${t('giveUp')}</button><small>${t('giveUpLife')}</small>`, false);
-  const resume = () => {
+  const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
+    if (how === 'coins') attempt.coinContinues++;
+    if (how === 'iap') attempt.iapContinues++;
     scene!.rescue();
   };
   m.on('ad', async (btn) => {
     btn.disabled = true;
     const ok = await showRewarded();
     btn.disabled = false;
+    track('ad_reward', { place: 'continue', ok, lv: current?.id ?? 0 });
     if (!ok) return toast(t('adUnavailable'));
     attempt.adContinues++;
-    resume();
+    resume('ad');
   });
   m.on('coins', () => {
-    if (spendCoins(price)) resume();
+    if (spendCoins(price)) resume('coins');
   });
   m.on('rescue', async (btn) => {
     btn.setAttribute('disabled', '');
     const r = await buy(rescue.id);
     btn.removeAttribute('disabled');
-    if (r === 'ok') resume();
+    if (r === 'ok') resume('iap');
     else if (r === 'error') toast(t('buyFailed'));
   });
   m.on('giveup', () => {
     m.close();
     loseLife();
+    endAttempt('giveup');
+    save.lossStreak++;
     save.stats.fails++;
     commit();
     showRetry();
@@ -557,6 +612,8 @@ function confirmQuit() {
     m.close();
     if (scene && scene.sim.status !== 'win') {
       loseLife();
+      endAttempt('quit');
+      save.lossStreak++;
       save.stats.fails++;
       commit();
     }
@@ -582,7 +639,9 @@ function showLives() {
     el.textContent = left ? t('nextLife', { t: fmtTime(left) }) : t('fullLives');
   }, 1000);
   m.on('ad', async () => {
-    if (!(await showRewarded())) return toast(t('adUnavailable'));
+    const ok = await showRewarded();
+    track('ad_reward', { place: 'life', ok, lv: save.level });
+    if (!ok) return toast(t('adUnavailable'));
     addLives(1);
     m.close();
   });
@@ -607,7 +666,7 @@ function showShop() {
         <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t('noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
         <em>${save.noAds ? t('owned') : price(noads.id)}</em></button>
       ${packs.map((p, i) => `<button class="sitem" data-buy="${p.id}" ${priceOf(p.id) ? '' : 'disabled'}>
-        <span class="si-icon coins c${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: p.coins.toLocaleString() })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
+        <span class="si-icon coins c${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
         <em>${price(p.id)}</em></button>`).join('')}
     </div>
     <button class="link" data-a="restore">${t('restore')}</button>`, true);
@@ -640,6 +699,11 @@ function showSettings() {
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
+    <label class="row"><span>${t('language')}</span><select data-lang>
+      <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
+      ${LANGS.map((l) => `<option value="${l}" ${save.lang === l ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}
+    </select></label>
+    <label class="row"><span>${t('shareStats')}<small class="rowsub">${t('shareStatsDesc')}</small></span><input type="checkbox" data-k="analytics" ${save.analytics ? 'checked' : ''}><i class="switch"></i></label>
     <button class="btn light" data-a="restore">${t('restore')}</button>
     ${needsPrivacyOptions() ? `<button class="btn light" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}
     <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button></div>
@@ -647,11 +711,21 @@ function showSettings() {
     <small>${t('version', { v: __APP_VERSION__ })}</small>`, true);
   m.el.addEventListener('change', (e) => {
     const inp = e.target as HTMLInputElement;
-    const k = inp.dataset.k as 'sound' | 'music' | 'haptics';
+    if (inp.dataset.lang !== undefined) {
+      save.lang = (inp as unknown as HTMLSelectElement).value as Lang | 'auto';
+      commit();
+      setLang(save.lang);
+      m.close();
+      showHome();
+      showSettings();
+      return;
+    }
+    const k = inp.dataset.k as 'sound' | 'music' | 'haptics' | 'analytics';
     if (k) {
       save[k] = inp.checked;
       commit();
       if (k === 'sound' || k === 'music') setMusic(save.sound && save.music);
+      if (k === 'analytics' && !inp.checked) void clearEvents();
     }
   });
   m.on('restore', async () => {

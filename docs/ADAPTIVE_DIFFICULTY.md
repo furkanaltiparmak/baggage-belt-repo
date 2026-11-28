@@ -41,7 +41,7 @@ Her bölüm numarası için **3 varyant** (kolay, normal, zor) önceden üretili
 
 ## Önerilen yol (aşama aşama)
 
-1. **Aşama 0: Ölçüm.** İsteğe bağlı bir analitik aracı eklenir (Firebase veya GameAnalytics) ve yukarıdaki olaylar kaydedilir. Sonra **herkese aynı bölümler** verilir ve veriye bakılır: kimsenin geçemediği bölümler düzeltilir. *Bunu bütün büyük stüdyolar yapıyor ve en güvenli kazanç burada.*
+1. **Aşama 0: Ölçüm.** İsteğe bağlı bir analitik aracı eklenir (Firebase veya GameAnalytics) ve yukarıdaki olaylar kaydedilir. Sonra **herkese aynı bölümler** verilir ve veriye bakılır: kimsenin geçemediği bölümler düzeltilir. *Bunu bütün büyük stüdyolar yapıyor ve en güvenli kazanç burada.* **Durum: kuruldu.** Firebase yerine kimlik içermeyen kendi küçük sistemimiz kullanıldı, ayrıntı `ANALYTICS.md`.
 2. **Aşama 1: Kurala dayalı yardım.** Aynı bölümde üst üste 3 kayıptan sonra oyuncuya **görünür** bir "Yardım paketi" verilir (bedava joker) ya da bir sonraki denemede kolay varyant gelir. Sistem basit ve oyuncu tarafından anlaşılabilir.
 3. **Aşama 2: Beceri puanı.** Varyant seçimi oyuncunun puanına göre yapılır. Hedef: her oyuncunun "Zor" bölümleri yaklaşık %25 kazanma oranıyla oynaması.
 4. **Aşama 3: Oyunu bırakma riski ve A/B testi.** Oyuncuların bir kısmı karşılaştırma grubu olarak hiç değişiklik görmez. 7. ve 30. gün oyunda kalma oranı ve oyuncu başı gelir bu grupla karşılaştırılır. Anlamlı sonuç için günde birkaç bin aktif oyuncu gerekiyor.

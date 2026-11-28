@@ -1,5 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY } from '../config.ts';
+import type { Lang } from '../ui/i18n.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -23,6 +24,17 @@ export interface SaveData {
   lastAdAt: number;
   processedTx: string[];
   stats: { wins: number; fails: number; ads: number };
+  /** 'auto' follows the device language. */
+  lang: Lang | 'auto';
+  /** Send anonymous gameplay statistics (settings toggle). */
+  analytics: boolean;
+  /** Day the game was first opened (YYYY-MM-DD), for retention by install day. */
+  installDay: string;
+  /** Attempts at the level the player is on: `tries` counts starts of level `tryLevel`. */
+  tryLevel: number;
+  tries: number;
+  /** Losses in a row across levels (reset by a win). */
+  lossStreak: number;
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -48,6 +60,12 @@ function fresh(): SaveData {
     lastAdAt: 0,
     processedTx: [],
     stats: { wins: 0, fails: 0, ads: 0 },
+    lang: 'auto',
+    analytics: true,
+    installDay: new Date().toISOString().slice(0, 10),
+    tryLevel: 0,
+    tries: 0,
+    lossStreak: 0,
   };
 }
 

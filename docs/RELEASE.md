@@ -24,7 +24,7 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
 1. **Apple Developer Program** üyeliği (yıllık ücretli) ve Xcode'da hesabınla oturum.
 2. **Paket kimliği.** `com.sixfin.bagajbandi` sana uygun değilse üç yerde değiştir: `capacitor.config.ts`, `src/config.ts` (`BUNDLE_ID`) ve `ios/App/Products.storekit`. Sonra `npx cap sync ios` çalıştır.
 3. **Xcode → Signing & Capabilities:** Team'i seç. "In-App Purchase" yeteneğini ekle.
-4. **App Store Connect → Yeni uygulama.** Ad: "Bagaj Bandı" (doluysa "Bagaj Bandı: Sıralama" gibi bir alternatif), birincil dil Türkçe, ikinci dil İngilizce.
+4. **App Store Connect → Yeni uygulama.** Ad: "Bagaj Bandı" (doluysa "Bagaj Bandı: Sıralama" gibi bir alternatif), birincil dil Türkçe. Oyun 11 dilde: mağaza sayfası için en azından İngilizceyi ekle, diğer dillerin adı ve alt başlığı `docs/store-listing.md` dosyasında.
 5. **IAP ürünleri** (`src/config.ts` → `PRODUCTS`):
    | Ürün kimliği | Tür | Önerilen fiyat |
    |---|---|---|
@@ -36,6 +36,7 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
 6. **AdMob:** uygulamayı ve 2 reklam birimini oluştur, GDPR ve IDFA mesajlarını yayınla (bkz. `COMPLIANCE.md`).
 7. **`.env.production`** dosyasını `.env.example` dosyasından kopyalayıp doldur. AdMob uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına yaz.
 8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy-policy.html`).
+   - **Ölçüm sunucusu:** `server/analytics` klasöründeki Worker'ı kur ve adresini `VITE_ANALYTICS_URL` olarak `.env.production` dosyasına yaz (`docs/ANALYTICS.md`). Boş bırakırsan oyun hiçbir istatistik göndermez.
 9. **Sürüm numarası:** Xcode'da Version (ör. 1.0.0) ve her yüklemede bir artan Build.
 10. **Release build:**
     ```bash

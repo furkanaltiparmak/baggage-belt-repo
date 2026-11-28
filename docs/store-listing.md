@@ -50,6 +50,22 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 >
 > Free to play; contains optional in-app purchases and ads.
 
+## Diğer diller (ad, alt başlık, tanıtım metni)
+
+Ad ve alt başlık en fazla 30 karakter. Uzun açıklama girilmeyen dillerde App Store İngilizce açıklamayı gösterir. Bu dillerde uzun açıklamayı da çevirtmek aramalarda görünürlüğü artırır.
+
+| Dil | Ad | Alt başlık | Tanıtım metni |
+|---|---|---|---|
+| Deutsch | Gepäckband | Sortier-Puzzle am Flughafen | Koffer sortieren, Wagen beladen, Flieger starten! Ein entspanntes Farb-Puzzle mit Gepäckzügen und Zollschlössern. |
+| Français | Tapis à Bagages | Puzzle de tri à l'aéroport | Trie les valises, charge les chariots, fais décoller les avions ! Un puzzle de couleurs détendu avec trains de bagages et douane. |
+| Español | Cinta de Equipaje | Puzle de colores aeroportuario | ¡Ordena maletas, carga carros y haz despegar aviones! Un puzle relajante con trenes de equipaje y aduanas. |
+| Português (BR) | Esteira de Bagagem | Quebra-cabeça no aeroporto | Organize malas, carregue carrinhos e faça os aviões decolarem! Um quebra-cabeça de cores relaxante com trens de bagagem e alfândega. |
+| Italiano | Nastro Bagagli | Puzzle di colori in aeroporto | Smista le valigie, carica i carrelli e fai decollare gli aerei! Un puzzle rilassante con treni bagagli e dogana. |
+| Русский | Багажная лента | Головоломка в аэропорту | Сортируй чемоданы, загружай тележки и отправляй самолёты! Спокойная цветная головоломка с багажными поездами и таможней. |
+| 日本語 | バゲッジベルト | 空港の色分けパズル | スーツケースを仕分けて、カートに積んで、飛行機を出発させよう！荷物列車や税関も登場するリラックスパズル。 |
+| 한국어 | 수하물 벨트 | 공항 색깔 정리 퍼즐 | 가방을 분류하고 카트에 실어 비행기를 띄우세요! 수하물 열차와 세관이 있는 편안한 색깔 퍼즐. |
+| 简体中文 | 行李传送带 | 机场颜色分类解谜 | 分拣行李、装上推车、送飞机起飞！带有行李列车和海关的轻松配色解谜。 |
+
 ## Diğer alanlar
 
 - **Kategori:** Oyunlar → Bulmaca (ikincil: Gündelik)

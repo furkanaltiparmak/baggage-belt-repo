@@ -1,248 +1,58 @@
-const tr = {
-  title: 'Bagaj Bandı',
-  tagline: 'Valizleri arabalara, arabaları uçağa!',
-  level: 'Seviye {n}',
-  play: 'Oyna',
-  hard: 'Zor',
-  super: 'Çok Zor',
-  hardLevel: 'Zor Seviye',
-  superLevel: 'Çok Zor Seviye',
-  flight: 'Uçuş {a}/{b}',
-  flightGone: '{code} uçuşu kalktı!',
-  tutorial1: 'Önü açık bir arabaya dokun',
-  tutorial2: 'Aynı renkteki valizler arabaya biner',
-  tutorialArrow: 'Arabalar okun gösterdiği yöne gider',
-  blocked: 'Önü kapalı!',
-  docksFull: 'Rampalar dolu!',
-  craneMode: 'Rampaya almak için herhangi bir arabaya dokun',
-  cancel: 'Vazgeç',
-  win: 'Harika!',
-  winSub: 'Tüm bagajlar yüklendi',
-  next: 'Devam',
-  double: 'Reklam izle, 2 katı al',
-  fail: 'Rampalar doldu',
-  failSub: 'Bir rampa daha açarsan devam edebilirsin',
-  continueAd: 'Reklam izle: +1 rampa',
-  continueCoins: '+1 rampa',
-  rescueOffer: 'Kurtarma paketi',
-  rescueDesc: '+1 rampa, 1000 jeton ve her güçlendiriciden 1',
-  giveUp: 'Pes et',
-  giveUpLife: 'Pes edersen 1 can kaybedersin',
-  retry: 'Tekrar dene',
-  home: 'Ana sayfa',
-  lives: 'Canlar',
-  fullLives: 'Dolu',
-  nextLife: 'Sonraki can: {t}',
-  noLives: 'Canın kalmadı',
-  noLivesSub: 'Yeni can gelmesini bekle ya da hemen doldur',
-  refill: 'Canları doldur',
-  oneLifeAd: 'Reklam izle: +1 can',
-  shop: 'Mağaza',
-  settings: 'Ayarlar',
-  sound: 'Ses',
-  haptics: 'Titreşim',
-  privacy: 'Gizlilik politikası',
-  privacyOptions: 'Gizlilik tercihleri (reklam)',
-  support: 'Destek',
-  restore: 'Satın alımları geri yükle',
-  restored: 'Satın alımlar geri yüklendi',
-  nothingRestored: 'Geri yüklenecek satın alım bulunamadı',
-  close: 'Kapat',
-  coins: 'Jeton',
-  notEnoughCoins: 'Yeterli jetonun yok',
-  noAdsTitle: 'Reklamları kaldır',
-  noAdsDesc: 'Bölüm aralarındaki reklamlar bir daha çıkmaz. Ödüllü reklamlar isteğe bağlı kalır.',
-  owned: 'Satın alındı',
-  coinPack: '{n} jeton',
-  plusBoosters: '+ her güçlendiriciden {n}',
-  buyFailed: 'Satın alma tamamlanamadı. Daha sonra tekrar dene.',
-  storeUnavailable: 'Mağazaya şu anda ulaşılamıyor',
-  adUnavailable: 'Şu anda reklam yok. Biraz sonra tekrar dene.',
-  thanks: 'Teşekkürler! Ödülün eklendi.',
-  crane: 'Vinç',
-  craneShort: 'Vinç',
-  sorterShort: 'Sırala',
-  dockShort: '+1 Rampa',
-  craneDesc: 'İstediğin arabayı, önü kapalı olsa bile rampaya taşır.',
-  sorter: 'Bant Düzenleyici',
-  sorterDesc: 'Rampadaki arabaların beklediği valizleri banda getirir.',
-  dock: 'Ekstra Rampa',
-  dockDesc: 'Bu bölüm için bir rampa daha açar.',
-  newBooster: 'Yeni güçlendirici!',
-  free2: '2 tane hediye',
-  gotIt: 'Anladım',
-  buyFor: '{p} jetonla al',
-  useWhen: 'Rampada araba varken kullanılabilir',
-  dockMax: 'Rampa sayısı en fazla',
-  daily: 'Günlük ödül',
-  dailyDay: '{n}. gün',
-  claim: 'Al',
-  newHidden: 'Yeni: Gizli araba',
-  newHiddenDesc: '"?" işaretli arabanın rengi, önü açılınca ortaya çıkar.',
-  city: '{city} Terminali',
-  cityProgress: '{a}/{b} uçuş',
-  newCity: 'Yeni terminal açıldı!',
-  quitConfirm: 'Bölümden çıkarsan 1 can kaybedersin.',
-  quit: 'Çık',
-  stay: 'Devam et',
-  resetProgress: 'İlerlemeyi sıfırla',
-  resetConfirm: 'Tüm ilerleme, jetonlar ve güçlendiriciler silinsin mi? Satın aldığın "Reklamları kaldır" geri yüklenebilir.',
-  version: 'Sürüm {v}',
-  minutes: '{m} dk',
-  lastDock: 'Son rampa! Dikkatli ol',
-  needTwo: 'Bagaj treni için 2 boş rampa gerekir',
-  locked: 'Gümrükte: {n} araba daha uçmalı',
-  departed: 'KALKTI ✓',
-  combo: 'KOMBO ×{n}',
-  comboBonus: 'Kombo bonusu',
-  newTrain: 'Yeni: Bagaj treni',
-  newTrainDesc: 'Çekici, römorkuyla birlikte çıkar ve 2 boş rampa ister. İki renk birden taşır!',
-  newLock: 'Yeni: Gümrük kilidi',
-  newLockDesc: 'Kilitteki sayı kadar araba uçağa gidince kilit açılır.',
-  failNoMove: 'Hamle kalmadı',
-  failNoMoveSub: 'Devam edersen bandı senin için düzenleriz',
-  continueSortAd: 'Reklam izle: bandı düzenle',
-  continueSortCoins: 'Bandı düzenle',
-  music: 'Müzik',
-  airport: 'Havalimanını kur',
-  build: 'İnşa et',
-  airportComplete: 'Tamamlandı',
-  needStars: '{n} yıldız daha topla',
-  airportDone: '{city} Havalimanı tamamlandı!',
-  airportDoneSub: 'Ödül: {n} jeton. Sıradaki şehir açıldı.',
-  starsHint: 'Yardım almadan geçersen 3 yıldız',
-  b_terminal: 'Terminal binası',
-  b_tower: 'Kontrol kulesi',
-  b_runway: 'Pist',
-  b_hangar: 'Hangar',
-  b_plane: 'Uçak',
+import * as de from './locales/de.ts';
+import * as en from './locales/en.ts';
+import * as es from './locales/es.ts';
+import * as fr from './locales/fr.ts';
+import * as it from './locales/it.ts';
+import * as ja from './locales/ja.ts';
+import * as ko from './locales/ko.ts';
+import * as pt from './locales/pt.ts';
+import * as ru from './locales/ru.ts';
+import * as tr from './locales/tr.ts';
+import * as zh from './locales/zh.ts';
+import type { Dict } from './locales/tr.ts';
+
+interface Locale {
+  strings: Dict;
+  cities: string[];
+  destinations: string[];
+}
+
+const LOCALES = { en, tr, de, fr, es, pt, it, ru, ja, ko, zh } satisfies Record<string, Locale>;
+export type Lang = keyof typeof LOCALES;
+
+/** Language names as their own speakers write them, for the settings picker. */
+export const LANG_NAMES: Record<Lang, string> = {
+  en: 'English', tr: 'Türkçe', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português',
+  it: 'Italiano', ru: 'Русский', ja: '日本語', ko: '한국어', zh: '简体中文',
 };
+export const LANGS = Object.keys(LOCALES) as Lang[];
 
-type Dict = typeof tr;
+/** Best match for the device's preferred languages; English when none is supported. */
+export function deviceLang(): Lang {
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
+  for (const p of prefs) {
+    const base = p.toLowerCase().split(/[-_]/)[0];
+    if (base in LOCALES) return base as Lang;
+  }
+  return 'en';
+}
 
-const en: Dict = {
-  title: 'Baggage Belt',
-  tagline: 'Bags to carts, carts to the plane!',
-  level: 'Level {n}',
-  play: 'Play',
-  hard: 'Hard',
-  super: 'Super Hard',
-  hardLevel: 'Hard Level',
-  superLevel: 'Super Hard Level',
-  flight: 'Flight {a}/{b}',
-  flightGone: 'Flight {code} took off!',
-  tutorial1: 'Tap a cart with a clear way out',
-  tutorial2: 'Bags of the same colour hop on',
-  tutorialArrow: 'Carts drive the way their arrow points',
-  blocked: 'Blocked!',
-  docksFull: 'Docks are full!',
-  craneMode: 'Tap any cart to lift it to a dock',
-  cancel: 'Cancel',
-  win: 'Great!',
-  winSub: 'Every bag is on board',
-  next: 'Continue',
-  double: 'Watch an ad for 2×',
-  fail: 'Docks are full',
-  failSub: 'Open one more dock to keep going',
-  continueAd: 'Watch an ad: +1 dock',
-  continueCoins: '+1 dock',
-  rescueOffer: 'Rescue pack',
-  rescueDesc: '+1 dock, 1000 coins and one of each booster',
-  giveUp: 'Give up',
-  giveUpLife: 'Giving up costs 1 life',
-  retry: 'Try again',
-  home: 'Home',
-  lives: 'Lives',
-  fullLives: 'Full',
-  nextLife: 'Next life: {t}',
-  noLives: 'Out of lives',
-  noLivesSub: 'Wait for a new life or refill now',
-  refill: 'Refill lives',
-  oneLifeAd: 'Watch an ad: +1 life',
-  shop: 'Shop',
-  settings: 'Settings',
-  sound: 'Sound',
-  haptics: 'Haptics',
-  privacy: 'Privacy policy',
-  privacyOptions: 'Privacy choices (ads)',
-  support: 'Support',
-  restore: 'Restore purchases',
-  restored: 'Purchases restored',
-  nothingRestored: 'No purchases to restore',
-  close: 'Close',
-  coins: 'Coins',
-  notEnoughCoins: 'Not enough coins',
-  noAdsTitle: 'Remove ads',
-  noAdsDesc: 'No more ads between levels. Rewarded ads stay optional.',
-  owned: 'Owned',
-  coinPack: '{n} coins',
-  plusBoosters: '+ {n} of each booster',
-  buyFailed: 'The purchase did not go through. Please try again later.',
-  storeUnavailable: 'The store cannot be reached right now',
-  adUnavailable: 'No ad right now. Please try again shortly.',
-  thanks: 'Thank you! Your reward was added.',
-  crane: 'Crane',
-  craneShort: 'Crane',
-  sorterShort: 'Sort',
-  dockShort: '+1 Dock',
-  craneDesc: 'Lifts any cart to a dock, even a blocked one.',
-  sorter: 'Belt Sorter',
-  sorterDesc: 'Brings the bags your docked carts are waiting for onto the belt.',
-  dock: 'Extra Dock',
-  dockDesc: 'Opens one more dock for this level.',
-  newBooster: 'New booster!',
-  free2: '2 free',
-  gotIt: 'Got it',
-  buyFor: 'Buy for {p} coins',
-  useWhen: 'Works while a cart is on a dock',
-  dockMax: 'Already at the most docks',
-  daily: 'Daily reward',
-  dailyDay: 'Day {n}',
-  claim: 'Claim',
-  newHidden: 'New: Mystery cart',
-  newHiddenDesc: 'A "?" cart shows its colour once its way is clear.',
-  city: '{city} Terminal',
-  cityProgress: '{a}/{b} flights',
-  newCity: 'New terminal unlocked!',
-  quitConfirm: 'Leaving the level costs 1 life.',
-  quit: 'Leave',
-  stay: 'Keep playing',
-  resetProgress: 'Reset progress',
-  resetConfirm: 'Delete all progress, coins and boosters? A purchased "Remove ads" can be restored.',
-  version: 'Version {v}',
-  minutes: '{m} min',
-  lastDock: 'Last dock — careful!',
-  needTwo: 'A baggage train needs 2 free docks',
-  locked: 'At customs: {n} more carts must leave',
-  departed: 'DEPARTED ✓',
-  combo: 'COMBO ×{n}',
-  comboBonus: 'Combo bonus',
-  newTrain: 'New: Baggage train',
-  newTrainDesc: 'The tug leaves with its trailer and needs 2 free docks. Two colours at once!',
-  newLock: 'New: Customs lock',
-  newLockDesc: 'The lock opens once as many carts as its number have left.',
-  failNoMove: 'No moves left',
-  failNoMoveSub: 'Continue and we will sort the belt for you',
-  continueSortAd: 'Watch an ad: sort the belt',
-  continueSortCoins: 'Sort the belt',
-  music: 'Music',
-  airport: 'Build your airport',
-  build: 'Build',
-  airportComplete: 'Complete',
-  needStars: 'Collect {n} more stars',
-  airportDone: '{city} Airport complete!',
-  airportDoneSub: 'Reward: {n} coins. Next city unlocked.',
-  starsHint: 'Win without help for 3 stars',
-  b_terminal: 'Terminal',
-  b_tower: 'Control tower',
-  b_runway: 'Runway',
-  b_hangar: 'Hangar',
-  b_plane: 'Plane',
-};
+export let LANG: Lang = deviceLang();
+let dict: Dict = LOCALES[LANG].strings;
+export let CITIES: string[] = LOCALES[LANG].cities;
+export let DESTINATIONS: string[] = LOCALES[LANG].destinations;
 
-const lang = (navigator.language || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
-const dict: Dict = lang === 'tr' ? tr : en;
-export const LANG = lang;
+/** Switch language: `auto` follows the device. A `?lang=xx` URL parameter wins (web preview). */
+export function setLang(choice: Lang | 'auto') {
+  const forced = new URLSearchParams(location.search).get('lang');
+  const l: Lang = forced && forced in LOCALES ? (forced as Lang) : choice === 'auto' ? deviceLang() : choice;
+  LANG = l;
+  dict = LOCALES[l].strings;
+  CITIES = LOCALES[l].cities;
+  DESTINATIONS = LOCALES[l].destinations;
+  document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
+  document.title = dict.title;
+}
 
 export function t(key: keyof Dict, vars?: Record<string, string | number>): string {
   let s = dict[key];
@@ -250,13 +60,9 @@ export function t(key: keyof Dict, vars?: Record<string, string | number>): stri
   return s;
 }
 
-export const CITIES = {
-  tr: ['İstanbul', 'Paris', 'Tokyo', 'New York', 'Rio', 'Kahire', 'Sidney', 'Reykjavik', 'Dubai', 'Roma', 'Seul', 'Lima'],
-  en: ['Istanbul', 'Paris', 'Tokyo', 'New York', 'Rio', 'Cairo', 'Sydney', 'Reykjavik', 'Dubai', 'Rome', 'Seoul', 'Lima'],
-}[lang];
-export const LEVELS_PER_CITY = 20;
+/** Numbers with the language's digit grouping (1.000 / 1,000 / 1 000). */
+export function num(n: number): string {
+  return n.toLocaleString(LANG === 'zh' ? 'zh-CN' : LANG);
+}
 
-export const DESTINATIONS = {
-  tr: ['İZMİR', 'ANTALYA', 'LONDRA', 'BERLİN', 'TOKYO', 'ROMA', 'DUBAİ', 'PARİS', 'AMSTERDAM', 'BAKÜ', 'KAHİRE', 'SEUL', 'NEW YORK', 'MADRİD', 'ATİNA', 'BODRUM', 'TRABZON', 'VİYANA'],
-  en: ['IZMIR', 'ANTALYA', 'LONDON', 'BERLIN', 'TOKYO', 'ROME', 'DUBAI', 'PARIS', 'AMSTERDAM', 'BAKU', 'CAIRO', 'SEOUL', 'NEW YORK', 'MADRID', 'ATHENS', 'BODRUM', 'TRABZON', 'VIENNA'],
-}[lang];
+export const LEVELS_PER_CITY = 20;

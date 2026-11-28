@@ -9,12 +9,15 @@ import { setMuted } from './services/audio.ts';
 import { refreshLives } from './services/economy.ts';
 import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
-import { LANG } from './ui/i18n.ts';
+import { setLang } from './ui/i18n.ts';
+import { flushEvents, initAnalytics, track } from './services/analytics.ts';
 import { initUi } from './ui/ui.ts';
 
 async function boot() {
-  document.documentElement.lang = LANG;
   await loadSave();
+  setLang(save.lang);
+  await initAnalytics();
+  track('app_open', { lv: save.level, wins: save.stats.wins });
   refreshLives();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -51,12 +54,16 @@ async function boot() {
       } else {
         game.loop.sleep();
         void flush();
+        void flushEvents();
       }
     });
   } else {
     document.addEventListener('visibilitychange', () => {
       setMuted(document.hidden);
-      if (document.hidden) void flush();
+      if (document.hidden) {
+        void flush();
+        void flushEvents();
+      }
     });
   }
 }

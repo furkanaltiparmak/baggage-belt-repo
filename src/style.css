@@ -292,3 +292,10 @@ svg { width: 1em; height: 1em; flex: none; }
 .introart.train i { width: 2.2em; height: 1.7em; border-radius: .4em; background: #3b82f6; display: block; position: relative; }
 .introart.train i + i { background: #f97316; }
 .introart.train i + i::before { content: ''; position: absolute; left: -.35em; top: .7em; width: .4em; height: .25em; background: #1f2937; }
+
+/* Settings: language picker and a row with an explanation line */
+.row select { font: inherit; font-weight: 800; color: #1e3a8a; background: #eef2ff; border: 0; border-radius: .6em;
+  padding: .35em .6em; max-width: 52%; -webkit-appearance: none; appearance: none; }
+.row > span { display: flex; flex-direction: column; text-align: left; padding-right: .6em; }
+.rowsub { font-weight: 600; font-size: .68em; color: #64748b; margin-top: .15em; line-height: 1.25; }
+.switch { flex-shrink: 0; }
