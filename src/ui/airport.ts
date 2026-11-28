@@ -57,11 +57,13 @@ export function airportSvg(city: number, built: number, popIndex = -1): string {
       <path d="M214 140 v-26 a40 30 0 0 1 92 0 v26 z" class="f1"/>
       <path d="M232 140 v-18 h56 v18 z" class="f2"/>
       ${[0, 1, 2, 3].map((i) => `<rect x="${236 + i * 13}" y="124" width="9" height="16" class="win"/>`).join('')}</g>`,
-    plane: `<g class="pc ${state(4)}" transform="translate(96 146)">
+    // The position sits on an outer group: the build animation's CSS transform on .pc would
+    // otherwise replace the translate and make the plane jump while it grows.
+    plane: `<g transform="translate(96 146)"><g class="pc ${state(4)}">
       <rect x="0" y="8" width="90" height="16" rx="8" class="pl"/>
       <path d="M88 16 h16 l-14 -8 z M88 16 h16 l-14 8 z" class="pl"/>
       <path d="M34 14 h30 l-22 -18 z M34 18 h30 l-22 18 z M2 14 h14 l-14 -14 z" class="pw"/>
-      ${[0, 1, 2, 3, 4].map((k) => `<circle cx="${24 + k * 11}" cy="15" r="2.4" class="win"/>`).join('')}</g>`,
+      ${[0, 1, 2, 3, 4].map((k) => `<circle cx="${24 + k * 11}" cy="15" r="2.4" class="win"/>`).join('')}</g></g>`,
   };
   return `<svg class="airport" viewBox="0 0 320 200" aria-hidden="true">
     <defs><linearGradient id="sky${city}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="${skyBottom}"/></linearGradient></defs>

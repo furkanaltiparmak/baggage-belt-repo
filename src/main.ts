@@ -29,6 +29,8 @@ async function boot() {
     disableContextMenu: true,
     banner: false,
     input: { activePointers: 2 },
+    // All sound is our own Web Audio (services/audio.ts): no second audio context from Phaser.
+    audio: { noAudio: true },
   });
   game.events.once('ready', () => {
     game.scene.add('game', GameScene, false);

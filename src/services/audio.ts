@@ -13,15 +13,33 @@ export function unlockAudio() {
     master = ctx.createGain();
     master.gain.value = 0.55;
     master.connect(ctx.destination);
+    // iOS can stop the context on its own ("interrupted"), e.g. when an ad or a call takes the
+    // audio session. Bring it back as soon as that happens, unless we muted it on purpose.
+    ctx.onstatechange = () => {
+      if (!muted && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeSoon();
+    };
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (!muted && ctx.state !== 'running') void ctx.resume().catch(() => {});
   if (save.music && save.sound) setMusic(true);
+}
+
+let retry: ReturnType<typeof setTimeout> | null = null;
+/** Resume now and retry a few times: right after an ad iOS may refuse the first attempt. */
+function resumeSoon(tries = 4) {
+  if (!ctx || muted) return;
+  if (retry) clearTimeout(retry);
+  void ctx.resume().catch(() => {});
+  if (tries > 0) retry = setTimeout(() => ctx && ctx.state !== 'running' && resumeSoon(tries - 1), 400);
 }
 
 /** Muted while an ad plays or the app is in the background. */
 export function setMuted(m: boolean) {
   muted = m;
-  if (ctx) void (m ? ctx.suspend() : ctx.resume());
+  if (!ctx) return;
+  if (m) {
+    if (retry) clearTimeout(retry);
+    void ctx.suspend().catch(() => {});
+  } else resumeSoon();
 }
 
 function ready() {
@@ -133,6 +151,8 @@ function pluck(freq: number, at: number, dur: number, vol: number, type: Oscilla
 
 function schedule() {
   if (!ctx || !musicGain) return;
+  // After a pause the clock may have moved on: restart from now instead of firing missed notes.
+  if (nextNoteAt < ctx.currentTime - 0.1) nextNoteAt = ctx.currentTime + 0.05;
   while (nextNoteAt < ctx.currentTime + 0.25) {
     const bar = Math.floor(step / 16) % CHORDS.length;
     const chord = CHORDS[bar];
