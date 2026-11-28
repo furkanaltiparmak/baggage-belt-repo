@@ -69,7 +69,13 @@ def icon():
 
 def splash(dark=False):
     n = 2732
-    img = Image.new('RGB', (n, n), (207, 230, 251) if not dark else (30, 41, 59))
+    # Night Terminal background (same as the game's menus), for both light and dark mode.
+    img = Image.new('RGB', (n, n), (15, 18, 54))
+    glow = Image.new('RGBA', (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(glow).ellipse([n * .2, n * .25, n * .8, n * .75], fill=(58, 66, 168, 200))
+    img = img.convert('RGBA')
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(n * .08)))
+    img = img.convert('RGB')
     big = Image.new('RGBA', (900 * S // 2, 600 * S // 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(big, 'RGBA')
     W, H = big.size
