@@ -15,6 +15,7 @@ export class Sim {
   grid: Int16Array;
   inGarage: Uint8Array;
   revealed: Uint8Array;
+  unlocked: Uint8Array;
   docks: (DockSlot | null)[];
   dockCount: number;
   belt: (Item | null)[];
@@ -33,9 +34,11 @@ export class Sim {
     this.grid = new Int16Array(lvl.cols * lvl.rows).fill(-1);
     this.inGarage = new Uint8Array(lvl.carts.length).fill(1);
     this.revealed = new Uint8Array(lvl.carts.length);
+    this.unlocked = new Uint8Array(lvl.carts.length);
     for (const c of lvl.carts) {
       this.grid[c.y * lvl.cols + c.x] = c.id;
       if (!c.hidden) this.revealed[c.id] = 1;
+      if (!c.lock) this.unlocked[c.id] = 1;
     }
     this.docks = new Array(MAX_DOCKS).fill(null);
     this.dockCount = lvl.docks;
@@ -53,6 +56,7 @@ export class Sim {
     s.grid = this.grid.slice();
     s.inGarage = this.inGarage.slice();
     s.revealed = this.revealed.slice();
+    s.unlocked = this.unlocked.slice();
     s.docks = this.docks.map((d) => (d ? { ...d } : null));
     s.belt = this.belt.slice();
     s.queue = this.queue.slice();
@@ -76,8 +80,44 @@ export class Sim {
     return this.lvl.carts.length - this.departed;
   }
 
+  /** Can this cart (or the train it belongs to) be sent now? Trailers answer for their tug. */
   isOpen(id: number): boolean {
+    const c = this.lvl.carts[id];
+    if (c.role === 2) return this.isOpen(c.link);
     if (!this.inGarage[id]) return false;
+    if (c.lock > this.departed) return false;
+    return this.pathClear(id);
+  }
+
+  isLocked(id: number): boolean {
+    const c = this.lvl.carts[id];
+    const lead = c.role === 2 ? this.lvl.carts[c.link] : c;
+    return lead.lock > this.departed;
+  }
+
+  /** Docks a tap on this cart needs: two for a baggage train. */
+  need(id: number): number {
+    return this.lvl.carts[id].role ? 2 : 1;
+  }
+
+  freeDocks(): number {
+    let n = 0;
+    for (let d = 0; d < this.dockCount; d++) if (!this.docks[d]) n++;
+    return n;
+  }
+
+  canMove(): boolean {
+    return this.movableCarts().length > 0;
+  }
+
+  /** Open carts that also fit in the free docks right now. */
+  movableCarts(): number[] {
+    const free = this.freeDocks();
+    if (!free) return [];
+    return this.openCarts().filter((id) => this.need(id) <= free);
+  }
+
+  private pathClear(id: number): boolean {
     const c = this.lvl.carts[id];
     const { cols, rows } = this.lvl;
     let x = c.x + DX[c.dir];
@@ -92,6 +132,7 @@ export class Sim {
 
   /** The cart standing first in the way of `id`, or -1. */
   blockerOf(id: number): number {
+    if (this.lvl.carts[id].role === 2) return this.blockerOf(this.lvl.carts[id].link);
     const c = this.lvl.carts[id];
     const { cols, rows } = this.lvl;
     let x = c.x + DX[c.dir];
@@ -112,25 +153,31 @@ export class Sim {
 
   openCarts(): number[] {
     const out: number[] = [];
-    for (let i = 0; i < this.inGarage.length; i++) if (this.inGarage[i] && this.isOpen(i)) out.push(i);
+    for (let i = 0; i < this.inGarage.length; i++)
+      if (this.inGarage[i] && this.lvl.carts[i].role !== 2 && this.isOpen(i)) out.push(i);
     return out;
   }
 
   /** Send a cart to a dock. `crane` ignores carts in the way. Returns false if not allowed. */
   send(id: number, crane = false): boolean {
+    if (this.lvl.carts[id].role === 2) id = this.lvl.carts[id].link;
     if (this.status !== 'play' || !this.inGarage[id]) return false;
     if (!crane && !this.isOpen(id)) return false;
-    const d = this.freeDock();
-    if (d < 0) return false;
-    const c = this.lvl.carts[id];
-    this.grid[c.y * this.lvl.cols + c.x] = -1;
-    this.inGarage[id] = 0;
-    if (!this.revealed[id]) {
-      this.revealed[id] = 1;
-      this.emit({ t: 'reveal', cartId: id });
+    const lead = this.lvl.carts[id];
+    const ids = lead.role === 1 ? [id, lead.link] : [id];
+    if (this.freeDocks() < ids.length) return false;
+    for (const cid of ids) {
+      const c = this.lvl.carts[cid];
+      const d = this.freeDock();
+      this.grid[c.y * this.lvl.cols + c.x] = -1;
+      this.inGarage[cid] = 0;
+      if (!this.revealed[cid]) {
+        this.revealed[cid] = 1;
+        this.emit({ t: 'reveal', cartId: cid });
+      }
+      this.docks[d] = { cartId: cid, color: c.color, filled: 0 };
+      this.emit({ t: 'exit', cartId: cid, dock: d, crane });
     }
-    this.docks[d] = { cartId: id, color: c.color, filled: 0 };
-    this.emit({ t: 'exit', cartId: id, dock: d, crane });
     this.settle();
     this.revealOpen();
     this.checkEnd();
@@ -141,8 +188,19 @@ export class Sim {
     if (this.dockCount >= MAX_DOCKS) return false;
     this.dockCount++;
     this.emit({ t: 'dockAdded', dock: this.dockCount - 1 });
-    if (this.status === 'fail') this.status = 'play';
+    if (this.status === 'fail' && this.canMove()) this.status = 'play';
     return true;
+  }
+
+  /** Continue after a fail: an extra dock if that unblocks play, otherwise sort the belt. */
+  rescue(): boolean {
+    if (this.dockCount < MAX_DOCKS) {
+      const probe = this.clone();
+      probe.addDock();
+      if (probe.canMove()) return this.addDock();
+    }
+    if (this.sortBelt()) return true;
+    return this.addDock();
   }
 
   /**
@@ -240,7 +298,17 @@ export class Sim {
     }
   }
 
+  private emitUnlocks() {
+    for (const c of this.lvl.carts) {
+      if (!this.unlocked[c.id] && c.lock <= this.departed) {
+        this.unlocked[c.id] = 1;
+        if (this.inGarage[c.id]) this.emit({ t: 'unlock', cartId: c.id });
+      }
+    }
+  }
+
   private revealOpen() {
+    this.emitUnlocks();
     for (const c of this.lvl.carts) {
       if (!this.revealed[c.id] && this.inGarage[c.id] && this.isOpen(c.id)) {
         this.revealed[c.id] = 1;
@@ -253,7 +321,7 @@ export class Sim {
     if (this.departed === this.lvl.carts.length) {
       this.status = 'win';
       this.emit({ t: 'win' });
-    } else if (this.freeDock() < 0) {
+    } else if (!this.canMove()) {
       this.status = 'fail';
       this.emit({ t: 'fail' });
     }

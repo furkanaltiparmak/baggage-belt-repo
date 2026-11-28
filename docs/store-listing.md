@@ -16,9 +16,11 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 >
 > • 500'den fazla bölüm, hepsi çözülebilir
 > • Dalga dalga gelen uçuşlar ve her 10 bölümde bir "Çok Zor" meydan okuma
+> • Bagaj trenleri: çekici römorkuyla çıkar, iki rampa ister
+> • Gümrük kilitli arabalar ve "?" işaretli gizli arabalar
+> • Yıldız topla, kendi havalimanını kur: terminal, kule, pist, hangar, uçak
+> • Arka arkaya kalkışlarla kombo bonusu
 > • Vinç, Bant Düzenleyici ve Ekstra Rampa güçlendiricileri
-> • Okla yön gösteren arabalar ve "?" işaretli gizli arabalar
-> • İstanbul'dan Tokyo'ya yeni terminaller
 > • Renk körleri için her renkte ayrı sembol
 > • İnternetsiz oynanabilir
 >
@@ -38,9 +40,11 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 >
 > • 500+ levels, every one solvable
 > • Flights that arrive in waves, and a Super Hard challenge every 10 levels
+> • Baggage trains: a tug and its trailer leave together and need two docks
+> • Customs-locked carts and mystery "?" carts
+> • Earn stars and build your own airport: terminal, tower, runway, hangar, plane
+> • Combo bonus for back-to-back departures
 > • Crane, Belt Sorter and Extra Dock boosters
-> • Arrow carts and mystery "?" carts
-> • New terminals from Istanbul to Tokyo
 > • A symbol for every colour, for colour-blind players
 > • Play offline
 >

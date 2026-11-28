@@ -20,6 +20,12 @@ export interface CartDef {
   dir: Dir;
   /** Colour is shown as "?" until the cart has a clear way out. */
   hidden: boolean;
+  /** Customs lock: the cart cannot leave until this many carts have departed (0 = none). */
+  lock: number;
+  /** Baggage train: 0 = single cart, 1 = tug (front), 2 = trailer (behind its tug). */
+  role: 0 | 1 | 2;
+  /** For a tug: its trailer's id. For a trailer: its tug's id. Otherwise -1. */
+  link: number;
 }
 
 export interface LevelDef {
@@ -50,6 +56,7 @@ export interface DockSlot {
 
 export type SimEvent =
   | { t: 'exit'; cartId: number; dock: number; crane: boolean }
+  | { t: 'unlock'; cartId: number }
   | { t: 'board'; uid: number; slot: number; dock: number; seat: number }
   | { t: 'depart'; dock: number; cartId: number }
   | { t: 'spawn'; uid: number; color: number; slot: number }

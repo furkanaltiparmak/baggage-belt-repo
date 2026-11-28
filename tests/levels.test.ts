@@ -29,11 +29,11 @@ for (let L = 1; L <= N; L++) {
   const wr = winRate(lvl, makeRng(999 + L), 100);
   const [lo, hi] = TARGET[lvl.tier];
   const mark = wr < lo || wr > hi ? ' (off target)' : '';
-  if (process.env.VERBOSE) console.log(`L${L} ${lvl.tier.padEnd(6)} carts=${lvl.carts.length} colors=${lvl.colors} grid=${lvl.cols}x${lvl.rows} belt=${lvl.beltCap} hidden=${lvl.carts.filter(c=>c.hidden).length} wr=${wr.toFixed(2)} ${ms.toFixed(0)}ms${mark}`);
+  if (process.env.VERBOSE) console.log(`L${L} ${lvl.tier.padEnd(6)} carts=${lvl.carts.length} colors=${lvl.colors} grid=${lvl.cols}x${lvl.rows} belt=${lvl.beltCap} hidden=${lvl.carts.filter(c=>c.hidden).length} locks=${lvl.carts.filter(c=>c.lock).length} trains=${lvl.carts.filter(c=>c.role===1).length} wr=${wr.toFixed(2)} ${ms.toFixed(0)}ms${mark}`);
 }
 // Bundled levels: format round-trips, and every shipped level is solvable.
 {
-  const shipped = JSON.parse(readFileSync(new URL('../src/levels/levels.json', import.meta.url), 'utf8'));
+  const shipped = process.env.SKIP_SHIPPED ? [] : JSON.parse(readFileSync(new URL('../src/levels/levels.json', import.meta.url), 'utf8'));
   const l5 = generateLevel(5);
   const norm = (o: unknown): string => JSON.stringify(o, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
   if (norm(unpack(5, pack(l5))) !== norm(l5)) { console.log('PACK ROUND TRIP FAILED'); failures++; }

@@ -15,6 +15,7 @@ export function unlockAudio() {
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') void ctx.resume();
+  if (save.music && save.sound) setMusic(true);
 }
 
 /** Muted while an ad plays or the app is in the background. */
@@ -88,6 +89,74 @@ export const sfx = {
     tone(440, 0.12, 'triangle', 0.2, 0, 880);
     tone(880, 0.2, 'sine', 0.2, 0.1, 1320);
   },
+  combo: (n: number) => {
+    const base = 523 * Math.pow(2, Math.min(n - 2, 7) / 12);
+    tone(base, 0.12, 'triangle', 0.22);
+    tone(base * 1.5, 0.18, 'triangle', 0.18, 0.08);
+  },
+  unlock: () => {
+    tone(1568, 0.06, 'square', 0.08);
+    tone(2093, 0.12, 'triangle', 0.16, 0.05);
+  },
+  star: (i: number) => tone([880, 1109, 1319][i] ?? 1319, 0.22, 'triangle', 0.22),
+  build: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.2, i * 0.07)),
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.24, i * 0.11)),
   fail: () => [392, 330, 262].forEach((f, i) => tone(f, 0.28, 'sine', 0.22, i * 0.16)),
 };
+
+// ---------------------------------------------------------------- music
+// A soft, generated loop (no audio files): plucked chords over a slow bass, 92 bpm.
+let musicTimer: ReturnType<typeof setInterval> | null = null;
+let musicGain: GainNode | null = null;
+let nextNoteAt = 0;
+let step = 0;
+const CHORDS = [
+  [261.63, 329.63, 392.0, 493.88], // Cmaj7
+  [220.0, 261.63, 329.63, 392.0], // Am7
+  [174.61, 220.0, 261.63, 329.63], // Fmaj7
+  [196.0, 246.94, 293.66, 392.0], // G
+];
+const SIXTEENTH = 60 / 92 / 4;
+
+function pluck(freq: number, at: number, dur: number, vol: number, type: OscillatorType) {
+  const o = ctx!.createOscillator();
+  const g = ctx!.createGain();
+  o.type = type;
+  o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(musicGain!);
+  o.start(at);
+  o.stop(at + dur + 0.05);
+}
+
+function schedule() {
+  if (!ctx || !musicGain) return;
+  while (nextNoteAt < ctx.currentTime + 0.25) {
+    const bar = Math.floor(step / 16) % CHORDS.length;
+    const chord = CHORDS[bar];
+    const s16 = step % 16;
+    if (s16 === 0 || s16 === 10) pluck(chord[0] / 2, nextNoteAt, 0.9, 0.5, 'sine');
+    const pattern = [0, -1, 2, -1, 1, -1, 3, 2, -1, 1, -1, 2, 3, -1, 1, -1];
+    const n = pattern[s16];
+    if (n >= 0) pluck(chord[n] * 2, nextNoteAt, 0.35, 0.16, 'triangle');
+    nextNoteAt += SIXTEENTH;
+    step++;
+  }
+}
+
+export function setMusic(on: boolean) {
+  if (on && !musicTimer && ctx && master) {
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0.18;
+    musicGain.connect(master);
+    nextNoteAt = ctx.currentTime + 0.1;
+    musicTimer = setInterval(schedule, 90);
+  } else if (!on && musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+    musicGain?.disconnect();
+    musicGain = null;
+  }
+}

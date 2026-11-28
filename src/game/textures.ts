@@ -99,6 +99,36 @@ export function makeTextures(scene: Phaser.Scene) {
   COLORS.forEach((c, i) => cart(`cart-${i}`, c, i));
   cart('cart-h', 0x8a94a6, null);
 
+  // Trailers: open bed with a tow bar at the front, no cab.
+  const trailer = (key: string, c: number, sym: number | null) => {
+    g.clear();
+    const w = CART_W, h = CART_H, ox = 8, bw = w - 16;
+    g.fillStyle(0x1f2430, 1).fillRect(w / 2 - 4, -2, 8, 22);
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(ox + 2, 20, bw, h - 24, 12);
+    g.fillStyle(0x1f2430, 1);
+    g.fillRoundedRect(ox - 5, 26, 10, 20, 4).fillRoundedRect(ox + bw - 5, 26, 10, 20, 4);
+    g.fillRoundedRect(ox - 5, h - 34, 10, 20, 4).fillRoundedRect(ox + bw - 5, h - 34, 10, 20, 4);
+    g.fillStyle(shade(c, -0.3), 1).fillRoundedRect(ox, 16, bw, h - 22, 12);
+    g.fillStyle(c, 1).fillRoundedRect(ox, 16, bw, h - 27, 12);
+    g.fillStyle(shade(c, -0.4), 1).fillRoundedRect(ox + 5, 24, bw - 10, h - 40, 8);
+    for (const s of SEATS) g.fillStyle(shade(c, -0.55), 1).fillRoundedRect(w / 2 + s.x - 10, h / 2 + s.y - 12, 20, 22, 5);
+    if (sym !== null) {
+      g.fillStyle(0xffffff, 0.35);
+      symbol(g, sym, w / 2, 33, 4);
+    }
+    g.generateTexture(key, w, h);
+  };
+  COLORS.forEach((c, i) => trailer(`trailer-${i}`, c, i));
+  trailer('trailer-h', 0x8a94a6, null);
+
+  // Customs padlock
+  g.clear();
+  g.lineStyle(7, 0x334155, 1).strokeRoundedRect(13, 4, 26, 30, 12);
+  g.fillStyle(0xf8c33a, 1).fillRoundedRect(4, 22, 44, 34, 9);
+  g.fillStyle(0xe0a21b, 1).fillRoundedRect(4, 46, 44, 10, { tl: 0, tr: 0, bl: 9, br: 9 });
+  g.lineStyle(3, 0x92400e, 1).strokeRoundedRect(4, 22, 44, 34, 9);
+  g.generateTexture('padlock', 52, 60);
+
   // Mystery mark
   g.clear();
   g.fillStyle(0xffffff, 1).fillCircle(20, 20, 18);

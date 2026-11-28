@@ -13,6 +13,9 @@ export interface SaveData {
   unlocked: BoosterId[];
   noAds: boolean;
   sound: boolean;
+  music: boolean;
+  stars: number;
+  built: number;
   haptics: boolean;
   dailyIndex: number;
   dailyLast: string;
@@ -35,6 +38,9 @@ function fresh(): SaveData {
     unlocked: [],
     noAds: false,
     sound: true,
+    music: true,
+    stars: 0,
+    built: 0,
     haptics: true,
     dailyIndex: 0,
     dailyLast: '',

@@ -5,6 +5,7 @@ import { CAP, DX, DY, MAX_DOCKS, type LevelDef, type SimEvent } from '../core/ty
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import { BAG_H, CART_H, COLORS, FONT, SEATS, makeTextures, shade } from './textures.ts';
+import { DESTINATIONS, t } from '../ui/i18n.ts';
 
 export const W = 780;
 export const H = 1688;
@@ -30,8 +31,10 @@ export interface SceneHooks {
   onFlight: (index: number, total: number) => void;
   onProgress: (left: number, total: number) => void;
   onCraneDone: () => void;
-  toast: (msg: 'blocked' | 'docksFull') => void;
+  toast: (msg: 'blocked' | 'docksFull' | 'needTwo' | 'lastDock') => void;
   onFirstTap: () => void;
+  onLocked: (left: number) => void;
+  onCombo: (n: number) => void;
 }
 
 interface Mover {
@@ -83,6 +86,14 @@ export class GameScene extends Phaser.Scene {
   private planeIcon!: Phaser.GameObjects.Image;
   private tapped = false;
   private landed = new Set<number>();
+  private visDeparted = 0;
+  private trainStart = new Map<number, number>();
+  private combo = 0;
+  private lastDepartAt = -9999;
+  comboBonus = 0;
+  private danger!: Phaser.GameObjects.Graphics;
+  private dangerOn = false;
+  private warnedLast = false;
   private ended = false;
 
   constructor() {
@@ -113,6 +124,13 @@ export class GameScene extends Phaser.Scene {
     this.hand = null;
     this.hintTween = null;
     this.landed = new Set();
+    this.visDeparted = 0;
+    this.trainStart = new Map();
+    this.combo = 0;
+    this.lastDepartAt = -9999;
+    this.comboBonus = 0;
+    this.dangerOn = false;
+    this.warnedLast = false;
   }
 
   preload() {
@@ -125,6 +143,7 @@ export class GameScene extends Phaser.Scene {
     this.drawBoard();
     this.dockLayer = this.add.graphics();
     this.drawDocks(false);
+    this.danger = this.add.graphics().setDepth(2).setAlpha(0);
     this.layoutGarage();
     this.drawGarage();
     for (const c of this.lvl.carts) this.makeCart(c.id);
@@ -265,6 +284,10 @@ export class GameScene extends Phaser.Scene {
     this.boardBar = this.add.graphics();
   }
 
+  destination(i: number) {
+    return DESTINATIONS[(this.lvl.id * 3 + i * 7) % DESTINATIONS.length];
+  }
+
   flightCode(i: number) {
     return `BB ${(this.lvl.id * 37 + i * 11) % 900 + 100}`;
   }
@@ -277,7 +300,7 @@ export class GameScene extends Phaser.Scene {
     const start = idx === 0 ? 0 : f[idx - 1];
     const p = Math.min(1, this.flightLanded(idx) / (f[idx] - start));
     this.boardTitle.setText(this.flightCode(idx));
-    this.boardSub.setText(`${Math.min(idx + 1, f.length)} / ${f.length}`);
+    this.boardSub.setText(`→ ${this.destination(idx)}   ${Math.min(idx + 1, f.length)}/${f.length}`);
     const { beltCx: cx, beltCy: cy } = L;
     this.boardBar.clear();
     this.boardBar.fillStyle(0x334155, 1).fillRoundedRect(cx - 130, cy + 40, 260, 16, 8);
@@ -351,14 +374,20 @@ export class GameScene extends Phaser.Scene {
     const def = this.lvl.carts[id];
     const p = this.cellPos(def.x, def.y);
     const hidden = !this.sim.revealed[id];
-    const body = this.add.image(0, 0, hidden ? 'cart-h' : `cart-${def.color}`);
+    const kind = def.role === 2 ? 'trailer' : 'cart';
+    const body = this.add.image(0, 0, hidden ? `${kind}-h` : `${kind}-${def.color}`);
     const seats = SEATS.map((s) => this.add.image(s.x, s.y, `bag-${def.color}`).setScale(0.36).setVisible(false));
     const parts: Phaser.GameObjects.GameObject[] = [body, ...seats];
     const q = this.add.container(0, 2, [this.add.image(0, 0, 'qmark-bg'), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5)]);
     q.setVisible(hidden);
     parts.push(q);
+    const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '26px', color: '#78350f', fontStyle: '900' }).setOrigin(0.5);
+    const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock'), lockText]);
+    lockUi.setVisible(def.lock > 0);
+    lockUi.setRotation(-(def.dir * Math.PI) / 2);
+    parts.push(lockUi);
     const c = this.add.container(p.x, p.y, parts);
-    c.setData({ id, body, seats, q, filled: 0 });
+    c.setData({ id, body, seats, q, lockUi, lockText, filled: 0 });
     c.setScale(this.cartScale());
     c.setRotation((def.dir * Math.PI) / 2);
     q.setRotation(-(def.dir * Math.PI) / 2);
@@ -366,6 +395,22 @@ export class GameScene extends Phaser.Scene {
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => this.tapCart(id));
     this.carts.set(id, c);
+    if (def.role === 1) {
+      // Train plate: a hazard-striped base under tug + trailer, with a tow bar between them.
+      const tr = this.lvl.carts[def.link];
+      const a = this.cellPos(def.x, def.y);
+      const b = this.cellPos(tr.x, tr.y);
+      const cs = this.cs;
+      const g = this.add.graphics().setDepth(0.5);
+      const x0 = Math.min(a.x, b.x) - cs / 2 + 3, y0 = Math.min(a.y, b.y) - cs / 2 + 3;
+      const w = Math.abs(a.x - b.x) + cs - 6, h = Math.abs(a.y - b.y) + cs - 6;
+      g.fillStyle(0xfacc15, 0.9).fillRoundedRect(x0, y0, w, h, 14);
+      g.fillStyle(0x3b4354, 1).fillRoundedRect(x0 + 5, y0 + 5, w - 10, h - 10, 11);
+      g.lineStyle(cs * 0.09, 0x1f2430, 1).lineBetween(a.x, a.y, b.x, b.y);
+      c.setDepth(1);
+      c.setData('plate', g);
+    }
+    if (def.role === 2) c.setDepth(1);
   }
 
   private makeBag(uid: number, color: number, slot: number) {
@@ -397,8 +442,11 @@ export class GameScene extends Phaser.Scene {
       this.tapped = true;
       this.hooks.onFirstTap();
     }
-    if (this.sim.freeDock() < 0) {
-      this.hooks.toast('docksFull');
+    const need = this.sim.need(id);
+    const free = this.sim.freeDocks();
+    if (free < need) {
+      this.hooks.toast(free === 0 ? 'docksFull' : 'needTwo');
+      this.shakeCart(id);
       return;
     }
     if (this.crane) {
@@ -410,16 +458,21 @@ export class GameScene extends Phaser.Scene {
       this.play(this.sim.takeEvents());
       return;
     }
+    if (this.sim.isLocked(id)) {
+      sfx.blocked();
+      haptic.error();
+      const def = this.lvl.carts[id];
+      const lead = def.role === 2 ? this.lvl.carts[def.link] : def;
+      const lc = this.carts.get(lead.id);
+      const ui = lc?.getData('lockUi') as Phaser.GameObjects.Container | undefined;
+      if (ui) this.tweens.add({ targets: ui, angle: { from: -18, to: 18 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => ui.setAngle(0) });
+      this.hooks.onLocked(Math.max(1, lead.lock - this.sim.departed));
+      return;
+    }
     if (!this.sim.isOpen(id)) {
       sfx.blocked();
       haptic.error();
-      const c = this.carts.get(id)!;
-      const dir = this.lvl.carts[id].dir;
-      const bx = c.x, by = c.y;
-      this.tweens.add({
-        targets: c, x: bx + DX[dir] * 8, y: by + DY[dir] * 8, duration: 70, yoyo: true, repeat: 1,
-        onComplete: () => c.setPosition(bx, by),
-      });
+      this.shakeCart(id);
       const blocker = this.sim.blockerOf(id);
       const bc = this.carts.get(blocker);
       if (bc) {
@@ -436,6 +489,22 @@ export class GameScene extends Phaser.Scene {
     this.play(this.sim.takeEvents());
   }
 
+  /** Nudge a cart (and its train partner) along its arrow, as a "can't go" cue. */
+  private shakeCart(id: number) {
+    const def = this.lvl.carts[id];
+    const ids = def.role ? [id, def.link] : [id];
+    for (const cid of ids) {
+      const c = this.carts.get(cid);
+      if (!c) continue;
+      const dir = this.lvl.carts[cid].dir;
+      const bx = c.x, by = c.y;
+      this.tweens.add({
+        targets: c, x: bx + DX[dir] * 8, y: by + DY[dir] * 8, duration: 70, yoyo: true, repeat: 1,
+        onComplete: () => c.setPosition(bx, by),
+      });
+    }
+  }
+
   // ---------- Boosters ----------
 
   useSorter(): boolean {
@@ -448,6 +517,15 @@ export class GameScene extends Phaser.Scene {
   addDock(): boolean {
     if (!this.sim.addDock()) return false;
     this.ended = false;
+    this.play(this.sim.takeEvents());
+    return true;
+  }
+
+  /** Continue after a fail (extra dock if that helps, else belt sorter). */
+  rescue(): boolean {
+    if (!this.sim.rescue()) return false;
+    this.ended = false;
+    sfx.booster();
     this.play(this.sim.takeEvents());
     return true;
   }
@@ -469,6 +547,7 @@ export class GameScene extends Phaser.Scene {
 
   private play(events: SimEvent[]) {
     const now = this.time.now;
+    this.time.delayedCall(0, () => this.afterPlay());
     for (const e of events) {
       switch (e.t) {
         case 'reveal': {
@@ -479,13 +558,19 @@ export class GameScene extends Phaser.Scene {
           const c = this.carts.get(e.cartId)!;
           this.tweens.killTweensOf(c);
           c.disableInteractive();
+          (c.getData('lockUi') as Phaser.GameObjects.Container).setVisible(false);
+          (c.getData('plate') as Phaser.GameObjects.Graphics | undefined)?.destroy();
+          const def = this.lvl.carts[e.cartId];
           const target = this.dockPos(e.dock);
           const pts = e.crane ? [new Phaser.Math.Vector2(c.x, c.y), target] : this.exitPath(e.cartId, target);
           let len = 0;
           for (let i = 1; i < pts.length; i++) len += pts[i].distance(pts[i - 1]);
           const speed = e.crane ? 1300 : 1700;
           const dur = (len / speed) * 1000 + (e.crane ? 250 : 0);
-          const start = Math.max(now, this.dockFreeAt[e.dock] - dur);
+          let start = Math.max(now, this.dockFreeAt[e.dock] - dur);
+          // A trailer never leaves before its tug.
+          if (def.role === 1) this.trainStart.set(e.cartId, start);
+          if (def.role === 2) start = Math.max(start, (this.trainStart.get(def.link) ?? start) + 60);
           const arrive = start + dur;
           this.dockCart[e.dock] = e.cartId;
           this.dockReadyAt[e.dock] = arrive;
@@ -577,11 +662,17 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private afterPlay() {
+    this.updateDanger();
+  }
+
   private exitPath(id: number, target: Phaser.Math.Vector2): Phaser.Math.Vector2[] {
-    const def = this.lvl.carts[id];
+    const own = this.lvl.carts[id];
+    // A trailer drives to where its tug stood, then follows the tug's route.
+    const def = own.role === 2 ? this.lvl.carts[own.link] : own;
     const cs = this.cs;
     const p = this.cellPos(def.x, def.y);
-    const pts = [p.clone()];
+    const pts = own.role === 2 ? [this.cellPos(own.x, own.y), p.clone()] : [p.clone()];
     const left = this.gx0 - cs * 0.42;
     const right = this.gx0 + this.lvl.cols * cs + cs * 0.42;
     const bottom = this.gy0 + this.lvl.rows * cs + cs * 0.42;
@@ -610,7 +701,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.carts.get(id);
     if (!c) return;
     const def = this.lvl.carts[id];
-    (c.getData('body') as Phaser.GameObjects.Image).setTexture(`cart-${def.color}`);
+    (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${def.role === 2 ? 'trailer' : 'cart'}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const s = c.scale;
     this.tweens.add({ targets: c, scale: s * 1.18, duration: 120, yoyo: true, ease: 'Quad.out' });
@@ -668,6 +759,65 @@ export class GameScene extends Phaser.Scene {
       },
     });
     this.hooks.onProgress(this.sim.cartsLeft(), this.lvl.carts.length);
+    this.visDeparted++;
+    this.updateLocks();
+    const now = this.time.now;
+    this.combo = now - this.lastDepartAt < 1400 ? this.combo + 1 : 1;
+    this.lastDepartAt = now;
+    if (this.combo >= 2) {
+      this.comboBonus += this.combo * 2;
+      this.comboPopup(this.combo);
+      this.hooks.onCombo(this.combo);
+    }
+  }
+
+  private comboPopup(n: number) {
+    const label = this.add
+      .text(L.beltCx, L.beltCy - 120, t('combo', { n }), { fontFamily: FONT, fontSize: `${40 + Math.min(n, 6) * 4}px`, color: '#ffffff', fontStyle: '900', stroke: '#f97316', strokeThickness: 10 })
+      .setOrigin(0.5)
+      .setDepth(70)
+      .setScale(0.4);
+    this.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.out' });
+    this.tweens.add({ targets: label, y: label.y - 60, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
+    sfx.combo(n);
+  }
+
+  /** Lock counters follow what the player sees: they tick down as carts visibly depart. */
+  private updateLocks() {
+    for (const [id, c] of this.carts) {
+      const def = this.lvl.carts[id];
+      if (!def.lock || !this.sim.inGarage[id]) continue;
+      const ui = c.getData('lockUi') as Phaser.GameObjects.Container;
+      if (!ui.visible) continue;
+      const left = def.lock - this.visDeparted;
+      if (left > 0) {
+        (c.getData('lockText') as Phaser.GameObjects.Text).setText(String(left));
+        this.tweens.add({ targets: ui, scale: 1.2, duration: 90, yoyo: true });
+      } else {
+        sfx.unlock();
+        this.tweens.add({ targets: ui, scale: 1.8, alpha: 0, y: ui.y - 20, duration: 320, ease: 'Quad.out', onComplete: () => ui.setVisible(false) });
+      }
+    }
+  }
+
+  private updateDanger() {
+    const on = this.sim.status === 'play' && this.sim.freeDocks() === 1 && this.sim.cartsLeft() > this.sim.dockCount;
+    if (on === this.dangerOn) return;
+    this.dangerOn = on;
+    const g = this.danger;
+    this.tweens.killTweensOf(g);
+    if (on) {
+      g.clear();
+      const n = this.visibleDocks();
+      const w = this.dockW();
+      g.fillStyle(0xef4444, 1).fillRoundedRect(390 - (n * w) / 2, L.dockY - L.dockH / 2 - 10, n * w, L.dockH + 20, 22);
+      g.setAlpha(0);
+      this.tweens.add({ targets: g, alpha: 0.22, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      if (!this.warnedLast) {
+        this.warnedLast = true;
+        this.hooks.toast('lastDock');
+      }
+    } else g.setAlpha(0);
   }
 
   private dropBag(uid: number, color: number, slot: number) {
@@ -726,6 +876,13 @@ export class GameScene extends Phaser.Scene {
   private flightGone(index: number) {
     sfx.plane();
     this.updateBoard();
+    const stamp = this.add
+      .text(L.beltCx + 20, L.beltCy - 6, t('departed'), { fontFamily: FONT, fontSize: '44px', color: '#22c55e', fontStyle: '900', stroke: '#0f172a', strokeThickness: 8 })
+      .setOrigin(0.5).setDepth(40).setAngle(-12).setScale(2).setAlpha(0);
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 200, ease: 'Quad.in' });
+    this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 0, duration: 150 });
+    this.tweens.add({ targets: stamp, alpha: 0, delay: 1100, duration: 300, onComplete: () => stamp.destroy() });
+    this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 1, delay: 1300, duration: 250 });
     const plane = this.add.image(-120, L.beltCy - 200, 'plane').setDepth(50).setScale(1.2);
     this.tweens.add({ targets: plane, x: W + 160, y: L.beltCy - 330, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
     this.hooks.onFlight(index, this.lvl.flights.length);

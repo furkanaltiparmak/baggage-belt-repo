@@ -26,12 +26,12 @@ export function solve(lvl: LevelDef, maxNodes = 60000): { solvable: boolean | nu
     const k = sim.key();
     if (dead.has(k)) return false;
     if (++nodes > maxNodes) return null;
-    const open = sim.openCarts().sort((a, b) => score(sim, b) - score(sim, a));
+    const open = sim.movableCarts().sort((a, b) => score(sim, b) - score(sim, a));
     // Different taps can lead to the same state: try each resulting state once.
     const seen = new Set<string>();
     for (const id of open) {
       const c = sim.clone();
-      c.send(id);
+      if (!c.send(id)) continue;
       const ck = c.status + c.key();
       if (seen.has(ck)) continue;
       seen.add(ck);
@@ -56,7 +56,7 @@ export function botPlay(lvl: LevelDef, rng: Rng, greed = 0.75): boolean {
   const sim = new Sim(lvl, false);
   let guard = 0;
   while (sim.status === 'play' && guard++ < 500) {
-    const open = sim.openCarts();
+    const open = sim.movableCarts();
     if (!open.length) return false;
     let id: number;
     if (rng.next() < greed) {
@@ -83,7 +83,7 @@ export function winRate(lvl: LevelDef, rng: Rng, runs = 60, greed = 0.75): numbe
 
 /** Best next cart to tap, used by the hint shown when a player waits too long. */
 export function hint(sim: Sim): number {
-  const open = sim.openCarts();
+  const open = sim.movableCarts();
   if (!open.length) return -1;
   let best = open[0];
   let bs = -1e9;

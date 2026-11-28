@@ -30,6 +30,10 @@ interface Params {
   mix: number;
   hidden: number;
   upBias: number;
+  /** Chance that a placement is a baggage train (tug + trailer). */
+  trains: number;
+  /** Chance that a single cart gets a customs lock. */
+  locks: number;
 }
 
 export function paramsFor(level: number, tier: Tier): Params {
@@ -59,6 +63,8 @@ export function paramsFor(level: number, tier: Tier): Params {
     mix: { easy: 3, normal: 5, hard: 8, super: 10 }[tier] + Math.round(p * 2),
     hidden: level < 14 ? 0 : { easy: 0, normal: 0.12, hard: 0.22, super: 0.28 }[tier],
     upBias: level <= 3 ? 1 : level <= 8 ? 0.75 : 0.5,
+    trains: level < 31 ? 0 : level === 31 ? 0.35 : { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }[tier],
+    locks: level < 21 ? 0 : level === 21 ? 0.3 : { easy: 0.04, normal: 0.08, hard: 0.12, super: 0.15 }[tier],
   };
 }
 
@@ -69,8 +75,22 @@ export function paramsFor(level: number, tier: Tier): Params {
  */
 function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] } | null {
   const grid = new Int16Array(P.cols * P.rows).fill(-1);
+  const inGrid = (x: number, y: number) => x >= 0 && y >= 0 && x < P.cols && y < P.rows;
+  const clearPath = (x: number, y: number, dir: Dir) => {
+    let cx = x + DX[dir];
+    let cy = y + DY[dir];
+    while (inGrid(cx, cy)) {
+      if (grid[cy * P.cols + cx] !== -1) return false;
+      cx += DX[dir];
+      cy += DY[dir];
+    }
+    return true;
+  };
   const placed: CartDef[] = [];
-  for (let k = 0; k < P.carts; k++) {
+  // Placement units in reverse removal order: each is one cart or a [tug, trailer] pair.
+  const units: number[][] = [];
+  while (placed.length < P.carts) {
+    const wantTrain = P.carts - placed.length >= 2 && rng.next() < P.trains;
     let ok = false;
     for (let tries = 0; tries < 80 && !ok; tries++) {
       const x = rng.int(P.cols);
@@ -78,29 +98,35 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] }
       if (grid[y * P.cols + x] !== -1) continue;
       const dirs: Dir[] = rng.next() < P.upBias ? [0] : (rng.shuffle([0, 1, 2, 3]) as Dir[]);
       for (const dir of dirs) {
-        let cx = x + DX[dir];
-        let cy = y + DY[dir];
-        let clear = true;
-        while (cx >= 0 && cy >= 0 && cx < P.cols && cy < P.rows) {
-          if (grid[cy * P.cols + cx] !== -1) {
-            clear = false;
-            break;
-          }
-          cx += DX[dir];
-          cy += DY[dir];
+        if (!clearPath(x, y, dir)) continue;
+        if (wantTrain) {
+          const tx = x - DX[dir];
+          const ty = y - DY[dir];
+          if (!inGrid(tx, ty) || grid[ty * P.cols + tx] !== -1) continue;
+          const lead = placed.length;
+          const trail = lead + 1;
+          grid[y * P.cols + x] = lead;
+          grid[ty * P.cols + tx] = trail;
+          placed.push({ id: lead, color: 0, x, y, dir, hidden: false, lock: 0, role: 1, link: trail });
+          placed.push({ id: trail, color: 0, x: tx, y: ty, dir, hidden: false, lock: 0, role: 2, link: lead });
+          units.push([lead, trail]);
+        } else {
+          const id = placed.length;
+          grid[y * P.cols + x] = id;
+          placed.push({ id, color: 0, x, y, dir, hidden: false, lock: 0, role: 0, link: -1 });
+          units.push([id]);
         }
-        if (!clear) continue;
-        const id = placed.length;
-        grid[y * P.cols + x] = id;
-        placed.push({ id, color: 0, x, y, dir, hidden: false });
         ok = true;
         break;
       }
     }
-    if (!ok) return null;
+    if (!ok) {
+      if (wantTrain) continue; // try a single cart instead
+      return null;
+    }
   }
   // Placed last = leaves first.
-  const order = placed.map((c) => c.id).reverse();
+  const order = units.reverse().flat();
   return { carts: placed, order };
 }
 
@@ -161,6 +187,14 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
       if (blocked && rng.next() < P.hidden) c.hidden = true;
     }
   }
+  // Customs locks on single carts that are meant to leave late: they wait for earlier departures.
+  if (P.locks > 0) {
+    g.order.forEach((id, k) => {
+      const c = g.carts[id];
+      const room = k - P.docks - 1;
+      if (c.role === 0 && room >= 2 && rng.next() < P.locks) c.lock = 2 + rng.int(Math.min(room - 1, 6));
+    });
+  }
   const nFlights = P.carts < 10 ? 1 : P.carts < 22 ? 2 : 3;
   for (let f = 1; f <= nFlights; f++) lvl.flights.push(Math.round((queue.length * f) / nFlights));
   return lvl;
@@ -181,7 +215,7 @@ export function generateLevel(level: number): LevelDef {
   // Hill-climb on the two difficulty knobs (belt size, interleaving), fresh layout each try.
   let mix = base.mix;
   let belt = base.beltCap;
-  const beltMin = tier === 'hard' || tier === 'super' ? 6 : 8;
+  const beltMin = level < 21 && (tier === 'hard' || tier === 'super') ? 7 : 8;
   for (let attempt = 0; attempt < 30; attempt++) {
     const P = { ...base, mix, beltCap: belt };
     const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729);
