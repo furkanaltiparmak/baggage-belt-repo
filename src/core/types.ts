@@ -32,8 +32,12 @@ export function firstBlocker(grid: ArrayLike<number>, cols: number, rows: number
   }
 }
 
-/** Seats per luggage cart. */
+/** Seats per luggage cart (a long cart has twice as many). */
 export const CAP = 3;
+export const LONG_CAP = 6;
+/** Grid codes for obstacles: a barrier is BARRIER + index, a closed gate is GATE + index. */
+export const BARRIER = 10000;
+export const GATE = 20000;
 /** Most loading docks a level can ever have (base + extras). */
 export const MAX_DOCKS = 7;
 
@@ -49,11 +53,23 @@ export interface CartDef {
   hidden: boolean;
   /** Customs lock: the cart cannot leave until this many carts have departed (0 = none). */
   lock: number;
-  /** Baggage train: 0 = single cart, 1 = tug (front), 2 = trailer (behind its tug). */
-  role: 0 | 1 | 2;
+  /**
+   * 0 = single cart, 1 = tug (front of a baggage train), 2 = trailer (behind its tug),
+   * 3 = long cart: one vehicle over two cells (this one and the one behind it), 6 seats, one dock.
+   */
+  role: 0 | 1 | 2 | 3;
   /** For a tug: its trailer's id. For a trailer: its tug's id. Otherwise -1. */
   link: number;
+  /** On a turntable: turns a quarter clockwise every time a cart (or train) leaves the garage. */
+  spin?: boolean;
+  /** In the fog: direction and colour stay hidden until the cart has a clear way out. */
+  fog?: boolean;
 }
+
+/** A coloured barrier on an empty cell: it lifts once a cart of its colour flies off. */
+export interface BarrierDef { x: number; y: number; color: number }
+/** A gate on an empty cell: it opens and closes every time a cart (or train) leaves the garage. */
+export interface GateDef { x: number; y: number; open: boolean }
 
 export interface LevelDef {
   id: number;
@@ -68,7 +84,15 @@ export interface LevelDef {
   docks: number;
   /** End index (exclusive) in `queue` of each flight (wave). */
   flights: number[];
+  barriers?: BarrierDef[];
+  gates?: GateDef[];
 }
+
+/** Cells a cart stands on: two for a long cart (head, then the cell behind it). */
+export function cellsOf(c: { x: number; y: number; dir: Dir; role: number }): [number, number][] {
+  return c.role === 3 ? [[c.x, c.y], [c.x - DX[c.dir], c.y - DY[c.dir]]] : [[c.x, c.y]];
+}
+export const capOf = (c: { role: number }) => (c.role === 3 ? LONG_CAP : CAP);
 
 export interface Item {
   uid: number;
@@ -79,6 +103,7 @@ export interface DockSlot {
   cartId: number;
   color: number;
   filled: number;
+  cap: number;
   /** Arrival order: bags board the cart that docked first, whichever dock it is on. */
   seq: number;
 }
@@ -93,5 +118,8 @@ export type SimEvent =
   | { t: 'flight'; index: number }
   | { t: 'sort'; moves: { slot: number; from: number; to: number }[] }
   | { t: 'dockAdded'; dock: number }
+  | { t: 'turn'; ids: number[] }
+  | { t: 'gates'; open: boolean[] }
+  | { t: 'barrier'; idx: number[] }
   | { t: 'win' }
   | { t: 'fail' };

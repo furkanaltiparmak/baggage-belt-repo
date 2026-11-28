@@ -49,6 +49,9 @@ export const BAG_W = 56, BAG_H = 52;
 export const CART_W = 84, CART_H = 96;
 /** Seat positions in cart-local coordinates (texture centre = 0,0, front pointing up). */
 export const SEATS = [-24, 0, 24].map((x) => ({ x, y: 18 }));
+/** Long cart: twice the length, two rows of three seats. */
+export const LONG_W = 84, LONG_H = 180;
+export const SEATS_LONG = [-8, 42].flatMap((y) => [-24, 0, 24].map((x) => ({ x, y })));
 
 export function makeTextures(scene: Phaser.Scene) {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -120,6 +123,39 @@ export function makeTextures(scene: Phaser.Scene) {
   };
   COLORS.forEach((c, i) => trailer(`trailer-${i}`, c, i));
   trailer('trailer-h', 0x8a94a6, null);
+
+  // Long carts (top view, front up): cab plus a long bed with six seats.
+  const long = (key: string, c: number, sym: number | null) => {
+    g.clear();
+    const w = LONG_W, h = LONG_H, ox = 6, oy = 4, bw = w - 12, bh = h - 10;
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(ox + 2, oy + 6, bw, bh, 16);
+    g.fillStyle(0x1f2430, 1);
+    for (const wy of [oy + 12, oy + bh / 2 - 11, oy + bh - 30]) g.fillRoundedRect(ox - 5, wy, 10, 22, 4).fillRoundedRect(ox + bw - 5, wy, 10, 22, 4);
+    g.fillStyle(shade(c, -0.3), 1).fillRoundedRect(ox, oy, bw, bh, 16);
+    g.fillStyle(c, 1).fillRoundedRect(ox, oy, bw, bh - 5, 16);
+    g.fillStyle(shade(c, -0.15), 1).fillRoundedRect(ox + 6, oy + 5, bw - 12, 30, 11);
+    g.fillStyle(0xcfe8ff, 1).fillRoundedRect(ox + 12, oy + 10, bw - 24, 13, 6);
+    g.fillStyle(0xffffff, 0.7).fillRoundedRect(ox + 15, oy + 12, 14, 4, 2);
+    g.fillStyle(0xffffff, 0.95).fillTriangle(w / 2, oy - 1, w / 2 + 9, oy + 8, w / 2 - 9, oy + 8);
+    g.fillStyle(shade(c, -0.4), 1).fillRoundedRect(ox + 6, oy + 40, bw - 12, bh - 50, 9);
+    for (const st of SEATS_LONG) g.fillStyle(shade(c, -0.55), 1).fillRoundedRect(w / 2 + st.x - 10, h / 2 + st.y - 12, 20, 22, 5);
+    g.fillStyle(0xffffff, 0.18).fillRect(ox + 10, h / 2 + 15, bw - 20, 3);
+    if (sym !== null) {
+      g.fillStyle(0xffffff, 0.35);
+      symbol(g, sym, w / 2, oy + 29, 4);
+    }
+    g.generateTexture(key, w, h);
+  };
+  COLORS.forEach((c, i) => long(`long-${i}`, c, i));
+  long('long-h', 0x8a94a6, null);
+
+  // Fog cloud over a cart
+  g.clear();
+  g.fillStyle(0xc9cfe8, 1);
+  for (const [x, y, r] of [[30, 58, 26], [56, 44, 30], [80, 60, 24], [50, 70, 26], [70, 72, 22]]) g.fillCircle(x, y, r);
+  g.fillStyle(0xffffff, 0.55);
+  for (const [x, y, r] of [[44, 40, 14], [62, 34, 12]]) g.fillCircle(x, y, r);
+  g.generateTexture('fog', 108, 100);
 
   // Customs padlock
   g.clear();

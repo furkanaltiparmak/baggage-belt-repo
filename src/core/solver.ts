@@ -10,7 +10,7 @@ function score(sim: Sim, id: number): number {
   let waiting = 0;
   for (let d = 0; d < sim.dockCount; d++) {
     const ds = sim.docks[d];
-    if (ds && ds.color === color) waiting += CAP - ds.filled;
+    if (ds && ds.color === color) waiting += ds.cap - ds.filled;
   }
   return Math.min(onBelt - waiting, CAP) * 10 - waiting * 3;
 }

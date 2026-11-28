@@ -1,4 +1,4 @@
-import { CAP, MAX_DOCKS, firstBlocker, type DockSlot, type Item, type LevelDef, type SimEvent } from './types.ts';
+import { BARRIER, GATE, MAX_DOCKS, capOf, cellsOf, firstBlocker, type Dir, type DockSlot, type Item, type LevelDef, type SimEvent } from './types.ts';
 
 export type Status = 'play' | 'win' | 'fail';
 
@@ -13,6 +13,13 @@ export type Status = 'play' | 'win' | 'fail';
 export class Sim {
   readonly lvl: LevelDef;
   grid: Int16Array;
+  /** Current heading of every cart (carts on a turntable turn). */
+  dirs: Uint8Array;
+  /** Barriers still standing, gates currently open. */
+  barrierUp: Uint8Array;
+  gateOpen: Uint8Array;
+  /** Carts or trains sent out of the garage so far (turntables and gates move once per send). */
+  sends = 0;
   inGarage: Uint8Array;
   revealed: Uint8Array;
   unlocked: Uint8Array;
@@ -36,11 +43,18 @@ export class Sim {
     this.inGarage = new Uint8Array(lvl.carts.length).fill(1);
     this.revealed = new Uint8Array(lvl.carts.length);
     this.unlocked = new Uint8Array(lvl.carts.length);
+    this.dirs = Uint8Array.from(lvl.carts.map((c) => c.dir));
     for (const c of lvl.carts) {
-      this.grid[c.y * lvl.cols + c.x] = c.id;
-      if (!c.hidden) this.revealed[c.id] = 1;
+      for (const [x, y] of cellsOf(c)) this.grid[y * lvl.cols + x] = c.id;
+      if (!c.hidden && !c.fog) this.revealed[c.id] = 1;
       if (!c.lock) this.unlocked[c.id] = 1;
     }
+    const bars = lvl.barriers ?? [];
+    this.barrierUp = new Uint8Array(bars.length).fill(1);
+    bars.forEach((b, i) => (this.grid[b.y * lvl.cols + b.x] = BARRIER + i));
+    const gates = lvl.gates ?? [];
+    this.gateOpen = Uint8Array.from(gates.map((g) => (g.open ? 1 : 0)));
+    gates.forEach((g, i) => !g.open && (this.grid[g.y * lvl.cols + g.x] = GATE + i));
     this.docks = new Array(MAX_DOCKS).fill(null);
     this.dockCount = lvl.docks;
     this.queue = lvl.queue.map((color, uid) => ({ uid, color }));
@@ -55,6 +69,9 @@ export class Sim {
     const s: Sim = Object.create(Sim.prototype);
     Object.assign(s, this);
     s.grid = this.grid.slice();
+    s.dirs = this.dirs.slice();
+    s.barrierUp = this.barrierUp.slice();
+    s.gateOpen = this.gateOpen.slice();
     s.inGarage = this.inGarage.slice();
     s.revealed = this.revealed.slice();
     s.unlocked = this.unlocked.slice();
@@ -121,14 +138,14 @@ export class Sim {
 
   private pathClear(id: number): boolean {
     const c = this.lvl.carts[id];
-    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, c.dir) === -1;
+    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, this.dirs[id] as Dir) === -1;
   }
 
   /** The cart standing first in the way of `id`, or -1. */
   blockerOf(id: number): number {
     if (this.lvl.carts[id].role === 2) return this.blockerOf(this.lvl.carts[id].link);
     const c = this.lvl.carts[id];
-    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, c.dir);
+    return firstBlocker(this.grid, this.lvl.cols, this.lvl.rows, c.x, c.y, this.dirs[id] as Dir);
   }
 
   /**
@@ -167,19 +184,56 @@ export class Sim {
     for (const cid of ids) {
       const c = this.lvl.carts[cid];
       const d = this.freeDock();
-      this.grid[c.y * this.lvl.cols + c.x] = -1;
+      for (const [x, y] of cellsOf({ ...c, dir: this.dirs[cid] as Dir })) this.grid[y * this.lvl.cols + x] = -1;
       this.inGarage[cid] = 0;
       if (!this.revealed[cid]) {
         this.revealed[cid] = 1;
         this.emit({ t: 'reveal', cartId: cid });
       }
-      this.docks[d] = { cartId: cid, color: c.color, filled: 0, seq: this.dockSeq++ };
+      this.docks[d] = { cartId: cid, color: c.color, filled: 0, cap: capOf(c), seq: this.dockSeq++ };
       this.emit({ t: 'exit', cartId: cid, dock: d, crane });
     }
+    this.sends++;
+    this.moveFixtures();
     this.settle();
     this.revealOpen();
     this.checkEnd();
     return true;
+  }
+
+  /** After every send: carts on turntables turn a quarter clockwise, gates flip. */
+  private moveFixtures() {
+    const turned: number[] = [];
+    for (const c of this.lvl.carts) {
+      if (c.spin && this.inGarage[c.id]) {
+        this.dirs[c.id] = (this.dirs[c.id] + 1) % 4;
+        turned.push(c.id);
+      }
+    }
+    if (turned.length) this.emit({ t: 'turn', ids: turned });
+    const gates = this.lvl.gates;
+    if (gates?.length) {
+      gates.forEach((g, i) => {
+        this.gateOpen[i] ^= 1;
+        this.grid[g.y * this.lvl.cols + g.x] = this.gateOpen[i] ? -1 : GATE + i;
+      });
+      this.emit({ t: 'gates', open: [...this.gateOpen].map(Boolean) });
+    }
+  }
+
+  /** A cart of this colour flew off: its barriers lift. */
+  private liftBarriers(color: number) {
+    const bars = this.lvl.barriers;
+    if (!bars?.length) return;
+    const lifted: number[] = [];
+    bars.forEach((b, i) => {
+      if (this.barrierUp[i] && b.color === color) {
+        this.barrierUp[i] = 0;
+        this.grid[b.y * this.lvl.cols + b.x] = -1;
+        lifted.push(i);
+      }
+    });
+    if (lifted.length) this.emit({ t: 'barrier', idx: lifted });
   }
 
   addDock(): boolean {
@@ -210,7 +264,7 @@ export class Sim {
     const need = new Map<number, number>();
     for (let d = 0; d < this.dockCount; d++) {
       const ds = this.docks[d];
-      if (ds) need.set(ds.color, (need.get(ds.color) ?? 0) + CAP - ds.filled);
+      if (ds) need.set(ds.color, (need.get(ds.color) ?? 0) + ds.cap - ds.filled);
     }
     if (!need.size) return false;
     const onBelt = new Map<number, number>();
@@ -261,7 +315,7 @@ export class Sim {
       changed = false;
       for (const d of this.dockOrder()) {
         const ds = this.docks[d]!;
-        for (let s = 0; s < cap && ds.filled < CAP; s++) {
+        for (let s = 0; s < cap && ds.filled < ds.cap; s++) {
           const it = this.belt[s];
           if (it && it.color === ds.color) {
             this.belt[s] = null;
@@ -274,10 +328,11 @@ export class Sim {
       }
       for (let d = 0; d < this.dockCount; d++) {
         const ds = this.docks[d];
-        if (ds && ds.filled === CAP) {
+        if (ds && ds.filled === ds.cap) {
           this.docks[d] = null;
           this.departed++;
           this.emit({ t: 'depart', dock: d, cartId: ds.cartId });
+          this.liftBarriers(ds.color);
           changed = true;
         }
       }
@@ -336,7 +391,7 @@ export class Sim {
     const ds: string[] = [];
     for (let d = 0; d < this.dockCount; d++) {
       const x = this.docks[d];
-      if (x) ds.push(x.color * 4 + x.filled + '');
+      if (x) ds.push(x.color * 8 + x.filled + '');
     }
     ds.sort();
     return String.fromCharCode(...this.inGarage) + '|' + ds.join(',');

@@ -1,4 +1,4 @@
-import { CAP, DX, DY, firstBlocker, type CartDef, type Dir, type LevelDef, type Tier } from './types.ts';
+import { DX, DY, capOf, cellsOf, firstBlocker, type CartDef, type Dir, type LevelDef, type Tier } from './types.ts';
 import { makeRng, type Rng } from './rng.ts';
 import { solve, winRate } from './solver.ts';
 import { tierFor } from './tier.ts';
@@ -35,7 +35,22 @@ interface Params {
   locks: number;
   /** Chance that a single cart is tried on a diagonal first. */
   diag: number;
+  /** Expected number of coloured barriers. */
+  barriers: number;
+  /** Chance that a placement is a long cart (two cells, six seats). */
+  long: number;
+  /** Chance that a single straight cart stands on a turntable. */
+  spin: number;
+  /** Chance that a blocked cart in the back three rows is in the fog. */
+  fog: number;
+  /** Expected number of gates. */
+  gates: number;
 }
+
+/** First level of each later mechanic (see docs/DIFFICULTY.md). */
+export const MECHANIC_FROM = { barrier: 61, long: 101, spin: 151, fog: 201, gate: 301 } as const;
+const ramp = (level: number, from: number, intro: number, byTier: Record<Tier, number>, tier: Tier) =>
+  level < from ? 0 : level === from ? intro : byTier[tier];
 
 /** First level with diagonal carts. */
 export const DIAG_FROM = 41;
@@ -74,6 +89,11 @@ export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0
     trains: level < 31 ? 0 : level === 31 ? 0.35 : { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }[tier],
     locks: level < 21 ? 0 : level === 21 ? 0.3 : { easy: 0.04, normal: 0.08, hard: 0.12, super: 0.15 }[tier],
     diag: level < DIAG_FROM ? 0 : level === DIAG_FROM ? 0.4 : { easy: 0.2, normal: 0.25, hard: 0.3, super: 0.32 }[tier],
+    barriers: ramp(level, MECHANIC_FROM.barrier, 2, { easy: 0.6, normal: 1, hard: 1.5, super: 2 }, tier),
+    long: ramp(level, MECHANIC_FROM.long, 0.25, { easy: 0.05, normal: 0.08, hard: 0.1, super: 0.12 }, tier),
+    spin: ramp(level, MECHANIC_FROM.spin, 0.25, { easy: 0.05, normal: 0.07, hard: 0.09, super: 0.1 }, tier),
+    fog: ramp(level, MECHANIC_FROM.fog, 0.6, { easy: 0.2, normal: 0.3, hard: 0.4, super: 0.45 }, tier),
+    gates: ramp(level, MECHANIC_FROM.gate, 2, { easy: 0.5, normal: 0.8, hard: 1.2, super: 1.5 }, tier),
   };
 }
 
@@ -82,7 +102,7 @@ export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0
  * clear way out past the carts placed before it (those leave after it). That guarantees the
  * garage can always be emptied, whatever the player taps.
  */
-function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] } | null {
+function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; unitOf: Map<number, number> } | null {
   const grid = new Int16Array(P.cols * P.rows).fill(-1);
   const inGrid = (x: number, y: number) => x >= 0 && y >= 0 && x < P.cols && y < P.rows;
   const clearPath = (x: number, y: number, dir: Dir) => firstBlocker(grid, P.cols, P.rows, x, y, dir) === -1;
@@ -91,6 +111,8 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] }
   const units: number[][] = [];
   while (placed.length < P.carts) {
     const wantTrain = P.carts - placed.length >= 2 && rng.next() < P.trains;
+    // Drawn only when long carts are on, so earlier levels keep their layouts.
+    const wantLong = !wantTrain && P.long > 0 && rng.next() < P.long;
     let ok = false;
     for (let tries = 0; tries < 80 && !ok; tries++) {
       const x = rng.int(P.cols);
@@ -100,9 +122,19 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] }
       // Diagonals: single carts only (a train needs a straight tow line). The rng is only drawn
       // when diagonals are on, so levels before DIAG_FROM stay exactly as they were.
       if (!wantTrain && P.diag > 0 && rng.next() < P.diag) dirs = [...(rng.shuffle([4, 5, 6, 7]) as Dir[]), ...dirs];
+      if (wantLong) dirs = dirs.filter((d) => d < 4);
       for (const dir of dirs) {
         if (!clearPath(x, y, dir)) continue;
-        if (wantTrain) {
+        if (wantLong) {
+          const tx = x - DX[dir];
+          const ty = y - DY[dir];
+          if (!inGrid(tx, ty) || grid[ty * P.cols + tx] !== -1) continue;
+          const id = placed.length;
+          grid[y * P.cols + x] = id;
+          grid[ty * P.cols + tx] = id;
+          placed.push({ id, color: 0, x, y, dir, hidden: false, lock: 0, role: 3, link: -1 });
+          units.push([id]);
+        } else if (wantTrain) {
           const tx = x - DX[dir];
           const ty = y - DY[dir];
           if (!inGrid(tx, ty) || grid[ty * P.cols + tx] !== -1) continue;
@@ -124,23 +156,26 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[] }
       }
     }
     if (!ok) {
-      if (wantTrain) continue; // try a single cart instead
+      if (wantTrain || wantLong) continue; // try a single cart instead
       return null;
     }
   }
   // Placed last = leaves first.
-  const order = units.reverse().flat();
-  return { carts: placed, order };
+  units.reverse();
+  const unitOf = new Map<number, number>();
+  units.forEach((u, k) => u.forEach((id) => unitOf.set(id, k)));
+  return { carts: placed, order: units.flat(), unitOf };
 }
 
 /** Interleaves suitcases of the next `mix` carts in removal order: larger mix, harder level. */
 function buildQueue(carts: CartDef[], order: number[], mix: number, rng: Rng): number[] {
   const left = new Map<number, number>();
-  for (const c of carts) left.set(c.id, CAP);
+  for (const c of carts) left.set(c.id, capOf(c));
   const active: number[] = [];
   let next = 0;
   const out: number[] = [];
-  while (out.length < carts.length * CAP) {
+  const total = carts.reduce((n, c) => n + capOf(c), 0);
+  while (out.length < total) {
     while (active.length < mix && next < order.length) active.push(order[next++]);
     const i = rng.int(active.length);
     const id = active[i];
@@ -175,13 +210,72 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
     flights: [],
   };
   // Hidden carts: only ones that start blocked, so their colour is a real unknown.
+  // Turntables: the cart turns a quarter per send, so start it turned back by the number of sends
+  // planned before it; it then faces its planned way out when its turn comes.
+  if (P.spin > 0) {
+    for (const c of g.carts) {
+      if (c.role === 0 && c.dir < 4 && rng.next() < P.spin) {
+        c.dir = (((c.dir - g.unitOf.get(c.id)!) % 4) + 4) % 4 as Dir;
+        c.spin = true;
+      }
+    }
+  }
+  const grid = new Int16Array(P.cols * P.rows).fill(-1);
+  for (const c of g.carts) for (const [x, y] of cellsOf(c)) grid[y * P.cols + x] = c.id;
   if (P.hidden > 0) {
-    const grid = new Int16Array(P.cols * P.rows).fill(-1);
-    for (const c of g.carts) grid[c.y * P.cols + c.x] = c.id;
     for (const c of g.carts) {
       const blocked = firstBlocker(grid, P.cols, P.rows, c.x, c.y, c.dir) !== -1;
       if (blocked && rng.next() < P.hidden) c.hidden = true;
     }
+  }
+  // Fog over the back three rows: blocked carts there hide their direction and colour.
+  if (P.fog > 0) {
+    for (const c of g.carts) {
+      if (c.role === 0 && !c.spin && c.y >= P.rows - 3 && firstBlocker(grid, P.cols, P.rows, c.x, c.y, c.dir) !== -1 && rng.next() < P.fog) {
+        c.fog = true;
+        c.hidden = false;
+      }
+    }
+  }
+  // Barriers and gates go on empty cells that some cart has to cross on its way out.
+  const onPaths = (): number[] => {
+    const cells = new Set<number>();
+    for (const c of g.carts) {
+      let x = c.x, y = c.y;
+      const dx = DX[c.dir], dy = DY[c.dir];
+      for (;;) {
+        x += dx; y += dy;
+        if (x < 0 || y < 0 || x >= P.cols || y >= P.rows) break;
+        if (grid[y * P.cols + x] === -1) cells.add(y * P.cols + x);
+      }
+    }
+    return [...cells];
+  };
+  if (P.barriers > 0) {
+    const n = Math.floor(P.barriers + rng.next());
+    const early = g.order.slice(0, Math.max(2, Math.floor(g.order.length / 3)));
+    const bars: { x: number; y: number; color: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const free = onPaths();
+      if (!free.length) break;
+      const cell = free[rng.int(free.length)];
+      const color = g.carts[early[rng.int(early.length)]].color;
+      grid[cell] = 30000 + i;
+      bars.push({ x: cell % P.cols, y: Math.floor(cell / P.cols), color });
+    }
+    if (bars.length) lvl.barriers = bars;
+  }
+  if (P.gates > 0) {
+    const n = Math.floor(P.gates + rng.next());
+    const gates: { x: number; y: number; open: boolean }[] = [];
+    for (let i = 0; i < n; i++) {
+      const free = onPaths();
+      if (!free.length) break;
+      const cell = free[rng.int(free.length)];
+      grid[cell] = 31000 + i;
+      gates.push({ x: cell % P.cols, y: Math.floor(cell / P.cols), open: rng.next() < 0.5 });
+    }
+    if (gates.length) lvl.gates = gates;
   }
   // Customs locks on single carts that are meant to leave late: they wait for earlier departures.
   if (P.locks > 0) {
@@ -216,6 +310,7 @@ export function generateLevel(level: number): LevelDef {
   let belt = base.beltCap;
   const beltMin = tier === 'hard' || tier === 'super' ? 6 : 7;
   const quickRuns = level <= 3 ? 40 : 60;
+  let stuck = 0;
   for (let attempt = 0; attempt < 90; attempt++) {
     const P = { ...base, mix, beltCap: belt };
     const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729);
@@ -225,8 +320,10 @@ export function generateLevel(level: number): LevelDef {
     }
     const s = solve(lvl, 30000);
     if (s.solvable !== true) {
-      // Too tight to be solvable: loosen a little.
-      if (belt < 18) belt++;
+      // Too tight to be solvable: loosen a little. With barriers, gates or turntables the layout
+      // itself is often the problem, so first just try a fresh layout.
+      const fixtures = !!(lvl.barriers || lvl.gates || lvl.carts.some((c) => c.spin));
+      if ((!fixtures || ++stuck % 3 === 0) && belt < 18) belt++;
       continue;
     }
     let wr = winRate(lvl, makeRng(level * 31 + attempt), quickRuns);

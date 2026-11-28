@@ -2,7 +2,7 @@ import { generateLevel, MEASURE_RUNS, TARGET } from '../src/core/generator.ts';
 import { solve, winRate } from '../src/core/solver.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { Sim } from '../src/core/sim.ts';
-import { CAP, firstBlocker } from '../src/core/types.ts';
+import { capOf, firstBlocker } from '../src/core/types.ts';
 import { pack, unpack } from '../src/core/pack.ts';
 import { readFileSync } from 'node:fs';
 
@@ -18,7 +18,7 @@ for (let L = 1; L <= N; L++) {
   // Invariants
   const counts = new Map<number, number>();
   for (const c of lvl.queue) counts.set(c, (counts.get(c) ?? 0) + 1);
-  for (const c of lvl.carts) counts.set(c.color, (counts.get(c.color) ?? 0) - CAP);
+  for (const c of lvl.carts) counts.set(c.color, (counts.get(c.color) ?? 0) - capOf(c));
   if ([...counts.values()].some((v) => v !== 0)) { console.log('COUNT MISMATCH', L); failures++; }
   const s = solve(lvl, 100000);
   if (s.solvable !== true) { console.log('NOT SOLVABLE', L, s); failures++; }

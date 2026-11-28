@@ -11,6 +11,7 @@ import {
   addCoins, bestStars, claimDaily, dailyAvailable, recordWin, spendCoins, unlockFor,
 } from '../services/economy.ts';
 import { tierFor } from '../core/tier.ts';
+import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
@@ -127,7 +128,11 @@ export function showHome() {
   scr.className = `home city-${city % 8}`;
   getLevel(lvl).then((L) => {
     const badge = $('.play .badge', scr);
-    if (badge && L.tier !== 'easy' && L.tier !== 'normal') {
+    if (badge && isFinale(lvl)) {
+      badge.textContent = t('finaleLevel');
+      badge.hidden = false;
+      $('.play', scr).classList.add('finale');
+    } else if (badge && L.tier !== 'easy' && L.tier !== 'normal') {
       badge.textContent = L.tier === 'hard' ? t('hard') : t('super');
       badge.hidden = false;
       $('.play', scr).classList.add(L.tier);
@@ -237,7 +242,7 @@ function showLevels(focus = save.level) {
     const locked = n > top;
     const st = bestStars(n);
     const tier = tierFor(n);
-    const cls = ['lv', locked ? 'locked' : st ? 'done' : '', n === top ? 'current' : '', tier === 'hard' || tier === 'super' ? tier : ''].join(' ');
+    const cls = ['lv', locked ? 'locked' : st ? 'done' : '', n === top ? 'current' : '', isFinale(n) ? 'finale' : tier === 'hard' || tier === 'super' ? tier : ''].join(' ');
     const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
     return `<button class="${cls}" data-lv="${n}" aria-disabled="${locked}" aria-label="${esc(t('level', { n }))}">
       ${locked ? `<span class="lk">${icon.lock}</span>` : ''}<b>${n}</b><span class="lvst">${locked ? '' : stars}</span></button>`;
@@ -361,6 +366,16 @@ async function startLevel(n: number) {
     localStorage.setItem('seen-diag', '1');
     queue.push(() => infoModal(t('newDiag'), t('newDiagDesc'), `<div class="introart diag"><i class="c"></i><i class="t"></i><i class="go">${icon.play}</i><i class="c"></i></div>`));
   }
+  const intro = (key: string, has: boolean, title: string, desc: string, art: string) => {
+    if (!has || localStorage.getItem(key)) return;
+    localStorage.setItem(key, '1');
+    queue.push(() => infoModal(title, desc, art));
+  };
+  intro('seen-barrier', !!level.barriers?.length, t('newBarrier'), t('newBarrierDesc'), `<div class="introart barrier"><i></i><b></b></div>`);
+  intro('seen-long', level.carts.some((c) => c.role === 3), t('newLong'), t('newLongDesc'), `<div class="introart long"><i></i></div>`);
+  intro('seen-spin', level.carts.some((c) => c.spin), t('newSpin'), t('newSpinDesc'), `<div class="introart spin"><i></i></div>`);
+  intro('seen-fog', level.carts.some((c) => c.fog), t('newFog'), t('newFogDesc'), `<div class="introart fog"><i></i><b></b></div>`);
+  intro('seen-gate', !!level.gates?.length, t('newGate'), t('newGateDesc'), `<div class="introart gate"><i></i><b></b></div>`);
   if (level.carts.some((c) => c.role === 1) && !localStorage.getItem('seen-train')) {
     localStorage.setItem('seen-train', '1');
     queue.push(() => infoModal(t('newTrain'), t('newTrainDesc'), `<div class="introart train"><i></i><i></i></div>`));
@@ -368,7 +383,8 @@ async function startLevel(n: number) {
   const pack = helpPackFor(n);
   commit();
   if (pack) queue.unshift(() => helpPackModal(pack));
-  if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
+  if (isFinale(n)) queue.unshift(() => tierSplash('finale'));
+  else if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
 }
 
@@ -406,11 +422,13 @@ function helpPackModal(pack: { stage: number; items: BoosterId[]; dock: boolean 
   });
 }
 
-function tierSplash(tier: 'hard' | 'super'): Promise<void> {
+function tierSplash(tier: 'hard' | 'super' | 'finale'): Promise<void> {
   return new Promise((res) => {
     const el = document.createElement('div');
     el.className = `tiersplash ${tier}`;
-    el.innerHTML = `<div><span>☠</span><b>${tier === 'hard' ? t('hardLevel') : t('superLevel')}</b></div>`;
+    el.innerHTML = tier === 'finale'
+      ? `<div><span>✈</span><b>${t('finaleLevel')}</b><small>${t('finaleSub')}</small></div>`
+      : `<div><span>☠</span><b>${tier === 'hard' ? t('hardLevel') : t('superLevel')}</b></div>`;
     $('#stage').appendChild(el);
     haptic.medium();
     setTimeout(() => {
@@ -419,7 +437,7 @@ function tierSplash(tier: 'hard' | 'super'): Promise<void> {
         el.remove();
         res();
       }, 300);
-    }, 1300);
+    }, tier === 'finale' ? 1800 : 1300);
   });
 }
 
@@ -555,7 +573,8 @@ async function onWin() {
   endAttempt('win', stars);
   const won = recordWin(lvl.id, lvl.tier, stars);
   const comboBonus = won.first ? Math.min(scene.comboBonus, Math.round(ECONOMY.winCoins[lvl.tier] * ECONOMY.comboCap)) : 0;
-  const reward = won.coins + comboBonus;
+  // A city's last level (big departure) pays double.
+  const reward = (won.coins + comboBonus) * (isFinale(lvl.id) ? 2 : 1);
   if (reward) addCoins(reward);
   save.stars += won.gained;
   save.stats.wins++;
