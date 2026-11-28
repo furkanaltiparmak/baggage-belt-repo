@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Applies the App Store settings to the generated iOS project. Safe to run again after `npx cap add ios`.
+
+- iPhone only, portrait only, arm64
+- App Tracking Transparency text (en + tr), AdMob app id, Google's SKAdNetwork list
+- ITSAppUsesNonExemptEncryption = NO (the app uses only Apple's standard HTTPS)
+- PrivacyInfo.xcprivacy (required-reason API: UserDefaults) and localized InfoPlist.strings
+"""
+import plistlib, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / 'ios/App/App'
+PBX = ROOT / 'ios/App/App.xcodeproj/project.pbxproj'
+
+# Google test app id: replace with the real AdMob app id before release (docs/RELEASE.md).
+GAD_APP_ID = 'ca-app-pub-3940256099942544~1458002511'
+
+SKAN = """cstr6suwn9 4fzdc2evr5 2fnua5tdw4 ydx93a7ass p78axxw29g v72qych5uu ludvb6z3bs cp8zw746q7 3sh42y64q3 c6k4g5qg8m
+s39g8k73mm wg4vff78zm 3qy4746246 f38h382jlk hs6bdukanm mlmmfzh3r3 v4nxqhlyqp wzmmz9fp6w su67r6k2v3 yclnxrl5pm t38b2kh725
+7ug5zh24hu gta9lk7p23 vutu7akeur y5ghdn5j9k v9wttpbfk9 n38lu8286q 47vhws6wlr kbd757ywx3 9t245vhmpl a2p9lx4jpn 22mmun2rn5
+44jx6755aq k674qkevps 4468km3ulz 2u9pt9hc89 8s468mfl3y klf5c3l5u5 ppxm28t8ap kbmxgpxpgc uw77j35x4d 578prtvx9j 4dzt52r2t5
+tl55sbb4fm c3frkrj4fj e5fvkxwrpn 8c4e2ghe7u 3rd42ekr43 97r2b46745 3qcr597p9d""".split()  # Google list, updated 2026-01-30
+
+STRINGS = {
+    'en': {
+        'CFBundleDisplayName': 'Baggage Belt',
+        'NSUserTrackingUsageDescription': 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.',
+    },
+    'tr': {
+        'CFBundleDisplayName': 'Bagaj Bandı',
+        'NSUserTrackingUsageDescription': 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.',
+    },
+}
+
+PRIVACY = {
+    'NSPrivacyTracking': False,
+    'NSPrivacyTrackingDomains': [],
+    'NSPrivacyCollectedDataTypes': [],
+    'NSPrivacyAccessedAPITypes': [
+        {'NSPrivacyAccessedAPIType': 'NSPrivacyAccessedAPICategoryUserDefaults', 'NSPrivacyAccessedAPITypeReasons': ['CA92.1']},
+    ],
+}
+
+def info_plist():
+    p = APP / 'Info.plist'
+    d = plistlib.loads(p.read_bytes())
+    d['CFBundleDevelopmentRegion'] = 'en'
+    d['CFBundleLocalizations'] = ['en', 'tr']
+    d['UIRequiredDeviceCapabilities'] = ['arm64']
+    d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
+    d.pop('UISupportedInterfaceOrientations~ipad', None)
+    d['UIRequiresFullScreen'] = True
+    d['UIStatusBarStyle'] = 'UIStatusBarStyleDarkContent'
+    d['ITSAppUsesNonExemptEncryption'] = False
+    d['NSUserTrackingUsageDescription'] = STRINGS['en']['NSUserTrackingUsageDescription']
+    d['GADApplicationIdentifier'] = GAD_APP_ID
+    d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': f'{s}.skadnetwork'} for s in SKAN]
+    p.write_bytes(plistlib.dumps(d))
+
+def resources():
+    (APP / 'PrivacyInfo.xcprivacy').write_bytes(plistlib.dumps(PRIVACY))
+    for lang, kv in STRINGS.items():
+        d = APP / f'{lang}.lproj'
+        d.mkdir(exist_ok=True)
+        body = ''.join(f'"{k}" = "{v}";\n' for k, v in kv.items())
+        (d / 'InfoPlist.strings').write_text(body, encoding='utf-8')
+
+def pbxproj():
+    s = PBX.read_text()
+    s = s.replace('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = 1;')
+    if 'PrivacyInfo.xcprivacy' in s:
+        PBX.write_text(s)
+        return
+    ids = {k: f'B0BA6000000000000000{n:04X}' for n, k in enumerate(['priv_ref', 'priv_build', 'strings_group', 'strings_build', 'en_ref', 'tr_ref'])}
+    s = s.replace('/* Begin PBXBuildFile section */\n', '/* Begin PBXBuildFile section */\n'
+        f'\t\t{ids["priv_build"]} /* PrivacyInfo.xcprivacy in Resources */ = {{isa = PBXBuildFile; fileRef = {ids["priv_ref"]} /* PrivacyInfo.xcprivacy */; }};\n'
+        f'\t\t{ids["strings_build"]} /* InfoPlist.strings in Resources */ = {{isa = PBXBuildFile; fileRef = {ids["strings_group"]} /* InfoPlist.strings */; }};\n')
+    s = s.replace('/* Begin PBXFileReference section */\n', '/* Begin PBXFileReference section */\n'
+        f'\t\t{ids["priv_ref"]} /* PrivacyInfo.xcprivacy */ = {{isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; }};\n'
+        f'\t\t{ids["en_ref"]} /* en */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; }};\n'
+        f'\t\t{ids["tr_ref"]} /* tr */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; }};\n')
+    s = s.replace('/* Begin PBXVariantGroup section */\n', '/* Begin PBXVariantGroup section */\n'
+        f'\t\t{ids["strings_group"]} /* InfoPlist.strings */ = {{\n\t\t\tisa = PBXVariantGroup;\n\t\t\tchildren = (\n\t\t\t\t{ids["en_ref"]} /* en */,\n\t\t\t\t{ids["tr_ref"]} /* tr */,\n\t\t\t);\n\t\t\tname = InfoPlist.strings;\n\t\t\tsourceTree = "<group>";\n\t\t}};\n')
+    # App group: the one listing AppDelegate.swift
+    m = re.search(r'/\* App \*/ = \{\n\t+isa = PBXGroup;\n\t+(children = \(\n)', s)
+    if not m:
+        sys.exit('App group not found')
+    s = s[:m.end(1)] + f'\t\t\t\t{ids["priv_ref"]} /* PrivacyInfo.xcprivacy */,\n\t\t\t\t{ids["strings_group"]} /* InfoPlist.strings */,\n' + s[m.end(1):]
+    s = s.replace('/* LaunchScreen.storyboard in Resources */,\n',
+        f'/* LaunchScreen.storyboard in Resources */,\n\t\t\t\t{ids["priv_build"]} /* PrivacyInfo.xcprivacy in Resources */,\n\t\t\t\t{ids["strings_build"]} /* InfoPlist.strings in Resources */,\n', 1)
+    s = re.sub(r'(knownRegions = \(\n\t+en,\n)', r'\1\t\t\t\ttr,\n', s, count=1)
+    PBX.write_text(s)
+
+info_plist()
+resources()
+pbxproj()
+print('iOS project configured')

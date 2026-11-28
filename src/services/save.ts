@@ -1,0 +1,80 @@
+import { Preferences } from '@capacitor/preferences';
+import { ECONOMY } from '../config.ts';
+
+export type BoosterId = 'crane' | 'sorter' | 'dock';
+
+export interface SaveData {
+  v: 1;
+  level: number;
+  coins: number;
+  lives: number;
+  livesAt: number;
+  boosters: Record<BoosterId, number>;
+  unlocked: BoosterId[];
+  noAds: boolean;
+  sound: boolean;
+  haptics: boolean;
+  dailyIndex: number;
+  dailyLast: string;
+  winsSinceAd: number;
+  lastAdAt: number;
+  processedTx: string[];
+  stats: { wins: number; fails: number; ads: number };
+}
+
+const KEY = 'bagaj-bandi-save-v1';
+
+function fresh(): SaveData {
+  return {
+    v: 1,
+    level: 1,
+    coins: ECONOMY.startCoins,
+    lives: ECONOMY.maxLives,
+    livesAt: Date.now(),
+    boosters: { crane: 0, sorter: 0, dock: 0 },
+    unlocked: [],
+    noAds: false,
+    sound: true,
+    haptics: true,
+    dailyIndex: 0,
+    dailyLast: '',
+    winsSinceAd: 0,
+    lastAdAt: 0,
+    processedTx: [],
+    stats: { wins: 0, fails: 0, ads: 0 },
+  };
+}
+
+export let save: SaveData = fresh();
+const listeners = new Set<() => void>();
+
+export async function loadSave() {
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    if (value) save = { ...fresh(), ...JSON.parse(value) };
+  } catch {
+    save = fresh();
+  }
+}
+
+let pending: ReturnType<typeof setTimeout> | null = null;
+/** Write soon (batched), and tell the UI something changed. */
+export function commit() {
+  listeners.forEach((f) => f());
+  if (pending) return;
+  pending = setTimeout(flush, 150);
+}
+export async function flush() {
+  if (pending) clearTimeout(pending);
+  pending = null;
+  await Preferences.set({ key: KEY, value: JSON.stringify(save) });
+}
+export function onSave(f: () => void) {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+export async function resetSave() {
+  save = fresh();
+  await flush();
+  listeners.forEach((f) => f());
+}

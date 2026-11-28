@@ -1,0 +1,33 @@
+{
+  "name": "bagaj-bandi",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types tests/levels.test.ts",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios",
+    "levels": "node --experimental-strip-types scripts/build-levels.ts 500"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.5.1",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/preferences": "^8.0.1",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@capgo/native-purchases": "^8.11.0",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.6.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

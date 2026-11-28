@@ -1,0 +1,93 @@
+import { save } from './save.ts';
+
+/** All sounds are synthesised with Web Audio: no audio files, no licensing questions. */
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let muted = false;
+
+export function unlockAudio() {
+  if (!ctx) {
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.55;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') void ctx.resume();
+}
+
+/** Muted while an ad plays or the app is in the background. */
+export function setMuted(m: boolean) {
+  muted = m;
+  if (ctx) void (m ? ctx.suspend() : ctx.resume());
+}
+
+function ready() {
+  return ctx && master && save.sound && !muted;
+}
+
+function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.3, delay = 0, slideTo?: number) {
+  if (!ready()) return;
+  const t = ctx!.currentTime + delay;
+  const o = ctx!.createOscillator();
+  const g = ctx!.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master!);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+function noise(dur: number, vol = 0.2, from = 800, to = 3000, delay = 0) {
+  if (!ready()) return;
+  const t = ctx!.currentTime + delay;
+  const len = Math.floor(ctx!.sampleRate * dur);
+  const buf = ctx!.createBuffer(1, len, ctx!.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx!.createBufferSource();
+  src.buffer = buf;
+  const f = ctx!.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 1.2;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const g = ctx!.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master!);
+  src.start(t);
+}
+
+export const sfx = {
+  tap: () => tone(520, 0.08, 'triangle', 0.25, 0, 700),
+  ui: () => tone(660, 0.06, 'sine', 0.2),
+  blocked: () => {
+    tone(160, 0.14, 'square', 0.12);
+    tone(130, 0.16, 'square', 0.1, 0.07);
+  },
+  board: (seat: number) => tone([620, 740, 880][seat] ?? 880, 0.11, 'sine', 0.28, 0, ([620, 740, 880][seat] ?? 880) * 1.25),
+  full: () => {
+    tone(880, 0.1, 'triangle', 0.22);
+    tone(1175, 0.16, 'triangle', 0.22, 0.07);
+  },
+  depart: () => noise(0.45, 0.16, 500, 2400),
+  drop: () => tone(240, 0.09, 'sine', 0.18, 0, 140),
+  coin: () => {
+    tone(1320, 0.08, 'square', 0.08);
+    tone(1760, 0.14, 'square', 0.08, 0.06);
+  },
+  plane: () => noise(1.4, 0.18, 300, 1800),
+  booster: () => {
+    tone(440, 0.12, 'triangle', 0.2, 0, 880);
+    tone(880, 0.2, 'sine', 0.2, 0.1, 1320);
+  },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.24, i * 0.11)),
+  fail: () => [392, 330, 262].forEach((f, i) => tone(f, 0.28, 'sine', 0.22, i * 0.16)),
+};

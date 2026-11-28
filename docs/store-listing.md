@@ -1,0 +1,53 @@
+# Mağaza sayfası metinleri
+
+Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlık ve anahtar kelimelerde başka oyunların adını kullanma (Yönerge 2.3.7).
+
+## Türkçe
+
+- **Ad (30):** Bagaj Bandı
+- **Alt başlık (30):** Renkli valiz sıralama bulmacası
+- **Anahtar kelimeler (100):** bulmaca,sıralama,renk,valiz,bagaj,havalimanı,araba,park,eşleştirme,zeka,rahatlatıcı
+- **Tanıtım metni (170):** Valizler bantta dönüyor, arabalar sırada bekliyor. Doğru arabayı doğru anda rampaya çek, tüm bagajları uçağa yetiştir!
+- **Açıklama:**
+
+> Havalimanının en hareketli bandı senin elinde!
+>
+> Renkli valizler bantta dönüyor, aşağıda bagaj arabaları sıkışmış bekliyor. Önü açık bir arabaya dokun, araba rampaya çıksın ve aynı renkteki valizler hemen binsin. Dolan araba uçağa gider. Ama dikkat: rampalar sınırlı. Hepsi dolarsa sıkışırsın!
+>
+> • 500'den fazla bölüm, hepsi çözülebilir
+> • Dalga dalga gelen uçuşlar ve her 10 bölümde bir "Çok Zor" meydan okuma
+> • Vinç, Bant Düzenleyici ve Ekstra Rampa güçlendiricileri
+> • Okla yön gösteren arabalar ve "?" işaretli gizli arabalar
+> • İstanbul'dan Tokyo'ya yeni terminaller
+> • Renk körleri için her renkte ayrı sembol
+> • İnternetsiz oynanabilir
+>
+> Oyun ücretsizdir; isteğe bağlı uygulama içi satın alımlar ve reklamlar içerir.
+
+## English
+
+- **Name (30):** Baggage Belt
+- **Subtitle (30):** Colour sort luggage puzzle
+- **Keywords (100):** puzzle,sort,color,luggage,baggage,airport,cart,parking,match,brain,relaxing,logic
+- **Promotional text (170):** Bags spin on the belt, carts wait in line. Pull the right cart to the right dock at the right time and get every bag on the plane!
+- **Description:**
+
+> The busiest belt at the airport is yours to run!
+>
+> Colourful suitcases spin on the belt while luggage carts wait, jammed, below. Tap a cart with a clear way out: it drives up to a dock and every bag of its colour hops on. Full carts head for the plane. But docks are limited. Fill them all and you're stuck!
+>
+> • 500+ levels, every one solvable
+> • Flights that arrive in waves, and a Super Hard challenge every 10 levels
+> • Crane, Belt Sorter and Extra Dock boosters
+> • Arrow carts and mystery "?" carts
+> • New terminals from Istanbul to Tokyo
+> • A symbol for every colour, for colour-blind players
+> • Play offline
+>
+> Free to play; contains optional in-app purchases and ads.
+
+## Diğer alanlar
+
+- **Kategori:** Oyunlar → Bulmaca (ikincil: Gündelik)
+- **Yaş:** anketi doldur (önerilen 9+)
+- **Telif:** © 2026 (adın veya şirket adın)

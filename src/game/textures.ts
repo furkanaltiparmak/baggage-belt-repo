@@ -1,0 +1,143 @@
+import Phaser from 'phaser';
+
+/** Colour palette: bright, distinct, each paired with a symbol so colour is never the only cue. */
+export const COLORS = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316, 0xec4899, 0x14b8a6];
+export const FONT = '"SF Pro Rounded", ui-rounded, "Nunito", system-ui, -apple-system, sans-serif';
+
+function shade(c: number, f: number): number {
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  const m = (v: number) => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)));
+  return (m(r) << 16) | (m(g) << 8) | m(b);
+}
+export { shade };
+
+function star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number) {
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    pts.push(new Phaser.Math.Vector2(x + Math.cos(a) * rr, y + Math.sin(a) * rr));
+  }
+  g.fillPoints(pts, true);
+}
+
+/** Draws symbol `i` (0..7) centred at x,y with radius r in the current fill colour. */
+export function symbol(g: Phaser.GameObjects.Graphics, i: number, x: number, y: number, r: number) {
+  switch (i % 8) {
+    case 0: g.fillCircle(x, y, r); break;
+    case 1: g.fillRect(x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7); break;
+    case 2: g.fillTriangle(x, y - r, x + r, y + r * 0.8, x - r, y + r * 0.8); break;
+    case 3: g.fillPoints([new Phaser.Math.Vector2(x, y - r * 1.1), new Phaser.Math.Vector2(x + r, y), new Phaser.Math.Vector2(x, y + r * 1.1), new Phaser.Math.Vector2(x - r, y)], true); break;
+    case 4: star(g, x, y, r * 1.15); break;
+    case 5: g.fillRect(x - r, y - r * 0.33, r * 2, r * 0.66); g.fillRect(x - r * 0.33, y - r, r * 0.66, r * 2); break;
+    case 6: { // heart
+      g.fillCircle(x - r * 0.48, y - r * 0.25, r * 0.55);
+      g.fillCircle(x + r * 0.48, y - r * 0.25, r * 0.55);
+      g.fillTriangle(x - r * 1.0, y - r * 0.05, x + r * 1.0, y - r * 0.05, x, y + r * 0.95);
+      break;
+    }
+    case 7: { // hexagon
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k < 6; k++) pts.push(new Phaser.Math.Vector2(x + Math.cos((k * Math.PI) / 3) * r, y + Math.sin((k * Math.PI) / 3) * r));
+      g.fillPoints(pts, true);
+      break;
+    }
+  }
+}
+
+export const BAG_W = 56, BAG_H = 52;
+export const CART_W = 84, CART_H = 96;
+/** Seat positions in cart-local coordinates (texture centre = 0,0, front pointing up). */
+export const SEATS = [-24, 0, 24].map((x) => ({ x, y: 18 }));
+
+export function makeTextures(scene: Phaser.Scene) {
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+
+  // Suitcases
+  COLORS.forEach((c, i) => {
+    g.clear();
+    const w = BAG_W, h = BAG_H;
+    g.fillStyle(0x000000, 0.18).fillRoundedRect(4, 12, w - 6, h - 12, 10);
+    g.lineStyle(5, shade(c, -0.45), 1).strokeRoundedRect(w / 2 - 11, 2, 22, 16, 6);
+    g.fillStyle(shade(c, -0.25), 1).fillRoundedRect(2, 10, w - 6, h - 14, 10);
+    g.fillStyle(c, 1).fillRoundedRect(2, 10, w - 6, h - 20, 10);
+    g.fillStyle(shade(c, 0.35), 1).fillRoundedRect(8, 14, w - 18, 6, 3);
+    g.fillStyle(shade(c, -0.3), 0.6).fillRect(12, 10, 4, h - 16).fillRect(w - 20, 10, 4, h - 16);
+    g.fillStyle(0xffffff, 0.92);
+    symbol(g, i, (w - 4) / 2, 10 + (h - 20) / 2 + 1, 8);
+    g.generateTexture(`bag-${i}`, w, h);
+  });
+
+  // Carts (top view, front up)
+  const cart = (key: string, c: number, sym: number | null) => {
+    g.clear();
+    const w = CART_W, h = CART_H, ox = 6, oy = 4, bw = w - 12, bh = h - 10;
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(ox + 2, oy + 6, bw, bh, 16);
+    g.fillStyle(0x1f2430, 1);
+    g.fillRoundedRect(ox - 5, oy + 12, 10, 22, 4).fillRoundedRect(ox + bw - 5, oy + 12, 10, 22, 4);
+    g.fillRoundedRect(ox - 5, oy + bh - 30, 10, 22, 4).fillRoundedRect(ox + bw - 5, oy + bh - 30, 10, 22, 4);
+    g.fillStyle(shade(c, -0.3), 1).fillRoundedRect(ox, oy, bw, bh, 16);
+    g.fillStyle(c, 1).fillRoundedRect(ox, oy, bw, bh - 5, 16);
+    // cab
+    g.fillStyle(shade(c, -0.15), 1).fillRoundedRect(ox + 6, oy + 5, bw - 12, 30, 11);
+    g.fillStyle(0xcfe8ff, 1).fillRoundedRect(ox + 12, oy + 10, bw - 24, 13, 6);
+    g.fillStyle(0xffffff, 0.7).fillRoundedRect(ox + 15, oy + 12, 14, 4, 2);
+    // direction chevron
+    g.fillStyle(0xffffff, 0.95);
+    g.fillTriangle(w / 2, oy - 1, w / 2 + 9, oy + 8, w / 2 - 9, oy + 8);
+    // cargo bed with three seats
+    g.fillStyle(shade(c, -0.4), 1).fillRoundedRect(ox + 6, oy + 40, bw - 12, 42, 9);
+    for (const s of SEATS) {
+      g.fillStyle(shade(c, -0.55), 1).fillRoundedRect(w / 2 + s.x - 10, h / 2 + s.y - 12, 20, 22, 5);
+    }
+    if (sym !== null) {
+      g.fillStyle(0xffffff, 0.35);
+      symbol(g, sym, w / 2, oy + 29, 4);
+    }
+    g.generateTexture(key, w, h);
+  };
+  COLORS.forEach((c, i) => cart(`cart-${i}`, c, i));
+  cart('cart-h', 0x8a94a6, null);
+
+  // Mystery mark
+  g.clear();
+  g.fillStyle(0xffffff, 1).fillCircle(20, 20, 18);
+  g.fillStyle(0x5b6578, 1).fillCircle(20, 20, 14);
+  g.generateTexture('qmark-bg', 40, 40);
+
+  // Particles
+  g.clear();
+  g.fillStyle(0xffffff, 1).fillRect(0, 0, 12, 7);
+  g.generateTexture('confetti', 12, 7);
+  g.clear();
+  g.fillStyle(0xffffff, 1).fillCircle(8, 8, 8);
+  g.generateTexture('dot', 16, 16);
+
+  // Plane (side view, pointing right)
+  g.clear();
+  g.fillStyle(0xffffff, 1);
+  g.fillRoundedRect(6, 22, 104, 22, 11);
+  g.fillTriangle(108, 33, 126, 33, 110, 24);
+  g.fillTriangle(110, 44, 126, 33, 108, 33);
+  g.fillStyle(0xdbe7f5, 1);
+  g.fillTriangle(40, 30, 78, 30, 50, 4);
+  g.fillTriangle(40, 38, 78, 38, 52, 64);
+  g.fillTriangle(6, 30, 24, 30, 6, 10);
+  g.fillStyle(0x3b82f6, 1);
+  for (let k = 0; k < 6; k++) g.fillCircle(30 + k * 12, 30, 3);
+  g.generateTexture('plane', 128, 68);
+
+  // Pointer hand for the tutorial
+  g.clear();
+  g.fillStyle(0x000000, 0.2).fillRoundedRect(22, 30, 34, 44, 14);
+  g.fillStyle(0xffffff, 1);
+  g.fillRoundedRect(26, 2, 16, 46, 8);
+  g.fillRoundedRect(18, 30, 44, 40, 16);
+  g.lineStyle(3, 0x334155, 1);
+  g.strokeRoundedRect(26, 2, 16, 46, 8);
+  g.strokeRoundedRect(18, 30, 44, 40, 16);
+  g.fillStyle(0xffffff, 1).fillRect(28, 30, 12, 6);
+  g.generateTexture('hand', 66, 76);
+
+  g.destroy();
+}

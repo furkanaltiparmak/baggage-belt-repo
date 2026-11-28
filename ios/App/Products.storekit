@@ -1,0 +1,24 @@
+{
+  "identifier" : "B6C1E2A4",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [
+    { "displayPrice" : "1.99", "familyShareable" : false, "internalID" : "6740000001",
+      "localizations" : [ { "description" : "1,000 coins", "displayName" : "1,000 Coins", "locale" : "en_US" } ],
+      "productID" : "com.sixfin.bagajbandi.coins.small", "referenceName" : "Coins Small", "type" : "Consumable" },
+    { "displayPrice" : "4.99", "familyShareable" : false, "internalID" : "6740000002",
+      "localizations" : [ { "description" : "3,000 coins and 2 of each booster", "displayName" : "3,000 Coins", "locale" : "en_US" } ],
+      "productID" : "com.sixfin.bagajbandi.coins.medium", "referenceName" : "Coins Medium", "type" : "Consumable" },
+    { "displayPrice" : "9.99", "familyShareable" : false, "internalID" : "6740000003",
+      "localizations" : [ { "description" : "7,000 coins and 5 of each booster", "displayName" : "7,000 Coins", "locale" : "en_US" } ],
+      "productID" : "com.sixfin.bagajbandi.coins.large", "referenceName" : "Coins Large", "type" : "Consumable" },
+    { "displayPrice" : "2.99", "familyShareable" : false, "internalID" : "6740000004",
+      "localizations" : [ { "description" : "One more dock, 1,000 coins and one of each booster", "displayName" : "Rescue Pack", "locale" : "en_US" } ],
+      "productID" : "com.sixfin.bagajbandi.rescue", "referenceName" : "Rescue Pack", "type" : "Consumable" },
+    { "displayPrice" : "3.99", "familyShareable" : true, "internalID" : "6740000005",
+      "localizations" : [ { "description" : "No more ads between levels", "displayName" : "Remove Ads", "locale" : "en_US" } ],
+      "productID" : "com.sixfin.bagajbandi.noads", "referenceName" : "Remove Ads", "type" : "NonConsumable" }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [ ] },
+  "subscriptionGroups" : [ ],
+  "version" : { "major" : 4, "minor" : 0 }
+}

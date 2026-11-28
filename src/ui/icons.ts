@@ -1,0 +1,22 @@
+// Inline SVG icons (no icon font, no network).
+const svg = (body: string, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;
+
+export const icon = {
+  coin: svg('<circle cx="12" cy="12" r="10" fill="#f8c33a"/><circle cx="12" cy="12" r="7.2" fill="#fbd35d" stroke="#e0a21b" stroke-width="1.4"/><path d="M10 8.5h3.2a2 2 0 0 1 0 4H10.6v3" fill="none" stroke="#c9860c" stroke-width="2" stroke-linecap="round"/>'),
+  heart: svg('<path d="M12 21s-7.5-4.6-9.6-9.4C.9 8.1 3 4.5 6.6 4.5c2.1 0 3.6 1.2 5.4 3.1 1.8-1.9 3.3-3.1 5.4-3.1 3.6 0 5.7 3.6 4.2 7.1C19.5 16.4 12 21 12 21z" fill="#f43f5e"/><path d="M6.5 7.3c-1 .2-1.9 1.1-2 2.3" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" fill="none" stroke-linecap="round"/>'),
+  gear: svg('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-1.9.6a6.8 6.8 0 0 1-.6 1.5l.9 1.8-1.7 1.7-1.8-.9a6.8 6.8 0 0 1-1.5.6l-.6 1.9h-2.4l-.6-1.9a6.8 6.8 0 0 1-1.5-.6l-1.8.9-1.7-1.7.9-1.8a6.8 6.8 0 0 1-.6-1.5l-1.9-.6v-2.4l1.9-.6c.1-.5.3-1 .6-1.5l-.9-1.8 1.7-1.7 1.8.9c.5-.3 1-.5 1.5-.6l.6-1.9h2.4l.6 1.9c.5.1 1 .3 1.5.6l1.8-.9 1.7 1.7-.9 1.8c.3.5.5 1 .6 1.5l1.9.6z" fill="currentColor"/>'),
+  home: svg('<path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
+  close: svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>'),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
+  ad: svg('<path fill-rule="evenodd" fill="currentColor" d="M6 5h12a3.5 3.5 0 0 1 3.5 3.5v7A3.5 3.5 0 0 1 18 19H6a3.5 3.5 0 0 1-3.5-3.5v-7A3.5 3.5 0 0 1 6 5zm4 4v6l5-3z"/>'),
+  lock: svg('<rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/>'),
+  shop: svg('<path d="M4 9h16l-1.3 10.2a2 2 0 0 1-2 1.8H7.3a2 2 0 0 1-2-1.8z" fill="currentColor"/><path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="currentColor" stroke-width="2.2"/>'),
+  gift: svg('<rect x="3.5" y="9" width="17" height="11.5" rx="2" fill="currentColor"/><rect x="2.5" y="7" width="19" height="4" rx="1.5" fill="currentColor"/><path d="M12 7v13.5" stroke="#fff" stroke-width="2"/><path d="M12 7c-1.5-3.5-5.5-3.5-5-1 .3 1.3 2.5 1 5 1zm0 0c1.5-3.5 5.5-3.5 5-1-.3 1.3-2.5 1-5 1z" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+  crane: svg('<path d="M4 21V4h11l5 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M4 4l6 5M15 4v7" stroke="currentColor" stroke-width="2"/><path d="M12.5 13.5h5l-.8 3.5h-3.4z" fill="currentColor"/><path d="M2 21h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>'),
+  sorter: svg('<rect x="2" y="15" width="20" height="5" rx="2.5" fill="currentColor"/><rect x="4" y="6" width="6" height="7" rx="1.6" fill="currentColor"/><rect x="14" y="6" width="6" height="7" rx="1.6" fill="currentColor" opacity=".6"/><path d="M10.5 4.5c1.4-1.4 3.6-1.4 5 0M16 3.5v1.6h-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+  dock: svg('<rect x="3" y="5" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 8v6M9 11h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M3 20h18" stroke="currentColor" stroke-width="2.4" stroke-dasharray="3 2.4"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  bag: svg('<rect x="4" y="7" width="16" height="13" rx="3" fill="currentColor"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7v13M16 7v13" stroke="#000" stroke-opacity=".18" stroke-width="2"/>'),
+  noads: svg('<path fill-rule="evenodd" fill="currentColor" d="M6 5h12a3.5 3.5 0 0 1 3.5 3.5v7A3.5 3.5 0 0 1 18 19H6a3.5 3.5 0 0 1-3.5-3.5v-7A3.5 3.5 0 0 1 6 5zm4 4v6l5-3z"/><path d="M3 3l18 18" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/>'),
+};
