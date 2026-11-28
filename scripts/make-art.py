@@ -51,12 +51,16 @@ def belt(d, w, y, h):
 
 def icon():
     n = 1024 * S
-    img = grad(n, n, (96, 182, 245), (37, 99, 235)).convert('RGBA')
-    d = ImageDraw.Draw(img, 'RGBA')
-    # sun glow
+    # Night Terminal: deep indigo with a warm sunset glow and a few stars.
+    img = grad(n, n, (40, 46, 130), (15, 18, 54)).convert('RGBA')
     glow = Image.new('RGBA', (n, n), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse([n * .52, n * .06, n * .98, n * .52], fill=(255, 255, 255, 70))
-    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(n * .04)))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse([n * .1, n * .2, n * .9, n * .95], fill=(255, 143, 31, 70))
+    gd.ellipse([n * .55, n * .05, n * .95, n * .45], fill=(255, 210, 63, 90))
+    img.alpha_composite(glow.filter(ImageFilter.GaussianBlur(n * .07)))
+    d = ImageDraw.Draw(img, 'RGBA')
+    for sx, sy, r in [(.16, .14, .008), (.3, .08, .005), (.44, .2, .006), (.86, .56, .005), (.1, .4, .005)]:
+        d.ellipse([n * (sx - r), n * (sy - r), n * (sx + r), n * (sy + r)], fill=(255, 255, 255, 220))
     d = ImageDraw.Draw(img, 'RGBA')
     belt(d, n, int(n * 0.70), int(n * 0.17))
     suitcase(d, int(n * .25), int(n * .60), int(n * .26), int(n * .23), (250, 204, 21), 'circle')
@@ -65,7 +69,7 @@ def icon():
     img = img.resize((1024, 1024), Image.LANCZOS).convert('RGB')  # App Store icon: no alpha
     img.save(OUT / 'icon-only.png')
     img.save(OUT / 'icon-foreground.png')
-    Image.new('RGB', (1024, 1024), (37, 99, 235)).save(OUT / 'icon-background.png')
+    Image.new('RGB', (1024, 1024), (15, 18, 54)).save(OUT / 'icon-background.png')
 
 def splash(dark=False):
     n = 2732

@@ -11,8 +11,8 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 | Fiyat gösterimi | 3.1.1 | Fiyatlar StoreKit'ten alınıp yerel para biriminde gösteriliyor (`priceString`). Kodda sabit fiyat yok. Mağazaya ulaşılamazsa satın alma butonu kapalı kalıyor. |
 | Satın alma güvenliği | 3.1.1 | Ödül önce veriliyor ve kaydediliyor, işlem (`finishTransaction`) ondan sonra kapatılıyor. Yarıda kalan satın alımlar açılışta teslim ediliyor. Doğrulanmamış işlemler ödül vermiyor. İade edilen "Reklamları kaldır" geri alınıyor. |
 | Rastgele ödül / ganimet kutusu | 3.1.1 | Satın alınan bir şey rastgele değil. Günlük ödül sabit 7 günlük döngü. Bu yüzden olasılık açıklaması gerekmiyor. |
-| Ödüllü reklamlar | 3.1.1, 5.6 | Her zaman isteğe bağlı. Yalnızca oyuncu "Reklam izle" yazan butona basınca açılıyor. Reklamsız devam etmenin her zaman bir yolu var (jeton, bekleme, tekrar deneme). |
-| Geçiş reklamları | 5.6, 4.0 | Yalnızca bölüm kazanıldıktan sonra, 8. seviyeden itibaren, en az iki galibiyet ve iki dakika arayla çıkıyor. Oyun sırasında hiçbir zaman çıkmıyor. "Reklamları kaldır" bunları kalıcı olarak kapatıyor. |
+| Ödüllü reklamlar | 3.1.1, 5.6 | Her zaman isteğe bağlı. Yalnızca oyuncu "Reklam izle" yazan butona basınca açılıyor. Reklamsız devam etmenin her zaman bir yolu var (jeton, ücretsiz yardım paketi, sınırsız tekrar deneme; can sistemi yok). |
+| Geçiş reklamları | 5.6, 4.0 | Yalnızca bölüm kazanıldıktan sonra, ilk kez 9. bölüm kazanılınca, sonra en az iki galibiyet ve iki dakika arayla çıkıyor. Oyun sırasında hiçbir zaman çıkmıyor. "Reklamları kaldır" bunları kalıcı olarak kapatıyor. |
 | App Tracking Transparency | 5.1.2 | IDFA yalnızca ATT izniyle kullanılıyor. İzin metni TR/EN (`InfoPlist.strings`). İzin isteğini teşvik eden bir ödül veya yanıltıcı bir ön ekran yok. Reddedilirse oyun aynı şekilde çalışıyor. |
 | AB/İngiltere onayı (GDPR) | 5.1.1 | İlk reklam isteğinden önce Google UMP onay formu çalışıyor. Gerekliyse Ayarlar'da "Gizlilik tercihleri" butonu çıkıyor (`showPrivacyOptionsForm`). |
 | Gizlilik manifesti | 5.1.1 | `ios/App/App/PrivacyInfo.xcprivacy`: UserDefaults için gerekçe kodu CA92.1. Kendi kodumuz yalnızca anonim oyun istatistiği topluyor (Ürün etkileşimi, kullanıcıya bağlı değil, takip yok, amaç Analiz) ve takip etmiyor. Google Mobile Ads SDK kendi manifestini getiriyor. |
@@ -23,7 +23,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 | Çocuklar | 1.3 | "Çocuklar" kategorisinde değil. Reklam içeriği en fazla PG (`maxAdContentRating: ParentalGuidance`). |
 | Şifreleme beyanı | Export | `ITSAppUsesNonExemptEncryption = NO`. Yalnızca Apple'ın standart HTTPS'i kullanılıyor. |
 | Tamlık | 2.1 | Yer tutucu ekran, "beta" yazısı ya da test butonu yok. Tarayıcıdaki sahte reklam ve satın alma yalnızca web önizlemesinde çalışıyor (`IS_NATIVE` kontrolü). Geliştirici kancası yalnızca geliştirme build'inde var. |
-| Minimum işlev / web sarmalayıcı | 4.2 | Oyun ve 500 bölüm uygulamanın içinde. İnternet olmadan da oynanıyor (reklam ve mağaza hariç). Uzaktan web sitesi yüklenmiyor. |
+| Minimum işlev / web sarmalayıcı | 4.2 | Oyun ve 2000 bölüm uygulamanın içinde. İnternet olmadan da oynanıyor (reklam ve mağaza hariç). Uzaktan web sitesi yüklenmiyor. |
 | Özgünlük / kopya | 4.1, 4.3, 5.2 | Tema (havalimanı bagaj bandı), adı, görselleri, sesleri ve bölümleri bu projede sıfırdan üretildi. Başka oyunun adı veya görseli kullanılmıyor. |
 | Erişilebilirlik | — | Her renge ayrı bir sembol var, renk körleri de oynayabiliyor. "Hareketi azalt" ayarına uyuluyor. Titreşim ve ses kapatılabiliyor. |
 | Cihaz ve yön | 2.4.1 | Yalnızca iPhone ve yalnızca dikey (`TARGETED_DEVICE_FAMILY = 1`). Apple bunu iPad'de de iPhone uyumluluk modunda dener, düzen buna göre ölçekleniyor. |
@@ -36,8 +36,9 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 3. **AdMob.** Uygulamayı oluştur, iki reklam birimini al (ödüllü ve geçiş). Uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına, birim kimliklerini `.env.production` dosyasına gir. AdMob → Gizlilik ve mesajlaşma bölümünde **GDPR mesajını** ve **IDFA açıklama mesajını** oluştur, Oyunun dillerinde yayınla (en azından Türkçe ve İngilizce).
 4. **App Store Connect → Uygulama Gizliliği.** Aşağıdaki "Gizlilik etiketleri" bölümünü kullan.
 5. **Yaş derecelendirmesi.** Anketi dürüstçe doldur. Reklam içeriği PG ile sınırlı olduğu için 9+ önerilir.
-6. **IAP ürünleri.** `PRODUCTS` listesindeki 5 ürünü (`src/config.ts`) aynı kimliklerle oluştur, her birine inceleme ekran görüntüsü ekle ve ilk sürümle birlikte gönder.
-7. **İnceleme notu.** "Hesap gerekmiyor. Ödüllü reklamlar isteğe bağlıdır. Joker ve rampa tekliflerinin hepsi oyun içi jetonla da alınabilir." gibi kısa bir not yeterli.
+6. **Son kontrol.** `npm run release-check` yer tutucu kalan her şeyi listeler; boş çıkmadan arşiv alma.
+7. **IAP ürünleri.** `PRODUCTS` listesindeki 5 ürünü (`src/config.ts`) aynı kimliklerle oluştur, her birine inceleme ekran görüntüsü ekle ve ilk sürümle birlikte gönder.
+8. **İnceleme notu.** "Hesap gerekmiyor. Ödüllü reklamlar isteğe bağlıdır. Joker ve rampa tekliflerinin hepsi oyun içi jetonla da alınabilir." gibi kısa bir not yeterli.
 
 ## Gizlilik etiketleri (App Store Connect)
 

@@ -14,11 +14,13 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 >
 > Renkli valizler bantta dönüyor, aşağıda bagaj arabaları sıkışmış bekliyor. Önü açık bir arabaya dokun, araba rampaya çıksın ve aynı renkteki valizler hemen binsin. Dolan araba uçağa gider. Ama dikkat: rampalar sınırlı. Hepsi dolarsa sıkışırsın!
 >
-> • 500'den fazla bölüm, hepsi çözülebilir
+> • 2000 bölüm, hepsi çözülebilir; can yok, istediğin kadar oyna
+> • 40 şehir, her şehrin sonunda ödülü iki katı "Büyük Kalkış"
 > • Dalga dalga gelen uçuşlar ve her 10 bölümde bir "Çok Zor" meydan okuma
-> • Bagaj trenleri: çekici römorkuyla çıkar, iki rampa ister
-> • Gümrük kilitli arabalar ve "?" işaretli gizli arabalar
-> • Yıldız topla, kendi havalimanını kur: terminal, kule, pist, hangar, uçak
+> • Bagaj trenleri, uzun arabalar, çapraz arabalar, döner tablalar
+> • Gümrük kilitleri, renkli bariyerler, açılıp kapanan kapılar, sisli garajlar ve "?" işaretli gizli arabalar
+> • Sıradaki valizleri gör, planını yap: ama son üçü kapağın altında!
+> • Yıldız topla, her şehirde kendi havalimanını kur
 > • Arka arkaya kalkışlarla kombo bonusu
 > • Vinç, Bant Düzenleyici ve Ekstra Rampa güçlendiricileri
 > • Renk körleri için her renkte ayrı sembol
@@ -38,11 +40,13 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 >
 > Colourful suitcases spin on the belt while luggage carts wait, jammed, below. Tap a cart with a clear way out: it drives up to a dock and every bag of its colour hops on. Full carts head for the plane. But docks are limited. Fill them all and you're stuck!
 >
-> • 500+ levels, every one solvable
+> • 2000 levels, every one solvable; no lives, play as long as you like
+> • 40 cities, each ending with a double-reward "Big Departure"
 > • Flights that arrive in waves, and a Super Hard challenge every 10 levels
-> • Baggage trains: a tug and its trailer leave together and need two docks
-> • Customs-locked carts and mystery "?" carts
-> • Earn stars and build your own airport: terminal, tower, runway, hangar, plane
+> • Baggage trains, long carts, diagonal carts and turntables
+> • Customs locks, colour barriers, flipping gates, foggy garages and mystery "?" carts
+> • See the next bags coming and plan ahead, but the last three hide under the cover!
+> • Earn stars and build your own airport in every city
 > • Combo bonus for back-to-back departures
 > • Crane, Belt Sorter and Extra Dock boosters
 > • A symbol for every colour, for colour-blind players

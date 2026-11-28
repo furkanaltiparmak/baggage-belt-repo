@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "node --experimental-strip-types tests/levels.test.ts",
     "ios": "npm run build && npx cap sync ios && npx cap open ios",
-    "levels": "node --experimental-strip-types scripts/build-levels.ts 500"
+    "levels": "node --experimental-strip-types scripts/build-all-levels.ts 2000",
+    "release-check": "node --experimental-strip-types --no-warnings scripts/release-check.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",

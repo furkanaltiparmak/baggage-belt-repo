@@ -5,8 +5,9 @@
 ```bash
 npm install
 npm run dev          # tarayıcıda http://localhost:5190 (sahte reklam ve satın almayla)
-npm test             # 60 bölümü üretir, çözülebilirlik ve zorluk kontrolü yapar
-npm run levels       # src/levels/levels.json içindeki 500 bölümü yeniden üretir
+npm test             # 60 bölümü üretir; gönderilen bölümlerin çözülebilirliğini ve zorluğunu denetler (FULL=1: 2000'inin hepsi)
+npm run levels       # src/levels/chunk-*.json içindeki 2000 bölümü paralel yeniden üretir (~bilgisayara göre 15–30 dk)
+npm run release-check # yayın öncesi yer tutucu kalan ayarları listeler
 ```
 
 iPhone simülatöründe çalıştırmak için:
@@ -38,14 +39,15 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
 8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy-policy.html`).
    - **Ölçüm sunucusu:** `server/analytics` klasöründeki Worker'ı kur ve adresini `VITE_ANALYTICS_URL` olarak `.env.production` dosyasına yaz (`docs/ANALYTICS.md`). Boş bırakırsan oyun hiçbir istatistik göndermez.
 9. **Sürüm numarası:** Xcode'da Version (ör. 1.0.0) ve her yüklemede bir artan Build.
-10. **Release build:**
+10. **Son kontrol:** `npm run release-check` hiçbir eksik göstermemeli.
+11. **Release build:**
     ```bash
     npm run build && npx cap sync ios && python3 scripts/ios-setup.py
     ```
     Xcode'da cihaz olarak "Any iOS Device" seç, ardından Product → Archive → Distribute App → App Store Connect.
-11. **TestFlight:** önce kendin dene. Gerçek reklam birimleriyle kendi reklamına **tıklama**, AdMob hesabını kapatabilir. Test için cihazını AdMob'da test cihazı olarak ekle.
-12. **Mağaza sayfası:** `docs/store-listing.md` dosyasındaki metinler. 6,9" iPhone ekran görüntüleri (1320×2868) gerekiyor. Simülatörde "iPhone 17 Pro Max" ile alabilirsin.
-13. **Uygulama Gizliliği, yaş derecelendirmesi, inceleme notu:** `COMPLIANCE.md` dosyasına bak. Gönder.
+12. **TestFlight:** önce kendin dene. Gerçek reklam birimleriyle kendi reklamına **tıklama**, AdMob hesabını kapatabilir. Test için cihazını AdMob'da test cihazı olarak ekle.
+13. **Mağaza sayfası:** `docs/store-listing.md` dosyasındaki metinler. 6,9" iPhone ekran görüntüleri (1320×2868) gerekiyor. Simülatörde "iPhone 17 Pro Max" ile alabilirsin.
+14. **Uygulama Gizliliği, yaş derecelendirmesi, inceleme notu:** `COMPLIANCE.md` dosyasına bak. Gönder.
 
 ## Reddedilme riskini azaltan alışkanlıklar
 

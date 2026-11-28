@@ -4,7 +4,11 @@ import { makeRng } from '../src/core/rng.ts';
 import { Sim } from '../src/core/sim.ts';
 import { capOf, firstBlocker } from '../src/core/types.ts';
 import { pack, unpack } from '../src/core/pack.ts';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+
+/** Shipped levels, all files in order (src/levels/chunk-NNN.json). */
+const levelDir = new URL('../src/levels/', import.meta.url);
+const readShipped = (): any[] => readdirSync(levelDir).filter((f) => /^chunk-\d+\.json$/.test(f)).sort().flatMap((f) => JSON.parse(readFileSync(new URL(f, levelDir), 'utf8')));
 
 const N = Number(process.env.LEVELS ?? 60);
 let failures = 0;
@@ -38,7 +42,7 @@ for (let L = 1; L <= N; L++) {
 }
 // Bundled levels: format round-trips, and every shipped level is solvable.
 {
-  const shipped = process.env.SKIP_SHIPPED ? [] : JSON.parse(readFileSync(new URL('../src/levels/levels.json', import.meta.url), 'utf8'));
+  const shipped = process.env.SKIP_SHIPPED ? [] : readShipped();
   const l5 = generateLevel(5);
   const norm = (o: unknown): string => JSON.stringify(o, (_k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
   if (norm(unpack(5, pack(l5))) !== norm(l5)) { console.log('PACK ROUND TRIP FAILED'); failures++; }
@@ -46,7 +50,9 @@ for (let L = 1; L <= N; L++) {
   // Tier bands stay stable: every shipped level's win rate, measured independently, sits in its band
   // (a small allowance for measurement noise).
   const outOfBand: string[] = [];
+  // Every level up to 500 and every fifth after that; FULL=1 checks all of them.
   shipped.forEach((p: any, i: number) => {
+    if (!process.env.FULL && i >= 500 && i % 5) return;
     const lvl = unpack(i + 1, p);
     if (solve(lvl, 100000).solvable !== true) unsolved++;
     const wr = winRate(lvl, makeRng(5000 + i + 1), MEASURE_RUNS);
@@ -86,7 +92,7 @@ for (let L = 1; L <= N; L++) {
     const got = firstBlocker(g(cells), 3, 3, 0, 2, 4);
     if (got !== want) { console.log('DIAGONAL RULE', cells, 'want', want, 'got', got); failures++; }
   }
-  const diag = JSON.parse(readFileSync(new URL('../src/levels/levels.json', import.meta.url), 'utf8')).slice(40, 60).reduce((a: number, p: any) => a + p.g.filter((c: number[]) => c[2] >= 4).length, 0);
+  const diag = readShipped().slice(40, 60).reduce((a: number, p: any) => a + p.g.filter((c: number[]) => c[2] >= 4).length, 0);
   if (!diag) { console.log('NO DIAGONAL CARTS FROM LEVEL 41'); failures++; }
 }
 console.log(`${N} levels, ${failures} failures, total ${(performance.now() - t0).toFixed(0)}ms, slowest generation ${slowest.toFixed(0)}ms`);
