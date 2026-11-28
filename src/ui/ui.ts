@@ -98,7 +98,11 @@ function renderTopBars() {
   if (scene) renderBoosters();
 }
 
+/** #screen and #hud are reused across renders: bind once, or every render adds another shop opener. */
+const pillRoots = new WeakSet<HTMLElement>();
 function bindPills(root: HTMLElement) {
+  if (pillRoots.has(root)) return;
+  pillRoots.add(root);
   root.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
     if (!b) return;
