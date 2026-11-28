@@ -49,6 +49,8 @@ interface Mover {
   done: () => void;
 }
 
+/** Loading lane: y, slot width, slots shown, and how many of them sit under the cover. */
+const LANE = { y: 249, slot: 42, slots: 7, hidden: 3 };
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class GameScene extends Phaser.Scene {
@@ -92,6 +94,10 @@ export class GameScene extends Phaser.Scene {
   private boardSub!: Phaser.GameObjects.Text;
   private boardBar!: Phaser.GameObjects.Graphics;
   private chuteText!: Phaser.GameObjects.Text;
+  /** Loading lane beside the chute: upcoming bags, the last few hidden under a cover. */
+  private laneBags: Phaser.GameObjects.Image[] = [];
+  /** Queue position of the next bag to drop on screen (the rules run ahead of the animation). */
+  private visQi = 0;
   private planeIcon!: Phaser.GameObjects.Image;
   private tapped = false;
   private landed = new Set<number>();
@@ -180,6 +186,8 @@ export class GameScene extends Phaser.Scene {
       if (it) this.makeBag(it.uid, it.color, s);
     }
     this.sim.takeEvents();
+    this.visQi = this.sim.qi;
+    this.updateLane();
     this.updateChute();
     this.updateBoard();
     this.idleSince = this.time.now;
@@ -329,15 +337,58 @@ export class GameScene extends Phaser.Scene {
     loop(r - 52);
     g.fillPath();
     this.slats = this.add.graphics();
-    // chute
-    const c = this.add.graphics();
-    c.fillStyle(0x000000, 0.15).fillRoundedRect(cx - 74, L.chuteY - 98, 148, 70, 14);
-    c.fillStyle(this.pal.chute, 1).fillRoundedRect(cx - 78, L.chuteY - 104, 156, 70, 14);
-    c.fillStyle(this.pal.chuteIn, 1).fillRoundedRect(cx - 60, L.chuteY - 92, 120, 46, 10);
-    for (let i = 0; i < 6; i++) {
-      c.fillStyle(i % 2 ? 0x1f2937 : 0xfacc15, 1).fillRect(cx - 60 + i * 20, L.chuteY - 46, 20, 8);
-    }
-    this.chuteText = this.add.text(cx, L.chuteY - 70, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: '800' }).setOrigin(0.5);
+    this.drawLane();
+  }
+
+  private laneX(k: number) {
+    return L.beltCx + 78 + 10 + LANE.slot / 2 + k * LANE.slot;
+  }
+
+  /**
+   * Loading unit above the belt, in one piece: a rail comes in from the right edge and runs under a
+   * raised cover (the next bags under it can't be seen) into the drop chute, which carries the count
+   * of bags still to come.
+   */
+  private drawLane() {
+    const cx = L.beltCx, y = LANE.y;
+    const rim = this.pal.rim, dark = shade(rim, -0.55), mid = shade(rim, -0.3);
+    const mouth = this.laneX(LANE.hidden - 1) + LANE.slot / 2; // right end of the cover
+    const left = cx - 82, top = y - 40, h = 80;
+    // Rail from the cover to the right edge, with rollers.
+    const rail = this.add.graphics().setDepth(4);
+    rail.fillStyle(0x000000, 0.28).fillRoundedRect(mouth - 10, y - 18, W - mouth + 30, 46, 12);
+    rail.fillStyle(shade(this.pal.apron, -0.35), 1).fillRoundedRect(mouth - 10, y - 22, W - mouth + 30, 44, 12);
+    rail.fillStyle(shade(this.pal.apron, -0.55), 1).fillRect(mouth - 10, y + 12, W - mouth + 30, 6);
+    for (let x = mouth + 4; x < W + 10; x += 21) rail.fillStyle(shade(this.pal.apron, 0.15), 1).fillRoundedRect(x, y - 18, 4, 30, 2);
+    this.laneBags = Array.from({ length: LANE.slots }, (_, k) => this.add.image(this.laneX(k), y - 4, 'bag-0').setScale(0.7).setDepth(5).setVisible(false));
+    // Housing: chute on the left, then a raised cover over the rail: the bags under it can't be seen.
+    const g = this.add.graphics().setDepth(6);
+    // Shadow the cover throws on the rail, to show it stands a little higher.
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(left + 2, top + 12, mouth - left, h, 26);
+    g.fillStyle(mid, 1).fillRoundedRect(left, top + 6, mouth - left, h, 26);
+    g.fillStyle(rim, 1).fillRoundedRect(left, top, mouth - left, h - 6, 26);
+    g.fillStyle(0xffffff, 0.2).fillRoundedRect(left + 16, top + 6, mouth - left - 32, 8, 4);
+    // Hazard stripe along the bottom of the whole unit.
+    const sx0 = left + 20, sx1 = mouth - 20, n = Math.floor((sx1 - sx0) / 18);
+    for (let i = 0; i < n; i++) g.fillStyle(i % 2 ? 0x1f2937 : 0xfacc15, 1).fillRect(sx0 + i * 18, top + h - 18, 18, 7);
+    // Counter badge on the chute: a bag and the number still to come.
+    g.fillStyle(dark, 1).fillRoundedRect(cx - 62, y - 26, 124, 46, 23);
+    this.add.image(cx - 34, y - 3, 'bag-0').setScale(0.48).setTintFill(0xffffff).setDepth(6).setAlpha(0.9);
+    this.chuteText = this.add.text(cx + 12, y - 3, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5).setDepth(6);
+  }
+
+  /** Show the next bags on the lane; `slide` moves them one slot towards the cover. */
+  private updateLane(slide = false) {
+    this.laneBags.forEach((b, k) => {
+      const it = this.sim.queue[this.visQi + k];
+      if (!it) return void b.setVisible(false);
+      b.setTexture(`bag-${it.color}`).setVisible(true);
+      this.tweens.killTweensOf(b);
+      if (slide && !REDUCED_MOTION) {
+        b.x = this.laneX(k + 1);
+        this.tweens.add({ targets: b, x: this.laneX(k), duration: 200, ease: 'Quad.out' });
+      } else b.x = this.laneX(k);
+    });
   }
 
   private drawBoard() {
@@ -364,14 +415,18 @@ export class GameScene extends Phaser.Scene {
     const f = this.lvl.flights;
     let idx = 0;
     while (idx < f.length - 1 && this.flightLanded(idx) >= f[idx] - (idx ? f[idx - 1] : 0)) idx++;
-    const start = idx === 0 ? 0 : f[idx - 1];
-    const p = Math.min(1, this.flightLanded(idx) / (f[idx] - start));
+    // The bar shows the whole level: with three flights, the first one leaving fills exactly a third.
+    const total = this.lvl.queue.length;
+    const p = Math.min(1, this.landed.size / total);
     this.boardTitle.setText(this.flightCode(idx));
     this.boardSub.setText(`→ ${this.destination(idx)}   ${Math.min(idx + 1, f.length)}/${f.length}`);
     const { beltCx: cx, beltCy: cy } = L;
+    const bx = cx - 130, bw = 260;
     this.boardBar.clear();
-    this.boardBar.fillStyle(0x334155, 1).fillRoundedRect(cx - 130, cy + 40, 260, 16, 8);
-    if (p > 0) this.boardBar.fillStyle(this.pal.green, 1).fillRoundedRect(cx - 130, cy + 40, Math.max(16, 260 * p), 16, 8);
+    this.boardBar.fillStyle(0x334155, 1).fillRoundedRect(bx, cy + 40, bw, 16, 8);
+    if (p > 0) this.boardBar.fillStyle(this.pal.green, 1).fillRoundedRect(bx, cy + 40, Math.max(16, bw * p), 16, 8);
+    // A notch where each flight ends.
+    for (let i = 0; i < f.length - 1; i++) this.boardBar.fillStyle(0x0f172a, 1).fillRect(bx + (bw * f[i]) / total - 2, cy + 38, 4, 20);
   }
 
   private flightLanded(idx: number) {
@@ -384,7 +439,7 @@ export class GameScene extends Phaser.Scene {
 
   private updateChute() {
     const n = this.sim.queue.length - this.sim.qi;
-    this.chuteText.setText(n > 0 ? `+${n}` : '✓');
+    this.chuteText.setText(n > 0 ? `${n}` : '✓');
   }
 
   private drawDocks(animate: boolean) {
@@ -1064,7 +1119,11 @@ export class GameScene extends Phaser.Scene {
     } else g.setAlpha(0);
   }
 
-  private dropBag(uid: number, color: number, slot: number) {
+  private dropBag(uid: number, color: number, slot: number, fromQueue = true) {
+    if (fromQueue) {
+      this.visQi++;
+      this.updateLane(true);
+    }
     const from = new Phaser.Math.Vector2(L.beltCx, L.chuteY - 50);
     const b = this.add.image(from.x, from.y, `bag-${color}`).setScale(0.4).setDepth(6);
     this.bags.set(uid, b);
@@ -1095,7 +1154,10 @@ export class GameScene extends Phaser.Scene {
     }
     const it = this.sim.belt[slot];
     const color = it && it.uid === toUid ? it.color : this.lvl.queue[toUid];
-    this.time.delayedCall(120, () => this.dropBag(toUid, color, slot));
+    this.time.delayedCall(120, () => {
+      this.dropBag(toUid, color, slot, false);
+      this.updateLane();
+    });
   }
 
   private relayoutDocks() {

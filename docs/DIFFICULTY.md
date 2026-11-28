@@ -1,6 +1,13 @@
 # Bölüm zorluk kategorileri
 
-Her bölümün bir kategorisi var: kolay, normal, zor, çok zor. Kategoriler 10 bölümlük bir ritimle gelir (`src/core/tier.ts`): çoğu kolay ve normal, ikisi zor, sonuncusu (10, 20, 30, …) çok zor. İlk 10 bölümde zor ve çok zor yumuşatılır.
+Her bölümün bir kategorisi var: kolay, normal, zor, çok zor. Kategoriler 10 bölümlük bir ritimle gelir (`src/core/tier.ts`):
+
+**kolay, normal, zor, normal, zor, normal, zor, normal, kolay, çok zor**
+
+- Her turda 2 kolay, 4 normal, 3 zor ve 1 çok zor bölüm var.
+- Tur kolay bir bölümle açılıyor, normal ve zor bölümler dönüşümlü geliyor.
+- Çok zor bölümden hemen önce bir kolay bölüm mola veriyor.
+- İlk 10 bölüm alışma için yumuşak: kolay, kolay, kolay, normal, kolay, normal, normal, normal, normal, zor.
 
 ## Mekaniklerin girdiği bölümler
 
@@ -17,7 +24,29 @@ Her bölümün bir kategorisi var: kolay, normal, zor, çok zor. Kategoriler 10 
 | 202 | Sisli garaj: arka üç sırada yön ve renk, önü açılana kadar görünmez |
 | 301 | Kapı: garajdan her araba çıkışında açılıp kapanır |
 
-Her mekanik ilk bölümünde yoğun, sonra kategoriye göre seyrek çıkar (`paramsFor`, `MECHANIC_FROM`).
+Her mekanik asıl bölümünde yoğun, sonra kategoriye göre seyrek çıkar (`paramsFor`, `MECHANIC_FROM`).
+
+**Ön tanıtım** (`PREVIEW`): Oyuncu çeşitliliği erken görsün diye her mekanik 15–30 arasında, kolay ya da normal bir bölümde tek bir örnekle görünür. İlk tanıtım penceresi de o bölümde açılır.
+
+| Bölüm | Ön tanıtım |
+|---|---|
+| 12 | Çapraz araba |
+| 14 | Renkli bariyer |
+| 16 | Uzun araba |
+| 18 | Bagaj treni |
+| 22 | Döner tabla |
+| 24 | Sisli garaj |
+| 26 | Kapı |
+
+Ön tanıtımdan asıl bölümüne kadar mekanik ara sıra çıkar, normal sıklığının onda biri kadar.
+
+## Şehirler
+
+40 şehir var, her biri 20 bölüm. Böylece 800. bölüme kadar hiçbir şehir tekrar etmez, sonrasında "İstanbul 2" gibi devam eder. Her şehrin havalimanı çiziminde kendi renkleri, çatı biçimi, şehirden esinlenen bir silüet ve süslemesi var (`src/ui/airport.ts`).
+
+## Yükleme hattı
+
+Bandın sağındaki hat sıradaki 7 valizi taşır. Banda en yakın 3 valiz tünelin altında kalır, renkleri görünmez. Önceki 4 valiz görünür. Bot bu bilgiyi kullanmaz, bu yüzden ileriyi planlayan oyuncu için bölümler ölçülenden biraz kolay olabilir. Gerçek kazanma oranları yayından sonra izlenmeli.
 
 ## Bölüm türleri ve görünüm
 
@@ -32,7 +61,7 @@ Zorluk, gündelik bir oyuncu gibi oynayan bir botun bölümü kazanma oranıyla 
 
 | Kategori | Botun kazanma oranı |
 |---|---|
-| Kolay | %80–100 |
+| Kolay | %75–92 |
 | Normal | %55–75 |
 | Zor | %30–45 |
 | Çok zor | %12–22 |
@@ -51,7 +80,7 @@ Bir aday ancak iki bağımsız 400 denemelik ölçümün ikisinde de aralığın
 
 Test (`npm test`) gönderilen 500 bölümün her birini üçüncü, bağımsız bir ölçümle tekrar ölçer. Herhangi bir bölüm kategorisinin 5 puandan fazla dışına düşerse test başarısız olur. Oyun kurallarında yapılan bir değişiklik zorluğu kaydırırsa bu yüzden hemen fark edilir. O durumda `npm run levels` ile bölümleri yeniden üret.
 
-## Son ölçüm (2026-11-29)
+## Son ölçüm (2026-11-29, yeni ritim)
 
 | Kategori | Bölüm | En düşük | Ortanca | En yüksek |
 |---|---|---|---|---|

@@ -51,7 +51,8 @@ for (let L = 1; L <= N; L++) {
     if (solve(lvl, 100000).solvable !== true) unsolved++;
     const wr = winRate(lvl, makeRng(5000 + i + 1), MEASURE_RUNS);
     const [lo, hi] = TARGET[lvl.tier];
-    if (wr < lo - 0.05 || wr > hi + 0.05) outOfBand.push(`L${i + 1} ${lvl.tier} ${(wr * 100).toFixed(0)}%`);
+    // Levels 1–3 are the tutorial: they are meant to be won every time.
+    if (i >= 3 && (wr < lo - 0.05 || wr > hi + 0.05)) outOfBand.push(`L${i + 1} ${lvl.tier} ${(wr * 100).toFixed(0)}%`);
   });
   if (outOfBand.length) { console.log('LEVELS OUT OF THEIR TIER BAND:', outOfBand.join(', ')); failures++; }
   if (unsolved) { console.log('SHIPPED LEVELS NOT SOLVABLE:', unsolved); failures++; }

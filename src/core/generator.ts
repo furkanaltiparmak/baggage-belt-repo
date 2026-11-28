@@ -11,7 +11,7 @@ export { tierFor };
  * is generated until its measured win rate lands inside its band (tests/levels.test.ts checks it).
  */
 export const TARGET: Record<Tier, [number, number]> = {
-  easy: [0.8, 1],
+  easy: [0.75, 0.92],
   normal: [0.55, 0.75],
   hard: [0.3, 0.45],
   super: [0.12, 0.22],
@@ -45,12 +45,20 @@ interface Params {
   fog: number;
   /** Expected number of gates. */
   gates: number;
+  /** At most this many of each kind (a preview level shows exactly one). */
+  max: { long: number; diag: number; train: number; spin: number; fog: number };
 }
 
-/** First level of each later mechanic (see docs/DIFFICULTY.md). */
+/** Level where each later mechanic becomes common (see docs/DIFFICULTY.md). */
 export const MECHANIC_FROM = { barrier: 61, long: 101, spin: 151, fog: 201, gate: 301 } as const;
-const ramp = (level: number, from: number, intro: number, byTier: Record<Tier, number>, tier: Tier) =>
-  level < from ? 0 : level === from ? intro : byTier[tier];
+/**
+ * Preview: every mechanic shows up once, alone, in an easy or normal level between 15 and 30, so
+ * players see early how varied the game gets. Between its preview and its main level a mechanic
+ * appears now and then (a tenth of its usual rate).
+ */
+export const PREVIEW = { diag: 12, barrier: 14, long: 16, train: 18, spin: 22, fog: 24, gate: 26 } as const;
+const ramp = (level: number, from: number, intro: number, byTier: Record<Tier, number>, tier: Tier, preview = 0, previewRate = 1) =>
+  level === preview ? previewRate : level < from ? (preview && level > preview ? byTier[tier] * 0.1 : 0) : level === from ? intro : byTier[tier];
 
 /** First level with diagonal carts. */
 export const DIAG_FROM = 41;
@@ -86,14 +94,18 @@ export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0
     mix: { easy: 3, normal: 5, hard: 8, super: 10 }[tier] + Math.round(p * 2),
     hidden: level < 14 ? 0 : { easy: 0, normal: 0.12, hard: 0.22, super: 0.28 }[tier],
     upBias: level <= 3 ? 1 : level <= 8 ? 0.75 : 0.5,
-    trains: level < 31 ? 0 : level === 31 ? 0.35 : { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }[tier],
+    trains: ramp(level, 31, 0.35, { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }, tier, PREVIEW.train, 0.5),
     locks: level < 21 ? 0 : level === 21 ? 0.3 : { easy: 0.04, normal: 0.08, hard: 0.12, super: 0.15 }[tier],
-    diag: level < DIAG_FROM ? 0 : level === DIAG_FROM ? 0.4 : { easy: 0.2, normal: 0.25, hard: 0.3, super: 0.32 }[tier],
-    barriers: ramp(level, MECHANIC_FROM.barrier, 2, { easy: 0.6, normal: 1, hard: 1.5, super: 2 }, tier),
-    long: ramp(level, MECHANIC_FROM.long, 0.25, { easy: 0.05, normal: 0.08, hard: 0.1, super: 0.12 }, tier),
-    spin: ramp(level, MECHANIC_FROM.spin, 0.25, { easy: 0.05, normal: 0.07, hard: 0.09, super: 0.1 }, tier),
-    fog: ramp(level, MECHANIC_FROM.fog, 0.6, { easy: 0.2, normal: 0.3, hard: 0.4, super: 0.45 }, tier),
-    gates: ramp(level, MECHANIC_FROM.gate, 2, { easy: 0.5, normal: 0.8, hard: 1.2, super: 1.5 }, tier),
+    diag: ramp(level, DIAG_FROM, 0.4, { easy: 0.2, normal: 0.25, hard: 0.3, super: 0.32 }, tier, PREVIEW.diag, 0.6),
+    barriers: ramp(level, MECHANIC_FROM.barrier, 2, { easy: 0.6, normal: 1, hard: 1.5, super: 2 }, tier, PREVIEW.barrier, 1),
+    long: ramp(level, MECHANIC_FROM.long, 0.25, { easy: 0.05, normal: 0.08, hard: 0.1, super: 0.12 }, tier, PREVIEW.long, 0.6),
+    spin: ramp(level, MECHANIC_FROM.spin, 0.25, { easy: 0.05, normal: 0.07, hard: 0.09, super: 0.1 }, tier, PREVIEW.spin, 1),
+    fog: ramp(level, MECHANIC_FROM.fog, 0.6, { easy: 0.2, normal: 0.3, hard: 0.4, super: 0.45 }, tier, PREVIEW.fog, 1),
+    gates: ramp(level, MECHANIC_FROM.gate, 2, { easy: 0.5, normal: 0.8, hard: 1.2, super: 1.5 }, tier, PREVIEW.gate, 1),
+    max: {
+      long: level === PREVIEW.long ? 1 : 99, diag: level === PREVIEW.diag ? 1 : 99, train: level === PREVIEW.train ? 1 : 99,
+      spin: level === PREVIEW.spin ? 1 : 99, fog: level === PREVIEW.fog ? 1 : 99,
+    },
   };
 }
 
@@ -109,10 +121,11 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
   const placed: CartDef[] = [];
   // Placement units in reverse removal order: each is one cart or a [tug, trailer] pair.
   const units: number[][] = [];
+  const count = { long: 0, train: 0, diag: 0 };
   while (placed.length < P.carts) {
-    const wantTrain = P.carts - placed.length >= 2 && rng.next() < P.trains;
+    const wantTrain = P.carts - placed.length >= 2 && rng.next() < P.trains && count.train < P.max.train;
     // Drawn only when long carts are on, so earlier levels keep their layouts.
-    const wantLong = !wantTrain && P.long > 0 && rng.next() < P.long;
+    const wantLong = !wantTrain && P.long > 0 && rng.next() < P.long && count.long < P.max.long;
     let ok = false;
     for (let tries = 0; tries < 80 && !ok; tries++) {
       const x = rng.int(P.cols);
@@ -121,7 +134,7 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
       let dirs: Dir[] = rng.next() < P.upBias ? [0] : (rng.shuffle([0, 1, 2, 3]) as Dir[]);
       // Diagonals: single carts only (a train needs a straight tow line). The rng is only drawn
       // when diagonals are on, so levels before DIAG_FROM stay exactly as they were.
-      if (!wantTrain && P.diag > 0 && rng.next() < P.diag) dirs = [...(rng.shuffle([4, 5, 6, 7]) as Dir[]), ...dirs];
+      if (!wantTrain && P.diag > 0 && rng.next() < P.diag && count.diag < P.max.diag) dirs = [...(rng.shuffle([4, 5, 6, 7]) as Dir[]), ...dirs];
       if (wantLong) dirs = dirs.filter((d) => d < 4);
       for (const dir of dirs) {
         if (!clearPath(x, y, dir)) continue;
@@ -134,6 +147,7 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
           grid[ty * P.cols + tx] = id;
           placed.push({ id, color: 0, x, y, dir, hidden: false, lock: 0, role: 3, link: -1 });
           units.push([id]);
+          count.long++;
         } else if (wantTrain) {
           const tx = x - DX[dir];
           const ty = y - DY[dir];
@@ -145,11 +159,13 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
           placed.push({ id: lead, color: 0, x, y, dir, hidden: false, lock: 0, role: 1, link: trail });
           placed.push({ id: trail, color: 0, x: tx, y: ty, dir, hidden: false, lock: 0, role: 2, link: lead });
           units.push([lead, trail]);
+          count.train++;
         } else {
           const id = placed.length;
           grid[y * P.cols + x] = id;
           placed.push({ id, color: 0, x, y, dir, hidden: false, lock: 0, role: 0, link: -1 });
           units.push([id]);
+          if (dir >= 4) count.diag++;
         }
         ok = true;
         break;
@@ -213,8 +229,10 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
   // Turntables: the cart turns a quarter per send, so start it turned back by the number of sends
   // planned before it; it then faces its planned way out when its turn comes.
   if (P.spin > 0) {
+    let n = 0;
     for (const c of g.carts) {
-      if (c.role === 0 && c.dir < 4 && rng.next() < P.spin) {
+      if (n < P.max.spin && c.role === 0 && c.dir < 4 && rng.next() < P.spin) {
+        n++;
         c.dir = (((c.dir - g.unitOf.get(c.id)!) % 4) + 4) % 4 as Dir;
         c.spin = true;
       }
@@ -230,10 +248,12 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
   }
   // Fog over the back three rows: blocked carts there hide their direction and colour.
   if (P.fog > 0) {
+    let n = 0;
     for (const c of g.carts) {
-      if (c.role === 0 && !c.spin && c.y >= P.rows - 3 && firstBlocker(grid, P.cols, P.rows, c.x, c.y, c.dir) !== -1 && rng.next() < P.fog) {
+      if (n < P.max.fog && c.role === 0 && !c.spin && c.y >= P.rows - 3 && firstBlocker(grid, P.cols, P.rows, c.x, c.y, c.dir) !== -1 && rng.next() < P.fog) {
         c.fog = true;
         c.hidden = false;
+        n++;
       }
     }
   }
@@ -290,11 +310,16 @@ function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef
   return lvl;
 }
 
-const cache = new Map<number, LevelDef>();
+const cache = new Map<string, LevelDef>();
 
-/** Deterministic: the same level number always gives the same, solvable level. */
-export function generateLevel(level: number): LevelDef {
-  const hit = cache.get(level);
+/**
+ * Deterministic: the same level number (and salt) always gives the same, solvable level.
+ * `salt` asks for a different layout; the level build script uses it when a level fails the
+ * independent difficulty check.
+ */
+export function generateLevel(level: number, salt = 0): LevelDef {
+  const key = `${level}:${salt}`;
+  const hit = cache.get(key);
   if (hit) return structuredClone(hit);
   const tier = tierFor(level);
   const [lo, hi] = TARGET[tier];
@@ -313,7 +338,7 @@ export function generateLevel(level: number): LevelDef {
   let stuck = 0;
   for (let attempt = 0; attempt < 90; attempt++) {
     const P = { ...base, mix, beltCap: belt };
-    const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729);
+    const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729 + salt * 15485863);
     if (!lvl) {
       if (cartBias > -6) base = paramsFor(level, tier, --cartBias, colorBias);
       continue;
@@ -365,6 +390,6 @@ export function generateLevel(level: number): LevelDef {
   }
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
   if (env?.GEN_DEBUG && bestErr > 0.5) console.log(`level ${level} (${tier}) missed its band`);
-  cache.set(level, best!);
+  cache.set(key, best!);
   return structuredClone(best!);
 }

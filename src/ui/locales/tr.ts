@@ -141,5 +141,5 @@ export const strings = {
 };
 
 export type Dict = typeof strings;
-export const cities = ['İstanbul', 'Paris', 'Tokyo', 'New York', 'Rio', 'Kahire', 'Sidney', 'Reykjavik', 'Dubai', 'Roma', 'Seul', 'Lima'];
+export const cities = ["İstanbul", "Paris", "Tokyo", "New York", "Rio", "Kahire", "Sidney", "Reykjavik", "Dubai", "Roma", "Seul", "Lima", "Londra", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapur", "Mumbai", "Pekin", "Toronto", "Meksiko", "Buenos Aires", "Cape Town", "Nairobi", "Marakeş", "Atina", "Viyana", "Prag", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "İzmir", "Bali", "Barselona"];
 export const destinations = ['İZMİR', 'ANTALYA', 'LONDRA', 'BERLİN', 'TOKYO', 'ROMA', 'DUBAİ', 'PARİS', 'AMSTERDAM', 'BAKÜ', 'KAHİRE', 'SEUL', 'NEW YORK', 'MADRİD', 'ATİNA', 'BODRUM', 'TRABZON', 'VİYANA'];

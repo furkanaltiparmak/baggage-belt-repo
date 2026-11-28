@@ -141,5 +141,5 @@ export const strings: Dict = {
   retrySub: "Réessaie autant de fois que tu veux.",
 };
 
-export const cities = ["Istanbul", "Paris", "Tokyo", "New York", "Rio", "Le Caire", "Sydney", "Reykjavik", "Dubaï", "Rome", "Séoul", "Lima"];
+export const cities = ["Istanbul", "Paris", "Tokyo", "New York", "Rio", "Le Caire", "Sydney", "Reykjavik", "Dubaï", "Rome", "Séoul", "Lima", "Londres", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapour", "Bombay", "Pékin", "Toronto", "Mexico", "Buenos Aires", "Le Cap", "Nairobi", "Marrakech", "Athènes", "Vienne", "Prague", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoï", "Doha", "Antalya", "Izmir", "Bali", "Barcelone"];
 export const destinations = ["IZMIR", "ANTALYA", "LONDRES", "BERLIN", "TOKYO", "ROME", "DUBAÏ", "PARIS", "AMSTERDAM", "BAKOU", "LE CAIRE", "SÉOUL", "NEW YORK", "MADRID", "ATHÈNES", "BODRUM", "TRABZON", "VIENNE"];
