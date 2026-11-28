@@ -20,9 +20,10 @@ export function cityLabel(i: number) {
   return CITIES[i % CITIES.length] + (i >= CITIES.length ? ` ${Math.floor(i / CITIES.length) + 1}` : '');
 }
 
+// Dusk skies (Night Terminal design system): deep top, warm horizon, one pair per city.
 const SKIES = [
-  ['#7cc4f5', '#d9efff'], ['#f6b48f', '#fde3cf'], ['#c9a7f0', '#f1e4ff'], ['#7fd0b2', '#dcf6ea'],
-  ['#f7cf62', '#fff1c4'], ['#f19a86', '#ffe0d6'], ['#8fb3f2', '#e2ecff'], ['#a3d38b', '#e8f6de'],
+  ['#2b3a8f', '#ff9e7a'], ['#3b2466', '#ffb36b'], ['#26205e', '#e58bff'], ['#123f5c', '#7fe0c0'],
+  ['#3a2a6b', '#ffd36b'], ['#3d1d4f', '#ff8a7a'], ['#1e2a78', '#9ab8ff'], ['#1f3a4a', '#c6f08a'],
 ];
 
 /**
@@ -65,10 +66,10 @@ export function airportSvg(city: number, built: number, popIndex = -1): string {
   return `<svg class="airport" viewBox="0 0 320 200" aria-hidden="true">
     <defs><linearGradient id="sky${city}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="${skyBottom}"/></linearGradient></defs>
     <rect width="320" height="200" fill="url(#sky${city})"/>
-    <circle cx="262" cy="40" r="20" fill="#fff" opacity=".55"/>
-    <g fill="#000" opacity=".09">${skyline}</g>
-    <rect x="0" y="138" width="320" height="62" fill="#9bd27d"/>
-    <rect x="0" y="138" width="320" height="6" fill="#86c26a"/>
+    <circle cx="262" cy="40" r="16" fill="#fff6d8" opacity=".9"/><circle cx="262" cy="40" r="28" fill="#fff6d8" opacity=".15"/>
+    <g fill="#0b0d2e" opacity=".35">${skyline}</g>
+    <rect x="0" y="138" width="320" height="62" fill="#2f5d47"/>
+    <rect x="0" y="138" width="320" height="6" fill="#3f7a5c"/>
     ${piece.runway}${piece.terminal}${piece.tower}${piece.hangar}${piece.plane}
   </svg>`;
 }

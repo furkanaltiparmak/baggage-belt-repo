@@ -49,7 +49,8 @@ interface Mover {
 }
 
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const HALL_TINTS = [0xc9e6ff, 0xffdcc2, 0xecd3ff, 0xc4f1dc, 0xfff0ad, 0xffd3cb, 0xcddcff, 0xdcf3bd];
+/** Terminal hall per city: deep twilight tones (Night Terminal design system), so the belt and bags glow. */
+const HALL_TINTS = [0x1b2a6e, 0x3a2152, 0x2c1f6b, 0x0f3f50, 0x3a2f12, 0x431c33, 0x1d2676, 0x1d3d24];
 /** Scene palette: deep indigo ground so the bright suitcases and carts pop. */
 const P = {
   apron: 0x2a2f6b, apronTop: 0x343a82, road: 0xffd23f,
@@ -241,8 +242,9 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics();
     const hall = HALL_TINTS[this.city % HALL_TINTS.length];
     g.fillStyle(hall, 1).fillRect(0, 0, W, L.roadY - 40);
-    // floor tiles
-    g.lineStyle(2, shade(hall, -0.08), 1);
+    // soft light from above, then floor tiles
+    for (let i = 0; i < 6; i++) g.fillStyle(0xffffff, 0.025).fillEllipse(W / 2, L.beltCy, 900 - i * 120, 700 - i * 90);
+    g.lineStyle(2, shade(hall, 0.1), 0.6);
     for (let x = 0; x <= W; x += 78) g.lineBetween(x, 0, x, L.roadY - 40);
     for (let y = 0; y <= L.roadY - 40; y += 78) g.lineBetween(0, y, W, y);
     // apron / garage

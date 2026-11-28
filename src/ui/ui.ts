@@ -135,10 +135,10 @@ export function showHome() {
   });
   scr.innerHTML = `
     <div class="topbar"><button class="pill" data-go="levels" aria-label="${t('levels')}">${icon.star}<b>${save.levelStars.reduce((a, b) => a + b, 0)}</b></button><div data-slot="coins"></div><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button></div>
-    <div class="sky"><i class="rays"></i>${[1, 2, 3, 4].map((i) => `<i class="twinkle tw${i}"></i>`).join('')}<i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i><div class="fly">${planeSvg()}</div></div>
+    <div class="sky"><i class="glow g1"></i><i class="glow g2"></i><i class="starfield"></i><i class="rays"></i>${[1, 2, 3, 4].map((i) => `<i class="twinkle tw${i}"></i>`).join('')}<div class="fly">${planeSvg()}</div><i class="runway"></i></div>
     <div class="logo"><div class="logo-bags">${[0, 1, 2, 3].map((i) => `<span class="lb lb${i}">${icon.bag}</span>`).join('')}</div><h1>${t('title')}</h1><p>${t('tagline')}</p></div>
     ${airportCard()}
-    <button class="play big" data-go="play"><span class="badge" hidden></span><span>${t('level', { n: lvl })}</span></button>
+    <button class="play big" data-go="play"><span class="badge" hidden></span><span class="pl-main">${icon.play}${t('level', { n: lvl })}</span><small class="pl-sub">${esc(cityName(city))} · ${inCity}/${LEVELS_PER_CITY}</small><i class="pl-bar" style="--p:${(inCity - 1) / LEVELS_PER_CITY}"></i></button>
     <div class="homerow">
       <button class="tile" data-go="levels">${icon.levels}<span>${t('levels')}</span></button>
       <button class="tile" data-go="shop">${icon.shop}<span>${t('shop')}</span></button>
@@ -778,7 +778,7 @@ function showShop() {
         <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t('noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
         <em>${save.noAds ? t('owned') : price(noads.id)}</em></button>
       ${packs.map((p, i) => `<button class="sitem" data-buy="${p.id}" ${priceOf(p.id) ? '' : 'disabled'}>
-        <span class="si-icon coins c${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
+        <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
         <em>${price(p.id)}</em></button>`).join('')}
     </div>
     <button class="link" data-a="restore">${t('restore')}</button>`, true);

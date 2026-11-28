@@ -1,0 +1,66 @@
+# Jeton ekonomisi incelemesi (2026-11-28)
+
+Soru: Bölümler ilerledikçe jeton ödülü aşırı artıyor mu, oyuncu reklam izlemeye ve satın almaya ihtiyaç duyacak kadar dar mı?
+
+## Gelir kaynakları (koddaki değerler)
+
+| Kaynak | Miktar |
+|---|---|
+| Bölüm (3 yıldız) | kolay 21, normal 27, zor 45, çok zor 72; 1★ = üçte bir, 2★ = üçte iki |
+| Kombo bonusu (yalnızca ilk geçiş) | her kombo adımında 2 × adım, en fazla bölüm ödülünün 2 katı |
+| Tekrar oynama | yalnızca artan yıldızların farkı |
+| Günlük ödül | 7 günde 675 jeton + 1 vinç + 1 düzenleyici |
+| Şehir havalimanı tamamlama | 300 jeton; bir şehir 26 + 5 × şehir sırası yıldız ister |
+| Reklam: 2 katı | bölüm ödülünü bir kez daha verir |
+| Başlangıç | 200 jeton, her joker açılınca 2 hediye |
+
+## Harcama (giderler)
+
+| Gider | Fiyat |
+|---|---|
+| Devam (+1 rampa / bant düzenleme) | 200, 300, 450 |
+| Vinç / Düzenleyici / Ekstra rampa | 120 / 150 / 180 |
+| Satın alma | 1000 jeton 1,99 $; 3000 jeton 4,99 $; 7000 jeton 9,99 $ |
+
+Can sistemi kaldırıldığı için "can doldur" (300 jeton) gideri ve "reklam izle: +1 can" reklamı da ortadan kalktı. Kaybetmek artık yalnızca zaman kaybettiriyor, jeton istemiyor.
+
+## Ölçüm
+
+Gönderilen 500 bölüm, iyi oynayan bir botla (ipucu botu) oynatıldı. Kombo bonusu iki sınırla tahmin edildi: alt sınırda yalnızca aynı dokunuşta kalkan arabalar sayıldı, üst sınırda art arda iki dokunuşta kalkanlar da sayıldı. Her bölüm 3 yıldızla ve ilk kez geçiliyor varsayıldı.
+
+| Bölümler | Bölüm başı jeton (alt–üst) | Bot kazanma oranı | Bölüm başı deneme |
+|---|---|---|---|
+| 1–10 | 29–63 | 0,90 | 1,2 |
+| 11–50 | 49–95 | 0,72 | 1,9 |
+| 51–100 | 57–99 | 0,60 | 2,8 |
+| 101–200 | 54–95 | 0,56 | 4,3 |
+| 201–300 | 56–99 | – | – |
+| 301–500 | 54–96 | – | – |
+
+Bölüm başı ortalama temel ödül 33,8 jeton. Kombo bonusu ortalama 20 ile 62 jeton arasında ekliyor.
+
+## Sonuç
+
+1. **Enflasyon yok.** Bölüm başı gelir 11. bölümden sonra sabit kalıyor, 500. bölümde 50. bölümdekinden fazla değil. Çünkü ödül zorluk tipine bağlı, bölüm numarasına bağlı değil.
+2. **Ama seviye fiyatlara göre cömert.** İlk geçişte bölüm başı 55–95 jeton geliyor. Bu, 2–4 bölümde bir jetonla devam etmeye yetiyor. Günde 15 bölüm oynayan biri:
+   - bölümlerden 800–1450,
+   - günlük ödülden ~95,
+   - şehir ödülünden ~150–400 (başta fazla, sonra azalıyor)
+
+   jeton kazanıyor. Toplam ~1050–1950 jeton, yani günde 5–10 devam ya da 7–15 joker. Kıyas için: Royal Match'te bölüm başına ~20–30 jeton veriliyor ve devam 900 jeton, yani orada 30–45 bölümde bir devam. Bizim oyun bundan yaklaşık 10 kat cömert.
+3. **Gelirin en büyük kalemi kombo bonusu.** Üst tahminde gelirin üçte ikisine kadar çıkıyor ve oyuncunun sürecini ödüllendirmek dışında bir ekonomik amacı yok.
+4. **1000 jetonluk paket (1,99 $) 10–18 bölümlük oyuna eşit.** Bu, ilk satın almayı değersiz gösterir.
+5. **Can kalkınca reklam baskısı da azaldı.** Geriye kalan reklam nedenleri: devam (deneme başına en fazla 2), joker için +1, kazanınca 2 katı ve bölüm arası reklamlar.
+
+## Önerilen ayar (henüz uygulanmadı)
+
+| Değişiklik | Şimdi | Öneri | Neden |
+|---|---|---|---|
+| Kombo bonusu sınırı | bölüm ödülünün 2 katı | bölüm ödülünün yarısı | gelirin en büyük ve en oynak kalemi |
+| Devam fiyatı | 200 / 300 / 450 | 400 / 600 / 900 | ilk devam ~8–10 bölümlük gelire denk gelsin |
+| Jokerler | 120 / 150 / 180 | 250 / 300 / 350 | aynı oran |
+| Bölüm ödülleri | 21 / 27 / 45 / 72 | aynı kalsın | "2 katı" reklamının değeri korunur |
+
+Öneriyle bölüm başı gelir ~40–50 jetona iner. Reklamsız oynayan biri ilk devamı ~8–10 bölümde biriktirir. "2 katı" reklamı izleyen biri bu süreyi yarıya indirir. Böylece reklamın oyuncuya somut bir faydası olur. 1000 jetonluk paket 2–3 devam eder.
+
+Uygulamadan sonra `level_end` olayındaki `coinCont`, `adCont` ve `ad_reward` sayılarıyla, aynı bölümlerde reklamla devam oranının artıp artmadığına bakılmalı (bkz. ANALYTICS.md).

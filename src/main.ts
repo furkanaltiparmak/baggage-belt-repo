@@ -43,7 +43,7 @@ async function boot() {
   });
 
   if (IS_NATIVE) {
-    void StatusBar.setStyle({ style: Style.Light }).catch(() => {});
+    void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
     App.addListener('appStateChange', ({ isActive }) => {
       setMuted(!isActive);
       if (isActive) {

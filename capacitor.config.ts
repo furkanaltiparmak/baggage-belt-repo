@@ -4,14 +4,14 @@ const config: CapacitorConfig = {
   appId: 'com.sixfin.bagajbandi',
   appName: 'Bagaj Bandı',
   webDir: 'dist',
-  backgroundColor: '#cfe6fb',
+  backgroundColor: '#0f1236',
   ios: {
     contentInset: 'never',
     scrollEnabled: false,
-    backgroundColor: '#cfe6fb',
+    backgroundColor: '#0f1236',
   },
   plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#cfe6fb', showSpinner: false },
+    SplashScreen: { launchAutoHide: false, backgroundColor: '#0f1236', showSpinner: false },
     NativePurchases: { autoFinishTransactions: false },
   },
 };
