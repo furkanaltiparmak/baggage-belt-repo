@@ -1,8 +1,0 @@
-name = "bagaj-bandi-analytics"
-main = "worker.js"
-compatibility_date = "2026-11-01"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "bagaj-bandi-analytics"
-database_id = "PASTE-THE-ID-FROM-wrangler-d1-create"

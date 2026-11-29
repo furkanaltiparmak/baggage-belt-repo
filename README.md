@@ -15,7 +15,7 @@ src/core/       rules (sim.ts), generator, solver, level packing: no engine code
 src/game/       Phaser scene and textures
 src/ui/         screens, modals, icons, i18n with 11 locales in src/ui/locales (tr is the source)
 src/services/   save, economy, ads, in-app purchases, anonymous analytics, audio, haptics
-server/         analytics receiver (Cloudflare Worker + D1) and the per-level report
+server/         analytics receiver and dashboard (Node + PostgreSQL on Railway)
 scripts/        level pre-generation, iOS project setup, icon/splash art
 docs/           App Store compliance, release steps, privacy policy, store listing
 ```

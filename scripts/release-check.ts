@@ -18,7 +18,7 @@ for (const k of ['VITE_PRIVACY_URL', 'VITE_SUPPORT_URL']) {
   if (!/^https:\/\//.test(v) || /example/.test(v)) issues.push(`${k}: herkese açık gerçek bir https adresi değil`);
 }
 const analytics = val('VITE_ANALYTICS_URL');
-if (analytics && /your-account|example/.test(analytics)) issues.push('VITE_ANALYTICS_URL: yer tutucu adres (boş bırakılabilir ya da gerçek Worker adresi girilmeli)');
+if (analytics && /your-service|your-account|example/.test(analytics)) issues.push('VITE_ANALYTICS_URL: yer tutucu adres (boş bırakılabilir ya da gerçek Worker adresi girilmeli)');
 
 if (/ca-app-pub-3940256099942544/.test(read('scripts/ios-setup.py'))) issues.push('scripts/ios-setup.py: GAD_APP_ID hâlâ Google test uygulama kimliği');
 if (/CONTACT_EMAIL/.test(read('docs/privacy-policy.html'))) issues.push('docs/privacy-policy.html: CONTACT_EMAIL doldurulmadı');

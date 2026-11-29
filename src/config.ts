@@ -47,7 +47,7 @@ export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefin
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';
 
 /**
- * Where anonymous gameplay events are posted (server/analytics, see docs/ANALYTICS.md).
+ * Where anonymous gameplay events are posted (server/railway, see docs/ANALYTICS.md).
  * Empty: events are only logged to the console in development and never leave the device.
  */
 export const ANALYTICS_URL = (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? '';
