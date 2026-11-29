@@ -47,10 +47,12 @@ export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefin
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';
 
 /**
- * Where anonymous gameplay events are posted (server/railway, see docs/ANALYTICS.md).
- * Empty: events are only logged to the console in development and never leave the device.
+ * Where anonymous gameplay events are posted (server/railway on Railway, see docs/ANALYTICS.md).
+ * The browser preview (npm run dev) sends nothing unless VITE_ANALYTICS_URL is set, so test play
+ * does not mix with players' data. Do not change this address after release: older versions keep using it.
  */
-export const ANALYTICS_URL = (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? '';
+export const ANALYTICS_URL =
+  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (IS_DEV ? '' : 'https://analytics-production-d062bb43.up.railway.app/e');
 
 export const ECONOMY = {
   startCoins: 200,

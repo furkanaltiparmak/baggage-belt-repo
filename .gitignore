@@ -7,3 +7,4 @@ ios/DerivedData
 *.xcuserstate
 xcuserdata
 .env.production
+server/railway/.dashboard-password

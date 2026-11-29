@@ -32,6 +32,8 @@ Olaylar cihazda sıraya alınır (en fazla 400). 30 saniyede bir, oyun arka plan
 
 ## Sunucu (Railway + PostgreSQL)
 
+**Kurulu:** <https://analytics-production-d062bb43.up.railway.app> (Railway projesi `baggage-belt-analytics`: `analytics` servisi ve `Postgres`). Pano: `…/dash`, kullanıcı `admin`. Şifre bu bilgisayarda `server/railway/.dashboard-password` dosyasında (git'e girmez) ve Railway'deki `DASH_PASSWORD` değişkeninde. Güncelleme: `server/railway` klasöründe `npx @railway/cli up --service analytics --detach`.
+
 `server/railway/` klasöründe küçük bir Node sunucusu var (`server.js`). Tek bağımlılığı `pg`. Görevleri:
 - `POST /e`: Oyundan gelen olayları alır ve PostgreSQL'e yazar. Tablo sunucu açılırken kendiliğinden oluşur (`schema.sql`).
 - `GET /dash`: Şifreli pano sayfası (kullanıcı `admin`, şifre `DASH_PASSWORD`). Gösterdikleri:
