@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types tests/levels.test.ts",
     "ios": "npm run build && npx cap sync ios && npx cap open ios",
     "levels": "node --experimental-strip-types scripts/build-all-levels.ts 2000",
+    "playtest": "node --experimental-strip-types --no-warnings scripts/playtest.ts 1000 300 && node --experimental-strip-types --no-warnings scripts/playtest-report.ts",
     "release-check": "node --experimental-strip-types --no-warnings scripts/release-check.ts"
   },
   "dependencies": {
