@@ -6,7 +6,7 @@ import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir,
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
-import { BAG_H, CART_H, COLORS, FONT, SEATS, SEATS_LONG, makeTextures, shade, symbol } from './textures.ts';
+import { BAG_H, CART_H, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_VAN, makeTextures, shade, symbol } from './textures.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette } from './themes.ts';
 
@@ -23,9 +23,9 @@ const L = {
   dockY: 770,
   dockH: 128,
   roadY: 880,
-  garageTop: 918,
-  garageBottom: 1500,
-  garageMaxW: 720,
+  garageTop: 908,
+  garageBottom: 1518,
+  garageMaxW: 740,
 };
 
 export interface SceneHooks {
@@ -38,6 +38,8 @@ export interface SceneHooks {
   onFirstTap: () => void;
   onLocked: (left: number) => void;
   onCombo: (n: number) => void;
+  /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
+  onTutorial?: (what: 'board' | 'depart') => void;
 }
 
 interface Mover {
@@ -238,13 +240,36 @@ export class GameScene extends Phaser.Scene {
     return Math.min(1, (this.dockW() - 18) / 84);
   }
 
+  /** Frame around the garage grid, in cells. */
+  private static readonly FRAME = 0.32;
+
+  /**
+   * Lowest the garage may reach: just above the booster buttons, which sit higher on phones with a
+   * home indicator (safe area). Keep in step with #boosters / .booster in style.css.
+   */
+  private garageBottom() {
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const u = canvas.width / W;
+    if (!u) return L.garageBottom;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(probe);
+    const sab = probe.offsetHeight;
+    probe.remove();
+    // Canvas units below the canvas's own bottom edge (letterboxing) count as free room.
+    const below = (window.innerHeight - canvas.bottom) / u;
+    const barTop = H + below - (sab * 0.6) / u - 26 - 136;
+    return Math.min(L.garageBottom, barTop - 16);
+  }
+
   private layoutGarage() {
     const { cols, rows } = this.lvl;
-    const availW = L.garageMaxW - 120;
-    const availH = L.garageBottom - L.garageTop - 90;
-    this.cs = Math.min(104, availW / cols, availH / rows);
+    const f = 2 * GameScene.FRAME;
+    const availW = L.garageMaxW;
+    const availH = this.garageBottom() - L.garageTop;
+    this.cs = Math.min(124, availW / (cols + f), availH / (rows + f));
     this.gx0 = 390 - (cols * this.cs) / 2;
-    this.gy0 = L.garageTop + 30 + (availH - rows * this.cs) / 2;
+    this.gy0 = L.garageTop + (availH - rows * this.cs) / 2;
   }
 
   private cellPos(x: number, y: number) {
@@ -252,12 +277,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private kindOf(id: number) {
-    const r = this.lvl.carts[id].role;
-    return r === 2 ? 'trailer' : r === 3 ? 'long' : 'cart';
+    const c = this.lvl.carts[id];
+    if (c.role === 2) return 'trailer';
+    if (c.role === 3) return 'long';
+    return c.role === 0 && c.seats === 2 ? 'mini' : c.role === 0 && c.seats === 4 ? 'van' : 'cart';
   }
 
   private seatsOf(id: number) {
-    return this.lvl.carts[id].role === 3 ? SEATS_LONG : SEATS;
+    const kind = this.kindOf(id);
+    return kind === 'long' ? SEATS_LONG : kind === 'mini' ? SEATS_MINI : kind === 'van' ? SEATS_VAN : SEATS;
   }
 
   /** Where a cart stands in the garage: a long cart sits between its two cells. */
@@ -269,10 +297,13 @@ export class GameScene extends Phaser.Scene {
     return new Phaser.Math.Vector2((p.x + q.x) / 2, (p.y + q.y) / 2);
   }
 
-  /** A diagonal cart is drawn a little smaller so its corners stay inside its cell. */
+  /**
+   * Every cart is drawn the same size. A diagonal one is only a touch smaller: its corners reach
+   * into the empty corners of the cells around it, which stay clear of the other carts.
+   */
   private cartScale(id = -1) {
     const diag = id >= 0 && isDiagonal(this.lvl.carts[id].dir);
-    return ((this.cs * 0.9) / CART_H) * (diag ? 0.8 : 1);
+    return ((this.cs * 0.9) / CART_H) * (diag ? 0.94 : 1);
   }
 
   // ---------- Static drawing ----------
@@ -485,15 +516,24 @@ export class GameScene extends Phaser.Scene {
     const g = this.add.graphics();
     const { cols, rows } = this.lvl;
     const cs = this.cs;
-    const pad = cs * 0.75;
-    g.fillStyle(this.pal.garage, 1).fillRoundedRect(this.gx0 - pad, this.gy0 - pad * 0.6, cols * cs + pad * 2, rows * cs + pad * 1.6, 28);
+    const pad = cs * GameScene.FRAME;
+    const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
+    const r = Math.min(30, pad + 12);
+    // Raised frame: drop shadow, rim in the level's colour, then the floor.
+    g.fillStyle(0x000000, 0.28).fillRoundedRect(x0 + 2, y0 + 8, w, h, r);
+    g.fillStyle(this.pal.rim, 0.55).fillRoundedRect(x0 - 4, y0 - 4, w + 8, h + 8, r + 4);
+    g.fillStyle(shade(this.pal.garage, -0.2), 1).fillRoundedRect(x0, y0, w, h, r);
+    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0 + 3, y0 + 4, w - 6, h - 7, r - 2);
+    // Parking bays: a slightly lighter tile with a soft top edge and painted corner marks.
+    const inset = Math.max(3, cs * 0.05);
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const p = this.cellPos(x, y);
-        g.fillStyle(this.pal.cell, 1).fillRoundedRect(p.x - cs / 2 + 4, p.y - cs / 2 + 4, cs - 8, cs - 8, 12);
+        const bx = p.x - cs / 2 + inset, by = p.y - cs / 2 + inset, bw = cs - inset * 2;
+        g.fillStyle(this.pal.cell, 1).fillRoundedRect(bx, by, bw, bw, cs * 0.16);
+        g.fillStyle(0xffffff, 0.06).fillRoundedRect(bx, by, bw, bw * 0.45, { tl: cs * 0.16, tr: cs * 0.16, bl: 0, br: 0 });
+        g.fillStyle(0x000000, 0.14).fillRect(bx + cs * 0.12, by + bw - 3, bw - cs * 0.24, 3);
       }
-    g.lineStyle(3, 0xffffff, 0.12);
-    for (let x = 0; x <= cols; x++) g.lineBetween(this.gx0 + x * cs, this.gy0 + 6, this.gx0 + x * cs, this.gy0 + rows * cs - 6);
     // Turntables under spinning carts: a disc with two curved arrows.
     for (const c of this.lvl.carts) {
       if (!c.spin) continue;
@@ -851,7 +891,10 @@ export class GameScene extends Phaser.Scene {
           this.bump(end);
           // The dock may get its next cart before this animation runs: bind the cart now.
           const cartId = this.dockCart[e.dock];
-          if (cartId !== null) this.at(start, () => this.flyBagToCart(e.uid, cartId, e.seat));
+          if (cartId !== null) this.at(start, () => {
+            this.flyBagToCart(e.uid, cartId, e.seat);
+            this.hooks.onTutorial?.('board');
+          });
           break;
         }
         case 'depart': {
@@ -859,7 +902,10 @@ export class GameScene extends Phaser.Scene {
           this.lastDepartStart = start;
           this.dockFreeAt[e.dock] = start + 300;
           this.bump(start + 600);
-          this.at(start, () => this.departCart(e.cartId, e.dock));
+          this.at(start, () => {
+            this.departCart(e.cartId, e.dock);
+            this.hooks.onTutorial?.('depart');
+          });
           break;
         }
         case 'spawn': {

@@ -2,7 +2,7 @@ import type { LevelDef, Tier, Dir } from './types.ts';
 
 /**
  * Compact level format for the bundled level file. Cart: [x, y, dir, color, hidden, lock, role,
- * link, flags?] with flags bit 1 = turntable, 2 = fog. Optional: w = barriers [x, y, color],
+ * link, flags?] with flags bit 1 = turntable, 2 = fog, 4 = mini cart (2 seats), 8 = van (4 seats). Optional: w = barriers [x, y, color],
  * o = gates [x, y, open].
  */
 export interface Packed {
@@ -15,7 +15,7 @@ export function pack(l: LevelDef): Packed {
   const p: Packed = {
     t: l.tier[0], c: l.cols, r: l.rows, k: l.colors, b: l.beltCap, d: l.docks, f: l.flights,
     g: l.carts.map((c) => {
-      const flags = (c.spin ? 1 : 0) | (c.fog ? 2 : 0);
+      const flags = (c.spin ? 1 : 0) | (c.fog ? 2 : 0) | (c.seats === 2 ? 4 : 0) | (c.seats === 4 ? 8 : 0);
       const row = [c.x, c.y, c.dir, c.color, c.hidden ? 1 : 0, c.lock, c.role, c.link];
       if (flags) row.push(flags);
       return row;
@@ -32,6 +32,8 @@ export function unpack(id: number, p: Packed): LevelDef {
     const c: LevelDef['carts'][number] = { id, x, y, dir: dir as Dir, color, hidden: hidden === 1, lock, role: role as 0 | 1 | 2 | 3, link };
     if (flags & 1) c.spin = true;
     if (flags & 2) c.fog = true;
+    if (flags & 4) c.seats = 2;
+    if (flags & 8) c.seats = 4;
     return c;
   });
   const l: LevelDef = {

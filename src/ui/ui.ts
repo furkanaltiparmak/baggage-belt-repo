@@ -335,8 +335,11 @@ async function startLevel(n: number) {
     toast: (m) => toast(t(m), true),
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
-    onFirstTap: () => {
-      if (n === 1) setTimeout(() => banner(t('tutorial2')), 900);
+    onFirstTap: () => {},
+    onTutorial: (what) => {
+      if (n !== 1) return;
+      if (what === 'board') coach.step(2);
+      else coach.step(3);
     },
   };
   game.scene.stop('game');
@@ -349,7 +352,8 @@ async function startLevel(n: number) {
   // Intros: newly unlocked boosters, first tutorial, first mystery cart.
   const queue: (() => Promise<void>)[] = [];
   for (const b of unlockFor(n)) queue.push(() => boosterIntro(b));
-  if (n === 1) setTimeout(() => banner(t('tutorial1')), 500);
+  coach.reset();
+  if (n === 1) setTimeout(() => coach.step(1), 500);
   if (level.carts.some((c) => c.dir !== 0) && !localStorage.getItem('seen-arrows')) {
     localStorage.setItem('seen-arrows', '1');
     if (n > 1) setTimeout(() => banner(t('tutorialArrow')), 500);
@@ -371,6 +375,10 @@ async function startLevel(n: number) {
     localStorage.setItem(key, '1');
     queue.push(() => infoModal(title, desc, art));
   };
+  // The real vehicle sprites, next to a normal 3-seat cart for comparison.
+  const vehicle = (key: string) => `<img class="vehicle" alt="" src="${game.textures.getBase64(key)}">`;
+  intro('seen-mini', level.carts.some((c) => c.role === 0 && c.seats === 2), t('newMini'), t('newMiniDesc'), `<div class="introart vehicles">${vehicle('mini-5')}<small>2</small>${vehicle('cart-1')}<small>3</small></div>`);
+  intro('seen-van', level.carts.some((c) => c.role === 0 && c.seats === 4), t('newVan'), t('newVanDesc'), `<div class="introart vehicles">${vehicle('van-3')}<small>4</small>${vehicle('cart-1')}<small>3</small></div>`);
   intro('seen-barrier', !!level.barriers?.length, t('newBarrier'), t('newBarrierDesc'), `<div class="introart barrier"><i></i><b></b></div>`);
   intro('seen-long', level.carts.some((c) => c.role === 3), t('newLong'), t('newLongDesc'), `<div class="introart long"><i></i></div>`);
   intro('seen-spin', level.carts.some((c) => c.spin), t('newSpin'), t('newSpinDesc'), `<div class="introart spin"><i></i></div>`);
@@ -565,6 +573,7 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
 
 async function onWin() {
   if (!current || !scene) return;
+  coach.reset();
   const lvl = current;
   // Stars reward playing without help; they build the airport.
   const helps = attempt.continues + attempt.boosters;
@@ -626,6 +635,8 @@ async function onWin() {
   }, 350 + stars * 260);
   const goNext = async () => {
     m.close();
+    // End of the tutorial levels: tell the player the real game starts now.
+    if (won.first && lvl.id === 3) await infoModal(t('readyTitle'), t('readyDesc'), `<div class="introart ready">${planeSvg()}</div>`);
     await maybeInterstitial(lvl.id);
     // A replay goes back to the level map, where the new stars show.
     if (!won.first) showLevels(lvl.id);
@@ -951,6 +962,68 @@ export function toast(msg: string, game = false) {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.className = ''), 1400);
 }
+
+/**
+ * Level 1 coach: one card that walks a new player through the four ideas of the game, each step
+ * shown when the player reaches it (tap, bags board, a full cart departs, keep docks free).
+ */
+const coach = (() => {
+  const KEYS = ['coach1', 'coach2', 'coach3', 'coach4'] as const;
+  /** Each tip stays at least this long, so quick play never skips one. */
+  const DWELL = 2600;
+  let shown = 0;
+  let wanted = 0;
+  let shownAt = 0;
+  let el: HTMLElement | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const show = (k: number) => {
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'coach';
+      $('#stage').appendChild(el);
+    }
+    el.innerHTML = `<b>${k}/4</b><span></span>`;
+    (el.querySelector('span') as HTMLElement).textContent = t(KEYS[k - 1]);
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+    shown = k;
+    shownAt = Date.now();
+  };
+  const pump = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (shown >= 4) {
+      timer = setTimeout(() => api.reset(), 5200);
+      return;
+    }
+    if (wanted <= shown) return;
+    const wait = shown ? DWELL - (Date.now() - shownAt) : 0;
+    if (wait > 0) {
+      timer = setTimeout(pump, wait);
+      return;
+    }
+    show(shown + 1);
+    // After the departure tip, the last one follows on its own.
+    if (shown === 3) wanted = 4;
+    pump();
+  };
+  const api = {
+    step(k: number) {
+      if (k <= wanted) return;
+      wanted = k;
+      pump();
+    },
+    reset() {
+      shown = wanted = 0;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      el?.remove();
+      el = null;
+    },
+  };
+  return api;
+})();
 
 function banner(msg: string) {
   const el = document.createElement('div');

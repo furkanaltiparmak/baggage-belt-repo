@@ -3,7 +3,7 @@
 // Each level is also measured the way tests/levels.test.ts measures it; one that falls outside its
 // tier band is generated again with another layout (salt), so the shipped tiers stay stable.
 import { writeFileSync } from 'node:fs';
-import { generateLevel, MEASURE_RUNS, TARGET } from '../src/core/generator.ts';
+import { generateLevel, MEASURE_RUNS, targetFor } from '../src/core/generator.ts';
 import { pack } from '../src/core/pack.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { winRate } from '../src/core/solver.ts';
@@ -16,9 +16,9 @@ for (let c = from; c <= to; c++) {
   for (let L = c * CHUNK + 1; L <= (c + 1) * CHUNK; L++) {
     let lvl = generateLevel(L);
     for (let salt = 1; salt <= 6; salt++) {
-      const [lo, hi] = TARGET[lvl.tier];
+      const [lo, hi] = targetFor(L, lvl.tier);
       const wr = winRate(lvl, makeRng(5000 + L), MEASURE_RUNS);
-      if (L <= 3 || (wr >= lo - 0.03 && wr <= hi + 0.03)) break;
+      if (wr >= lo - 0.03 && wr <= hi + 0.03) break;
       redone++;
       lvl = generateLevel(L, salt);
     }

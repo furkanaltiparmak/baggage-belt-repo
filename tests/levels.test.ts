@@ -1,4 +1,4 @@
-import { generateLevel, MEASURE_RUNS, TARGET } from '../src/core/generator.ts';
+import { generateLevel, INTRO, MEASURE_RUNS, targetFor } from '../src/core/generator.ts';
 import { solve, winRate } from '../src/core/solver.ts';
 import { makeRng } from '../src/core/rng.ts';
 import { Sim } from '../src/core/sim.ts';
@@ -36,7 +36,7 @@ for (let L = 1; L <= N; L++) {
   for (const id of s.path) picked.send(id);
   if (picked.status !== 'win') { console.log('DOCK PICKER CHANGED THE OUTCOME', L); failures++; }
   const wr = winRate(lvl, makeRng(999 + L), 100);
-  const [lo, hi] = TARGET[lvl.tier];
+  const [lo, hi] = targetFor(L, lvl.tier);
   const mark = wr < lo || wr > hi ? ' (off target)' : '';
   if (process.env.VERBOSE) console.log(`L${L} ${lvl.tier.padEnd(6)} carts=${lvl.carts.length} colors=${lvl.colors} grid=${lvl.cols}x${lvl.rows} belt=${lvl.beltCap} hidden=${lvl.carts.filter(c=>c.hidden).length} locks=${lvl.carts.filter(c=>c.lock).length} trains=${lvl.carts.filter(c=>c.role===1).length} wr=${wr.toFixed(2)} ${ms.toFixed(0)}ms${mark}`);
 }
@@ -56,9 +56,9 @@ for (let L = 1; L <= N; L++) {
     const lvl = unpack(i + 1, p);
     if (solve(lvl, 100000).solvable !== true) unsolved++;
     const wr = winRate(lvl, makeRng(5000 + i + 1), MEASURE_RUNS);
-    const [lo, hi] = TARGET[lvl.tier];
-    // Levels 1–3 are the tutorial: they are meant to be won every time.
-    if (i >= 3 && (wr < lo - 0.05 || wr > hi + 0.05)) outOfBand.push(`L${i + 1} ${lvl.tier} ${(wr * 100).toFixed(0)}%`);
+    // Levels 1–3 are the tutorial: their band is "clearly easy" (targetFor).
+    const [lo, hi] = targetFor(i + 1, lvl.tier);
+    if (wr < lo - 0.05 || wr > hi + 0.05) outOfBand.push(`L${i + 1} ${lvl.tier} ${(wr * 100).toFixed(0)}%`);
   });
   if (outOfBand.length) { console.log('LEVELS OUT OF THEIR TIER BAND:', outOfBand.join(', ')); failures++; }
   if (unsolved) { console.log('SHIPPED LEVELS NOT SOLVABLE:', unsolved); failures++; }
@@ -92,8 +92,29 @@ for (let L = 1; L <= N; L++) {
     const got = firstBlocker(g(cells), 3, 3, 0, 2, 4);
     if (got !== want) { console.log('DIAGONAL RULE', cells, 'want', want, 'got', got); failures++; }
   }
-  const diag = readShipped().slice(40, 60).reduce((a: number, p: any) => a + p.g.filter((c: number[]) => c[2] >= 4).length, 0);
-  if (!diag) { console.log('NO DIAGONAL CARTS FROM LEVEL 41'); failures++; }
+}
+// Every intro level shows its new kind of cart or obstacle.
+{
+  const shipped = readShipped();
+  const lv = (n: number) => unpack(n, shipped[n - 1]);
+  const has: Record<keyof typeof INTRO, (n: number) => boolean> = {
+    mini: (n) => lv(n).carts.some((c) => c.seats === 2),
+    van: (n) => lv(n).carts.some((c) => c.seats === 4),
+    diag: (n) => lv(n).carts.some((c) => c.dir >= 4),
+    hidden: (n) => lv(n).carts.some((c) => c.hidden),
+    barrier: (n) => !!lv(n).barriers?.length,
+    long: (n) => lv(n).carts.some((c) => c.role === 3),
+    train: (n) => lv(n).carts.some((c) => c.role === 1),
+    lock: (n) => lv(n).carts.some((c) => c.lock > 0),
+    spin: (n) => lv(n).carts.some((c) => c.spin),
+    fog: (n) => lv(n).carts.some((c) => c.fog),
+    gate: (n) => !!lv(n).gates?.length,
+  };
+  for (const [k, n] of Object.entries(INTRO) as [keyof typeof INTRO, number][]) {
+    if (!has[k](n)) { console.log(`INTRO LEVEL ${n} HAS NO ${k}`); failures++; }
+    // Nothing shows up before its intro level.
+    for (let m = 1; m < n; m++) if (has[k](m)) { console.log(`${k} SHOWS UP AT ${m}, BEFORE ITS INTRO ${n}`); failures++; break; }
+  }
 }
 console.log(`${N} levels, ${failures} failures, total ${(performance.now() - t0).toFixed(0)}ms, slowest generation ${slowest.toFixed(0)}ms`);
 process.exit(failures ? 1 : 0);

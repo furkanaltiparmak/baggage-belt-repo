@@ -64,6 +64,8 @@ export interface CartDef {
   spin?: boolean;
   /** In the fog: direction and colour stay hidden until the cart has a clear way out. */
   fog?: boolean;
+  /** Single carts only: a mini cart has 2 seats, a van 4 (default 3). */
+  seats?: 2 | 4;
 }
 
 /** A coloured barrier on an empty cell: it lifts once a cart of its colour flies off. */
@@ -92,7 +94,7 @@ export interface LevelDef {
 export function cellsOf(c: { x: number; y: number; dir: Dir; role: number }): [number, number][] {
   return c.role === 3 ? [[c.x, c.y], [c.x - DX[c.dir], c.y - DY[c.dir]]] : [[c.x, c.y]];
 }
-export const capOf = (c: { role: number }) => (c.role === 3 ? LONG_CAP : CAP);
+export const capOf = (c: { role: number; seats?: number }) => (c.role === 3 ? LONG_CAP : c.role === 0 && c.seats ? c.seats : CAP);
 
 export interface Item {
   uid: number;

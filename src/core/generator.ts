@@ -11,13 +11,27 @@ export { tierFor };
  * is generated until its measured win rate lands inside its band (tests/levels.test.ts checks it).
  */
 export const TARGET: Record<Tier, [number, number]> = {
-  easy: [0.75, 0.92],
-  normal: [0.55, 0.75],
-  hard: [0.3, 0.45],
-  super: [0.12, 0.22],
+  easy: [0.65, 0.8],
+  normal: [0.45, 0.6],
+  hard: [0.25, 0.38],
+  super: [0.1, 0.18],
 };
+/** Levels 1 to 3 teach the game: they stay clearly easy whatever the bands say. */
+export const TUTORIAL_TARGET: [number, number] = [0.85, 1];
+export const targetFor = (level: number, tier: Tier): [number, number] => (level <= 3 ? TUTORIAL_TARGET : TARGET[tier]);
 /** Bot runs for the final check of a candidate (and for the test). */
 export const MEASURE_RUNS = 400;
+
+/** Mechanics that come and go from level to level once introduced. */
+export type Mech = 'diag' | 'barrier' | 'long' | 'train' | 'spin' | 'fog' | 'gate';
+const POOL: Mech[] = ['diag', 'barrier', 'long', 'train', 'spin', 'fog', 'gate'];
+
+/**
+ * First level of every kind of cart and obstacle (docs/DIFFICULTY.md). That level shows it alone,
+ * with its info window; from then on it can turn up in any level, mixed with the others.
+ * Mini carts, vans, hidden carts and customs locks are common once introduced.
+ */
+export const INTRO = { mini: 5, van: 7, diag: 11, hidden: 12, barrier: 14, long: 16, train: 18, lock: 21, spin: 22, fog: 24, gate: 26 } as const;
 
 interface Params {
   colors: number;
@@ -45,25 +59,31 @@ interface Params {
   fog: number;
   /** Expected number of gates. */
   gates: number;
-  /** At most this many of each kind (a preview level shows exactly one). */
+  /** Chance that a single cart is a mini cart (2 seats), and a van (4 seats). */
+  mini: number;
+  van: number;
+  /** At most this many of each kind (an intro level shows only a few). */
   max: { long: number; diag: number; train: number; spin: number; fog: number };
 }
 
-/** Level where each later mechanic becomes common (see docs/DIFFICULTY.md). */
-export const MECHANIC_FROM = { barrier: 61, long: 101, spin: 151, fog: 201, gate: 301 } as const;
 /**
- * Preview: every mechanic shows up once, alone, in an easy or normal level between 15 and 30, so
- * players see early how varied the game gets. Between its preview and its main level a mechanic
- * appears now and then (a tenth of its usual rate).
+ * Which mechanics a level uses: on its intro level a mechanic comes alone; otherwise a few of the
+ * introduced ones are drawn at random (more as the game goes on, one more on very hard levels).
+ * Deterministic per level and salt.
  */
-export const PREVIEW = { diag: 12, barrier: 14, long: 16, train: 18, spin: 22, fog: 24, gate: 26 } as const;
-const ramp = (level: number, from: number, intro: number, byTier: Record<Tier, number>, tier: Tier, preview = 0, previewRate = 1) =>
-  level === preview ? previewRate : level < from ? (preview && level > preview ? byTier[tier] * 0.1 : 0) : level === from ? intro : byTier[tier];
+export function mechanicsFor(level: number, tier: Tier, salt = 0): Set<Mech> {
+  const intro = POOL.find((m) => INTRO[m] === level);
+  if (intro) return new Set([intro]);
+  const open = POOL.filter((m) => INTRO[m] < level);
+  if (!open.length) return new Set();
+  const rng = makeRng(level * 7907 + salt * 31 + 12345);
+  const r = rng.next();
+  let k = level <= 40 ? (r < 0.35 ? 2 : 1) : level <= 100 ? (r < 0.3 ? 1 : r < 0.8 ? 2 : 3) : level <= 300 ? (r < 0.5 ? 2 : 3) : r < 0.3 ? 2 : r < 0.75 ? 3 : 4;
+  if (tier === 'super') k++;
+  return new Set(rng.shuffle([...open]).slice(0, Math.min(k, open.length)));
+}
 
-/** First level with diagonal carts. */
-export const DIAG_FROM = 41;
-
-export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0): Params {
+export function paramsFor(level: number, tier: Tier, mech: Set<Mech>, cartBias = 0, colorBias = 0): Params {
   const p = Math.min(1, (level - 1) / 70);
   const tierCarts = { easy: -2, normal: 0, hard: 4, super: 6 }[tier];
   let colors: number;
@@ -84,6 +104,9 @@ export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0
   const cols = Math.min(7, Math.max(3, Math.round(Math.sqrt(cells * 0.9))));
   const rows = Math.min(9, Math.max(3, Math.ceil(cells / cols)));
   const beltBase = { easy: 13, normal: 11, hard: 10, super: 9 }[tier];
+  const on = (m: Mech, intro: number, byTier: Record<Tier, number>) => (!mech.has(m) ? 0 : level === INTRO[m] ? intro : byTier[tier]);
+  const t = <T,>(easy: T, normal: T, hard: T, sup: T): Record<Tier, T> => ({ easy, normal, hard, super: sup });
+  const isIntro = (m: Mech) => level === INTRO[m];
   return {
     colors,
     carts: Math.min(carts, cols * rows - 1),
@@ -92,19 +115,21 @@ export function paramsFor(level: number, tier: Tier, cartBias = 0, colorBias = 0
     beltCap: level <= 3 ? 16 : beltBase,
     docks: 4,
     mix: { easy: 3, normal: 5, hard: 8, super: 10 }[tier] + Math.round(p * 2),
-    hidden: level < 14 ? 0 : { easy: 0, normal: 0.12, hard: 0.22, super: 0.28 }[tier],
+    hidden: level < INTRO.hidden ? 0 : level === INTRO.hidden ? 0.3 : t(0.04, 0.12, 0.22, 0.28)[tier],
     upBias: level <= 3 ? 1 : level <= 8 ? 0.75 : 0.5,
-    trains: ramp(level, 31, 0.35, { easy: 0.06, normal: 0.1, hard: 0.14, super: 0.16 }, tier, PREVIEW.train, 0.5),
-    locks: level < 21 ? 0 : level === 21 ? 0.3 : { easy: 0.04, normal: 0.08, hard: 0.12, super: 0.15 }[tier],
-    diag: ramp(level, DIAG_FROM, 0.4, { easy: 0.2, normal: 0.25, hard: 0.3, super: 0.32 }, tier, PREVIEW.diag, 0.6),
-    barriers: ramp(level, MECHANIC_FROM.barrier, 2, { easy: 0.6, normal: 1, hard: 1.5, super: 2 }, tier, PREVIEW.barrier, 1),
-    long: ramp(level, MECHANIC_FROM.long, 0.25, { easy: 0.05, normal: 0.08, hard: 0.1, super: 0.12 }, tier, PREVIEW.long, 0.6),
-    spin: ramp(level, MECHANIC_FROM.spin, 0.25, { easy: 0.05, normal: 0.07, hard: 0.09, super: 0.1 }, tier, PREVIEW.spin, 1),
-    fog: ramp(level, MECHANIC_FROM.fog, 0.6, { easy: 0.2, normal: 0.3, hard: 0.4, super: 0.45 }, tier, PREVIEW.fog, 1),
-    gates: ramp(level, MECHANIC_FROM.gate, 2, { easy: 0.5, normal: 0.8, hard: 1.2, super: 1.5 }, tier, PREVIEW.gate, 1),
+    trains: on('train', 0.5, t(0.06, 0.1, 0.14, 0.16)),
+    locks: level < INTRO.lock ? 0 : level === INTRO.lock ? 0.3 : t(0.04, 0.08, 0.12, 0.15)[tier],
+    diag: on('diag', 0.6, t(0.2, 0.25, 0.3, 0.32)),
+    barriers: on('barrier', 1, t(0.8, 1.2, 1.6, 2)),
+    long: on('long', 0.6, t(0.08, 0.1, 0.12, 0.14)),
+    spin: on('spin', 1, t(0.06, 0.08, 0.1, 0.12)),
+    fog: on('fog', 1, t(0.25, 0.35, 0.4, 0.45)),
+    gates: on('gate', 1, t(0.6, 0.9, 1.2, 1.5)),
+    mini: level < INTRO.mini ? 0 : level === INTRO.mini ? 0.45 : t(0.14, 0.12, 0.1, 0.1)[tier],
+    van: level < INTRO.van ? 0 : level === INTRO.van ? 0.45 : t(0.1, 0.13, 0.15, 0.15)[tier],
     max: {
-      long: level === PREVIEW.long ? 1 : 99, diag: level === PREVIEW.diag ? 1 : 99, train: level === PREVIEW.train ? 1 : 99,
-      spin: level === PREVIEW.spin ? 1 : 99, fog: level === PREVIEW.fog ? 1 : 99,
+      long: isIntro('long') ? 1 : 99, diag: isIntro('diag') ? 2 : 99, train: isIntro('train') ? 1 : 99,
+      spin: isIntro('spin') ? 1 : 99, fog: isIntro('fog') ? 1 : 99,
     },
   };
 }
@@ -132,8 +157,7 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
       const y = rng.int(P.rows);
       if (grid[y * P.cols + x] !== -1) continue;
       let dirs: Dir[] = rng.next() < P.upBias ? [0] : (rng.shuffle([0, 1, 2, 3]) as Dir[]);
-      // Diagonals: single carts only (a train needs a straight tow line). The rng is only drawn
-      // when diagonals are on, so levels before DIAG_FROM stay exactly as they were.
+      // Diagonals: single carts only (a train needs a straight tow line).
       if (!wantTrain && P.diag > 0 && rng.next() < P.diag && count.diag < P.max.diag) dirs = [...(rng.shuffle([4, 5, 6, 7]) as Dir[]), ...dirs];
       if (wantLong) dirs = dirs.filter((d) => d < 4);
       for (const dir of dirs) {
@@ -163,7 +187,13 @@ function buildGarage(P: Params, rng: Rng): { carts: CartDef[]; order: number[]; 
         } else {
           const id = placed.length;
           grid[y * P.cols + x] = id;
-          placed.push({ id, color: 0, x, y, dir, hidden: false, lock: 0, role: 0, link: -1 });
+          const cart: CartDef = { id, color: 0, x, y, dir, hidden: false, lock: 0, role: 0, link: -1 };
+          if (P.mini > 0 || P.van > 0) {
+            const r = rng.next();
+            if (r < P.mini) cart.seats = 2;
+            else if (r < P.mini + P.van) cart.seats = 4;
+          }
+          placed.push(cart);
           units.push([id]);
           if (dir >= 4) count.diag++;
         }
@@ -322,7 +352,8 @@ export function generateLevel(level: number, salt = 0): LevelDef {
   const hit = cache.get(key);
   if (hit) return structuredClone(hit);
   const tier = tierFor(level);
-  const [lo, hi] = TARGET[tier];
+  const [lo, hi] = targetFor(level, tier);
+  const mech = mechanicsFor(level, tier, salt);
   const mid = (lo + hi) / 2;
   let best: LevelDef | null = null;
   let bestErr = Infinity;
@@ -330,7 +361,7 @@ export function generateLevel(level: number, salt = 0): LevelDef {
   // (mix), belt size, and, once those run out, a few carts more or less.
   let cartBias = 0;
   let colorBias = 0;
-  let base = paramsFor(level, tier, cartBias);
+  let base = paramsFor(level, tier, mech, cartBias);
   let mix = base.mix;
   let belt = base.beltCap;
   const beltMin = tier === 'hard' || tier === 'super' ? 6 : 7;
@@ -340,7 +371,7 @@ export function generateLevel(level: number, salt = 0): LevelDef {
     const P = { ...base, mix, beltCap: belt };
     const lvl = candidate(level, tier, P, level * 7919 + attempt * 104729 + salt * 15485863);
     if (!lvl) {
-      if (cartBias > -6) base = paramsFor(level, tier, --cartBias, colorBias);
+      if (cartBias > -6) base = paramsFor(level, tier, mech, --cartBias, colorBias);
       continue;
     }
     const s = solve(lvl, 30000);
@@ -368,21 +399,21 @@ export function generateLevel(level: number, salt = 0): LevelDef {
       // Too easy.
       if (step === 0 && mix < 16) mix++;
       else if (step === 1 && belt > beltMin) belt--;
-      else if (cartBias < 10) base = paramsFor(level, tier, ++cartBias, colorBias);
-      else if (colorBias < 2) base = paramsFor(level, tier, cartBias, ++colorBias);
+      else if (cartBias < 10) base = paramsFor(level, tier, mech, ++cartBias, colorBias);
+      else if (colorBias < 2) base = paramsFor(level, tier, mech, cartBias, ++colorBias);
       else if (mix < 16) mix++;
     } else {
       // Too hard.
       if (step === 0 && mix > 1) mix--;
       else if (step === 1 && belt < 18) belt++;
-      else if (cartBias > -6) base = paramsFor(level, tier, --cartBias, colorBias);
-      else if (colorBias > -1) base = paramsFor(level, tier, cartBias, --colorBias);
+      else if (cartBias > -6) base = paramsFor(level, tier, mech, --cartBias, colorBias);
+      else if (colorBias > -1) base = paramsFor(level, tier, mech, cartBias, --colorBias);
       else if (belt < 18) belt++;
     }
   }
   if (!best) {
     // Very unlikely: fall back to an easier, surely solvable layout.
-    const P = { ...paramsFor(level, tier), mix: 1, hidden: 0 };
+    const P = { ...paramsFor(level, tier, mech), mix: 1, hidden: 0 };
     for (let a = 0; !best && a < 50; a++) {
       const lvl = candidate(level, tier, P, level * 131 + a);
       if (lvl && solve(lvl, 30000).solvable === true) best = lvl;

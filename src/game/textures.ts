@@ -52,6 +52,9 @@ export const SEATS = [-24, 0, 24].map((x) => ({ x, y: 18 }));
 /** Long cart: twice the length, two rows of three seats. */
 export const LONG_W = 84, LONG_H = 180;
 export const SEATS_LONG = [-8, 42].flatMap((y) => [-24, 0, 24].map((x) => ({ x, y })));
+/** Mini cart: two seats side by side. Van: two rows of two. */
+export const SEATS_MINI = [-13, 13].map((x) => ({ x, y: 20 }));
+export const SEATS_VAN = [8, 32].flatMap((y) => [-14, 14].map((x) => ({ x, y: y - 6 })));
 
 export function makeTextures(scene: Phaser.Scene) {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
@@ -101,6 +104,58 @@ export function makeTextures(scene: Phaser.Scene) {
   };
   COLORS.forEach((c, i) => cart(`cart-${i}`, c, i));
   cart('cart-h', 0x8a94a6, null);
+
+  // Mini cart: a small open buggy with two seats.
+  const mini = (key: string, c: number, sym: number | null) => {
+    g.clear();
+    const w = CART_W, h = CART_H, bw = 58, ox = (w - bw) / 2, oy = 12, bh = h - 22;
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(ox + 2, oy + 6, bw, bh, 18);
+    g.fillStyle(0x1f2430, 1);
+    g.fillRoundedRect(ox - 6, oy + 10, 11, 20, 5).fillRoundedRect(ox + bw - 5, oy + 10, 11, 20, 5);
+    g.fillRoundedRect(ox - 6, oy + bh - 28, 11, 20, 5).fillRoundedRect(ox + bw - 5, oy + bh - 28, 11, 20, 5);
+    g.fillStyle(shade(c, -0.3), 1).fillRoundedRect(ox, oy, bw, bh, 18);
+    g.fillStyle(c, 1).fillRoundedRect(ox, oy, bw, bh - 5, 18);
+    // windscreen bar and a round headlight on each side
+    g.fillStyle(shade(c, -0.15), 1).fillRoundedRect(ox + 5, oy + 5, bw - 10, 18, 9);
+    g.fillStyle(0xcfe8ff, 1).fillRoundedRect(ox + 10, oy + 9, bw - 20, 8, 4);
+    g.fillStyle(0xfff3b0, 1).fillCircle(ox + 8, oy + 4, 4).fillCircle(ox + bw - 8, oy + 4, 4);
+    g.fillStyle(0xffffff, 0.95).fillTriangle(w / 2, oy - 9, w / 2 + 8, oy - 1, w / 2 - 8, oy - 1);
+    g.fillStyle(shade(c, -0.4), 1).fillRoundedRect(ox + 5, oy + 28, bw - 10, 40, 10);
+    for (const st of SEATS_MINI) g.fillStyle(shade(c, -0.55), 1).fillRoundedRect(w / 2 + st.x - 10, h / 2 + st.y - 12, 20, 22, 5);
+    if (sym !== null) {
+      g.fillStyle(0xffffff, 0.35);
+      symbol(g, sym, w / 2, oy + 14, 3.5);
+    }
+    g.generateTexture(key, w, h);
+  };
+  COLORS.forEach((c, i) => mini(`mini-${i}`, c, i));
+  mini('mini-h', 0x8a94a6, null);
+
+  // Van: a boxy cart with a short cab and four seats.
+  const van = (key: string, c: number, sym: number | null) => {
+    g.clear();
+    const w = CART_W, h = CART_H, ox = 4, oy = 3, bw = w - 8, bh = h - 7;
+    g.fillStyle(0x000000, 0.25).fillRoundedRect(ox + 2, oy + 6, bw, bh, 12);
+    g.fillStyle(0x1f2430, 1);
+    g.fillRoundedRect(ox - 5, oy + 8, 10, 20, 4).fillRoundedRect(ox + bw - 5, oy + 8, 10, 20, 4);
+    g.fillRoundedRect(ox - 5, oy + bh - 26, 10, 20, 4).fillRoundedRect(ox + bw - 5, oy + bh - 26, 10, 20, 4);
+    g.fillStyle(shade(c, -0.3), 1).fillRoundedRect(ox, oy, bw, bh, 12);
+    g.fillStyle(c, 1).fillRoundedRect(ox, oy, bw, bh - 5, 12);
+    g.fillStyle(shade(c, -0.15), 1).fillRoundedRect(ox + 5, oy + 4, bw - 10, 20, 8);
+    g.fillStyle(0xcfe8ff, 1).fillRoundedRect(ox + 10, oy + 8, bw - 20, 9, 4);
+    g.fillStyle(0xffffff, 0.95).fillTriangle(w / 2, oy - 2, w / 2 + 9, oy + 6, w / 2 - 9, oy + 6);
+    g.fillStyle(shade(c, -0.4), 1).fillRoundedRect(ox + 5, oy + 27, bw - 10, bh - 33, 8);
+    for (const st of SEATS_VAN) g.fillStyle(shade(c, -0.55), 1).fillRoundedRect(w / 2 + st.x - 10, h / 2 + st.y - 11, 20, 20, 5);
+    // side stripe so it reads as a different vehicle at a glance
+    g.fillStyle(0xffffff, 0.35).fillRect(ox + 1, oy + 30, 3, bh - 40).fillRect(ox + bw - 4, oy + 30, 3, bh - 40);
+    if (sym !== null) {
+      g.fillStyle(0xffffff, 0.35);
+      symbol(g, sym, w / 2, oy + 13, 3.5);
+    }
+    g.generateTexture(key, w, h);
+  };
+  COLORS.forEach((c, i) => van(`van-${i}`, c, i));
+  van('van-h', 0x8a94a6, null);
 
   // Trailers: open bed with a tow bar at the front, no cab.
   const trailer = (key: string, c: number, sym: number | null) => {

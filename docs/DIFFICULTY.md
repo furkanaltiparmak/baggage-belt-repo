@@ -7,38 +7,30 @@ Her bölümün bir kategorisi var: kolay, normal, zor, çok zor. Kategoriler 10 
 - Her turda 2 kolay, 4 normal, 3 zor ve 1 çok zor bölüm var.
 - Tur kolay bir bölümle açılıyor, normal ve zor bölümler dönüşümlü geliyor.
 - Çok zor bölümden hemen önce bir kolay bölüm mola veriyor.
-- İlk 10 bölüm alışma için yumuşak: kolay, kolay, kolay, normal, kolay, normal, normal, normal, normal, zor.
+- İlk 3 bölüm öğretici: bot her zaman kazanır (%85–100). 1. bölümde adım adım anlatım var, 3. bölümün sonunda "Hazırsın!" penceresi çıkar.
+- 4–10 arası alışma: kolay, normal, normal, normal, normal, normal, zor.
+- 20. bölüm (ilk Büyük Kalkış) çok zor değil, zor.
 
-## Mekaniklerin girdiği bölümler
+## Araçlar ve engeller
 
-| Bölüm | Mekanik |
+Her biri ilk kez kendi tanıtım bölümünde, tek başına ve bir bilgi penceresiyle gelir. Sonra sabit bir sırası yoktur: her bölüm, o ana kadar tanıtılmış mekaniklerden birkaçını rastgele seçer (`mechanicsFor`). Seçilen mekaniklerin sıklığı bölümün kategorisine göre değişir; zorluğu her zaman bot ölçümü belirler.
+
+| Tanıtım | Mekanik |
 |---|---|
 | 4 | Farklı yönlere bakan arabalar |
-| 14 | Gizli "?" araba |
+| 5 | Mini araba: 2 valiz |
+| 7 | Minibüs: 4 valiz |
+| 11 | Çapraz araba |
+| 12 | Gizli "?" araba |
+| 14 | Renkli bariyer: o renkten bir araba uçağa gidince kalkar |
+| 16 | Uzun araba: iki kare, 6 valiz, tek rampa |
+| 18 | Bagaj treni: iki araba, iki rampa |
 | 21 | Gümrük kilidi |
-| 31 | Bagaj treni |
-| 41 | Çapraz araba |
-| 61 | Renkli bariyer: o renkten bir araba uçağa gidince kalkar |
-| 101 | Uzun araba: iki kare, 6 valiz, tek rampa |
-| 151 | Döner tabla: garajdan her araba çıkışında çeyrek tur döner |
-| 202 | Sisli garaj: arka üç sırada yön ve renk, önü açılana kadar görünmez |
-| 301 | Kapı: garajdan her araba çıkışında açılıp kapanır |
+| 22 | Döner tabla: garajdan her araba çıkışında çeyrek tur döner |
+| 24 | Sisli garaj: arka üç sırada yön ve renk, önü açılana kadar görünmez |
+| 26 | Kapı: garajdan her araba çıkışında açılıp kapanır |
 
-Her mekanik asıl bölümünde yoğun, sonra kategoriye göre seyrek çıkar (`paramsFor`, `MECHANIC_FROM`).
-
-**Ön tanıtım** (`PREVIEW`): Oyuncu çeşitliliği erken görsün diye her mekanik 15–30 arasında, kolay ya da normal bir bölümde tek bir örnekle görünür. İlk tanıtım penceresi de o bölümde açılır.
-
-| Bölüm | Ön tanıtım |
-|---|---|
-| 12 | Çapraz araba |
-| 14 | Renkli bariyer |
-| 16 | Uzun araba |
-| 18 | Bagaj treni |
-| 22 | Döner tabla |
-| 24 | Sisli garaj |
-| 26 | Kapı |
-
-Ön tanıtımdan asıl bölümüne kadar mekanik ara sıra çıkar, normal sıklığının onda biri kadar.
+Mini araba, minibüs, gizli araba ve gümrük kilidi tanıtıldıktan sonra her bölümde çıkabilir. Diğerlerinden bir bölümde kaç tane bulunacağı oyun ilerledikçe artar: 40. bölüme kadar 1–2, 100'e kadar 1–3, 300'e kadar 2–3, sonra 2–4. Çok zor bölümlerde bir fazlası.
 
 ## Şehirler
 
@@ -46,7 +38,7 @@ Her mekanik asıl bölümünde yoğun, sonra kategoriye göre seyrek çıkar (`p
 
 ## Yükleme hattı
 
-Bandın sağındaki hat sıradaki 7 valizi taşır. Banda en yakın 3 valiz tünelin altında kalır, renkleri görünmez. Önceki 4 valiz görünür. Bot bu bilgiyi kullanmaz, bu yüzden ileriyi planlayan oyuncu için bölümler ölçülenden biraz kolay olabilir. Gerçek kazanma oranları yayından sonra izlenmeli.
+Bandın sağındaki hat sıradaki 7 valizi taşır. Banda en yakın 3 valiz kapağın altında kalır, renkleri görünmez. Önceki 4 valiz görünür. Bot bu bilgiyi kullanmaz, bu yüzden ileriyi planlayan oyuncu için bölümler ölçülenden biraz kolay olabilir. Gerçek kazanma oranları yayından sonra izlenmeli.
 
 ## Bölüm türleri ve görünüm
 
@@ -61,10 +53,12 @@ Zorluk, gündelik bir oyuncu gibi oynayan bir botun bölümü kazanma oranıyla 
 
 | Kategori | Botun kazanma oranı |
 |---|---|
-| Kolay | %75–92 |
-| Normal | %55–75 |
-| Zor | %30–45 |
-| Çok zor | %12–22 |
+| Kolay | %65–80 |
+| Normal | %45–60 |
+| Zor | %25–38 |
+| Çok zor | %10–18 |
+
+2026-11-30'da yarım kademe zorlaştırıldı (önceki bantlar: %75–92, %55–75, %30–45, %12–22).
 
 Aralıklar dar ve birbirinden ayrık, böylece aynı kategorideki her bölüm aynı zorlukta hissettirir.
 
@@ -80,18 +74,20 @@ Bir aday ancak iki bağımsız 400 denemelik ölçümün ikisinde de aralığın
 
 Test (`npm test`) gönderilen 500 bölümün her birini üçüncü, bağımsız bir ölçümle tekrar ölçer. Herhangi bir bölüm kategorisinin 5 puandan fazla dışına düşerse test başarısız olur. Oyun kurallarında yapılan bir değişiklik zorluğu kaydırırsa bu yüzden hemen fark edilir. O durumda `npm run levels` ile bölümleri yeniden üret.
 
-## Son ölçüm (2026-11-29, yeni ritim)
+## Son ölçüm (2026-11-30, yarım kademe zorlaştırma)
+
+Bağımsız 400 denemelik ölçüm, bölüm 4–500:
 
 | Kategori | Bölüm | En düşük | Ortanca | En yüksek |
 |---|---|---|---|---|
-| Kolay | 102 | %75 | %86 | %90 (öğretici 1–3 hariç) |
-| Normal | 201 | %53 | %66 | %75 |
-| Zor | 148 | %29 | %37 | %46 |
-| Çok zor | 49 | %12 | %16 | %23 |
+| Kolay | 99 | %65 | %73 | %83 |
+| Normal | 201 | %41 | %53 | %63 |
+| Zor | 149 | %23 | %32 | %42 |
+| Çok zor | 48 | %10 | %14 | %21 |
 
-Bağımsız ölçümde öğretici bölümler (1–3) dışında hiçbir bölüm aralığının 3 puandan fazla dışında değil. Hazırlık sırasında 19 bölüm bu kontrolü geçemediği için başka bir yerleşimle yeniden üretildi.
+2000 bölümün kaçında hangi mekanik var: mini araba 1947, minibüs 1972, çapraz 841, bariyer 800, tren 819, uzun araba 792, kapı 781, döner tabla 755, sis 755.
 
 ## Bilinen sınırlar
 
 - Bot gerçek oyuncu değil. Oranlar kategoriler arasındaki farkı gösterir, insanların kazanma oranını değil. Gerçek oranlar yayından sonra `level_end` olaylarından ölçülmeli (ANALYTICS.md).
-- 500. bölümden sonraki bölümler oyun sırasında üretiliyor. Daha sıkı ölçüm yüzünden bir bölümün üretilmesi bilgisayarda 1 saniyeye kadar sürebiliyor, telefonda daha uzun sürebilir. Gerekirse daha fazla bölüm önceden üretilip pakete konabilir.
+- 2000. bölümden sonraki bölümler oyun sırasında üretiliyor; telefonda birkaç saniye sürebilir.

@@ -114,9 +114,10 @@ export class Sim {
     return lead.lock > this.departed;
   }
 
-  /** Docks a tap on this cart needs: two for a baggage train. */
+  /** Docks a tap on this cart needs: two for a baggage train (tug or trailer), one for any other cart, a long one too. */
   need(id: number): number {
-    return this.lvl.carts[id].role ? 2 : 1;
+    const role = this.lvl.carts[id].role;
+    return role === 1 || role === 2 ? 2 : 1;
   }
 
   freeDocks(): number {
