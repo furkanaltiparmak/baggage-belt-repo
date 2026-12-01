@@ -4,14 +4,14 @@ const config: CapacitorConfig = {
   appId: 'com.sixfin.bagajbandi',
   appName: 'Baggage Belt',
   webDir: 'dist',
-  backgroundColor: '#0f1236',
+  backgroundColor: '#161B26',
   ios: {
     contentInset: 'never',
     scrollEnabled: false,
-    backgroundColor: '#0f1236',
+    backgroundColor: '#161B26',
   },
   plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#0f1236', showSpinner: false },
+    SplashScreen: { launchAutoHide: false, backgroundColor: '#161B26', showSpinner: false },
     NativePurchases: { autoFinishTransactions: false },
   },
 };

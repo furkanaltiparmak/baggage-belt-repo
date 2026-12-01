@@ -116,5 +116,39 @@ for (let L = 1; L <= N; L++) {
     for (let m = 1; m < n; m++) if (has[k](m)) { console.log(`${k} SHOWS UP AT ${m}, BEFORE ITS INTRO ${n}`); failures++; break; }
   }
 }
+// The garage never stalls with a free dock (level 52: a shut gate in front of the last cart):
+// bots play every shipped level; no game may end with a free dock and nothing able to leave.
+// With a crane rescue, a stalled garage (locks) always gets going again.
+{
+  const shipped = readShipped();
+  const upto = process.env.FULL ? shipped.length : 300;
+  let stalls = 0;
+  for (let n = 1; n <= upto; n++) {
+    const lvl = unpack(n, shipped[n - 1]);
+    const rng = makeRng(9000 + n);
+    for (let t = 0; t < 30; t++) {
+      const s = new Sim(lvl, false);
+      while (s.status === 'play') {
+        const m = s.movableCarts();
+        s.send(m[Math.floor(rng.next() * m.length)]);
+      }
+      if (s.status === 'fail' && s.freeDocks() > 0 && s.jammed()) {
+        if (stalls++ < 5) console.log(`GARAGE STALLS AT LEVEL ${n} WITH A FREE DOCK`);
+        if (!(s.rescue() && s.status !== 'fail')) { console.log(`RESCUE DOES NOT FREE LEVEL ${n}`); failures++; }
+      }
+    }
+  }
+  if (stalls) { console.log(`${stalls} stalled games`); failures++; }
+  // Level 52 itself: the corner cart behind the gate must always get out.
+  {
+    const lvl = unpack(52, shipped[51]);
+    const rng = makeRng(52);
+    for (let t = 0; t < 400; t++) {
+      const s = new Sim(lvl, false);
+      while (s.status === 'play') { const m = s.movableCarts(); s.send(m[Math.floor(rng.next() * m.length)]); }
+      if (s.status === 'fail' && s.freeDocks() === s.dockCount) { console.log('LEVEL 52 STILL STALLS'); failures++; break; }
+    }
+  }
+}
 console.log(`${N} levels, ${failures} failures, total ${(performance.now() - t0).toFixed(0)}ms, slowest generation ${slowest.toFixed(0)}ms`);
 process.exit(failures ? 1 : 0);

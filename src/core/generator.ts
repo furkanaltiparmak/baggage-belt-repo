@@ -24,7 +24,7 @@ export const MEASURE_RUNS = 400;
 
 /** Mechanics that come and go from level to level once introduced. */
 export type Mech = 'diag' | 'barrier' | 'long' | 'train' | 'spin' | 'fog' | 'gate';
-const POOL: Mech[] = ['diag', 'barrier', 'long', 'train', 'spin', 'fog', 'gate'];
+export const POOL: Mech[] = ['diag', 'barrier', 'long', 'train', 'spin', 'fog', 'gate'];
 
 /**
  * First level of every kind of cart and obstacle (docs/DIFFICULTY.md). That level shows it alone,
@@ -347,13 +347,22 @@ const cache = new Map<string, LevelDef>();
  * `salt` asks for a different layout; the level build script uses it when a level fails the
  * independent difficulty check.
  */
-export function generateLevel(level: number, salt = 0): LevelDef {
-  const key = `${level}:${salt}`;
+export interface GenOptions {
+  /** Difficulty tier (default: the level's place in the ten-level rhythm). */
+  tier?: Tier;
+  /** Bot win-rate band to aim for (default: the tier's band). */
+  target?: [number, number];
+  /** Mechanics to mix in (default: drawn per level, see mechanicsFor). */
+  mech?: Mech[];
+}
+
+export function generateLevel(level: number, salt = 0, opts: GenOptions = {}): LevelDef {
+  const key = `${level}:${salt}:${JSON.stringify(opts)}`;
   const hit = cache.get(key);
   if (hit) return structuredClone(hit);
-  const tier = tierFor(level);
-  const [lo, hi] = targetFor(level, tier);
-  const mech = mechanicsFor(level, tier, salt);
+  const tier = opts.tier ?? tierFor(level);
+  const [lo, hi] = opts.target ?? targetFor(level, tier);
+  const mech = opts.mech ? new Set(opts.mech.filter((m) => POOL.includes(m))) : mechanicsFor(level, tier, salt);
   const mid = (lo + hi) / 2;
   let best: LevelDef | null = null;
   let bestErr = Infinity;

@@ -22,4 +22,25 @@ export const icon = {
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
   bag: svg('<rect x="4" y="7" width="16" height="13" rx="3" fill="currentColor"/><path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7v13M16 7v13" stroke="#000" stroke-opacity=".18" stroke-width="2"/>'),
   noads: svg('<path fill-rule="evenodd" fill="currentColor" d="M6 5h12a3.5 3.5 0 0 1 3.5 3.5v7A3.5 3.5 0 0 1 18 19H6a3.5 3.5 0 0 1-3.5-3.5v-7A3.5 3.5 0 0 1 6 5zm4 4v6l5-3z"/><path d="M3 3l18 18" stroke="#ef4444" stroke-width="2.6" stroke-linecap="round"/>'),
+  warn: svg('<path d="M10.3 3.6 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M12 9v4.5M12 16.6v.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  ltag: svg('<path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.5 8.5-8 8z" fill="currentColor"/><circle cx="8" cy="8" r="1.8" fill="#fff"/><path d="M8 8 3 2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
+  plane: svg('<path d="M21 15.5v-2L13 9V4a1.5 1.5 0 0 0-3 0v5l-8 4.5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/>'),
+  card: svg('<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 9h5M13 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="6" y="9" width="4" height="5" fill="currentColor"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  share: svg('<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
 };
+
+const BAG_COLORS = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
+const BAG_DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
+const BAG_SYMFILL = ['#fff', '#fff', '#111318', '#fff', '#fff', '#111318', '#111318', '#111318'];
+/** Symbol of each bag colour (same order as the game's COLORS): circle, square, triangle, plus, diamond, hexagon, heart, star. */
+const BAG_SYMS = [
+  'M12 5a7 7 0 1 0 .01 0z', 'M5.5 5.5h13v13h-13z', 'M12 4l8.5 15h-17z', 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
+  'M12 3l9 9-9 9-9-9z', 'M12 3.5l7.6 4.4v8.2L12 20.5l-7.6-4.4V7.9z', 'M12 20.5s-8.5-5.2-8.5-11A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.5c0 5.8-8.5 11-8.5 11z',
+  'M12 3.2l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 17.1l-5.5 3.1 1.2-6.2-4.6-4.3 6.2-.8z',
+];
+/** A small suitcase in bag colour `i`, with its symbol (decoration: callers give the text). */
+export function bagIcon(i: number) {
+  const k = i % 8;
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="15" y="5" width="10" height="10" rx="2.5" fill="none" stroke="${BAG_DARK[k]}" stroke-width="2.6"/><rect x="5.5" y="10" width="29" height="25.5" rx="6" fill="${BAG_COLORS[k]}" stroke="${BAG_DARK[k]}" stroke-width="1.6"/><g transform="translate(11.6 14.4) scale(.7)"><path d="${BAG_SYMS[k]}" fill="${BAG_SYMFILL[k]}"/></g></svg>`;
+}

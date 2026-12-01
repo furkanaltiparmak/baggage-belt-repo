@@ -22,7 +22,7 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 > • Bagaj trenleri, uzun arabalar, çapraz arabalar, döner tablalar
 > • Gümrük kilitleri, renkli bariyerler, açılıp kapanan kapılar, sisli garajlar ve "?" işaretli gizli arabalar
 > • Sıradaki valizleri gör, planını yap: ama son üçü kapağın altında!
-> • Yıldız topla, her şehirde kendi havalimanını kur
+> • Yıldız topla, her şehrin kartpostalını parça parça tamamla
 > • Arka arkaya kalkışlarla kombo bonusu
 > • Vinç, Bant Düzenleyici ve Ekstra Rampa güçlendiricileri
 > • Renk körleri için her renkte ayrı sembol
@@ -48,7 +48,7 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 > • Baggage trains, long carts, diagonal carts and turntables
 > • Customs locks, colour barriers, flipping gates, foggy garages and mystery "?" carts
 > • See the next bags coming and plan ahead, but the last three hide under the cover!
-> • Earn stars and build your own airport in every city
+> • Earn stars and piece together a postcard of every city
 > • Combo bonus for back-to-back departures
 > • Crane, Belt Sorter and Extra Dock boosters
 > • A symbol for every colour, for colour-blind players

@@ -20,6 +20,8 @@ export class Sim {
   gateOpen: Uint8Array;
   /** Carts or trains sent out of the garage so far (turntables and gates move once per send). */
   sends = 0;
+  /** Times gates and turntables have moved: once per send, plus the extra moves that free a stuck garage. */
+  shifts = 0;
   inGarage: Uint8Array;
   revealed: Uint8Array;
   unlocked: Uint8Array;
@@ -204,6 +206,7 @@ export class Sim {
 
   /** After every send: carts on turntables turn a quarter clockwise, gates flip. */
   private moveFixtures() {
+    this.shifts++;
     const turned: number[] = [];
     for (const c of this.lvl.carts) {
       if (c.spin && this.inGarage[c.id]) {
@@ -245,8 +248,30 @@ export class Sim {
     return true;
   }
 
+  /** The cart a rescue crane lifts out: one that fits the free docks, colour most wanted on the belt. */
+  craneTarget(): number {
+    const free = this.freeDocks();
+    let best = -1, bv = -1e9;
+    for (let i = 0; i < this.inGarage.length; i++) {
+      const c = this.lvl.carts[i];
+      if (!this.inGarage[i] || c.role === 2 || this.need(i) > free) continue;
+      let v = this.isLocked(i) ? -100 : 0;
+      for (const it of this.belt) if (it && it.color === c.color) v++;
+      if (v > bv) { bv = v; best = i; }
+    }
+    return best;
+  }
+
   /** Continue after a fail: an extra dock if that unblocks play, otherwise sort the belt. */
   rescue(): boolean {
+    // Garage jammed (a free dock, but nothing can get out): lift the best cart out with the crane.
+    if (this.freeDocks() && this.jammed()) {
+      const id = this.craneTarget();
+      if (id >= 0) {
+        this.status = 'play';
+        if (this.send(id, true)) return true;
+      }
+    }
     if (this.dockCount < MAX_DOCKS) {
       const probe = this.clone();
       probe.addDock();
@@ -377,7 +402,33 @@ export class Sim {
     }
   }
 
+  /** Nothing in the garage can leave, whatever the docks: only a crane (or moving fixtures) helps. */
+  jammed(): boolean {
+    if (this.departed === this.lvl.carts.length) return false;
+    for (let i = 0; i < this.inGarage.length; i++) if (this.inGarage[i]) return this.openCarts().length === 0;
+    return false;
+  }
+
+  private hasFixtures(): boolean {
+    return !!this.lvl.gates?.length || this.lvl.carts.some((c) => c.spin && this.inGarage[c.id]);
+  }
+
+  /**
+   * Gates and turntables only move when a cart leaves, so the garage could stall with a gate
+   * shut or a turntable facing a wall and nothing left to send. When nothing can leave and a
+   * dock is free, they keep moving (at most a full turn) until something can.
+   */
+  private unstick() {
+    if (!this.hasFixtures() || !this.freeDocks()) return;
+    for (let i = 0; i < 4 && this.jammed(); i++) {
+      this.emit({ t: 'unstick' });
+      this.moveFixtures();
+      this.revealOpen();
+    }
+  }
+
   private checkEnd() {
+    if (this.status === 'play' || this.status === 'fail') this.unstick();
     if (this.departed === this.lvl.carts.length) {
       this.status = 'win';
       this.emit({ t: 'win' });
@@ -395,6 +446,6 @@ export class Sim {
       if (x) ds.push(x.color * 8 + x.filled + '');
     }
     ds.sort();
-    return String.fromCharCode(...this.inGarage) + '|' + ds.join(',');
+    return String.fromCharCode(...this.inGarage) + '|' + ds.join(',') + '|' + (this.shifts & 3);
   }
 }

@@ -1,4 +1,4 @@
--- Per-level health (PostgreSQL). The dashboard (/dash) shows the same table.
+-- Per-level health (PostgreSQL). The panel's "Bölüm sağlığı" page shows the same table.
 -- win_first: share of first attempts won without any help (closest to the bot win rate).
 -- avg_tries_to_win: attempts the players who won needed. quit_pct: attempts ended by leaving or giving up.
 SELECT

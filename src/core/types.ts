@@ -123,5 +123,7 @@ export type SimEvent =
   | { t: 'turn'; ids: number[] }
   | { t: 'gates'; open: boolean[] }
   | { t: 'barrier'; idx: number[] }
+  /** Gates and turntables moved on their own because nothing could leave the garage. */
+  | { t: 'unstick' }
   | { t: 'win' }
   | { t: 'fail' };

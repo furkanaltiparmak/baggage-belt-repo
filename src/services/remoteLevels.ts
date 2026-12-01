@@ -1,0 +1,166 @@
+import { Preferences } from '@capacitor/preferences';
+import { LEVELS_URL } from '../config.ts';
+import type { Packed } from '../core/pack.ts';
+
+/**
+ * Levels published from the admin panel (server/railway): a small JSON file the game fetches at
+ * launch. It only holds level data (no code): a published level replaces the shipped one with the
+ * same number. The last copy is kept on the device, so play never waits for the network and works
+ * offline; without any copy, the shipped levels are used.
+ */
+interface Release { v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string> }
+
+/**
+ * Levels open to play when the device has never reached the server: the first four cities.
+ * Later cities ship in the app too, but open only when they are published from the panel.
+ */
+export const OPEN_DEFAULT = 80;
+/** Postcards open to build when nothing is published: the first ten. */
+export const CARDS_DEFAULT = 10;
+
+const KEY = 'bagaj-bandi-levels';
+let release: Release = { v: 0, id: '', levels: {}, open: OPEN_DEFAULT, cards: CARDS_DEFAULT, names: {} };
+
+/** Checks the shape of one level, so a broken file can never break play. */
+function valid(p: unknown): p is Packed {
+  const q = p as Packed;
+  return !!q && typeof q === 'object' && typeof q.t === 'string' && Number.isInteger(q.c) && Number.isInteger(q.r)
+    && q.c >= 2 && q.c <= 9 && q.r >= 2 && q.r <= 12 && Number.isInteger(q.b) && Number.isInteger(q.d) && q.d >= 1 && q.d <= 7
+    && Array.isArray(q.f) && Array.isArray(q.g) && q.g.length > 0 && q.g.every((c) => Array.isArray(c) && c.length >= 8)
+    && typeof q.q === 'string' && /^[0-7]+$/.test(q.q);
+}
+
+function use(data: unknown): boolean {
+  const r = data as Release;
+  if (!r || typeof r !== 'object' || !Number.isInteger(r.v) || typeof r.levels !== 'object' || !r.levels) return false;
+  const levels: Record<string, Packed> = {};
+  for (const [n, p] of Object.entries(r.levels)) if (/^\d+$/.test(n) && valid(p)) levels[n] = p;
+  const open = Number.isInteger(r.open) && r.open >= 1 ? r.open : OPEN_DEFAULT;
+  const cards = Number.isInteger(r.cards) && r.cards >= 1 ? r.cards : CARDS_DEFAULT;
+  // City names set in the panel, per group of 20 levels: "tr|en|de|es|fr|it|pt|ru|ja|ko|zh".
+  const names: Record<string, string> = {};
+  if (r.names && typeof r.names === 'object') for (const [g, s] of Object.entries(r.names)) if (/^\d+$/.test(g) && typeof s === 'string' && s.length < 600) names[g] = s;
+  release = { v: r.v, id: typeof r.id === 'string' ? r.id : String(r.v), levels, open, cards, names };
+  return true;
+}
+
+/** Loads the copy kept on the device, then (in the background) asks the server for a newer one. */
+export async function initRemoteLevels() {
+  try {
+    const { value } = await Preferences.get({ key: KEY });
+    if (value) use(JSON.parse(value));
+  } catch {
+    // A damaged copy: ignore it, the shipped levels are used.
+  }
+  void refresh();
+}
+
+async function refresh() {
+  if (!LEVELS_URL) return;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(release.id)}`, { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    // The server answers {"v", "id"} alone when the copy on the device is already current.
+    if (data && data.id === release.id && !data.levels) return;
+    if (use(data)) {
+      await Preferences.set({ key: KEY, value: JSON.stringify(release) });
+      changed?.();
+    }
+  } catch {
+    // Offline or the server is down: keep playing with what we have.
+  }
+}
+
+let changed: (() => void) | null = null;
+/** Version of the published set on the device (0 = none yet). */
+export function levelsVersion(): number {
+  return release.v;
+}
+
+// ---------------------------------------------------------------- level files past the first 100
+
+const chunkMem = new Map<number, { v: string; data: (Packed | null)[] }>();
+const chunkKey = (i: number) => `bagaj-bandi-chunk-${i}`;
+
+/**
+ * Level file i (levels i*100+1 … i*100+100) from the server, as published (levels past the open
+ * limit come as null). Kept on the device; a newer published set downloads it again. Offline,
+ * the last copy kept is used; with none, null.
+ */
+export async function remoteChunk(i: number): Promise<(Packed | null)[] | null> {
+  const mem = chunkMem.get(i);
+  if (mem && mem.v === release.id) return mem.data;
+  let kept = mem ?? null;
+  if (!kept) {
+    try {
+      const { value } = await Preferences.get({ key: chunkKey(i) });
+      if (value) kept = JSON.parse(value);
+    } catch {
+      kept = null;
+    }
+  }
+  if (kept && kept.v === release.id) {
+    chunkMem.set(i, kept);
+    return kept.data;
+  }
+  if (LEVELS_URL) {
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch(`${LEVELS_URL.replace(/levels\.json$/, '')}levels/${i}.json?v=${encodeURIComponent(release.id)}`, { signal: ctl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const arr = await res.json();
+        if (Array.isArray(arr) && arr.length <= 100) {
+          const data = arr.map((p) => (valid(p) ? p : null));
+          const entry = { v: release.id, data };
+          chunkMem.set(i, entry);
+          void Preferences.set({ key: chunkKey(i), value: JSON.stringify(entry) }).catch(() => {});
+          return data;
+        }
+      }
+    } catch {
+      // Offline: fall back to the copy kept, if any.
+    }
+  }
+  if (kept) chunkMem.set(i, kept);
+  return kept?.data ?? null;
+}
+
+/** Called when a newer published set has been downloaded. */
+export function onLevelsChange(fn: () => void) {
+  changed = fn;
+}
+
+/** Highest level number open to play (published from the panel). */
+export function openLimit(): number {
+  return release.open;
+}
+
+/** How many postcards can be built (published from the panel). */
+export function cardsLimit(): number {
+  return release.cards;
+}
+
+const ORDER = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+/** Name the panel gave city group `g` (0-based) in language `lang`, or null. */
+export function cityNameFor(g: number, lang: string): string | null {
+  const s = release.names[String(g)];
+  if (!s) return null;
+  const parts = s.split('|');
+  return parts[ORDER.indexOf(lang)] || parts[1] || parts[0] || null;
+}
+
+/** A published level for this number, if there is one. */
+export function remoteLevel(n: number): Packed | null {
+  return release.levels[String(n)] ?? null;
+}
+
+/** Version of the published set this level comes from (0 = the level shipped with the app). */
+export function levelVersion(n: number): number {
+  return release.levels[String(n)] ? release.v : 0;
+}

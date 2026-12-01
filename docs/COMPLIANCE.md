@@ -24,6 +24,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 | Şifreleme beyanı | Export | `ITSAppUsesNonExemptEncryption = NO`. Yalnızca Apple'ın standart HTTPS'i kullanılıyor. |
 | Tamlık | 2.1 | Yer tutucu ekran, "beta" yazısı ya da test butonu yok. Tarayıcıdaki sahte reklam ve satın alma yalnızca web önizlemesinde çalışıyor (`IS_NATIVE` kontrolü). Geliştirici kancası yalnızca geliştirme build'inde var. |
 | Minimum işlev / web sarmalayıcı | 4.2 | Oyun ve 2000 bölüm uygulamanın içinde. İnternet olmadan da oynanıyor (reklam ve mağaza hariç). Uzaktan web sitesi yüklenmiyor. |
+| İndirilen içerik | 2.5.2 | Yönetim panelinden yayınlanan bölümler yalnızca **veri** olarak (`/levels.json`: garaj düzeni, valiz sırası) indirilir; kod indirilmez, oyunun işlevi değişmez. İnternet yoksa uygulamadaki bölümler kullanılır (`src/services/remoteLevels.ts`). |
 | Özgünlük / kopya | 4.1, 4.3, 5.2 | Tema (havalimanı bagaj bandı), adı, görselleri, sesleri ve bölümleri bu projede sıfırdan üretildi. Başka oyunun adı veya görseli kullanılmıyor. |
 | Erişilebilirlik | — | Her renge ayrı bir sembol var, renk körleri de oynayabiliyor. "Hareketi azalt" ayarına uyuluyor. Titreşim ve ses kapatılabiliyor. |
 | Cihaz ve yön | 2.4.1 | Yalnızca iPhone ve yalnızca dikey (`TARGETED_DEVICE_FAMILY = 1`). Apple bunu iPad'de de iPhone uyumluluk modunda dener, düzen buna göre ölçekleniyor. |
@@ -31,7 +32,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 
 ## Sende kalan (göndermeden önce)
 
-1. **Gizlilik politikasını yayınla.** `docs/privacy-policy.html` dosyasına iletişim e-postanı yaz, giriş istemeyen herkese açık bir adreste yayınla (GitHub Pages gibi). Aynı adresi App Store Connect'e ve `.env.production` dosyasına gir.
+1. **Gizlilik politikasını yayınla.** `docs/privacy.html` dosyasına iletişim e-postanı yaz, giriş istemeyen herkese açık bir adreste yayınla (GitHub Pages gibi). Aynı adresi App Store Connect'e ve `.env.production` dosyasına gir.
 2. **Destek sayfası.** Basit bir sayfa yeterli (iletişim e-postası ve SSS). Adresini `VITE_SUPPORT_URL` olarak gir.
 3. **AdMob.** Uygulamayı oluştur, iki reklam birimini al (ödüllü ve geçiş). Uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına, birim kimliklerini `.env.production` dosyasına gir. AdMob → Gizlilik ve mesajlaşma bölümünde **GDPR mesajını** ve **IDFA açıklama mesajını** oluştur, Oyunun dillerinde yayınla (en azından Türkçe ve İngilizce).
 4. **App Store Connect → Uygulama Gizliliği.** Aşağıdaki "Gizlilik etiketleri" bölümünü kullan.

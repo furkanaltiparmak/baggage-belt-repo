@@ -36,7 +36,7 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
    | `…noads` | Tüketilemez | $3.99 |
 6. **AdMob:** uygulamayı ve 2 reklam birimini oluştur, GDPR ve IDFA mesajlarını yayınla (bkz. `COMPLIANCE.md`).
 7. **`.env.production`** dosyasını `.env.example` dosyasından kopyalayıp doldur. AdMob uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına yaz.
-8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy-policy.html`).
+8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy.html`).
    - **Ölçüm sunucusu:** `server/railway` klasöründeki sunucuyu Railway'e kur ve adresini `VITE_ANALYTICS_URL` olarak `.env.production` dosyasına yaz (`docs/ANALYTICS.md`). Boş bırakırsan oyun hiçbir istatistik göndermez.
 9. **Sürüm numarası:** Xcode'da Version (ör. 1.0.0) ve her yüklemede bir artan Build.
 10. **Son kontrol:** `npm run release-check` hiçbir eksik göstermemeli.

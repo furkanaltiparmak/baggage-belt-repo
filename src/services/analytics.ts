@@ -22,7 +22,13 @@ export type EventName =
   | 'booster'
   | 'ad_reward'
   | 'build'
-  | 'help_pack';
+  | 'help_pack'
+  | 'tutorial'
+  | 'screen'
+  | 'tip'
+  | 'shop'
+  | 'session'
+  | 'share';
 
 export interface GameEvent {
   e: EventName;
@@ -31,7 +37,9 @@ export interface GameEvent {
   v: string;
   lang: string;
   os: string;
-  /** Install day (YYYY-MM-DD) and days since then: retention without an id. */
+  /** Random player ID made on the device (save.pid): ties one player's events together, nothing else. */
+  pid: string;
+  /** Install day (YYYY-MM-DD) and days since then. */
   inst: string;
   day: number;
   [k: string]: unknown;
@@ -73,6 +81,7 @@ export function track(e: EventName, props: Record<string, unknown> = {}) {
     os: IS_NATIVE ? 'ios' : 'web',
     inst: save.installDay,
     day: daysSince(save.installDay),
+    pid: save.pid,
     ...props,
   };
   if (IS_DEV) {
@@ -122,6 +131,36 @@ export async function flushEvents() {
   } finally {
     sending = false;
   }
+}
+
+// ---------------------------------------------------------------- sessions
+
+/** One session: from opening (or coming back to) the app to sending it to the background. */
+let session = { start: Date.now(), levels: 0, wins: 0 };
+let lastScreen = '';
+
+export function sessionStart() {
+  session = { start: Date.now(), levels: 0, wins: 0 };
+  lastScreen = '';
+}
+
+export function noteLevel(win: boolean) {
+  session.levels++;
+  if (win) session.wins++;
+}
+
+/** Sends the session's length and how much was played; call when the app goes to the background. */
+export function sessionEnd() {
+  const sec = Math.round((Date.now() - session.start) / 1000);
+  if (sec >= 2) track('session', { sec, levels: session.levels, wins: session.wins });
+  session.start = Date.now();
+}
+
+/** Which screen the player opened (only when it changes). */
+export function trackScreen(s: string) {
+  if (s === lastScreen) return;
+  lastScreen = s;
+  track('screen', { s });
 }
 
 /** Player turned statistics off: drop anything not yet sent. */

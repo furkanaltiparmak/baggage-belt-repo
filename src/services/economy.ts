@@ -19,13 +19,13 @@ export function addBoosters(n: number) {
   commit();
 }
 
-/** Boosters that unlock at this level (each comes with two free uses). */
+/** Boosters that unlock at this level (each comes with one free use). */
 export function unlockFor(level: number): BoosterId[] {
   const out: BoosterId[] = [];
   for (const [id, at] of Object.entries(ECONOMY.unlock) as [BoosterId, number][]) {
     if (level >= at && !save.unlocked.includes(id)) {
       save.unlocked.push(id);
-      save.boosters[id] += 2;
+      save.boosters[id] += 1;
       out.push(id);
     }
   }

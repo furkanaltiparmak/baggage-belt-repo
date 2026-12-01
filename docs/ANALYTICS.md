@@ -4,9 +4,11 @@ Amaç: **hangi bölümlerin fazla zor ya da fazla kolay olduğunu** gerçek oyun
 
 ## Ne gönderiliyor, ne gönderilmiyor
 
-**Gönderilmeyenler:** isim, e-posta, kullanıcı veya cihaz kimliği, reklam kimliği (IDFA), konum. Sunucu IP adresini kaydetmez. Bu yüzden veriler kimseye bağlanamaz ve ATT izni gerekmez.
+**Gönderilmeyenler:** isim, e-posta, cihaz kimlikleri (IDFV), reklam kimliği (IDFA), konum. Sunucu IP adresini kaydetmez. Başka uygulamalarla eşleştirme ya da reklam yok, bu yüzden ATT izni gerekmez.
 
-Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, **kurulum günü** (YYYY-AA-GG) ve kurulumdan bu yana geçen gün. Kurulum günü, kimlik olmadan "oyuncular kaçıncı günde bırakıyor" sorusuna kaba bir cevap verir.
+**Oyuncu kimliği (build 5'ten itibaren):** oyun ilk açılışta rastgele bir kimlik (`save.pid`, UUID) üretir ve her olayla gönderir. Tekil oyuncu sayısını ve gerçek geri dönüşü (1., 3., 7. gün) bununla ölçeriz. Ayarlar'da görünür, kopyalanır, yenilenir; istatistik kapatılınca veya ilerleme sıfırlanınca yenisi üretilir. Oyuncu verisinin silinmesini isterse kimliğini gönderir, panelde **Veri silme** sayfasından silinir. App Store etiketinde **Tanımlayıcılar → Cihaz kimliği** (bağlı değil, takip yok, Analiz) olarak işaretlenmeli.
+
+Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, oyuncu kimliği, **kurulum günü** (YYYY-AA-GG) ve kurulumdan bu yana geçen gün.
 
 | Olay | Ne zaman | Önemli alanlar |
 |---|---|---|
@@ -16,8 +18,16 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, *
 | `level_end` | Kazanınca, pes edince veya bölümden çıkınca (her denemede bir kez) | sonuç, yıldız, süre, dokunuş, **önü kapalı arabaya dokunuş**, kilitliye dokunuş, rampa doluyken dokunuş, **en sıkışık anda boş rampa**, kalan araba, kayıp ve devam sayıları (reklam / jeton / satın alma), kullanılan jokerler, alınan yardım paketi aşaması (`help`), bu denemeden önceki en iyi yıldız (`best`) |
 | `booster` | Joker kullanılınca | joker, kaynağı (stoktan / jetonla / reklamla) |
 | `ad_reward` | Ödüllü reklam bitince | yer (devam / 2 kat / joker / can), izlendi mi |
-| `build` | Havalimanında bina yapılınca | adım, maliyet |
+| `build` | Kartpostala parça eklenince | adım, maliyet, şehir, parça (0–4), kart bitti mi |
 | `help_pack` | Yardım paketi gösterilince | aşama (1 veya 2), kaçıncı deneme, verilen jokerler, rampa verildi mi |
+| `tutorial` | 1. bölüm anlatımının her adımında | adım (1–4), bölüm başından beri saniye |
+| `screen` | Ana ekran, Kartpostal, Bölümler veya oyun açılınca (değişince) | ekran |
+| `tip` | Yeni mekanik veya joker ipucu kapanınca | ipucu, nasıl kapandı (`tap` dokunarak, `auto` araç çıkınca), açık kaldığı saniye |
+| `shop` | Mağaza açılınca, bir ürüne dokunulunca | `open` / `buy`, ürün, sonuç (`ok`, `cancel`, `error`) |
+| `session` | Uygulama arka plana geçince | oturum süresi, oynanan ve kazanılan bölüm |
+| `share` | Kartpostal paylaşılınca | şehir |
+
+`level_start`, `level_end` ve `level_fail` ayrıca `lvv` taşır: bölüm panelden yayınlandıysa yayın numarası, paketteki haliyse 0. `level_end` ilk dokunuşa kadar geçen saniyeyi (`first`) ve gösterilen ipucu sayısını (`hints`, yalnızca ilk 10 bölümde) da gönderir.
 
 Kod: `src/services/analytics.ts` (gönderim), `src/ui/ui.ts` (olaylar), `src/game/GameScene.ts` (`stats`: dokunuş sayıları).
 
@@ -32,15 +42,21 @@ Olaylar cihazda sıraya alınır (en fazla 400). 30 saniyede bir, oyun arka plan
 
 ## Sunucu (Railway + PostgreSQL)
 
-**Kurulu:** <https://analytics-production-d062bb43.up.railway.app> (Railway projesi `baggage-belt-analytics`: `analytics` servisi ve `Postgres`). Pano: `…/dash`, kullanıcı `admin`. Şifre bu bilgisayarda `server/railway/.dashboard-password` dosyasında (git'e girmez) ve Railway'deki `DASH_PASSWORD` değişkeninde. Güncelleme: `server/railway` klasöründe `npx @railway/cli up --service analytics --detach`.
+**Kurulu:** <https://analytics-production-d062bb43.up.railway.app> (Railway projesi `baggage-belt-analytics`: `analytics` servisi ve `Postgres`). Yönetim paneli adresin kendisi: giriş sayfası açılır, yalnızca şifre sorar. Şifre bu bilgisayarda `server/railway/.dashboard-password` dosyasında (git'e girmez) ve Railway'deki `DASH_PASSWORD` değişkeninde. Güncelleme: önce `node scripts/sync-server.mjs` (oyunun bölüm kodunu ve paketteki bölümleri sunucuya kopyalar), sonra `server/railway` klasöründe `npx @railway/cli up --service analytics --detach`. Sunucu Node 24 ister (TypeScript dosyalarını doğrudan çalıştırır).
 
 `server/railway/` klasöründe küçük bir Node sunucusu var (`server.js`). Tek bağımlılığı `pg`. Görevleri:
 - `POST /e`: Oyundan gelen olayları alır ve PostgreSQL'e yazar. Tablo sunucu açılırken kendiliğinden oluşur (`schema.sql`).
-- `GET /dash`: Şifreli pano sayfası (kullanıcı `admin`, şifre `DASH_PASSWORD`). Gösterdikleri:
-  - son 24 saatin özeti,
-  - her bölümün sağlık tablosu,
-  - kurulum günlerine göre geri dönüş,
-  - ödüllü reklamların izlenme sayıları.
+- `GET /`: Yönetim paneline giriş (şifre `DASH_PASSWORD`; oturum 12 saat sürer). Soldaki menüde:
+  - **Genel bakış:** son 24 saat, son 14 günün grafiği, kurulum gününe göre geri dönüş.
+  - **Bölüm sağlığı:** her bölümün tablosu; zorluk bandının çok dışındakiler kırmızı. Bölüme tıklayınca düzenleyici açılır.
+  - **Huniler:** 1. bölüm anlatımının adımları, ilk 30 bölüme ulaşma, mağaza.
+  - **Oturumlar:** oturum süresi, ekranlar, ipuçlarının okunup okunmadığı.
+  - **Ekonomi:** reklamlar, joker kullanımı, satın almalar, yardım paketi, kaybedince ne işe yarardı.
+  - **Kartpostallar:** şehir başına eklenen parça, biten kart, paylaşım.
+  - **Bölüm düzenleyici:** bir bölümü gör (garaj çizimi, valiz sırası, bot kazanma oranı, gerçek oyuncular), yeni düzen üret (zorluk, mekanikler, rampa, bant), küçük ayar yap, toplu yeni bölüm üret. Her şey önce taslağa gider. Çözülemeyen bir düzen taslağa bile konmaz.
+  - **Yayınlar:** taslakları yayınla, eski bir yayına dön, tüm yayınları durdur.
+  Her sayfa tek bir uygulama sürümüne göre süzülebilir.
+- `GET /levels.json`: Yayındaki bölümler. Oyun her açılışta buraya bakar (`src/services/remoteLevels.ts`), yeni yayını cihazda saklar ve paketteki aynı numaralı bölümün yerine kullanır. İnternet yoksa en son indirdiği kopyayla, hiç kopya yoksa paketteki bölümlerle oynanır. Yalnızca veri indirilir, kod değil (App Store 2.5.2, `COMPLIANCE.md`).
 - `GET /health`: Railway'in sunucunun ayakta olup olmadığını kontrol ettiği adres.
 
 Gizlilik: Sunucu istemcinin IP adresini okumaz, kaydetmez, günlüğe yazmaz. 24 aydan eski olaylar her gün silinir.
@@ -67,7 +83,7 @@ Adres oyunun içine yazıldığı için yayından sonra değiştirilmemeli.
 
 ## Rapor
 
-Pano: `https://ADRES/dash`. Aynı bölüm tablosunu SQL ile almak için Railway'de PostgreSQL servisinin **Data → Query** ekranında `server/railway/report.sql` çalıştırılabilir.
+Panel: `https://ADRES/` → Bölüm sağlığı. Aynı bölüm tablosunu SQL ile almak için Railway'de PostgreSQL servisinin **Data → Query** ekranında `server/railway/report.sql` çalıştırılabilir.
 
 Her bölüm için şunları verir:
 - kaç oyuncu ulaştı,
@@ -86,7 +102,7 @@ Her bölüm için şunları verir:
 
 ## Gizlilik etiketleri
 
-`ios/App/App/PrivacyInfo.xcprivacy` içinde **Ürün etkileşimi** olarak bildirildi: kullanıcıya bağlı değil, takip yok, amaç Analiz. App Store Connect'te de aynısını işaretle (`COMPLIANCE.md`).
+`ios/App/App/PrivacyInfo.xcprivacy` içinde **Ürün etkileşimi** ve (mağaza olayları için) **Satın alma geçmişi** olarak bildirildi: ikisi de kullanıcıya bağlı değil, takip yok, amaç Analiz. App Store Connect'teki gizlilik etiketlerinde de ikisini aynı şekilde işaretle (`COMPLIANCE.md`).
 
 ## Yardım paketi işe yarıyor mu
 
@@ -98,3 +114,7 @@ SELECT data->>'help' AS help, COUNT(*) AS attempts,
 FROM events WHERE name = 'level_end' AND try >= 4
 GROUP BY help;
 ```
+
+## Açık bölüm sınırı ve şehirler
+
+2000 bölümün hepsi uygulamanın içinde. Oyuncular yalnızca **açık sınıra** kadar oynayabilir; varsayılan 80 (ilk 4 şehir, `OPEN_DEFAULT` hem oyunda hem sunucuda). Panelin **Şehirler** sayfasından bir şehri ya da bir kısmını açınca yeni bir yayın oluşur, `levels.json` içindeki `open` değeri değişir, oyuncular bir sonraki açılışta yeni bölümleri görür. Sınırın ötesi oyunda "Yeni şehirler yakında" olarak görünür. Sınır düşürülürse, o bölümlere zaten ulaşmış oyuncular onları oynamaya devam eder.

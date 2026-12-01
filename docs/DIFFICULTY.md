@@ -34,7 +34,7 @@ Mini araba, minibüs, gizli araba ve gümrük kilidi tanıtıldıktan sonra her 
 
 ## Şehirler
 
-40 şehir var, her biri 20 bölüm. Böylece 800. bölüme kadar hiçbir şehir tekrar etmez, sonrasında "İstanbul 2" gibi devam eder. Her şehrin havalimanı çiziminde kendi renkleri, çatı biçimi, şehirden esinlenen bir silüet ve süslemesi var (`src/ui/airport.ts`).
+40 şehir var, her biri 20 bölüm. Böylece 800. bölüme kadar hiçbir şehir tekrar etmez, sonrasında "İstanbul 2" gibi devam eder. Her şehrin beş parçalı bir kartpostalı var: manzara, sokaklar, simge yapı, şehrin rengi ve son dokunuş (`src/ui/postcard/`). Çizimler şehirden esinlenen sade şekiller; havalimanı, uçak ya da pist yok.
 
 ## Yükleme hattı
 

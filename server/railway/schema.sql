@@ -15,3 +15,6 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_name_lv ON events (name, lv);
 CREATE INDEX IF NOT EXISTS events_inst ON events (inst, day);
 CREATE INDEX IF NOT EXISTS events_received ON events (received);
+-- Random player ID made on the device (not tied to the device, the person or ads); added in build 5.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS pid TEXT;
+CREATE INDEX IF NOT EXISTS events_pid ON events (pid, ts);

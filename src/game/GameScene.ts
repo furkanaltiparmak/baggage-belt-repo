@@ -2,31 +2,61 @@ import Phaser from 'phaser';
 import { Sim } from '../core/sim.ts';
 import { hint } from '../core/solver.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
-
-const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
-import { BAG_H, CART_H, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_VAN, makeTextures, shade, symbol } from './textures.ts';
+import {
+  BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, type Seat,
+} from './textures.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette } from './themes.ts';
+
+const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
 export const W = 780;
 export const H = 1688;
 
-/** Vertical layout, in game units (the canvas is 780 × 1688 and scaled to fit). */
-const L = {
-  beltCx: 390,
-  beltCy: 478,
-  beltHalf: 182,
-  beltR: 150,
-  chuteY: 318,
-  dockY: 770,
-  dockH: 128,
-  roadY: 880,
-  garageTop: 908,
-  garageBottom: 1518,
-  garageMaxW: 740,
-};
+/** Belt: width of the track and the corner radius of the horseshoe, in game units. */
+const BELT_W = 52;
+const BELT_R = 36;
+const BELT_X0 = 38;
+const BELT_X1 = 742;
+/** Dock bays sit inside the horseshoe, between these x values. */
+const DOCKS_X0 = 74;
+const DOCKS_X1 = 706;
+const DOCK_H = 192;
+const HOOD_W = 72;
+const HOOD_H = 44;
+
+/**
+ * Vertical layout, worked out when the level starts: the belt sits right under the flight panel
+ * (which moves down on phones with a notch), the docks inside the belt, the road under them and
+ * the garage takes all the room left down to the booster buttons.
+ */
+interface Layout {
+  /** Centre line of the belt's top run, and of the ends of its two legs (under the covers). */
+  beltTop: number;
+  beltEnd: number;
+  dockTop: number;
+  dockY: number;
+  roadY: number;
+  garageTop: number;
+  garageBottom: number;
+}
+
+/** What the flight panel in the HUD shows. */
+export interface BoardInfo {
+  code: string;
+  dest: string;
+  /** Flight being loaded (0-based) and how many there are. */
+  idx: number;
+  total: number;
+  /** How full each flight is, 0..1. */
+  fill: number[];
+  /** Bags still to load onto carts. */
+  left: number;
+  /** Colours of a few bags further down the queue (the next three stay hidden). */
+  next: number[];
+}
 
 export interface SceneHooks {
   onWin: () => void;
@@ -40,7 +70,11 @@ export interface SceneHooks {
   onCombo: (n: number) => void;
   /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
   onTutorial?: (what: 'board' | 'depart') => void;
+  onBoard?: (info: BoardInfo) => void;
 }
+
+/** A box on screen in game units (the stage is W × H). */
+export interface Box { x: number; y: number; w: number; h: number }
 
 interface Mover {
   obj: Phaser.GameObjects.Container;
@@ -51,9 +85,9 @@ interface Mover {
   done: () => void;
 }
 
-/** Loading lane: y, slot width, slots shown, and how many of them sit under the cover. */
-const LANE = { y: 249, slot: 42, slots: 7, hidden: 3 };
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Bags the panel keeps hidden before the preview starts (they are about to drop). */
+const HIDDEN_NEXT = 3;
 
 export class GameScene extends Phaser.Scene {
   sim!: Sim;
@@ -62,6 +96,7 @@ export class GameScene extends Phaser.Scene {
   city = 0;
   /** This level's colours (themes.ts). */
   pal!: Palette;
+  private lay!: Layout;
 
   private carts = new Map<number, Phaser.GameObjects.Container>();
   private barrierObjs: (Phaser.GameObjects.Container | null)[] = [];
@@ -70,7 +105,10 @@ export class GameScene extends Phaser.Scene {
   private slotOfBag = new Map<number, number>();
   private beltOffset = 0;
   private beltLen = 0;
-  private slats!: Phaser.GameObjects.Graphics;
+  /** Belt slats: one image each, only moved per frame (redrawing a Graphics every frame cost CPU). */
+  private slats: Phaser.GameObjects.Image[] = [];
+  /** Frame-rate cap now in force: 60 while something moves, 30 while the board just waits. */
+  private fpsNow = 60;
   private dockLayer!: Phaser.GameObjects.Graphics;
   private dockLabels: Phaser.GameObjects.GameObject[] = [];
   private dockCart: (number | null)[] = [];
@@ -92,15 +130,8 @@ export class GameScene extends Phaser.Scene {
   private hintTween: Phaser.Tweens.Tween | null = null;
   private hintCart = -1;
   private hand: Phaser.GameObjects.Image | null = null;
-  private boardTitle!: Phaser.GameObjects.Text;
-  private boardSub!: Phaser.GameObjects.Text;
-  private boardBar!: Phaser.GameObjects.Graphics;
-  private chuteText!: Phaser.GameObjects.Text;
-  /** Loading lane beside the chute: upcoming bags, the last few hidden under a cover. */
-  private laneBags: Phaser.GameObjects.Image[] = [];
   /** Queue position of the next bag to drop on screen (the rules run ahead of the animation). */
   private visQi = 0;
-  private planeIcon!: Phaser.GameObjects.Image;
   private tapped = false;
   private landed = new Set<number>();
   private visDeparted = 0;
@@ -108,8 +139,9 @@ export class GameScene extends Phaser.Scene {
   private combo = 0;
   private lastDepartAt = -9999;
   comboBonus = 0;
+  private startedAt = 0;
   /** What the player did in this attempt, for gameplay statistics. */
-  stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: 0 };
+  stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: 0, firstTap: -1, hints: 0 };
   private danger!: Phaser.GameObjects.Graphics;
   private dangerOn = false;
   private warnedLast = false;
@@ -166,7 +198,8 @@ export class GameScene extends Phaser.Scene {
     this.comboBonus = 0;
     this.dangerOn = false;
     this.warnedLast = false;
-    this.stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: this.lvl.docks };
+    this.stats = { taps: 0, blocked: 0, locked: 0, full: 0, minFree: this.lvl.docks, firstTap: -1, hints: 0 };
+    this.startedAt = Date.now();
   }
 
   preload() {
@@ -174,9 +207,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.lay = this.layout();
     this.drawBackground();
     this.drawBelt();
-    this.drawBoard();
     this.dockLayer = this.add.graphics();
     this.drawDocks(false);
     this.danger = this.add.graphics().setDepth(2).setAlpha(0);
@@ -189,34 +222,78 @@ export class GameScene extends Phaser.Scene {
     }
     this.sim.takeEvents();
     this.visQi = this.sim.qi;
-    this.updateLane();
-    this.updateChute();
     this.updateBoard();
-    this.idleSince = this.time.now;
+    // The scene clock only takes the game's time on the first update (it reads 0 here), so the idle
+    // timer starts there; reading it here made every level look long idle from the start.
+    this.idleSince = -1;
+    this.fpsNow = 0;
+    this.setFps(60);
     this.hooks.onProgress(this.sim.cartsLeft(), this.lvl.carts.length);
     this.input.on('pointerdown', () => (this.idleSince = this.time.now));
-    if (this.lvl.id <= 2) this.time.delayedCall(700, () => this.showHand());
-    this.cameras.main.fadeIn(250, 255, 255, 255);
+    // Level 1 has the coach; level 2 still gets a pointing hand on a good first move.
+    if (this.lvl.id === 2) this.time.delayedCall(700, () => this.showHand());
+    this.cameras.main.fadeIn(200, 22, 27, 38);
   }
+
 
   // ---------- Layout helpers ----------
 
-  private beltPoint(u: number): Phaser.Math.Vector2 {
-    const { beltCx: cx, beltCy: cy, beltHalf: hl, beltR: r } = L;
-    const per = 4 * hl + 2 * Math.PI * r;
-    let s = (((u % 1) + 1) % 1) * per;
-    if (s < 2 * hl) return new Phaser.Math.Vector2(cx - hl + s, cy - r);
-    s -= 2 * hl;
-    if (s < Math.PI * r) {
-      const a = -Math.PI / 2 + s / r;
-      return new Phaser.Math.Vector2(cx + hl + Math.cos(a) * r, cy + Math.sin(a) * r);
-    }
-    s -= Math.PI * r;
-    if (s < 2 * hl) return new Phaser.Math.Vector2(cx + hl - s, cy + r);
-    s -= 2 * hl;
-    const a = Math.PI / 2 + s / r;
-    return new Phaser.Math.Vector2(cx - hl + Math.cos(a) * r, cy + Math.sin(a) * r);
+  /** Safe-area inset (css px) at the top or bottom of the screen. */
+  private inset(side: 'top' | 'bottom') {
+    const probe = document.createElement('div');
+    probe.style.cssText = `position:absolute;visibility:hidden;height:env(safe-area-inset-${side},0px)`;
+    document.body.appendChild(probe);
+    const v = probe.offsetHeight;
+    probe.remove();
+    return v;
   }
+
+  /** Places the belt, docks, road and garage for this screen (see Layout). */
+  private layout(): Layout {
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const u = canvas.width / W || 0.5;
+    // Bottom of the HUD flight panel: keep in step with .topbar in style.css
+    // (top: max(safe area, 16 px) + 6 px, 44 px tall; one design px = 2 game units).
+    const hudBottom = Math.max(this.inset('top') / u, 32) + 12 + 88;
+    const beltTop = hudBottom + 14 + BELT_W / 2;
+    const dockTop = beltTop + BELT_W / 2 + 22;
+    const beltEnd = dockTop + DOCK_H + 18;
+    const roadY = beltEnd + HOOD_H / 2 + 22;
+    const garageTop = roadY + 20 + 24;
+    // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
+    const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
+    const barTop = H + below - Math.max((this.inset('bottom') * 0.6) / u, 24) - 112;
+    return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(H - 140, barTop - 18) };
+  }
+
+  /** Point `u` (0..1) along the belt: up the left leg, across the top, down the right leg. */
+  private beltPoint(u: number): Phaser.Math.Vector2 {
+    const { beltTop: yt, beltEnd: ye } = this.lay;
+    const r = BELT_R, xl = BELT_X0, xr = BELT_X1;
+    const leg = ye - (yt + r), arc = (Math.PI * r) / 2, top = xr - xl - 2 * r;
+    let s = (((u % 1) + 1) % 1) * (2 * leg + 2 * arc + top);
+    if (s < leg) return new Phaser.Math.Vector2(xl, ye - s);
+    s -= leg;
+    if (s < arc) {
+      const a = Math.PI + s / r;
+      return new Phaser.Math.Vector2(xl + r + Math.cos(a) * r, yt + r + Math.sin(a) * r);
+    }
+    s -= arc;
+    if (s < top) return new Phaser.Math.Vector2(xl + r + s, yt);
+    s -= top;
+    if (s < arc) {
+      const a = -Math.PI / 2 + s / r;
+      return new Phaser.Math.Vector2(xr - r + Math.cos(a) * r, yt + r + Math.sin(a) * r);
+    }
+    s -= arc;
+    return new Phaser.Math.Vector2(xr, yt + r + s);
+  }
+
+  private beltLength() {
+    const { beltTop: yt, beltEnd: ye } = this.lay;
+    return 2 * (ye - yt - BELT_R) + Math.PI * BELT_R + (BELT_X1 - BELT_X0 - 2 * BELT_R);
+  }
+
 
   private slotPos(slot: number): Phaser.Math.Vector2 {
     return this.beltPoint(slot / this.lvl.beltCap + this.beltOffset);
@@ -227,50 +304,42 @@ export class GameScene extends Phaser.Scene {
   }
 
   private dockW() {
-    return Math.min(150, 740 / this.visibleDocks());
+    return Math.min(130, (DOCKS_X1 - DOCKS_X0) / this.visibleDocks());
   }
+
 
   private dockPos(d: number): Phaser.Math.Vector2 {
     const n = this.visibleDocks();
     const w = this.dockW();
-    return new Phaser.Math.Vector2(390 + (d - (n - 1) / 2) * w, L.dockY);
+    return new Phaser.Math.Vector2(390 + (d - (n - 1) / 2) * w, this.lay.dockY);
   }
+
 
   private dockScale() {
-    return Math.min(1, (this.dockW() - 18) / 84);
+    return Math.min(0.8, (this.dockW() - 22) / CART_W);
   }
+
+
+
 
   /** Frame around the garage grid, in cells. */
-  private static readonly FRAME = 0.32;
-
-  /**
-   * Lowest the garage may reach: just above the booster buttons, which sit higher on phones with a
-   * home indicator (safe area). Keep in step with #boosters / .booster in style.css.
-   */
-  private garageBottom() {
-    const canvas = this.game.canvas.getBoundingClientRect();
-    const u = canvas.width / W;
-    if (!u) return L.garageBottom;
-    const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;height:env(safe-area-inset-bottom,0px)';
-    document.body.appendChild(probe);
-    const sab = probe.offsetHeight;
-    probe.remove();
-    // Canvas units below the canvas's own bottom edge (letterboxing) count as free room.
-    const below = (window.innerHeight - canvas.bottom) / u;
-    const barTop = H + below - (sab * 0.6) / u - 26 - 136;
-    return Math.min(L.garageBottom, barTop - 16);
-  }
+  private static readonly FRAME = 0.12;
 
   private layoutGarage() {
     const { cols, rows } = this.lvl;
     const f = 2 * GameScene.FRAME;
-    const availW = L.garageMaxW;
-    const availH = this.garageBottom() - L.garageTop;
-    this.cs = Math.min(124, availW / (cols + f), availH / (rows + f));
+    const availW = 724;
+    const availH = this.lay.garageBottom - this.lay.garageTop;
+    // Leave room at both sides for the lanes carts drive out on: a lane runs 0.42 cells outside the
+    // grid and a cart driving up it is about 0.3 cells wide each side, so with gx0 = 390 - cols·cs/2
+    // the whole cart stays on screen when 390 - cols·cs/2 - 0.42cs >= 0.3cs + 4.
+    const lanes = 772 / (cols + 1.44);
+    this.cs = Math.min(140, availW / (cols + f), lanes, availH / (rows + f));
     this.gx0 = 390 - (cols * this.cs) / 2;
-    this.gy0 = L.garageTop + (availH - rows * this.cs) / 2;
+    // Hang the garage right under the road; any room left stays above the boosters.
+    this.gy0 = this.lay.garageTop + Math.min(24, Math.max(0, (availH - (rows + f) * this.cs) / 2)) + GameScene.FRAME * this.cs;
   }
+
 
   private cellPos(x: number, y: number) {
     return new Phaser.Math.Vector2(this.gx0 + (x + 0.5) * this.cs, this.gy0 + (y + 0.5) * this.cs);
@@ -283,10 +352,11 @@ export class GameScene extends Phaser.Scene {
     return c.role === 0 && c.seats === 2 ? 'mini' : c.role === 0 && c.seats === 4 ? 'van' : 'cart';
   }
 
-  private seatsOf(id: number) {
+  private seatsOf(id: number): Seat[] {
     const kind = this.kindOf(id);
-    return kind === 'long' ? SEATS_LONG : kind === 'mini' ? SEATS_MINI : kind === 'van' ? SEATS_VAN : SEATS;
+    return kind === 'long' ? SEATS_LONG : kind === 'mini' ? SEATS_MINI : kind === 'van' ? SEATS_VAN : kind === 'trailer' ? SEATS_TRAILER : SEATS;
   }
+
 
   /** Where a cart stands in the garage: a long cart sits between its two cells. */
   private cartHome(id: number) {
@@ -310,128 +380,67 @@ export class GameScene extends Phaser.Scene {
 
   private drawBackground() {
     const g = this.add.graphics();
-    const hall = this.pal.hall;
-    const top = L.roadY - 40;
-    g.fillStyle(hall, 1).fillRect(0, 0, W, top);
-    // coloured glow behind the belt, then the floor pattern
-    for (let i = 0; i < 7; i++) g.fillStyle(this.pal.glow, 0.035).fillEllipse(W / 2, L.beltCy, 980 - i * 120, 760 - i * 95);
-    const line = shade(hall, 0.14);
-    if (this.pal.floor === 0) {
-      g.lineStyle(2, line, 0.6);
-      for (let x = 0; x <= W; x += 78) g.lineBetween(x, 0, x, top);
-      for (let y = 0; y <= top; y += 78) g.lineBetween(0, y, W, y);
-    } else if (this.pal.floor === 1) {
-      g.lineStyle(14, line, 0.35);
-      for (let x = -top; x <= W; x += 64) g.lineBetween(x, top, x + top, 0);
-    } else {
-      g.fillStyle(line, 0.55);
-      for (let y = 20; y < top; y += 52) for (let x = (y / 52) % 2 ? 46 : 20; x < W; x += 52) g.fillCircle(x, y, 4);
-    }
+    g.fillStyle(this.pal.ground, 1).fillRect(0, 0, W, H);
+    // Service road between the docks and the garage, with a dashed centre line.
+    const y = this.lay.roadY;
+    g.fillStyle(this.pal.road, 1).fillRect(0, y - 20, W, 40);
+    g.fillStyle(this.pal.roadLine, 1);
+    for (let x = 6; x < W; x += 68) g.fillRect(x, y - 3, 36, 6);
     if (isFinale(this.lvl.id)) {
-      // Big departure: a sky of little gold stars.
-      for (let i = 0; i < 26; i++) {
-        const x = (i * 137) % W, y = 30 + ((i * 71) % (top - 60));
-        const st = this.add.star(x, y, 4, 3, 8, 0xffd23f, 0.7).setDepth(0);
-        this.tweens.add({ targets: st, alpha: 0.15, duration: 900 + (i % 5) * 200, yoyo: true, repeat: -1, delay: i * 60 });
+      // Big departure: a few gold lights along the road.
+      for (let i = 0; i < 12; i++) {
+        const st = this.add.circle(30 + i * 66, y - 26, 4, 0xffc72c, 0.8).setDepth(0);
+        this.tweens.add({ targets: st, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, delay: i * 90 });
       }
     }
-    // apron / garage
-    g.fillStyle(this.pal.apron, 1).fillRect(0, top, W, H - L.roadY + 40);
-    g.fillStyle(this.pal.apronTop, 1).fillRect(0, top, W, 80);
-    g.lineStyle(4, this.pal.road, 0.95);
-    for (let x = 20; x < W; x += 60) g.lineBetween(x, L.roadY, x + 30, L.roadY);
-    g.fillStyle(0x000000, 0.12).fillRect(0, top, W, 6);
   }
 
-  private drawBelt() {
-    const { beltCx: cx, beltCy: cy, beltHalf: hl, beltR: r } = L;
-    this.beltLen = 4 * hl + 2 * Math.PI * r;
-    const g = this.add.graphics();
-    const loop = (rr: number) => {
-      g.beginPath();
-      g.arc(cx + hl, cy, rr, -Math.PI / 2, Math.PI / 2, false);
-      g.arc(cx - hl, cy, rr, Math.PI / 2, (3 * Math.PI) / 2, false);
-      g.closePath();
-    };
-    g.fillStyle(0x000000, 0.12);
-    g.fillRoundedRect(cx - hl - r - 58, cy - r - 46, 2 * (hl + r) + 116, 2 * r + 108, r + 50);
-    g.fillStyle(this.pal.rim, 1);
-    loop(r + 54);
-    g.fillPath();
-    g.fillStyle(this.pal.band, 1);
-    loop(r + 44);
-    g.fillPath();
-    g.fillStyle(this.pal.inner, 1);
-    loop(r - 44);
-    g.fillPath();
-    g.fillStyle(this.pal.core, 1);
-    loop(r - 52);
-    g.fillPath();
-    this.slats = this.add.graphics();
-    this.drawLane();
-  }
 
-  private laneX(k: number) {
-    return L.beltCx + 78 + 10 + LANE.slot / 2 + k * LANE.slot;
+  /** The horseshoe path, for stroking. */
+  private beltPath(g: Phaser.GameObjects.Graphics) {
+    const { beltTop: yt, beltEnd: ye } = this.lay;
+    const r = BELT_R;
+    g.beginPath();
+    g.moveTo(BELT_X0, ye);
+    g.lineTo(BELT_X0, yt + r);
+    g.arc(BELT_X0 + r, yt + r, r, Math.PI, Math.PI * 1.5, false);
+    g.lineTo(BELT_X1 - r, yt);
+    g.arc(BELT_X1 - r, yt + r, r, -Math.PI / 2, 0, false);
+    g.lineTo(BELT_X1, ye);
+    g.strokePath();
   }
 
   /**
-   * Loading unit above the belt, in one piece: a rail comes in from the right edge and runs under a
-   * raised cover (the next bags under it can't be seen) into the drop chute, which carries the count
-   * of bags still to come.
+   * The belt: a dark edge, the track and a darker inner lane, open at the bottom of both legs,
+   * where covers hide the bags while they go round underneath.
    */
-  private drawLane() {
-    const cx = L.beltCx, y = LANE.y;
-    const rim = this.pal.rim, dark = shade(rim, -0.55), mid = shade(rim, -0.3);
-    const mouth = this.laneX(LANE.hidden - 1) + LANE.slot / 2; // right end of the cover
-    const left = cx - 82, top = y - 40, h = 80;
-    // Rail from the cover to the right edge, with rollers.
-    const rail = this.add.graphics().setDepth(4);
-    rail.fillStyle(0x000000, 0.28).fillRoundedRect(mouth - 10, y - 18, W - mouth + 30, 46, 12);
-    rail.fillStyle(shade(this.pal.apron, -0.35), 1).fillRoundedRect(mouth - 10, y - 22, W - mouth + 30, 44, 12);
-    rail.fillStyle(shade(this.pal.apron, -0.55), 1).fillRect(mouth - 10, y + 12, W - mouth + 30, 6);
-    for (let x = mouth + 4; x < W + 10; x += 21) rail.fillStyle(shade(this.pal.apron, 0.15), 1).fillRoundedRect(x, y - 18, 4, 30, 2);
-    this.laneBags = Array.from({ length: LANE.slots }, (_, k) => this.add.image(this.laneX(k), y - 4, 'bag-0').setScale(0.7).setDepth(5).setVisible(false));
-    // Housing: chute on the left, then a raised cover over the rail: the bags under it can't be seen.
-    const g = this.add.graphics().setDepth(6);
-    // Shadow the cover throws on the rail, to show it stands a little higher.
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(left + 2, top + 12, mouth - left, h, 26);
-    g.fillStyle(mid, 1).fillRoundedRect(left, top + 6, mouth - left, h, 26);
-    g.fillStyle(rim, 1).fillRoundedRect(left, top, mouth - left, h - 6, 26);
-    g.fillStyle(0xffffff, 0.2).fillRoundedRect(left + 16, top + 6, mouth - left - 32, 8, 4);
-    // Hazard stripe along the bottom of the whole unit.
-    const sx0 = left + 20, sx1 = mouth - 20, n = Math.floor((sx1 - sx0) / 18);
-    for (let i = 0; i < n; i++) g.fillStyle(i % 2 ? 0x1f2937 : 0xfacc15, 1).fillRect(sx0 + i * 18, top + h - 18, 18, 7);
-    // Counter badge on the chute: a bag and the number still to come.
-    g.fillStyle(dark, 1).fillRoundedRect(cx - 62, y - 26, 124, 46, 23);
-    this.add.image(cx - 34, y - 3, 'bag-0').setScale(0.48).setTintFill(0xffffff).setDepth(6).setAlpha(0.9);
-    this.chuteText = this.add.text(cx + 12, y - 3, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5).setDepth(6);
-  }
-
-  /** Show the next bags on the lane; `slide` moves them one slot towards the cover. */
-  private updateLane(slide = false) {
-    this.laneBags.forEach((b, k) => {
-      const it = this.sim.queue[this.visQi + k];
-      if (!it) return void b.setVisible(false);
-      b.setTexture(`bag-${it.color}`).setVisible(true);
-      this.tweens.killTweensOf(b);
-      if (slide && !REDUCED_MOTION) {
-        b.x = this.laneX(k + 1);
-        this.tweens.add({ targets: b, x: this.laneX(k), duration: 200, ease: 'Quad.out' });
-      } else b.x = this.laneX(k);
-    });
-  }
-
-  private drawBoard() {
-    const { beltCx: cx, beltCy: cy } = L;
+  private drawBelt() {
+    this.beltLen = this.beltLength();
     const g = this.add.graphics();
-    g.fillStyle(0x1e293b, 1).fillRoundedRect(cx - 168, cy - 82, 336, 164, 22);
-    g.fillStyle(0x0f172a, 1).fillRoundedRect(cx - 158, cy - 72, 316, 144, 16);
-    this.planeIcon = this.add.image(cx - 104, cy - 28, 'plane').setScale(0.6).setTint(0xfacc15);
-    this.boardTitle = this.add.text(cx + 30, cy - 30, '', { fontFamily: FONT, fontSize: '34px', color: '#facc15', fontStyle: '800' }).setOrigin(0.5);
-    this.boardSub = this.add.text(cx, cy + 14, '', { fontFamily: FONT, fontSize: '24px', color: '#cbd5e1', fontStyle: '700' }).setOrigin(0.5);
-    this.boardBar = this.add.graphics();
+    g.lineStyle(BELT_W + 8, this.pal.beltEdge, 1);
+    this.beltPath(g);
+    g.lineStyle(BELT_W, this.pal.belt, 1);
+    this.beltPath(g);
+    g.lineStyle(BELT_W - 16, this.pal.beltIn, 1);
+    this.beltPath(g);
+    this.slats = Array.from({ length: Math.round(this.beltLen / 30) }, () => this.add.image(0, 0, 'slat').setTint(this.pal.slat));
+    const hoods = this.add.graphics().setDepth(7);
+    for (const x of [BELT_X0, BELT_X1]) {
+      const y = this.lay.beltEnd;
+      hoods.fillStyle(this.pal.hood, 1).fillRoundedRect(x - HOOD_W / 2, y - HOOD_H / 2, HOOD_W, HOOD_H, 8);
+      hoods.fillStyle(0xffc72c, 1);
+      for (let k = 0; k < 5; k++) hoods.fillRect(x - HOOD_W / 2 + 8 + k * 12, y + HOOD_H / 2 - 12, 7, 5);
+    }
   }
+
+
+
+
+
+
+
+
+
 
   destination(i: number) {
     return DESTINATIONS[(this.lvl.id * 3 + i * 7) % DESTINATIONS.length];
@@ -446,19 +455,18 @@ export class GameScene extends Phaser.Scene {
     const f = this.lvl.flights;
     let idx = 0;
     while (idx < f.length - 1 && this.flightLanded(idx) >= f[idx] - (idx ? f[idx - 1] : 0)) idx++;
-    // The bar shows the whole level: with three flights, the first one leaving fills exactly a third.
-    const total = this.lvl.queue.length;
-    const p = Math.min(1, this.landed.size / total);
-    this.boardTitle.setText(this.flightCode(idx));
-    this.boardSub.setText(`→ ${this.destination(idx)}   ${Math.min(idx + 1, f.length)}/${f.length}`);
-    const { beltCx: cx, beltCy: cy } = L;
-    const bx = cx - 130, bw = 260;
-    this.boardBar.clear();
-    this.boardBar.fillStyle(0x334155, 1).fillRoundedRect(bx, cy + 40, bw, 16, 8);
-    if (p > 0) this.boardBar.fillStyle(this.pal.green, 1).fillRoundedRect(bx, cy + 40, Math.max(16, bw * p), 16, 8);
-    // A notch where each flight ends.
-    for (let i = 0; i < f.length - 1; i++) this.boardBar.fillStyle(0x0f172a, 1).fillRect(bx + (bw * f[i]) / total - 2, cy + 38, 4, 20);
+    const fill = f.map((end, i) => Math.min(1, this.flightLanded(i) / Math.max(1, end - (i ? f[i - 1] : 0))));
+    const next: number[] = [];
+    for (let k = HIDDEN_NEXT; k < HIDDEN_NEXT + 3; k++) {
+      const it = this.sim.queue[this.visQi + k];
+      if (it) next.push(it.color);
+    }
+    this.hooks.onBoard?.({
+      code: this.flightCode(idx), dest: this.destination(idx), idx, total: f.length, fill,
+      left: this.lvl.queue.length - this.landed.size, next,
+    });
   }
+
 
   private flightLanded(idx: number) {
     const f = this.lvl.flights;
@@ -468,11 +476,9 @@ export class GameScene extends Phaser.Scene {
     return n;
   }
 
-  private updateChute() {
-    const n = this.sim.queue.length - this.sim.qi;
-    this.chuteText.setText(n > 0 ? `${n}` : '✓');
-  }
 
+
+  /** Dock bays: an open-topped bay with a yellow edge; the next locked one shows a "+". */
   private drawDocks(animate: boolean) {
     const g = this.dockLayer;
     g.clear();
@@ -483,34 +489,45 @@ export class GameScene extends Phaser.Scene {
     this.dockLabels = [];
     const n = this.visibleDocks();
     const w = this.dockW();
+    const top = this.lay.dockTop;
+    // Hazard stripe along the top of the bays.
+    const x0 = 390 - (n * w) / 2 + 5, x1 = 390 + (n * w) / 2 - 5;
+    for (let x = x0, i = 0; x < x1; x += 20, i++) g.fillStyle(i % 2 ? 0x111318 : 0xffc72c, 1).fillRect(x, top - 8, Math.min(20, x1 - x), 8);
     for (let d = 0; d < n; d++) {
       const p = this.dockPos(d);
       const locked = d >= this.sim.dockCount;
-      const x = p.x - w / 2 + 6, y = p.y - L.dockH / 2, ww = w - 12;
-      g.fillStyle(0x000000, 0.12).fillRoundedRect(x + 3, y + 6, ww, L.dockH, 16);
-      g.fillStyle(locked ? this.pal.dockLocked : this.pal.dock, 1).fillRoundedRect(x, y, ww, L.dockH, 16);
-      g.fillStyle(locked ? this.pal.dockLockedIn : this.pal.dockIn, 1).fillRoundedRect(x + 6, y + 6, ww - 12, L.dockH - 30, 12);
-      const stripes = Math.floor((ww - 12) / 16);
-      for (let i = 0; i < stripes; i++) {
-        g.fillStyle(locked ? (i % 2 ? 0x98a2e8 : 0xe0e4fb) : i % 2 ? 0x1f2937 : 0xffd23f, 1);
-        g.fillRect(x + 6 + i * 16, y + L.dockH - 20, 16, 10);
-      }
+      const x = p.x - w / 2 + 5, ww = w - 10, h = DOCK_H;
       if (locked) {
-        const t = this.add.text(p.x, p.y - 8, '+', { fontFamily: FONT, fontSize: '60px', color: '#5867d6', fontStyle: '900' }).setOrigin(0.5);
-        // The free extra dock gently pulses so players notice it can be opened.
-        this.tweens.add({ targets: t, scale: 1.18, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-        this.dockLabels.push(t);
-        const zone = this.add.zone(p.x, p.y, ww, L.dockH).setInteractive();
-        zone.on('pointerdown', (p: Phaser.Input.Pointer) => this.onCanvas(p) && this.events.emit('lockedDock'));
+        g.lineStyle(4, this.pal.bayLocked, 1);
+        for (let yy = top; yy < top + h - 10; yy += 16) g.lineBetween(x, yy, x, Math.min(yy + 9, top + h - 10)).lineBetween(x + ww, yy, x + ww, Math.min(yy + 9, top + h - 10));
+        for (let xx = x; xx < x + ww; xx += 16) g.lineBetween(xx, top + h, Math.min(xx + 9, x + ww), top + h);
+        const bs = Math.min(76, ww - 16);
+        g.fillStyle(0x283142, 1).fillRoundedRect(p.x - bs / 2, p.y - bs / 2, bs, bs, 14);
+        g.fillStyle(0xc3cad6, 1).fillRoundedRect(p.x - 3, p.y - 15, 6, 30, 3).fillRoundedRect(p.x - 15, p.y - 3, 30, 6, 3);
+        const zone = this.add.zone(p.x, top + h / 2, ww, h).setInteractive();
+        zone.on('pointerdown', (ptr: Phaser.Input.Pointer) => this.onCanvas(ptr) && this.events.emit('lockedDock'));
         this.dockLabels.push(zone);
+      } else {
+        g.lineStyle(4, this.pal.bay, 1);
+        g.beginPath();
+        g.moveTo(x, top);
+        g.lineTo(x, top + h - 14);
+        g.arc(x + 14, top + h - 14, 14, Math.PI, Math.PI / 2, true);
+        g.lineTo(x + ww - 14, top + h);
+        g.arc(x + ww - 14, top + h - 14, 14, Math.PI / 2, 0, true);
+        g.lineTo(x + ww, top);
+        g.strokePath();
       }
+      const label = this.add.text(p.x, top + h - 18, `R${d + 1}`, { fontFamily: FONT, fontSize: '24px', color: locked ? '#6B778E' : '#FFC72C', fontStyle: '700' }).setOrigin(0.5);
+      this.dockLabels.push(label);
       if (animate && d === this.sim.dockCount - 1) {
-        const fx = this.add.circle(p.x, p.y, 20, 0xffd23f, 0.9).setDepth(8);
+        const fx = this.add.circle(p.x, p.y, 20, 0xffc72c, 0.9).setDepth(8);
         this.tweens.add({ targets: fx, radius: 90, alpha: 0, duration: 500, onComplete: () => fx.destroy() });
-        this.sparkle(p.x, p.y, [0xffd23f, 0xffffff, 0x6c7cff], 14);
+        this.sparkle(p.x, p.y, [0xffc72c, 0xffffff], 14);
       }
     }
   }
+
 
   private drawGarage() {
     const g = this.add.graphics();
@@ -518,85 +535,81 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const pad = cs * GameScene.FRAME;
     const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
-    const r = Math.min(30, pad + 12);
-    // Raised frame: drop shadow, rim in the level's colour, then the floor.
-    g.fillStyle(0x000000, 0.28).fillRoundedRect(x0 + 2, y0 + 8, w, h, r);
-    g.fillStyle(this.pal.rim, 0.55).fillRoundedRect(x0 - 4, y0 - 4, w + 8, h + 8, r + 4);
-    g.fillStyle(shade(this.pal.garage, -0.2), 1).fillRoundedRect(x0, y0, w, h, r);
-    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0 + 3, y0 + 4, w - 6, h - 7, r - 2);
-    // Parking bays: a slightly lighter tile with a soft top edge and painted corner marks.
-    const inset = Math.max(3, cs * 0.05);
+    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0, y0, w, h, 24);
+    if (this.pal.name !== 'apron') g.lineStyle(4, this.pal.accent, 0.9).strokeRoundedRect(x0 - 2, y0 - 2, w + 4, h + 4, 26);
+    // Parking bays: a thin painted outline.
+    const inset = 2;
+    g.lineStyle(2, this.pal.cellEdge, 1);
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const p = this.cellPos(x, y);
-        const bx = p.x - cs / 2 + inset, by = p.y - cs / 2 + inset, bw = cs - inset * 2;
-        g.fillStyle(this.pal.cell, 1).fillRoundedRect(bx, by, bw, bw, cs * 0.16);
-        g.fillStyle(0xffffff, 0.06).fillRoundedRect(bx, by, bw, bw * 0.45, { tl: cs * 0.16, tr: cs * 0.16, bl: 0, br: 0 });
-        g.fillStyle(0x000000, 0.14).fillRect(bx + cs * 0.12, by + bw - 3, bw - cs * 0.24, 3);
+        g.strokeRoundedRect(p.x - cs / 2 + inset, p.y - cs / 2 + inset, cs - inset * 2, cs - inset * 2, cs * 0.12);
       }
     // Turntables under spinning carts: a disc with two curved arrows.
     for (const c of this.lvl.carts) {
       if (!c.spin) continue;
       const p = this.cellPos(c.x, c.y);
-      g.fillStyle(0x0b0d2e, 0.35).fillCircle(p.x, p.y + 3, cs * 0.47);
-      g.fillStyle(0xffd23f, 1).fillCircle(p.x, p.y, cs * 0.47);
-      g.fillStyle(this.pal.cell, 1).fillCircle(p.x, p.y, cs * 0.4);
-      g.lineStyle(4, 0xffd23f, 0.9);
-      g.beginPath().arc(p.x, p.y, cs * 0.3, -2.6, -0.6).strokePath();
-      g.beginPath().arc(p.x, p.y, cs * 0.3, 0.55, 2.55).strokePath();
-      g.fillStyle(0xffd23f, 1);
-      g.fillTriangle(p.x + cs * 0.27, p.y - cs * 0.2, p.x + cs * 0.36, p.y - cs * 0.06, p.x + cs * 0.18, p.y - cs * 0.08);
-      g.fillTriangle(p.x - cs * 0.27, p.y + cs * 0.2, p.x - cs * 0.36, p.y + cs * 0.06, p.x - cs * 0.18, p.y + cs * 0.08);
+      g.fillStyle(0x2b3446, 1).fillCircle(p.x, p.y, cs * 0.47);
+      g.lineStyle(4, 0xffc72c, 0.9);
+      g.beginPath().arc(p.x, p.y, cs * 0.43, -2.6, -0.6).strokePath();
+      g.beginPath().arc(p.x, p.y, cs * 0.43, 0.55, 2.55).strokePath();
+      g.fillStyle(0xffc72c, 1);
+      g.fillTriangle(p.x + cs * 0.38, p.y - cs * 0.3, p.x + cs * 0.48, p.y - cs * 0.12, p.x + cs * 0.28, p.y - cs * 0.14);
+      g.fillTriangle(p.x - cs * 0.38, p.y + cs * 0.3, p.x - cs * 0.48, p.y + cs * 0.12, p.x - cs * 0.28, p.y + cs * 0.14);
     }
     (this.lvl.barriers ?? []).forEach((b, i) => this.barrierObjs.push(this.makeBarrier(b.x, b.y, b.color, i)));
     (this.lvl.gates ?? []).forEach((gt, i) => this.gateObjs.push(this.makeGate(gt.x, gt.y, !!this.sim.gateOpen[i])));
   }
 
-  /** A coloured barrier: striped base, a light in its colour with the colour's symbol. */
+
+  /** A coloured barrier: a striped bar with a light in its colour carrying the colour's symbol. */
   private makeBarrier(x: number, y: number, color: number, i: number) {
     const p = this.cellPos(x, y);
     const cs = this.cs;
     const g = this.add.graphics();
-    const w = cs * 0.8, h = cs * 0.34;
-    g.fillStyle(0x000000, 0.3).fillRoundedRect(-w / 2 + 2, -h / 2 + 6, w, h, 8);
-    g.fillStyle(0xffffff, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 8);
-    g.fillStyle(0x1f2430, 1);
-    for (let k = 0; k < 4; k++) g.fillRect(-w / 2 + 8 + k * (w / 4), -h / 2 + 3, w / 8, h - 6);
-    g.fillStyle(COLORS[color], 1).fillCircle(0, -h / 2 - cs * 0.14, cs * 0.2);
-    g.lineStyle(4, 0xffffff, 1).strokeCircle(0, -h / 2 - cs * 0.14, cs * 0.2);
-    g.fillStyle(0xffffff, 0.95);
-    symbol(g, color, 0, -h / 2 - cs * 0.14, cs * 0.09);
-    const o = this.add.container(p.x, p.y + cs * 0.1, [g]).setDepth(1.5);
+    const w = cs * 0.8, h = cs * 0.2;
+    g.fillStyle(0x1a1f2b, 1).fillRoundedRect(-cs * 0.46, -cs * 0.46, cs * 0.92, cs * 0.92, cs * 0.12);
+    g.fillStyle(0xf4f1e8, 1).fillRoundedRect(-w / 2, -h / 2 + cs * 0.12, w, h, h / 2);
+    g.fillStyle(0x111318, 1);
+    for (let k = 0; k < 4; k++) g.fillRect(-w / 2 + w * 0.12 + k * (w / 4), -h / 2 + cs * 0.12, w / 9, h);
+    g.fillStyle(COLORS[color], 1).fillCircle(0, -cs * 0.12, cs * 0.22);
+    g.lineStyle(4, 0x111318, 1).strokeCircle(0, -cs * 0.12, cs * 0.22);
+    g.fillStyle(symFill(color), 1);
+    symbol(g, color, 0, -cs * 0.12, cs * 0.11);
+    const o = this.add.container(p.x, p.y, [g]).setDepth(1.5);
     o.setData('i', i);
-    this.tweens.add({ targets: o, y: o.y - 3, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     return o;
   }
 
-  /** A gate: two posts and a bar that swings up when open. */
+
+  /** A gate: two posts and a striped boom that swings up when open, with a lamp. */
   private makeGate(x: number, y: number, open: boolean) {
     const p = this.cellPos(x, y);
     const cs = this.cs;
-    const posts = this.add.graphics();
-    posts.fillStyle(0x1f2430, 1).fillRoundedRect(-cs * 0.42, -cs * 0.12, cs * 0.12, cs * 0.3, 4).fillRoundedRect(cs * 0.3, -cs * 0.12, cs * 0.12, cs * 0.3, 4);
+    const base = this.add.graphics();
+    base.fillStyle(0x1a1f2b, 1).fillRoundedRect(-cs * 0.46, -cs * 0.46, cs * 0.92, cs * 0.92, cs * 0.12);
+    base.fillStyle(0x8a93a6, 1).fillRoundedRect(-cs * 0.4, -cs * 0.26, cs * 0.1, cs * 0.6, 4).fillRoundedRect(cs * 0.3, -cs * 0.26, cs * 0.1, cs * 0.6, 4);
     const bar = this.add.graphics();
-    const len = cs * 0.74;
-    bar.fillStyle(0xff4d6a, 1).fillRoundedRect(0, -cs * 0.06, len, cs * 0.12, 6);
-    bar.fillStyle(0xffffff, 1);
-    for (let k = 0; k < 3; k++) bar.fillRect(cs * 0.08 + k * len * 0.3, -cs * 0.06, len * 0.12, cs * 0.12);
-    bar.setPosition(-cs * 0.36, 0).setAngle(open ? -80 : 0);
-    const lamp = this.add.circle(-cs * 0.36, -cs * 0.18, cs * 0.06, open ? 0x2ee86a : 0xff4d6a);
-    const o = this.add.container(p.x, p.y, [posts, bar, lamp]).setDepth(1.5);
+    const len = cs * 0.72;
+    bar.fillStyle(0xffc72c, 1).fillRoundedRect(0, -cs * 0.1, len, cs * 0.2, 5);
+    bar.fillStyle(0x111318, 1);
+    for (let k = 0; k < 4; k++) bar.fillRect(cs * 0.06 + k * len * 0.24, -cs * 0.1, len * 0.1, cs * 0.2);
+    bar.setPosition(-cs * 0.35, 0).setAngle(open ? -80 : 0);
+    const lamp = this.add.circle(-cs * 0.35, -cs * 0.34, cs * 0.07, open ? 0x2fb37a : 0xe5533c);
+    const o = this.add.container(p.x, p.y, [base, bar, lamp]).setDepth(1.5);
     o.setData({ bar, lamp });
     return o;
   }
+
 
   private setGate(i: number, open: boolean) {
     const o = this.gateObjs[i];
     if (!o) return;
     const bar = o.getData('bar') as Phaser.GameObjects.Graphics;
     this.tweens.add({ targets: bar, angle: open ? -80 : 0, duration: 260, ease: 'Back.out' });
-    (o.getData('lamp') as Phaser.GameObjects.Arc).setFillStyle(open ? 0x2ee86a : 0xff4d6a);
+    (o.getData('lamp') as Phaser.GameObjects.Arc).setFillStyle(open ? 0x2fb37a : 0xe5533c);
   }
+
 
   private liftBarrier(i: number) {
     const o = this.barrierObjs[i];
@@ -604,9 +617,10 @@ export class GameScene extends Phaser.Scene {
     this.barrierObjs[i] = null;
     this.tweens.killTweensOf(o);
     sfx.unlock();
-    this.sparkle(o.x, o.y, [0xffffff, 0xffd23f], 10);
+    this.sparkle(o.x, o.y, [0xffffff, 0xffc72c], 10);
     this.tweens.add({ targets: o, y: o.y - 40, alpha: 0, scale: 0.6, duration: 320, ease: 'Quad.in', onComplete: () => o.destroy() });
   }
+
 
   // ---------- Objects ----------
 
@@ -616,30 +630,35 @@ export class GameScene extends Phaser.Scene {
     const hidden = !this.sim.revealed[id];
     const kind = this.kindOf(id);
     const body = this.add.image(0, 0, hidden ? `${kind}-h` : `${kind}-${def.color}`);
-    const seats = this.seatsOf(id).map((s) => this.add.image(s.x, s.y, `bag-${def.color}`).setScale(0.36).setVisible(false));
-    const parts: Phaser.GameObjects.GameObject[] = [body, ...seats];
-    const q = this.add.container(0, 2, [this.add.image(0, 0, 'qmark-bg'), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5)]);
+    // Headlights shine the way the vehicle will drive (a trailer just follows its tug).
+    const front = { mini: -42, cart: -54, van: -54, long: -118, trailer: 0 }[kind];
+    const beam = this.add.image(0, front - 21, 'beam').setVisible(kind !== 'trailer');
+    // Filled seats: the bag's colour fills the slot it sat down in.
+    const seats = this.seatsOf(id).map((s) => this.add.image(s.x, s.y, 'slot').setDisplaySize(s.w - 2, s.h - 2).setTint(COLORS[def.color]).setVisible(false));
+    const parts: Phaser.GameObjects.GameObject[] = [beam, body, ...seats];
+    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)]);
     q.setVisible(hidden);
     parts.push(q);
-    const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '26px', color: '#78350f', fontStyle: '900' }).setOrigin(0.5);
-    const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock'), lockText]);
+    const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
+    const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock').setScale(1.2), lockText]);
     lockUi.setVisible(def.lock > 0);
     lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
     const c = this.add.container(p.x, p.y, parts);
-    c.setData({ id, body, seats, q, lockUi, lockText, filled: 0 });
+    c.setData({ id, body, beam, seats, q, lockUi, lockText, filled: 0 });
     c.setScale(this.cartScale(id));
     c.setRotation(headingOf(def.dir));
     q.setRotation(-headingOf(def.dir));
-    c.setSize(84, def.role === 3 ? 180 : 96);
+    c.setSize(CART_W, def.role === 3 ? CART_H * 2 : CART_H);
     c.setInteractive({ useHandCursor: true });
-    c.on('pointerdown', (p: Phaser.Input.Pointer) => this.onCanvas(p) && this.tapCart(id));
+    c.on('pointerdown', (ptr: Phaser.Input.Pointer) => this.onCanvas(ptr) && this.tapCart(id));
     this.carts.set(id, c);
     if (def.fog && hidden) {
       // Fog: a cloud hides the cart, its arrow and its colour until its way out is clear.
       const cloud = this.add.image(p.x, p.y, 'fog').setDepth(3).setScale((this.cs * 1.15) / 108);
       this.tweens.add({ targets: cloud, x: p.x + 3, duration: 1400 + (id % 4) * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       c.setData('fog', cloud);
+      beam.setVisible(false);
     }
     if (def.role === 1) {
       // Train plate: a hazard-striped base under tug + trailer, with a tow bar between them.
@@ -650,22 +669,23 @@ export class GameScene extends Phaser.Scene {
       const g = this.add.graphics().setDepth(0.5);
       const x0 = Math.min(a.x, b.x) - cs / 2 + 3, y0 = Math.min(a.y, b.y) - cs / 2 + 3;
       const w = Math.abs(a.x - b.x) + cs - 6, h = Math.abs(a.y - b.y) + cs - 6;
-      g.fillStyle(0xfacc15, 0.9).fillRoundedRect(x0, y0, w, h, 14);
-      g.fillStyle(this.pal.cell, 1).fillRoundedRect(x0 + 5, y0 + 5, w - 10, h - 10, 11);
-      g.lineStyle(cs * 0.09, 0x1f2430, 1).lineBetween(a.x, a.y, b.x, b.y);
+      g.lineStyle(4, 0xffc72c, 0.9).strokeRoundedRect(x0, y0, w, h, 14);
+      g.lineStyle(cs * 0.08, 0x5b6478, 1).lineBetween(a.x, a.y, b.x, b.y);
       c.setDepth(1);
       c.setData('plate', g);
     }
     if (def.role === 2) c.setDepth(1);
   }
 
+
   private makeBag(uid: number, color: number, slot: number) {
     const p = this.slotPos(slot);
-    const b = this.add.image(p.x, p.y, `bag-${color}`).setScale(0.95);
+    const b = this.add.image(p.x, p.y, `bag-${color}`).setScale(BAG_SCALE);
     b.setDepth(5);
     this.bags.set(uid, b);
     this.slotOfBag.set(uid, slot);
   }
+
 
   // ---------- Input ----------
 
@@ -691,6 +711,7 @@ export class GameScene extends Phaser.Scene {
 
   private noteSend() {
     this.stats.taps++;
+    if (this.stats.firstTap < 0) this.stats.firstTap = Math.round((Date.now() - this.startedAt) / 100) / 10;
     if (this.sim.status === 'play') this.stats.minFree = Math.min(this.stats.minFree, this.sim.freeDocks());
   }
 
@@ -808,7 +829,7 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
-  /** Continue after a fail (extra dock if that helps, else belt sorter). */
+  /** Continue after a fail: crane lift if the garage is jammed, extra dock if that helps, else belt sorter. */
   rescue(): boolean {
     if (!this.sim.rescue()) return false;
     this.ended = false;
@@ -940,6 +961,11 @@ export class GameScene extends Phaser.Scene {
           }
           break;
         }
+        case 'unstick': {
+          // Fired once per extra move; tell the player only once.
+          if (events.indexOf(e) === events.findIndex((x) => x.t === 'unstick')) this.at(now + 60, () => this.events.emit('unstick'));
+          break;
+        }
         case 'gates': {
           e.open.forEach((o, i) => this.at(now + 120, () => this.setGate(i, o)));
           break;
@@ -996,10 +1022,11 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const p = this.cellPos(def.x, def.y);
     const pts = own.role === 2 ? [this.cellPos(own.x, own.y), p.clone()] : own.role === 3 ? [this.cartHome(id), p.clone()] : [p.clone()];
-    const left = this.gx0 - cs * 0.42;
-    const right = this.gx0 + this.lvl.cols * cs + cs * 0.42;
+    const edge = cs * 0.3 + 4;
+    const left = Math.max(edge, this.gx0 - cs * 0.42);
+    const right = Math.min(W - edge, this.gx0 + this.lvl.cols * cs + cs * 0.42);
     const bottom = this.gy0 + this.lvl.rows * cs + cs * 0.42;
-    const road = L.roadY;
+    const road = this.lay.roadY;
     if (def.dir === 0) pts.push(new Phaser.Math.Vector2(p.x, road));
     else if (def.dir === 1 || def.dir === 3) {
       const lx = def.dir === 1 ? right : left;
@@ -1029,6 +1056,7 @@ export class GameScene extends Phaser.Scene {
   private parkAt(c: Phaser.GameObjects.Container, dock: number) {
     const p = this.dockPos(dock);
     c.setPosition(p.x, p.y).setRotation(0).setScale(this.dockScale() * (this.lvl.carts[c.getData('id') as number].role === 3 ? 0.6 : 1));
+    (c.getData('beam') as Phaser.GameObjects.Image).setVisible(false);
     (c.getData('q') as Phaser.GameObjects.Container).setRotation(0);
     this.tweens.add({ targets: c, y: p.y + 6, duration: 90, yoyo: true });
   }
@@ -1041,6 +1069,7 @@ export class GameScene extends Phaser.Scene {
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
     if (cloud) {
+      (c.getData('beam') as Phaser.GameObjects.Image).setVisible(this.kindOf(id) !== 'trailer');
       c.setData('fog', null);
       this.tweens.killTweensOf(cloud);
       this.tweens.add({ targets: cloud, scale: cloud.scale * 1.6, alpha: 0, duration: 360, ease: 'Quad.out', onComplete: () => cloud.destroy() });
@@ -1055,8 +1084,7 @@ export class GameScene extends Phaser.Scene {
     this.slotOfBag.delete(uid);
     const c = this.carts.get(cartId)!;
     const from = new Phaser.Math.Vector2(b.x, b.y);
-    const ctrl = new Phaser.Math.Vector2((from.x + c.x) / 2, Math.min(from.y, c.y) - 120);
-    const seatScale = c.scale;
+    const ctrl = new Phaser.Math.Vector2((from.x + c.x) / 2, Math.min(from.y, c.y) - 90);
     b.setDepth(20);
     const curve = new Phaser.Curves.QuadraticBezier(from, ctrl, new Phaser.Math.Vector2(c.x, c.y));
     const state = { t: 0 };
@@ -1068,16 +1096,18 @@ export class GameScene extends Phaser.Scene {
         curve.p2.copy(target);
         const pt = curve.getPoint(state.t);
         b.setPosition(pt.x, pt.y);
-        b.setScale(0.95 - state.t * (0.95 - 0.36 * seatScale));
+        b.setScale(BAG_SCALE * (1 - state.t * 0.55));
       },
       onComplete: () => {
         b.destroy();
         this.bags.delete(uid);
         this.landed.add(uid);
         const seats = c.getData('seats') as Phaser.GameObjects.Image[];
-        seats[seat].setVisible(true).setScale(0.5);
-        this.tweens.add({ targets: seats[seat], scale: 0.36, duration: 160, ease: 'Back.out' });
-        this.tweens.add({ targets: c, scaleY: c.scale * 0.9, duration: 70, yoyo: true });
+        const s = seats[seat];
+        const sx = s.scaleX, sy = s.scaleY;
+        s.setVisible(true).setScale(sx * 1.4, sy * 1.4);
+        this.tweens.add({ targets: s, scaleX: sx, scaleY: sy, duration: 160, ease: 'Back.out' });
+        this.tweens.add({ targets: c, scaleY: c.scale * 0.92, duration: 70, yoyo: true });
         sfx.board(seat);
         if (seat === capOf(this.lvl.carts[cartId]) - 1) sfx.full();
         this.updateBoard();
@@ -1085,22 +1115,23 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+
   private departCart(cartId: number, dock: number) {
     const c = this.carts.get(cartId);
     if (!c) return;
     if (this.dockCart[dock] === cartId) this.dockCart[dock] = null;
     sfx.depart();
     haptic.light();
-    const target = new Phaser.Math.Vector2(L.beltCx - 104, L.beltCy - 28);
+    // Off to the flight panel at the top: the bags are on their way to the plane.
+    const target = new Phaser.Math.Vector2(390, this.lay.beltTop - 80);
     const color = COLORS[this.lvl.carts[cartId].color];
     this.sparkle(c.x, c.y, [color, shade(color, 0.5), 0xffffff], 16);
-    this.tweens.add({ targets: c, y: c.y - 30, duration: 120, ease: 'Quad.out' });
+    this.tweens.add({ targets: c, y: c.y - 24, duration: 120, ease: 'Quad.out' });
     this.tweens.add({
       targets: c, x: target.x, y: target.y, scale: c.scale * 0.35, alpha: 0, delay: 120, duration: 480, ease: 'Quad.in',
       onComplete: () => {
         c.destroy();
         this.carts.delete(cartId);
-        this.tweens.add({ targets: this.planeIcon, scale: 0.7, duration: 90, yoyo: true });
       },
     });
     this.hooks.onProgress(this.sim.cartsLeft(), this.lvl.carts.length);
@@ -1116,9 +1147,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+
   private comboPopup(n: number) {
     const label = this.add
-      .text(L.beltCx, L.beltCy - 120, t('combo', { n }), { fontFamily: FONT, fontSize: `${40 + Math.min(n, 6) * 4}px`, color: '#ffffff', fontStyle: '900', stroke: '#f97316', strokeThickness: 10 })
+      .text(390, this.lay.dockY - 30, t('combo', { n }), { fontFamily: FONT, fontSize: `${48 + Math.min(n, 6) * 4}px`, color: '#FFC72C', fontStyle: '700', stroke: '#111318', strokeThickness: 10 })
       .setOrigin(0.5)
       .setDepth(70)
       .setScale(0.4);
@@ -1126,6 +1158,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: label, y: label.y - 60, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
     sfx.combo(n);
   }
+
 
   /** Lock counters follow what the player sees: they tick down as carts visibly depart. */
   private updateLocks() {
@@ -1155,9 +1188,9 @@ export class GameScene extends Phaser.Scene {
       g.clear();
       const n = this.visibleDocks();
       const w = this.dockW();
-      g.fillStyle(0xef4444, 1).fillRoundedRect(390 - (n * w) / 2, L.dockY - L.dockH / 2 - 10, n * w, L.dockH + 20, 22);
+      g.fillStyle(0xe5533c, 1).fillRoundedRect(390 - (n * w) / 2 - 4, this.lay.dockTop - 12, n * w + 8, DOCK_H + 20, 18);
       g.setAlpha(0);
-      this.tweens.add({ targets: g, alpha: 0.22, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      this.tweens.add({ targets: g, alpha: 0.2, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       if (!this.warnedLast) {
         this.warnedLast = true;
         this.hooks.toast('lastDock');
@@ -1165,46 +1198,49 @@ export class GameScene extends Phaser.Scene {
     } else g.setAlpha(0);
   }
 
+
+  /** Where new bags come in: from under the flight panel, onto the middle of the belt's top run. */
+  private chute() {
+    return new Phaser.Math.Vector2(390, this.lay.beltTop - 70);
+  }
+
   private dropBag(uid: number, color: number, slot: number, fromQueue = true) {
-    if (fromQueue) {
-      this.visQi++;
-      this.updateLane(true);
-    }
-    const from = new Phaser.Math.Vector2(L.beltCx, L.chuteY - 50);
-    const b = this.add.image(from.x, from.y, `bag-${color}`).setScale(0.4).setDepth(6);
+    if (fromQueue) this.visQi++;
+    const from = this.chute();
+    const b = this.add.image(from.x, from.y, `bag-${color}`).setScale(0.25).setDepth(6);
     this.bags.set(uid, b);
     const state = { t: 0 };
     this.tweens.add({
       targets: state, t: 1, duration: 300, ease: 'Quad.in',
       onUpdate: () => {
         const p = this.slotPos(slot);
-        b.setPosition(Phaser.Math.Linear(from.x, p.x, state.t), Phaser.Math.Linear(from.y, p.y, state.t) - Math.sin(state.t * Math.PI) * 40);
-        b.setScale(0.4 + 0.55 * state.t);
+        b.setPosition(Phaser.Math.Linear(from.x, p.x, state.t), Phaser.Math.Linear(from.y, p.y, state.t) - Math.sin(state.t * Math.PI) * 30);
+        b.setScale(0.25 + (BAG_SCALE - 0.25) * state.t);
       },
       onComplete: () => {
         this.slotOfBag.set(uid, slot);
         b.setDepth(5);
-        this.tweens.add({ targets: b, scaleX: 1.08, scaleY: 0.84, duration: 80, yoyo: true, ease: 'Quad.out' });
+        this.tweens.add({ targets: b, scaleX: BAG_SCALE * 1.08, scaleY: BAG_SCALE * 0.86, duration: 80, yoyo: true, ease: 'Quad.out' });
         sfx.drop();
       },
     });
-    this.updateChute();
+    this.updateBoard();
   }
+
 
   private swapBag(fromUid: number, toUid: number, slot: number) {
     const old = this.bags.get(fromUid);
     if (old) {
       this.slotOfBag.delete(fromUid);
       this.bags.delete(fromUid);
-      this.tweens.add({ targets: old, x: L.beltCx, y: L.chuteY - 50, scale: 0.3, alpha: 0, duration: 300, ease: 'Quad.in', onComplete: () => old.destroy() });
+      const c = this.chute();
+      this.tweens.add({ targets: old, x: c.x, y: c.y, scale: 0.2, alpha: 0, duration: 300, ease: 'Quad.in', onComplete: () => old.destroy() });
     }
     const it = this.sim.belt[slot];
     const color = it && it.uid === toUid ? it.color : this.lvl.queue[toUid];
-    this.time.delayedCall(120, () => {
-      this.dropBag(toUid, color, slot, false);
-      this.updateLane();
-    });
+    this.time.delayedCall(120, () => this.dropBag(toUid, color, slot, false));
   }
+
 
   private relayoutDocks() {
     this.drawDocks(true);
@@ -1230,29 +1266,28 @@ export class GameScene extends Phaser.Scene {
     sfx.plane();
     this.updateBoard();
     this.hooks.onFlight(index, this.lvl.flights.length);
-    // One stamp at a time: a flight that leaves while the last stamp is still up only updates the board.
+    // One stamp at a time: a flight that leaves while the last stamp is still up only updates the panel.
     if (this.stampUp) return;
     this.stampUp = true;
     this.time.delayedCall(1450, () => (this.stampUp = false));
-    // Stamp: a rounded badge with a light rim, so the word reads on any background.
-    const label = this.add.text(0, 2, t('departed'), { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: '900' }).setOrigin(0.5);
-    label.setShadow(0, 3, 'rgba(0,60,30,0.45)', 0, false, true);
-    const bw = label.width + 64, bh = 78;
+    // A departures-board stamp: yellow sign, dark condensed letters.
+    const label = this.add.text(0, 2, t('departed').toLocaleUpperCase(), { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
+    const bw = label.width + 56, bh = 84;
     const bg = this.add.graphics();
-    bg.fillStyle(0x000000, 0.28).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 39);
-    bg.fillStyle(0xffffff, 1).fillRoundedRect(-bw / 2 - 5, -bh / 2 - 5, bw + 10, bh + 10, 44);
-    bg.fillStyle(0x14b85c, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 39);
-    bg.fillStyle(0x3fe88a, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh * 0.55, { tl: 39, tr: 39, bl: 0, br: 0 });
-    bg.fillStyle(0xffffff, 0.22).fillRoundedRect(-bw / 2 + 14, -bh / 2 + 8, bw - 28, 12, 6);
-    const stamp = this.add.container(L.beltCx, L.beltCy - 4, [bg, label]).setDepth(40).setAngle(-8).setScale(1.8).setAlpha(0);
-    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 260, ease: 'Back.out' });
-    this.sparkle(L.beltCx, L.beltCy, [0x3fe88a, 0xffffff, 0xffd23f], 12);
-    this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 0, duration: 150 });
+    bg.fillStyle(0x000000, 0.35).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 12);
+    bg.fillStyle(0xffc72c, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 12);
+    bg.lineStyle(4, 0x111318, 1).strokeRoundedRect(-bw / 2 + 8, -bh / 2 + 8, bw - 16, bh - 16, 8);
+    const y = this.lay.dockY;
+    const stamp = this.add.container(390, y, [bg, label]).setDepth(40).setAngle(-6).setScale(1.6).setAlpha(0);
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 240, ease: 'Back.out' });
+    this.sparkle(390, y, [0xffc72c, 0xffffff], 12);
     this.tweens.add({ targets: stamp, alpha: 0, delay: 1100, duration: 300, onComplete: () => stamp.destroy() });
-    this.tweens.add({ targets: [this.boardTitle, this.boardSub], alpha: 1, delay: 1300, duration: 250 });
-    const plane = this.add.image(-120, L.beltCy - 200, 'plane').setDepth(50).setScale(1.2);
-    this.tweens.add({ targets: plane, x: W + 160, y: L.beltCy - 330, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
+    if (!REDUCED_MOTION) {
+      const plane = this.add.image(-120, this.lay.dockTop + 30, 'plane').setDepth(50).setScale(1.1);
+      this.tweens.add({ targets: plane, x: W + 160, y: this.lay.beltTop - 40, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
+    }
   }
+
 
   private celebrate() {
     sfx.win();
@@ -1299,10 +1334,130 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  // ---------- Boxes for guidance (coach, mechanic tips, fail help), in game units ----------
+
+  /** The cell(s) a cart in the garage stands on. */
+  cartBox(id: number): Box | null {
+    const c = this.carts.get(id);
+    if (!c) return null;
+    const def = this.lvl.carts[id];
+    const cs = this.cs;
+    if (def.role === 3) {
+      const a = this.cellPos(def.x, def.y), b = this.cellPos(def.x - DX[def.dir], def.y - DY[def.dir]);
+      return { x: Math.min(a.x, b.x) - cs / 2, y: Math.min(a.y, b.y) - cs / 2, w: Math.abs(a.x - b.x) + cs, h: Math.abs(a.y - b.y) + cs };
+    }
+    return { x: c.x - cs / 2, y: c.y - cs / 2, w: cs, h: cs };
+  }
+
+  dockBox(d: number): Box {
+    const p = this.dockPos(d);
+    const w = this.dockW();
+    return { x: p.x - w / 2 + 3, y: this.lay.dockTop - 4, w: w - 6, h: DOCK_H + 8 };
+  }
+
+  docksBox(): Box {
+    const n = this.visibleDocks();
+    const w = this.dockW();
+    return { x: 390 - (n * w) / 2, y: this.lay.dockTop - 12, w: n * w, h: DOCK_H + 20 };
+  }
+
+  beltBox(): Box {
+    return { x: BELT_X0 - BELT_W / 2 - 4, y: this.lay.beltTop - BELT_W / 2 - 4, w: BELT_X1 - BELT_X0 + BELT_W + 8, h: this.lay.beltEnd - this.lay.beltTop + BELT_W };
+  }
+
+  garageBox(): Box {
+    const pad = this.cs * GameScene.FRAME;
+    return { x: this.gx0 - pad, y: this.gy0 - pad, w: this.lvl.cols * this.cs + pad * 2, h: this.lvl.rows * this.cs + pad * 2 };
+  }
+
+  /** Bags of one colour now on the belt (visible ones only). */
+  bagBoxes(color: number): Box[] {
+    const out: Box[] = [];
+    for (const [uid, slot] of this.slotOfBag) {
+      const it = this.sim.belt[slot];
+      const b = this.bags.get(uid);
+      if (!b || !it || it.color !== color || b.y > this.lay.beltEnd - HOOD_H / 2) continue;
+      out.push({ x: b.x - 26, y: b.y - 26, w: 52, h: 52 });
+    }
+    return out;
+  }
+
+  /** What stands in the way of a cart: another cart, a barrier or a gate (or null). */
+  blockerBox(id: number): Box | null {
+    const bl = this.sim.blockerOf(id);
+    if (bl < 0) return null;
+    const cs = this.cs;
+    const at = (x: number, y: number) => {
+      const p = this.cellPos(x, y);
+      return { x: p.x - cs / 2, y: p.y - cs / 2, w: cs, h: cs };
+    };
+    if (bl >= GATE) {
+      const g = this.lvl.gates?.[bl - GATE];
+      return g ? at(g.x, g.y) : null;
+    }
+    if (bl >= BARRIER) {
+      const b = this.lvl.barriers?.[bl - BARRIER];
+      return b ? at(b.x, b.y) : null;
+    }
+    return this.cartBox(bl);
+  }
+
+  /** First fixture (gate, barrier, turntable) of a kind, or a cart with a feature, for "new" tips. */
+  featureBox(kind: 'gate' | 'barrier' | 'spin' | 'lock' | 'hidden' | 'fog' | 'long' | 'train' | 'mini' | 'van' | 'diag' | 'cart'): Box | null {
+    const cs = this.cs;
+    const cell = (x: number, y: number) => {
+      const p = this.cellPos(x, y);
+      return { x: p.x - cs / 2, y: p.y - cs / 2, w: cs, h: cs };
+    };
+    if (kind === 'gate') return this.lvl.gates?.length ? cell(this.lvl.gates[0].x, this.lvl.gates[0].y) : null;
+    if (kind === 'barrier') {
+      const i = this.barrierObjs.findIndex((o) => o);
+      return i >= 0 ? cell(this.lvl.barriers![i].x, this.lvl.barriers![i].y) : null;
+    }
+    const match = (c: LevelDef['carts'][number]) =>
+      kind === 'spin' ? !!c.spin : kind === 'lock' ? c.lock > 0 : kind === 'hidden' ? !!c.hidden && !c.fog : kind === 'fog' ? !!c.fog
+        : kind === 'long' ? c.role === 3 : kind === 'train' ? c.role === 1 : kind === 'mini' ? c.role === 0 && c.seats === 2
+          : kind === 'van' ? c.role === 0 && c.seats === 4 : kind === 'cart' ? c.dir !== 0 && c.role !== 2 : isDiagonal(c.dir);
+    // Prefer one the player can reach now, so the tip points at something to try.
+    const list = this.lvl.carts.filter((c) => this.sim.inGarage[c.id] && match(c));
+    const pick = list.find((c) => this.sim.isOpen(c.id)) ?? list[0];
+    if (!pick) return null;
+    if (pick.role === 1) {
+      const a = this.cartBox(pick.id), b = this.cartBox(pick.link);
+      if (!a || !b) return a;
+      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+      return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+    }
+    return this.cartBox(pick.id);
+  }
+
+  /** Unit step a cart drives along (its heading now; a turntable may have turned it). */
+  heading(id: number) {
+    const d = this.sim.dirs[id] as Dir;
+    return { dx: DX[d], dy: DY[d] };
+  }
+
+  /** A good cart to send now (the same one the idle hint picks). */
+  suggest(): number {
+    return hint(this.sim);
+  }
+
+  /** A dock that is free on screen now (for the coach's arrow), or -1. */
+  freeDockOnScreen(): number {
+    const now = this.time.now;
+    for (let d = 0; d < this.sim.dockCount; d++) if (!this.sim.docks[d] && this.dockFreeAt[d] <= now && this.dockCart[d] === null) return d;
+    return -1;
+  }
+
+  get visibleCarts() {
+    return [...this.carts.keys()];
+  }
+
   // ---------- Frame update ----------
 
   update(_t: number, dtMs: number) {
     const dt = Math.min(dtMs, 50) / 1000;
+    if (this.idleSince < 0) this.idleSince = this.time.now;
     this.beltOffset = (this.beltOffset + (dt * 70) / this.beltLen) % 1;
     for (const [uid, slot] of this.slotOfBag) {
       const b = this.bags.get(uid);
@@ -1312,17 +1467,12 @@ export class GameScene extends Phaser.Scene {
       }
     }
     // belt slats
-    const g = this.slats;
-    g.clear();
-    g.lineStyle(3, this.pal.slat, 1);
-    const n = 44;
+    const n = this.slats.length;
     for (let i = 0; i < n; i++) {
       const u = i / n + this.beltOffset;
       const p = this.beltPoint(u);
       const q = this.beltPoint(u + 0.002);
-      const nx = -(q.y - p.y), ny = q.x - p.x;
-      const len = Math.hypot(nx, ny) || 1;
-      g.lineBetween(p.x - (nx / len) * 40, p.y - (ny / len) * 40, p.x + (nx / len) * 40, p.y + (ny / len) * 40);
+      this.slats[i].setPosition(p.x, p.y).setRotation(Math.atan2(q.y - p.y, q.x - p.x) + Math.PI / 2);
     }
     // movers
     for (let i = this.movers.length - 1; i >= 0; i--) {
@@ -1350,16 +1500,38 @@ export class GameScene extends Phaser.Scene {
         m.done();
       }
     }
-    // gentle hint after a long pause
-    if (!this.ended && !this.crane && !this.hintTween && !this.hand && this.time.now - this.idleSince > 9000 && this.sim.status === 'play') {
+    // Gentle hint after a long pause, only while the player is learning (levels 1–10).
+    if (this.lvl.id <= 10 && !this.ended && !this.crane && !this.hintTween && !this.hand && this.time.now - this.idleSince > 9000 && this.sim.status === 'play') {
       const id = hint(this.sim);
       const c = this.carts.get(id);
       if (c) {
         this.hintCart = id;
+        this.stats.hints++;
         this.hintTween = this.tweens.add({ targets: c, scale: this.cartScale(this.hintCart) * 1.12, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       }
     }
+    this.pace();
+  }
+
+  /**
+   * Battery: while the player is only thinking (no touch for a moment, nothing driving, no one-off
+   * animation playing) the belt is all that moves, and 30 frames a second look the same. Any touch,
+   * cart or animation brings back 60 on the next frame. Looping pulses do not count as busy.
+   */
+  private pace() {
+    const busy = this.movers.length > 0 || this.time.now - this.idleSince < 2500 || this.crane
+      || this.tweens.getTweens().some((tw) => tw.isPlaying() && !(tw as Phaser.Tweens.Tween).isInfinite);
+    this.setFps(busy ? 60 : 30);
+  }
+
+  private setFps(fps: number) {
+    if (fps === this.fpsNow) return;
+    this.fpsNow = fps;
+    const loop = this.game.loop as unknown as { fpsLimit: number; _limitRate: number };
+    loop.fpsLimit = fps;
+    // A millisecond under the nominal frame time: screen frames arrive with a little jitter, and an
+    // exact limit would skip every frame that comes in a hair early (60 would stutter down to 30).
+    loop._limitRate = 1000 / fps - 1;
   }
 }
 
-export const BAG_HEIGHT = BAG_H;

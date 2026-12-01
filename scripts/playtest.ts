@@ -329,7 +329,7 @@ function runPersona(p: Persona, players: number, levels: LevelDef[], seed: numbe
           for (const [b, at] of Object.entries(ECON.unlock) as [Booster, number][]) {
             if (level >= at && !pl.unlocked.has(b)) {
               pl.unlocked.add(b);
-              pl.stock[b] += 2;
+              pl.stock[b] += 1;
             }
           }
         }

@@ -21,7 +21,7 @@ const analytics = val('VITE_ANALYTICS_URL');
 if (analytics && /your-service|your-account|example/.test(analytics)) issues.push('VITE_ANALYTICS_URL: yer tutucu adres (boş bırakılabilir ya da gerçek Worker adresi girilmeli)');
 
 if (/ca-app-pub-3940256099942544/.test(read('scripts/ios-setup.py'))) issues.push('scripts/ios-setup.py: GAD_APP_ID hâlâ Google test uygulama kimliği');
-if (/CONTACT_EMAIL/.test(read('docs/privacy-policy.html'))) issues.push('docs/privacy-policy.html: CONTACT_EMAIL doldurulmadı');
+if (/CONTACT_EMAIL/.test(read('docs/privacy.html'))) issues.push('docs/privacy.html: CONTACT_EMAIL doldurulmadı');
 if (/DEVELOPMENT_TEAM = ""|DEVELOPMENT_TEAM = ;/.test(read('ios/App/App.xcodeproj/project.pbxproj')) || !/DEVELOPMENT_TEAM/.test(read('ios/App/App.xcodeproj/project.pbxproj')))
   issues.push('Xcode: Signing & Capabilities → Team seçilmedi');
 const levels = existsSync(new URL('src/levels/', root)) ? readdirSync(new URL('src/levels/', root)).filter((f) => /^chunk-\d+\.json$/.test(f)).length : 0;

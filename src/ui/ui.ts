@@ -1,23 +1,24 @@
 import { Browser } from '@capacitor/browser';
 import type Phaser from 'phaser';
 import { ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, SUPPORT_URL } from '../config.ts';
-import { getLevel } from '../core/levels.ts';
+import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
 import type { LevelDef } from '../core/types.ts';
-import type { GameScene, SceneHooks } from '../game/GameScene.ts';
+import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
 import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded } from '../services/ads.ts';
-import { setMusic, sfx, unlockAudio } from '../services/audio.ts';
-import { airportSvg, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName } from './airport.ts';
+import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
+import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
   addCoins, bestStars, claimDaily, dailyAvailable, recordWin, spendCoins, unlockFor,
 } from '../services/economy.ts';
-import { tierFor } from '../core/tier.ts';
 import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
-import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
-import { CITIES, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
-import { clearEvents, track } from '../services/analytics.ts';
-import { icon } from './icons.ts';
+import { commit, newPid, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
+import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
+import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
+import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, openLimit } from '../services/remoteLevels.ts';
+import { bagIcon, icon } from './icons.ts';
+import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 declare const __APP_VERSION__: string;
 
@@ -68,7 +69,13 @@ function helpPackFor(n: number): { stage: number; items: BoosterId[]; dock: bool
 }
 
 const cityOf = (level: number) => Math.floor((level - 1) / LEVELS_PER_CITY);
-const cityName = (i: number) => CITIES[i % CITIES.length] + (i >= CITIES.length ? ` ${Math.floor(i / CITIES.length) + 1}` : '');
+/** Name of city group i: the one set in the panel, else the built-in list ("İstanbul 2" after 40). */
+const cityName = (i: number) => cityNameFor(i, LANG) ?? CITIES[i % CITIES.length] + (i >= CITIES.length ? ` ${Math.floor(i / CITIES.length) + 1}` : '');
+/**
+ * Can level n be played? Reached levels always; the next ones only up to the published limit
+ * (later cities ship in the app but open when they are published from the panel).
+ */
+const canPlay = (n: number) => n < save.level || (n === save.level && n <= openLimit());
 
 // ---------------------------------------------------------------- boot
 
@@ -80,7 +87,15 @@ export function initUi(g: Phaser.Game) {
     if (b && !b.disabled) sfx.ui();
   });
   onSave(renderTopBars);
-  onGrant(() => toast(t('thanks')));
+  // A new published set arrived while a menu is open: show what it opened.
+  onLevelsChange(() => {
+    if (scene || $('#modal').childElementCount) return;
+    const cls = $('#screen').className;
+    if (cls === 'home') showHome();
+    else if (cls === 'levels') showLevels();
+    else if (cls === 'cards') showCards();
+  });
+  onGrant(() => toast(t('thanks'), 'ok'));
   showHome();
 }
 
@@ -114,113 +129,266 @@ function bindPills(root: HTMLElement) {
 
 // ---------------------------------------------------------------- home
 
-export function showHome() {
+type Tab = 'play' | 'cards' | 'levels' | 'shop';
+
+/** Bottom navigation shared by the home, postcards and level screens. */
+function tabbar(active: Tab) {
+  const can = save.stars >= costOf(save.built);
+  const tab = (id: Tab, ic: string, label: string, dot = false) =>
+    `<button class="tab ${active === id ? 'on' : ''}" data-tab="${id}" ${active === id ? 'aria-current="page"' : ''}>${ic}<span>${esc(label)}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
+  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.card, t('tabCards'), can && active !== 'cards')}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'))}</nav>`;
+}
+
+function onTab(e: Event): boolean {
+  const id = ((e.target as HTMLElement).closest('[data-tab]') as HTMLElement | null)?.dataset.tab as Tab | undefined;
+  if (!id) return false;
+  if (id === 'play') showHome();
+  if (id === 'cards') showCards();
+  if (id === 'levels') showLevels();
+  if (id === 'shop') showShop();
+  return true;
+}
+
+/** Leave play: stop the scene and hide the game chrome. */
+function leaveGame() {
   scene = null;
   current = null;
   if (game.scene.isActive('game')) game.scene.stop('game');
+  // Menus are plain HTML: stop the game loop (it would keep redrawing an empty canvas many times
+  // a second) and hide the canvas so it is not composited either. startLevel wakes it.
+  game.loop.sleep();
+  $('#game').style.visibility = 'hidden';
+  closeModal();
+  coach.reset();
   $('#hud').hidden = true;
   $('#boosters').hidden = true;
+}
+
+const destOf = (n: number) => DESTINATIONS[(n * 3) % DESTINATIONS.length];
+const gateOf = (n: number) => `${'ABCD'[n % 4]}${String(((n * 7) % 24) + 1).padStart(2, '0')}`;
+
+/**
+ * Home: a departures board. The level to play is the flight now boarding; the next ones wait
+ * below it, with hard levels marked, so the player sees what is coming.
+ */
+export function showHome() {
+  leaveGame();
+  trackScreen('home');
   const lvl = save.level;
   const city = cityOf(lvl);
-  const inCity = ((lvl - 1) % LEVELS_PER_CITY) + 1;
   const scr = $('#screen');
   scr.hidden = false;
-  scr.className = `home city-${city % 8}`;
-  getLevel(lvl).then((L) => {
-    const badge = $('.play .badge', scr);
-    if (badge && isFinale(lvl)) {
-      badge.textContent = t('finaleLevel');
-      badge.hidden = false;
-      $('.play', scr).classList.add('finale');
-    } else if (badge && L.tier !== 'easy' && L.tier !== 'normal') {
-      badge.textContent = L.tier === 'hard' ? t('hard') : t('super');
-      badge.hidden = false;
-      $('.play', scr).classList.add(L.tier);
-    }
-  });
+  scr.className = 'home';
+  const row = (n: number, i: number) => {
+    const tier = tierOf(n);
+    const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' ? `<em class="tg">${esc(t('hard'))}</em>` : tier === 'super' ? `<em class="tg">${esc(t('super'))}</em>` : '';
+    return `<div class="dep-row ${i === 0 ? 'now' : ''}"><span class="no">${n}</span><span class="to"><span>${esc(destOf(n))}</span>${tag}</span><span class="gate">${gateOf(n)}</span><span class="st">${esc(n > openLimit() ? t('stSoon') : i === 0 ? t('stBoarding') : t('stQueued'))}</span></div>`;
+  };
+  const daily = dailyAvailable();
   scr.innerHTML = `
-    <div class="topbar"><button class="pill" data-go="levels" aria-label="${t('levels')}">${icon.star}<b>${save.levelStars.reduce((a, b) => a + b, 0)}</b></button><div data-slot="coins"></div><button class="round" data-go="settings" aria-label="${t('settings')}">${icon.gear}</button></div>
-    <div class="sky"><i class="glow g1"></i><i class="glow g2"></i><i class="starfield"></i><i class="rays"></i>${[1, 2, 3, 4].map((i) => `<i class="twinkle tw${i}"></i>`).join('')}<div class="fly">${planeSvg()}</div><i class="runway"></i></div>
-    <div class="logo"><div class="logo-bags">${[0, 1, 2, 3].map((i) => `<span class="lb lb${i}">${icon.bag}</span>`).join('')}</div><h1>${t('title')}</h1><p>${t('tagline')}</p></div>
-    ${airportCard()}
-    <button class="play big" data-go="play"><span class="badge" hidden></span><span class="pl-main">${icon.play}${t('level', { n: lvl })}</span><small class="pl-sub">${esc(cityName(city))} · ${inCity}/${LEVELS_PER_CITY}</small><i class="pl-bar" style="--p:${(inCity - 1) / LEVELS_PER_CITY}"></i></button>
-    <div class="homerow">
-      <button class="tile" data-go="levels">${icon.levels}<span>${t('levels')}</span></button>
-      <button class="tile" data-go="shop">${icon.shop}<span>${t('shop')}</span></button>
-      <button class="tile" data-go="daily">${icon.gift}<span>${t('daily')}</span>${dailyAvailable() ? '<i class="dot"></i>' : ''}</button>
-      ${save.noAds ? '' : `<button class="tile" data-go="noads">${icon.noads}<span>${t('noAdsTitle')}</span></button>`}
-    </div>`;
+    <div class="topbar"><button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${save.levelStars.reduce((a, b) => a + b, 0)}</b></button><div data-slot="coins"></div>
+      <span class="sp"></span><button class="round ${daily ? 'bob' : ''}" data-go="daily" aria-label="${esc(t('daily'))}">${icon.gift}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
+    <div class="home-body">
+      <div class="brand" aria-hidden="true">BAGGAGE <span>BELT</span></div>
+      <section class="dep" aria-label="${esc(t('departures'))}">
+        <header><span>${icon.plane}${esc(t('departures'))}</span><span>${esc(cityName(city))}</span></header>
+        <div class="dep-row head" aria-hidden="true"><span>${esc(t('colFlight'))}</span><span>${esc(t('colDest'))}</span><span>${esc(t('colGate'))}</span><span class="st">${esc(t('colStatus'))}</span></div>
+        ${Array.from({ length: 9 }, (_, i) => row(lvl + i, i)).join('')}
+      </section>
+      ${cityCardHtml()}
+      ${canPlay(lvl)
+    ? `<button class="cta" data-go="play"><span><b>${esc(t('boardNow'))}</b><small>${esc(t('level', { n: lvl }))} · ${esc(destOf(lvl))}</small></span>${icon.arrow}</button>`
+    : `<div class="cta soon" role="status"><span><b>${esc(t('comingSoon'))}</b><small>${esc(t('comingSoonSub'))}</small></span></div>`}
+    </div>
+    ${tabbar('play')}`;
   renderTopBars();
   bindPills(scr);
+  // Have the next level's file on the device before the player taps (later files come from the server).
+  if (canPlay(lvl)) prefetchLevel(lvl);
+  // The board shows as many flights as fit: no half-cut row at the bottom.
+  requestAnimationFrame(() => {
+    const dep = scr.querySelector('.dep');
+    if (!dep) return;
+    const bottom = dep.getBoundingClientRect().bottom - 2;
+    dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)').forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
+  });
   scr.onclick = (e) => {
+    if (onTab(e)) return;
     const go = ((e.target as HTMLElement).closest('[data-go]') as HTMLElement | null)?.dataset.go;
     if (go === 'play') startLevel(save.level);
     if (go === 'settings') showSettings();
-    if (go === 'shop' || go === 'noads') showShop();
     if (go === 'daily') showDaily();
-    if (go === 'airport') showAirport();
+    if (go === 'cards') showCards();
     if (go === 'levels') showLevels();
   };
-  if (dailyAvailable() && save.level > 2) setTimeout(() => !scene && !$('#modal').childElementCount && showDaily(), 600);
 }
 
-function airportCard() {
+/** Home shortcut to the postcard in progress. */
+function cityCardHtml() {
   const b = save.built;
   const city = Math.floor(b / PIECES_PER_CITY);
   const inCity = b % PIECES_PER_CITY;
   const cost = costOf(b);
-  const can = save.stars >= cost;
-  return `<button class="airportcard" data-go="airport">
-    ${airportSvg(city, inCity)}
-    <div class="ac-row"><b>${esc(t('airport'))}</b><span class="stars-pill">${icon.star}${save.stars}</span></div>
-    <div class="ac-row sub"><span>${esc(cityLabel(city))} · ${inCity}/${PIECES_PER_CITY}</span>
-      <em class="${can ? 'ready' : ''}">${can ? `${t('build')} ${icon.star}${cost}` : t('needStars', { n: cost - save.stars })}</em></div>
+  const soon = city >= cardsLimit();
+  const can = !soon && save.stars >= cost;
+  const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < inCity ? 'on' : ''}"></i>`).join('');
+  return `<button class="citycard" data-go="cards">
+    <span class="cc-art">${postcardSvg(city, inCity, { title: false })}</span>
+    <span class="cc-text"><b>${esc(t('postcardOf', { city: cityLabel(city) }))}</b><span class="segs" aria-label="${esc(t('pieces', { n: inCity, m: PIECES_PER_CITY }))}">${segs}</span></span>
+    <em class="${can ? 'ready' : ''}">${soon ? esc(t('stSoon')) : `${icon.star}${can ? `${esc(t('build'))} · ${cost}` : `${save.stars}/${cost}`}`}</em>
   </button>`;
 }
 
-function showAirport() {
-  const render = (pop = -1) => {
-    const b = save.built;
-    const city = Math.floor(b / PIECES_PER_CITY);
-    const inCity = b % PIECES_PER_CITY;
-    const piece = PIECES[inCity];
-    const cost = costOf(b);
-    return `<h2>${esc(cityLabel(city))}</h2>
-      <div class="airport-big">${airportSvg(city, inCity, pop)}</div>
-      <div class="buildrow"><div><small>${inCity + 1}/${PIECES_PER_CITY}</small><b>${esc(pieceName(piece))}</b></div>
-        <span class="stars-pill big">${icon.star}${save.stars}</span></div>
-      <button class="btn green" data-a="build" ${save.stars < cost ? 'disabled' : ''}>${t('build')} · ${icon.star}${cost}</button>
-      <small>${t('starsHint')}</small>`;
+// ---------------------------------------------------------------- postcards
+
+/**
+ * Postcards tab: the card being put together at the top (stars buy its pieces one by one), then
+ * an album of every finished city. A finished card opens big and flips to its back.
+ */
+function showCards(pop = -1) {
+  leaveGame();
+  trackScreen('cards');
+  const b = save.built;
+  const cur = Math.floor(b / PIECES_PER_CITY);
+  const inCity = b % PIECES_PER_CITY;
+  const cost = costOf(b);
+  // Later postcards ship in the app but open when published from the panel.
+  const soon = cur >= cardsLimit();
+  const can = !soon && save.stars >= cost;
+  const scr = $('#screen');
+  scr.hidden = false;
+  scr.className = 'cards';
+  const album = Array.from({ length: cur }, (_, c) => cur - 1 - c).map((c) => `
+    <button class="alb" data-card="${c}" aria-label="${esc(t('postcardOf', { city: cityLabel(c) }))}">
+      <span class="pcframe">${postcardSvg(c, PIECES_PER_CITY, { title: false })}<i class="pstamp">${icon.ltag}</i></span><b>${esc(cityLabel(c))}</b></button>`).join('');
+  scr.innerHTML = `
+    <div class="topbar"><h1 class="scr-title">${esc(t('postcards'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${save.stars}</b></span></div>
+    <div class="cards-scroll">
+      <section class="build" aria-live="polite">
+        <div class="pcframe big">${postcardSvg(cur, inCity, { pop })}<span class="pc-name">${esc(cityLabel(cur))}</span></div>
+        <div class="buildrow"><div><small>${esc(t('nextPiece'))} · ${inCity + 1}/${PIECES_PER_CITY}</small><b>${esc(pieceName(PIECES[inCity]))}</b></div>
+          <span class="segs big">${Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < inCity ? 'on' : ''}"></i>`).join('')}</span></div>
+        <button class="btn green" data-a="build" ${can ? '' : 'disabled'}>${soon ? esc(t('cardsSoon')) : can ? `${esc(t('build'))} · ${icon.star}${cost}` : esc(t('needStars', { n: cost - save.stars }))}</button>
+        <p class="hint">${esc(t('starsHint'))}</p>
+      </section>
+      <h2 class="sec"><span>${esc(t('stamps'))}</span><span>${cur} / ${CARD_TOTAL}</span></h2>
+      ${cur ? `<div class="album">${album}</div>` : `<p class="hint">${esc(t('cardsHint'))}</p>`}
+    </div>
+    ${tabbar('cards')}`;
+  scr.onclick = (e) => {
+    if (onTab(e)) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-a="build"]')) return buildPiece();
+    const c = el.closest('[data-card]') as HTMLElement | null;
+    if (c) showCard(Number(c.dataset.card));
   };
-  const m = modal(render(), true, () => !scene && showHome());
-  const card = m.el.querySelector('.mcard') as HTMLElement;
-  m.on('build', () => {
-    const b = save.built;
-    const cost = costOf(b);
-    if (save.stars < cost) return;
-    save.stars -= cost;
-    save.built++;
-    commit();
-    track('build', { step: save.built, cost, lv: save.level });
-    sfx.build();
-    haptic.success();
-    const finishedCity = save.built % PIECES_PER_CITY === 0;
-    if (finishedCity) {
-      // Show the completed airport, then reward and move on.
-      const city = Math.floor(b / PIECES_PER_CITY);
-      card.querySelector('.airport-big')!.innerHTML = airportSvg(city, PIECES_PER_CITY, PIECES_PER_CITY - 1);
-      card.querySelector('[data-a=build]')!.setAttribute('disabled', '');
-      setTimeout(async () => {
-        m.close();
-        addCoins(CITY_REWARD);
-        await infoModal(t('airportDone', { city: cityLabel(city) }), t('airportDoneSub', { n: CITY_REWARD }), `<div class="cityart">${airportSvg(city, PIECES_PER_CITY)}</div>`);
-        showAirport();
-      }, 1100);
-      return;
-    }
-    const keepClose = card.querySelector('.mclose')?.outerHTML ?? '';
-    card.innerHTML = keepClose + render(save.built % PIECES_PER_CITY - 1);
+}
+
+function buildPiece() {
+  const b = save.built;
+  const cost = costOf(b);
+  if (save.stars < cost || Math.floor(b / PIECES_PER_CITY) >= cardsLimit()) return;
+  save.stars -= cost;
+  save.built++;
+  const city = Math.floor(b / PIECES_PER_CITY);
+  const finished = save.built % PIECES_PER_CITY === 0;
+  if (finished) {
+    while (save.cardDates.length <= city) save.cardDates.push('');
+    save.cardDates[city] = new Date().toISOString().slice(0, 10);
+  }
+  commit();
+  track('build', { step: save.built, cost, lv: save.level, city, piece: (save.built - 1) % PIECES_PER_CITY, done: finished });
+  sfx.build();
+  haptic.success();
+  if (!finished) return showCards(save.built % PIECES_PER_CITY - 1);
+  // The last piece lands on the card in place, then the finished card is handed over.
+  const frame = $('.build .pcframe');
+  frame.innerHTML = postcardSvg(city, PIECES_PER_CITY, { pop: PIECES_PER_CITY - 1 }) + `<span class="pc-name">${esc(cityLabel(city))}</span>`;
+  $('.build [data-a="build"]').setAttribute('disabled', '');
+  setTimeout(() => {
+    addCoins(CITY_REWARD);
+    const date = new Date().toLocaleDateString(LANG === 'zh' ? 'zh-CN' : LANG);
+    const canShare = typeof navigator.share === 'function';
+    // The finished card, a postmark stamped on it, then into the album.
+    const m = modal(`
+      <div class="hero">
+        <span class="lbl">${esc(t('cardNo', { n: city + 1, m: CARD_TOTAL }))}</span>
+        <div class="card">${postcardSvg(city, PIECES_PER_CITY)}
+          <span class="pmark" aria-hidden="true"><b>${esc(t('stampDone'))}</b><span>${esc(date)}</span><small>${esc(cityLabel(city))}</small></span></div>
+        <h3>${esc(t('airportDone', { city: cityLabel(city) }))}</h3>
+        <p>${esc(t('airportDoneSub', { n: CITY_REWARD }))}</p>
+      </div>
+      <div class="panel bare">
+        <button class="btn green" data-a="ok">${esc(t('toAlbum'))}</button>
+        ${canShare ? `<button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button>` : ''}
+      </div>`, false, () => showCards(), 'moment', { cls: 'pcm' });
+    sfx.star(2);
+    setTimeout(() => haptic.medium(), 1000);
+    m.on('ok', () => m.close());
+    m.on('share', async (btn) => {
+      btn.disabled = true;
+      await shareCard(city);
+      btn.disabled = false;
+    });
+  }, 900);
+}
+
+/** One finished postcard, big: tap to flip between the picture and the back. */
+function showCard(c: number) {
+  const date = save.cardDates[c] ? new Date(save.cardDates[c]).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : LANG) : '—';
+  const next = cityLabel(c + 1);
+  const canShare = typeof navigator.share === 'function';
+  const m = modal(`
+    <h2>${esc(cityLabel(c))}</h2>
+    <button class="flip" data-a="flip" aria-label="${esc(t('flipHint'))}">
+      <span class="face front"><span class="pcframe">${postcardSvg(c, PIECES_PER_CITY)}</span></span>
+      <span class="face back"><span class="pcback">
+        <span class="msg"><small>${esc(t('greetings', { city: cityLabel(c) }))}</small><i>${esc(next ? t('cardMsg', { next }) : t('cardMsgLast'))}</i></span>
+        <span class="meta"><span class="pstamp big">${icon.ltag}</span><span>№ ${c + 1} / ${CARD_TOTAL}</span><span>${esc(t('pieces', { n: PIECES_PER_CITY, m: PIECES_PER_CITY }))}</span><span>${esc(date)}</span></span>
+      </span></span>
+    </button>
+    <div class="seg" role="group"><button data-a="front" class="on">${esc(t('cardFront'))}</button><button data-a="back">${esc(t('cardBack'))}</button></div>
+    ${canShare ? `<button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button>` : ''}
+    <small>${esc(t('flipHint'))}</small>`, true);
+  const flip = m.el.querySelector('.flip') as HTMLElement;
+  const set = (back: boolean) => {
+    flip.classList.toggle('back', back);
+    m.el.querySelector('[data-a=front]')!.classList.toggle('on', !back);
+    m.el.querySelector('[data-a=back]')!.classList.toggle('on', back);
+  };
+  m.on('flip', () => set(!flip.classList.contains('back')));
+  m.on('front', () => set(false));
+  m.on('back', () => set(true));
+  m.on('share', async (btn) => {
+    btn.disabled = true;
+    await shareCard(c);
+    btn.disabled = false;
   });
+}
+
+/** Shares the postcard as a picture where the device allows it, else as text. */
+async function shareCard(c: number) {
+  const text = t('shareText', { city: cityLabel(c) });
+  try {
+    const svg = postcardSvg(c, PIECES_PER_CITY);
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" '));
+    await img.decode();
+    const cv = document.createElement('canvas');
+    cv.width = 1000;
+    cv.height = 640;
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#F4F1E8';
+    g.fillRect(0, 0, 1000, 640);
+    g.drawImage(img, 20, 20, 960, 600);
+    const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
+    const file = blob ? new File([blob], `baggage-belt-${c + 1}.png`, { type: 'image/png' }) : null;
+    if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text });
+    else await navigator.share({ text });
+    track('share', { city: c });
+  } catch {
+    // Cancelled by the player, or sharing not allowed here: nothing to do.
+  }
 }
 
 // ---------------------------------------------------------------- level map
@@ -230,18 +398,14 @@ function showAirport() {
  * finished level shows its best stars. Replays are allowed at any time.
  */
 function showLevels(focus = save.level) {
-  scene = null;
-  current = null;
-  if (game.scene.isActive('game')) game.scene.stop('game');
-  closeModal();
-  $('#hud').hidden = true;
-  $('#boosters').hidden = true;
+  leaveGame();
+  trackScreen('levels');
   const top = save.level;
   const cities = cityOf(top) + 2;
   const cell = (n: number) => {
-    const locked = n > top;
+    const locked = n > top || !canPlay(n);
     const st = bestStars(n);
-    const tier = tierFor(n);
+    const tier = tierOf(n);
     const cls = ['lv', locked ? 'locked' : st ? 'done' : '', n === top ? 'current' : '', isFinale(n) ? 'finale' : tier === 'hard' || tier === 'super' ? tier : ''].join(' ');
     const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
     return `<button class="${cls}" data-lv="${n}" aria-disabled="${locked}" aria-label="${esc(t('level', { n }))}">
@@ -261,21 +425,21 @@ function showLevels(focus = save.level) {
   scr.hidden = false;
   scr.className = 'levels';
   scr.innerHTML = `
-    <div class="topbar"><button class="round" data-go="home" aria-label="${t('home')}">${icon.back}</button>
-      <div class="lvtitle"><b>${t('levels')}</b><span>${icon.star}${total}</span></div><div data-slot="coins"></div></div>
-    <div class="lvscroll">${sections}<p class="lvhint">${t('levelsHint')}</p></div>`;
+    <div class="topbar"><h1 class="scr-title">${esc(t('levels'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${total}</b></span><div data-slot="coins"></div></div>
+    <div class="lvscroll">${sections}<p class="lvhint">${t('levelsHint')}</p></div>
+    ${tabbar('levels')}`;
   renderTopBars();
   bindPills(scr);
   scr.onclick = (e) => {
+    if (onTab(e)) return;
     const el = e.target as HTMLElement;
-    if (el.closest('[data-go="home"]')) return showHome();
     const b = el.closest('[data-lv]') as HTMLElement | null;
     if (!b) return;
     const n = Number(b.dataset.lv);
-    if (n > save.level) {
+    if (!canPlay(n)) {
       haptic.light();
       b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 });
-      return toast(t('levelLocked', { n: n - 1 }));
+      return toast(n > openLimit() ? t('comingSoon') : t('levelLocked', { n: n - 1 }));
     }
     startLevel(n);
   };
@@ -283,15 +447,19 @@ function showLevels(focus = save.level) {
   requestAnimationFrame(() => target?.scrollIntoView({ block: 'center' }));
 }
 
-function planeSvg() {
-  return `<svg viewBox="0 0 128 68"><rect x="6" y="22" width="104" height="22" rx="11" fill="#fff"/><path d="M108 33h18l-16-9zM110 44l16-11h-18z" fill="#fff"/><path d="M40 30h38L50 4zM40 38h38L52 64zM6 30h18L6 10z" fill="#dbe7f5"/>${[0, 1, 2, 3, 4, 5].map((k) => `<circle cx="${30 + k * 12}" cy="30" r="3" fill="#3b82f6"/>`).join('')}</svg>`;
-}
-
 // ---------------------------------------------------------------- level
 
 async function startLevel(n: number) {
-  if (n > save.level) return;
-  const level = await getLevel(n);
+  if (!canPlay(n)) return;
+  let level: LevelDef;
+  try {
+    level = await getLevel(n);
+  } catch (e) {
+    // Levels past the first 100 come from the server: without a connection and a kept copy, wait.
+    if (e instanceof LevelUnavailable) return toast(t('needNet'));
+    throw e;
+  }
+  trackScreen('game');
   current = level;
   attempt = freshAttempt();
   if (save.tryLevel !== n) {
@@ -300,16 +468,19 @@ async function startLevel(n: number) {
   }
   save.tries++;
   commit();
-  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n) });
+  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n), lvv: levelVersion(n) });
   craneActive = false;
   $('#screen').hidden = true;
   closeModal();
   const hud = $('#hud');
   hud.hidden = false;
-  const tierBadge = level.tier === 'hard' ? `<span class="tier hard">${t('hard')}</span>` : level.tier === 'super' ? `<span class="tier super">${t('super')}</span>` : '';
+  const tierCls = isFinale(n) ? 'finale' : level.tier === 'hard' || level.tier === 'super' ? level.tier : '';
+  const tierName = isFinale(n) ? t('finaleLevel') : level.tier === 'hard' ? t('hard') : level.tier === 'super' ? t('super') : '';
   hud.innerHTML = `
-    <div class="topbar"><button class="round" data-act="quit" aria-label="${t('home')}">${icon.home}</button>
-    <div class="lvl"><b>${t('level', { n })}</b>${tierBadge}</div><div data-slot="coins"></div></div>
+    <div class="topbar"><button class="round" data-act="quit" aria-label="${esc(t('home'))}">${icon.back}</button>
+    <div class="flt ${tierCls}"><span class="no" aria-label="${esc(t('level', { n }) + (tierName ? ` · ${tierName}` : ''))}">${n}</span>
+      <span class="body"><span class="line"><span class="dest"></span><span class="left"></span></span><span class="line2"><span class="fsegs"></span><span class="nx" aria-hidden="true"></span></span></span></div>
+    <div data-slot="coins"></div></div>
     <div id="cranebar" hidden><span>${t('craneMode')}</span><button class="ghost" data-act="cancelCrane">${t('cancel')}</button></div>`;
   bindPills(hud);
   hud.onclick = (e) => {
@@ -323,6 +494,7 @@ async function startLevel(n: number) {
     onFail: () => showFail(),
     onFlight: (i, total) => i < total - 1 && banner(t('flightGone', { code: scene!.flightCode(i) })),
     onProgress: () => {},
+    onBoard: (info) => renderFlight(info),
     onCraneDone: () => {
       if (attempt.help.crane > 0) attempt.help.crane--;
       else save.boosters.crane = Math.max(0, save.boosters.crane - 1);
@@ -335,117 +507,139 @@ async function startLevel(n: number) {
     toast: (m) => toast(t(m), true),
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
-    onFirstTap: () => {},
+    onFirstTap: () => coach.tapped(),
     onTutorial: (what) => {
+      if (what === 'depart') tips.departed();
       if (n !== 1) return;
       if (what === 'board') coach.step(2);
       else coach.step(3);
     },
   };
+  $('#game').style.visibility = '';
+  game.loop.wake();
   game.scene.stop('game');
   game.scene.start('game', { level, hooks, city: cityOf(n) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   scene.events.removeAllListeners('lockedDock');
   scene.events.on('lockedDock', () => useBooster('dock'));
+  scene.events.on('unstick', () => toast(t('unstick'), true));
   renderBoosters();
-  // Intros: newly unlocked boosters, first tutorial, first mystery cart.
+  // Dialogs first (tier splash, help pack); then tips on the board for anything new.
   const queue: (() => Promise<void>)[] = [];
-  for (const b of unlockFor(n)) queue.push(() => boosterIntro(b));
   coach.reset();
-  if (n === 1) setTimeout(() => coach.step(1), 500);
-  if (level.carts.some((c) => c.dir !== 0) && !localStorage.getItem('seen-arrows')) {
-    localStorage.setItem('seen-arrows', '1');
-    if (n > 1) setTimeout(() => banner(t('tutorialArrow')), 500);
-  }
-  if (level.carts.some((c) => c.hidden) && !localStorage.getItem('seen-hidden')) {
-    localStorage.setItem('seen-hidden', '1');
-    queue.push(() => infoModal(t('newHidden'), t('newHiddenDesc'), '<div class="qcart">?</div>'));
-  }
-  if (level.carts.some((c) => c.lock) && !localStorage.getItem('seen-lock')) {
-    localStorage.setItem('seen-lock', '1');
-    queue.push(() => infoModal(t('newLock'), t('newLockDesc'), `<div class="introart lock">${icon.lock}<b>3</b></div>`));
-  }
-  if (level.carts.some((c) => c.dir >= 4) && !localStorage.getItem('seen-diag')) {
-    localStorage.setItem('seen-diag', '1');
-    queue.push(() => infoModal(t('newDiag'), t('newDiagDesc'), `<div class="introart diag"><i class="c"></i><i class="t"></i><i class="go">${icon.play}</i><i class="c"></i></div>`));
-  }
-  const intro = (key: string, has: boolean, title: string, desc: string, art: string) => {
+  tips.reset();
+  const sc = scene;
+  const intro = (key: string, has: boolean, kind: Parameters<GameScene['featureBox']>[0], title: string, desc: string) => {
     if (!has || localStorage.getItem(key)) return;
     localStorage.setItem(key, '1');
-    queue.push(() => infoModal(title, desc, art));
+    tips.add(() => sc.featureBox(kind), title, desc, key.replace('seen-', ''));
   };
-  // The real vehicle sprites, next to a normal 3-seat cart for comparison.
-  const vehicle = (key: string) => `<img class="vehicle" alt="" src="${game.textures.getBase64(key)}">`;
-  intro('seen-mini', level.carts.some((c) => c.role === 0 && c.seats === 2), t('newMini'), t('newMiniDesc'), `<div class="introart vehicles">${vehicle('mini-5')}<small>2</small>${vehicle('cart-1')}<small>3</small></div>`);
-  intro('seen-van', level.carts.some((c) => c.role === 0 && c.seats === 4), t('newVan'), t('newVanDesc'), `<div class="introart vehicles">${vehicle('van-3')}<small>4</small>${vehicle('cart-1')}<small>3</small></div>`);
-  intro('seen-barrier', !!level.barriers?.length, t('newBarrier'), t('newBarrierDesc'), `<div class="introart barrier"><i></i><b></b></div>`);
-  intro('seen-long', level.carts.some((c) => c.role === 3), t('newLong'), t('newLongDesc'), `<div class="introart long"><i></i></div>`);
-  intro('seen-spin', level.carts.some((c) => c.spin), t('newSpin'), t('newSpinDesc'), `<div class="introart spin"><i></i></div>`);
-  intro('seen-fog', level.carts.some((c) => c.fog), t('newFog'), t('newFogDesc'), `<div class="introart fog"><i></i><b></b></div>`);
-  intro('seen-gate', !!level.gates?.length, t('newGate'), t('newGateDesc'), `<div class="introart gate"><i></i><b></b></div>`);
-  if (level.carts.some((c) => c.role === 1) && !localStorage.getItem('seen-train')) {
-    localStorage.setItem('seen-train', '1');
-    queue.push(() => infoModal(t('newTrain'), t('newTrainDesc'), `<div class="introart train"><i></i><i></i></div>`));
+  if (n > 1) intro('seen-arrows', level.carts.some((c) => c.dir !== 0 && c.role !== 2), 'cart', t('tutorialArrow'), t('tutorial1'));
+  intro('seen-hidden', level.carts.some((c) => c.hidden && !c.fog), 'hidden', t('newHidden'), t('newHiddenDesc'));
+  intro('seen-lock', level.carts.some((c) => c.lock), 'lock', t('newLock'), t('newLockDesc'));
+  intro('seen-diag', level.carts.some((c) => c.dir >= 4), 'diag', t('newDiag'), t('newDiagDesc'));
+  intro('seen-mini', level.carts.some((c) => c.role === 0 && c.seats === 2), 'mini', t('newMini'), t('newMiniDesc'));
+  intro('seen-van', level.carts.some((c) => c.role === 0 && c.seats === 4), 'van', t('newVan'), t('newVanDesc'));
+  intro('seen-barrier', !!level.barriers?.length, 'barrier', t('newBarrier'), t('newBarrierDesc'));
+  intro('seen-long', level.carts.some((c) => c.role === 3), 'long', t('newLong'), t('newLongDesc'));
+  intro('seen-spin', level.carts.some((c) => c.spin), 'spin', t('newSpin'), t('newSpinDesc'));
+  intro('seen-fog', level.carts.some((c) => c.fog), 'fog', t('newFog'), t('newFogDesc'));
+  intro('seen-gate', !!level.gates?.length, 'gate', t('newGate'), t('newGateDesc'));
+  intro('seen-train', level.carts.some((c) => c.role === 1), 'train', t('newTrain'), t('newTrainDesc'));
+  // A newly unlocked booster: point at its button (one free use comes with it).
+  for (const id of unlockFor(n)) {
+    const b = BOOSTERS.find((x) => x.id === id)!;
+    tips.add(() => {
+      const el = document.querySelector(`#boosters [data-b="${id}"]`);
+      return el ? boxOf(el) : null;
+    }, b.name(), `${b.desc()} ${t('free1')}`, `booster-${id}`);
   }
   const pack = helpPackFor(n);
   commit();
-  if (pack) queue.unshift(() => helpPackModal(pack));
+  if (pack) queue.unshift(() => helpStrip(pack));
   if (isFinale(n)) queue.unshift(() => tierSplash('finale'));
   else if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
+  if (scene !== sc) return;
+  if (n === 1) setTimeout(() => scene === sc && coach.step(1), 400);
+  else setTimeout(() => scene === sc && tips.start(), 400);
 }
 
-function helpPackModal(pack: { stage: number; items: BoosterId[]; dock: boolean }): Promise<void> {
+/** The flight panel in the HUD: destination, bags still to load, a few bags further down the queue, and a bar per flight. */
+function renderFlight(info: BoardInfo) {
+  const f = document.querySelector('#hud .flt');
+  if (!f) return;
+  ($('.dest', f)).textContent = `→ ${info.dest}`;
+  const left = $('.left', f);
+  left.textContent = t('bagsLeft', { n: info.left });
+  $('.nx', f).innerHTML = info.next.map(bagIcon).join('');
+  const segs = $('.fsegs', f);
+  if (segs.childElementCount !== info.total) segs.innerHTML = info.fill.map(() => '<i><b></b></i>').join('');
+  info.fill.forEach((v, i) => (segs.children[i] as HTMLElement).style.setProperty('--f', String(v)));
+}
+
+/**
+ * Help pack: no pop-up. The gifts are added at once, the gifted boosters glow, the extra dock is
+ * outlined, and a green strip says what happened, then slides back up (a tap hides it sooner).
+ */
+function helpStrip(pack: { stage: number; items: BoosterId[]; dock: boolean }): Promise<void> {
   const lv = current!.id;
   track('help_pack', { lv, stage: pack.stage, try: save.tries, items: pack.items.join(','), dock: pack.dock });
-  return new Promise((res) => {
-    const gifts = pack.items.map((id) => {
-      const b = BOOSTERS.find((x) => x.id === id)!;
-      return `<div class="hp-item">${b.icon}<b>${esc(b.name())}</b><i>×1</i></div>`;
-    });
-    if (pack.dock) gifts.push(`<div class="hp-item dock">${icon.dock}<b>${esc(t('helpDock'))}</b></div>`);
-    const m = modal(`
-      <div class="hp-burst"></div>
-      <div class="ribbon green">${t('helpTitle')}</div>
-      <div class="bicon big gift-box">${icon.gift}</div>
-      <p>${t('helpDesc')}</p>
-      <div class="hp-list">${gifts.join('')}</div>
-      <button class="btn green" data-a="go">${t('helpGo')}</button>
-      <small>${t('helpNote')}</small>`, false, res);
-    sfx.star(2);
-    haptic.success();
-    m.on('go', () => {
-      if (current?.id !== lv || !scene) return m.close();
-      for (const id of pack.items) attempt.help[id]++;
-      attempt.helpStage = pack.stage;
-      if (pack.dock && scene.addDock()) {
-        // An extra dock is help, like any booster: the level then gives at most 2 stars.
-        attempt.used.dock++;
-        attempt.boosters++;
-      }
-      renderBoosters();
-      m.close();
-    });
-  });
+  if (!scene) return Promise.resolve();
+  for (const id of pack.items) attempt.help[id]++;
+  attempt.helpStage = pack.stage;
+  let dock = false;
+  if (pack.dock && scene.addDock()) {
+    // An extra dock is help, like any booster: the level then gives at most 2 stars.
+    attempt.used.dock++;
+    attempt.boosters++;
+    dock = true;
+  }
+  renderBoosters();
+  const names = pack.items.map((id) => BOOSTERS.find((x) => x.id === id)!.name() + ' +1');
+  if (dock) names.push(t('helpDock'));
+  const el = document.createElement('button');
+  el.className = 'strip';
+  el.setAttribute('role', 'status');
+  el.innerHTML = `<span class="gi">${icon.gift}</span><span><b>${esc(t('helpTitle'))}</b><span>${esc(t('helpLine', { items: names.join(', ') }))}</span></span>`;
+  $('#stage').appendChild(el);
+  sfx.star(2);
+  haptic.success();
+  if (dock) {
+    const g = new Guide('help');
+    g.ring(grow(scene.docksBox(), 4), 'green');
+    setTimeout(() => Guide.clear('help'), 2200);
+  }
+  const hide = () => {
+    if (el.classList.contains('out')) return;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 400);
+  };
+  el.addEventListener('click', hide);
+  setTimeout(hide, 3600);
+  return new Promise((res) => setTimeout(res, 300));
 }
 
+/** Hard, super hard or the city's big departure: a luggage tag swings down, then goes on its own. */
 function tierSplash(tier: 'hard' | 'super' | 'finale'): Promise<void> {
   return new Promise((res) => {
+    const n = current?.id ?? 0;
     const el = document.createElement('div');
     el.className = `tiersplash ${tier}`;
-    el.innerHTML = tier === 'finale'
-      ? `<div><span>✈</span><b>${t('finaleLevel')}</b><small>${t('finaleSub')}</small></div>`
-      : `<div><span>☠</span><b>${tier === 'hard' ? t('hardLevel') : t('superLevel')}</b></div>`;
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="ltag"><i class="str"></i><div class="tb">${tier === 'finale'
+      ? `<small>${esc(t('level', { n }))}</small><b>${esc(t('finaleLevel'))}</b><em>${esc(t('finaleSub'))}</em>`
+      : `<small>${esc(t('tagHeavy'))}</small><b>${esc(t(tier === 'hard' ? 'hard' : 'super'))}</b><em>${esc(t('level', { n }))}</em>`}</div></div>`;
     $('#stage').appendChild(el);
-    haptic.medium();
+    setTimeout(() => haptic.medium(), 380);
     setTimeout(() => {
       el.classList.add('out');
       setTimeout(() => {
         el.remove();
         res();
       }, 300);
-    }, tier === 'finale' ? 1800 : 1300);
+    }, tier === 'finale' ? 2000 : 1600);
   });
 }
 
@@ -460,9 +654,9 @@ function renderBoosters() {
     const tag = locked
       ? `<span class="tag lock">${icon.lock}${unlockAt}</span>`
       : n > 0
-        ? `<span class="tag n ${gift ? 'gift' : ''}">${gift ? icon.gift : ''}${n}</span>`
-        : `<span class="tag buy">${icon.plus}</span>`;
-    return `<button class="booster ${locked ? 'locked' : ''} ${gift ? 'gifted' : ''} ${b.id === 'crane' && craneActive ? 'active' : ''}" data-b="${b.id}">${b.icon}<span class="bn">${b.short()}</span>${tag}</button>`;
+        ? `<span class="tag n ${gift ? 'gift' : ''}">${n}</span>`
+        : '';
+    return `<button class="booster ${locked ? 'locked' : ''} ${gift ? 'gifted' : ''} ${b.id === 'crane' && craneActive ? 'active' : ''}" data-b="${b.id}" aria-label="${esc(`${b.name()} · ${locked ? `${t('level', { n: unlockAt })} 🔒` : n}`)}">${b.icon}<span class="bn" aria-hidden="true">${b.short()}</span><span aria-hidden="true">${tag}</span></button>`;
   }).join('');
   bar.onclick = (e) => {
     const id = ((e.target as HTMLElement).closest('[data-b]') as HTMLElement | null)?.dataset.b as BoosterId | undefined;
@@ -508,14 +702,27 @@ function useBooster(id: BoosterId, src: BoosterSrc = 'stock') {
   renderBoosters();
 }
 
+/** Out of a booster: a popover from its own button, the board stays in view. */
 function buyBooster(id: BoosterId) {
   const b = BOOSTERS.find((x) => x.id === id)!;
   const price = ECONOMY.price[id];
   const m = modal(`
-    <div class="bicon">${b.icon}</div><h2>${b.name()}</h2><p>${b.desc()}</p>
-    <button class="btn green" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${t('buyFor', { p: price })}</button>
-    ${rewardedAvailable() ? `<button class="btn blue" data-a="ad">${icon.ad}${id === 'dock' ? t('continueAd') : '+1'}</button>` : ''}
-    ${save.coins < price ? `<button class="link" data-a="shop">${t('notEnoughCoins')} · ${t('shop')}</button>` : ''}`, true);
+    <div class="pophead"><span class="bicon">${b.icon}</span><span><b>${b.name()}</b><small>${b.desc()}</small></span></div>
+    <div class="popacts">
+      <button class="btn green" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price}</button>
+      ${rewardedAvailable() ? `<button class="btn light" data-a="ad">${icon.ad}${id === 'dock' ? t('continueAd') : t('adOne')}</button>` : ''}
+    </div>
+    ${save.coins < price ? `<button class="link" data-a="shop">${t('notEnoughCoins')} · ${t('shop')}</button>` : ''}`, true, undefined, 'pop');
+  // Point the card's tail at the button that opened it.
+  const btn = document.querySelector(`#boosters [data-b="${id}"]`);
+  const card = m.el.firstElementChild as HTMLElement;
+  if (btn) {
+    const st = $('#stage').getBoundingClientRect();
+    const br = btn.getBoundingClientRect();
+    // offsetLeft, not the bounding box: the card is still scaled down for its entrance here.
+    card.style.setProperty('--pb', `${st.bottom - br.top + 14}px`);
+    card.style.setProperty('--ax', `${br.left - st.left + br.width / 2 - card.offsetLeft}px`);
+  }
   m.on('coins', () => {
     if (spendCoins(price)) {
       save.boosters[id]++;
@@ -539,21 +746,6 @@ function buyBooster(id: BoosterId) {
   });
 }
 
-function boosterIntro(id: BoosterId): Promise<void> {
-  const b = BOOSTERS.find((x) => x.id === id)!;
-  return new Promise((res) => {
-    const m = modal(`<div class="ribbon">${t('newBooster')}</div><div class="bicon big">${b.icon}</div><h2>${b.name()}</h2><p>${b.desc()}</p><p class="gift">${icon.gift}${t('free2')}</p><button class="btn green" data-a="ok">${t('gotIt')}</button>`, false, res);
-    m.on('ok', () => m.close());
-  });
-}
-
-function infoModal(title: string, desc: string, art: string): Promise<void> {
-  return new Promise((res) => {
-    const m = modal(`${art}<h2>${esc(title)}</h2><p>${esc(desc)}</p><button class="btn green" data-a="ok">${t('gotIt')}</button>`, false, res);
-    m.on('ok', () => m.close());
-  });
-}
-
 /** One `level_end` event per attempt, whatever way it ended. */
 function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
   if (!current || !scene || attempt.ended) return;
@@ -567,15 +759,17 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
     fails: attempt.fails, cont: attempt.continues, adCont: attempt.adContinues,
     coinCont: attempt.coinContinues, iapCont: attempt.iapContinues,
     crane: attempt.used.crane, sorter: attempt.used.sorter, dock: attempt.used.dock,
-    streak: save.lossStreak, help: attempt.helpStage, best: bestStars(current.id),
+    streak: save.lossStreak, help: attempt.helpStage, best: bestStars(current.id), lvv: levelVersion(current.id),
+    first: st.firstTap, hints: st.hints,
   });
+  noteLevel(res === 'win');
 }
 
 async function onWin() {
   if (!current || !scene) return;
   coach.reset();
   const lvl = current;
-  // Stars reward playing without help; they build the airport.
+  // Stars reward playing without help; they buy the pieces of the city's postcard.
   const helps = attempt.continues + attempt.boosters;
   const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
   // Pays once per star: a replay pays only for stars beyond the best so far (see recordWin).
@@ -591,27 +785,37 @@ async function onWin() {
   const prevCity = cityOf(lvl.id);
   save.level = Math.max(save.level, lvl.id + 1);
   commit();
+  // Next stop, said on the win screen itself instead of in another pop-up.
+  const nextN = lvl.id + 1;
+  const newCity = won.first && cityOf(nextN) !== prevCity;
+  const nextTier = tierOf(nextN);
+  const nextLine = won.first && canPlay(nextN)
+    ? `<p class="nextline"><i></i>${esc(t('nextUp', { what: newCity ? cityName(cityOf(nextN)) : `${t('level', { n: nextN })} · ${destOf(nextN)}` }))}${nextTier === 'hard' || nextTier === 'super' ? `<em class="tg">${esc(t(nextTier))}</em>` : ''}</p>`
+    : '';
+  // End of the tutorial levels: one line on the same screen.
+  const ready = won.first && lvl.id === 3
+    ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('readyTitle'))}</b><small>${esc(t('readyDesc'))}</small></div></div>`
+    : '';
+  const tiles = [
+    reward ? `<div class="tile">${icon.coin}<b data-count>+0</b></div>` : '',
+    won.gained ? `<div class="tile">${icon.star}+${won.gained}</div>` : '',
+  ].join('');
   const m = modal(`
-    <div class="ribbon gold">${t('win')}</div>
-    <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
-    <p>${t('winSub')}</p>
-    ${won.first ? '' : `<p class="best-line ${won.gained ? 'up' : ''}">${won.gained ? t('newBest', { n: won.gained }) : t('replayNoReward', { n: won.prev })}</p>`}
-    ${reward ? `<div class="reward">${icon.coin}<b data-count>+0</b></div>` : ''}
-    ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
-    ${won.gained ? `<p class="star-line">+${won.gained} ${icon.star} · ${esc(t('airport'))}</p>` : ''}
-    <button class="btn green" data-a="next">${t('next')}</button>
-    ${reward && rewardedAvailable() ? `<button class="btn blue" data-a="double">${icon.ad}${t('double')}</button>` : ''}`, false);
-  const card = m.el.querySelector('.mcard') as HTMLElement;
-  const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
-  const cf = document.createElement('div');
-  cf.className = 'cfwrap';
-  card.appendChild(cf);
-  for (let i = 0; i < 26; i++) {
-    const c = document.createElement('i');
-    c.className = 'cf';
-    c.style.cssText = `left:${Math.random() * 100}%;background:${tints[i % tints.length]};--dx:${(Math.random() - 0.5) * 6}em;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 0.5}s`;
-    cf.appendChild(c);
-  }
+    <div class="cfall" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="ribbon gold">${t('win')}</div>
+      <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
+      <p>${t('winSub')}</p>
+      ${won.first ? '' : `<p class="best-line ${won.gained ? 'up' : ''}">${won.gained ? t('newBest', { n: won.gained }) : t('replayNoReward', { n: won.prev })}</p>`}
+    </div>
+    <div class="panel">
+      ${tiles ? `<div class="tiles">${tiles}</div>` : ''}
+      ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
+      ${ready}${nextLine}
+      <button class="btn green" data-a="next">${t('next')}</button>
+      ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
+    </div>`, false, undefined, 'moment');
+  confetti(m.el.querySelector('.cfall') as HTMLElement);
   const counter = $('[data-count]', m.el);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
@@ -620,7 +824,7 @@ async function onWin() {
       el.classList.add('on');
       sfx.star(i);
       haptic.light();
-    }, 350 + i * 260);
+    }, 450 + i * 280);
   });
   let shown = 0;
   const step = () => {
@@ -629,22 +833,21 @@ async function onWin() {
     if (shown < reward) setTimeout(step, 40);
   };
   if (reward) setTimeout(() => {
+    if (!counter) return;
     step();
     sfx.coin();
     flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
-  }, 350 + stars * 260);
+  }, 1200 + stars * 280);
   const goNext = async () => {
     m.close();
-    // End of the tutorial levels: tell the player the real game starts now.
-    if (won.first && lvl.id === 3) await infoModal(t('readyTitle'), t('readyDesc'), `<div class="introart ready">${planeSvg()}</div>`);
     await maybeInterstitial(lvl.id);
     // A replay goes back to the level map, where the new stars show.
     if (!won.first) showLevels(lvl.id);
-    else if (cityOf(lvl.id + 1) !== prevCity) {
-      await infoModal(t('newCity'), t('city', { city: cityName(cityOf(lvl.id + 1)) }), `<div class="cityart">${planeSvg()}</div>`);
+    else if (newCity) {
       showHome();
-    } else if (lvl.id % 10 === 0) showHome();
-    else startLevel(lvl.id + 1);
+      void cityBoard(cityOf(nextN));
+    } else if (lvl.id % 10 === 0 || !canPlay(nextN)) showHome();
+    else startLevel(nextN);
   };
   m.on('next', goNext);
   m.on('double', async (btn) => {
@@ -663,6 +866,54 @@ async function onWin() {
     // The player already watched an ad this round: skip the next interstitial.
     save.lastAdAt = Date.now();
     commit();
+  });
+}
+
+/** Confetti that falls the whole height of the screen, fluttering, behind the win panel. */
+function confetti(box: HTMLElement) {
+  const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
+  box.style.setProperty('--fall', `${box.offsetHeight + 60}px`);
+  const w = box.offsetWidth;
+  for (let i = 0; i < 70; i++) {
+    const c = document.createElement('i');
+    const r = Math.random;
+    c.style.cssText = `left:${r() * 100}%;--c:${tints[i % tints.length]};--d:${(2.6 + r() * 1.6).toFixed(2)}s;--dl:${(r() * 1.5).toFixed(2)}s;--f:${(0.25 + r() * 0.35).toFixed(2)}s;--sx:${Math.round((r() - 0.5) * w * 0.25)}px;--r:${Math.round(r() * 900 - 450)}deg`;
+    if (i % 3 === 0) c.style.width = c.style.height = 'calc(9 * var(--p))';
+    c.innerHTML = '<b></b>';
+    box.appendChild(c);
+  }
+}
+
+/**
+ * A new city: its name turns up letter by letter on a departures board, then the board goes away
+ * on its own (a tap skips it). Nothing to press.
+ */
+function cityBoard(g: number): Promise<void> {
+  return new Promise((res) => {
+    const name = cityName(g).toLocaleUpperCase(LANG);
+    const chars = [...name];
+    const first = g * LEVELS_PER_CITY + 1;
+    const el = document.createElement('div');
+    el.className = 'flapwrap';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<div class="flapboard"><div class="lbl"><span>${esc(t('newCity'))}</span><span>${gateOf(first)}</span></div>
+      <div class="flaps" aria-label="${esc(name)}" style="--cw: calc(min(38, ${Math.floor(330 / Math.max(chars.length, 1)) - 4}) * var(--p))">${chars.map((ch, i) => `<span class="${ch === ' ' ? 'gap' : ''}" style="--i:${i}" aria-hidden="true">${esc(ch)}</span>`).join('')}</div>
+      <div class="sub">${esc(t('level', { n: `${first}–${first + LEVELS_PER_CITY - 1}` }))}<em>${esc(t('stBoarding'))}</em></div></div>`;
+    $('#stage').appendChild(el);
+    sfx.star(2);
+    haptic.success();
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      el.classList.add('out');
+      setTimeout(() => {
+        el.remove();
+        res();
+      }, 300);
+    };
+    el.addEventListener('click', end);
+    setTimeout(end, 1200 + chars.length * 70 + 1200);
   });
 }
 
@@ -700,26 +951,62 @@ function flyCoins(from: Element | null, to: Element | null, n = 8) {
 
 function showFail() {
   if (!scene || !current) return;
-  // Out of docks: an extra dock helps. Otherwise (locks, a train that needs two docks) sort the belt.
-  const probe = scene.sim.clone();
-  const dockHelps = probe.addDock() && probe.canMove();
-  const docksFull = scene.sim.freeDocks() === 0;
+  // Offer only what gets play going again: an extra dock, a sorted belt, or (garage jammed) a crane lift.
+  const sim = scene.sim;
+  const works = (p: typeof sim) => p.status === 'win' || (p.status === 'play' && p.canMove());
+  const jam = sim.freeDocks() > 0 && sim.jammed();
+  const dockProbe = sim.clone();
+  const dockHelps = !jam && dockProbe.addDock() && works(dockProbe);
+  const sortProbe = sim.clone();
+  const sortHelps = !jam && !dockHelps && sortProbe.sortBelt() && works(sortProbe);
+  const craneProbe = sim.clone();
+  const craneHelps = jam && craneProbe.rescue() && works(craneProbe);
+  const kind = craneHelps ? 'crane' : dockHelps ? 'dock' : sortHelps ? 'sort' : null;
+  const docksFull = sim.freeDocks() === 0;
   const price = ECONOMY.continueCoins[Math.min(attempt.continues, ECONOMY.continueCoins.length - 1)];
   const rescue = PRODUCTS.find((p) => p.kind === 'rescue')!;
-  const rescuePrice = priceOf(rescue.id);
+  const rescuePrice = kind ? priceOf(rescue.id) : null;
   attempt.fails++;
   track('level_fail', {
     lv: current.id, tier: current.tier, try: save.tries, n: attempt.fails,
-    left: scene.sim.cartsLeft(), docks: scene.sim.dockCount, docksFull, dockHelps,
+    left: scene.sim.cartsLeft(), docks: scene.sim.dockCount, docksFull, dockHelps, help: kind ?? 'none', lvv: levelVersion(current.id),
     sec: Math.round((Date.now() - attempt.startedAt) / 1000),
   });
+  // Show the problem on the board: the stuck cart and what holds it, the full docks, or the belt.
+  tips.reset();
+  coach.reset();
+  const g = new Guide('fail');
+  const sc = scene;
+  if (kind === 'crane') {
+    const id = sim.craneTarget();
+    const box = id >= 0 ? sc.cartBox(id) : null;
+    const bl = id >= 0 ? sc.blockerBox(id) : null;
+    if (box) {
+      const path = bl ? dottedPath(box.x + box.w / 2, box.y + box.h / 2, bl.x + bl.w / 2, bl.y + bl.h / 2, '#E5533C') : '';
+      g.dim([grow(box, 6), ...(bl ? [grow(bl, 6)] : [])], undefined, 0.66, path);
+      g.ring(grow(box, 10), 'red');
+      if (bl) g.ring(grow(bl, 4), 'red');
+    } else g.dim([]);
+  } else if (kind === 'dock' || docksFull) {
+    const b = sc.docksBox();
+    g.dim([b], undefined, 0.66);
+    g.ring(b, 'red');
+  } else if (kind === 'sort') {
+    const b = sc.beltBox();
+    g.dim([b], undefined, 0.66);
+  } else g.dim([], undefined, 0.66);
+  const title = kind === 'crane' ? t('failJam') : docksFull ? t('fail') : t('failNoMove');
+  const sub = kind === 'dock' ? t('failSub') : kind === 'crane' ? t('failJamSub') : kind === 'sort' ? t('failNoMoveSub') : t('failNoHelpSub');
+  const hasAd = !!kind && rewardedAvailable() && attempt.adContinues < 2;
   const m = modal(`
-    <div class="ribbon red">${docksFull ? t('fail') : t('failNoMove')}</div><p>${dockHelps ? t('failSub') : t('failNoMoveSub')}</p>
-    <div class="faildocks">${Array.from({ length: Math.min(scene.sim.dockCount, 6) }, () => '<i></i>').join('')}<i class="add">${icon.plus}</i></div>
-    ${rewardedAvailable() && attempt.adContinues < 2 ? `<button class="btn blue" data-a="ad">${icon.ad}${dockHelps ? t('continueAd') : t('continueSortAd')}</button>` : ''}
-    <button class="btn green" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${dockHelps ? t('continueCoins') : t('continueSortCoins')}</button>
+    <h2>${esc(title)}</h2><p>${esc(sub)}</p>
+    <div class="acts">
+    ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(kind === 'dock' ? t('continueAd') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd'))}</button>` : ''}
+    ${kind ? `<button class="btn ${hasAd ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
+    ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
+    </div>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
-    <button class="link" data-a="giveup">${t('giveUp')}</button>`, false);
+    <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
@@ -743,43 +1030,32 @@ function showFail() {
     btn.setAttribute('disabled', '');
     const r = await buy(rescue.id);
     btn.removeAttribute('disabled');
+    track('shop', { act: 'buy', id: 'rescue', r, lv: current?.id ?? 0, place: 'fail' });
     if (r === 'ok') resume('iap');
     else if (r === 'error') toast(t('buyFailed'));
   });
-  m.on('giveup', () => {
+  const giveUp = () => {
     m.close();
     endAttempt('giveup');
     save.lossStreak++;
     save.stats.fails++;
     commit();
-    showRetry();
-  });
-}
-
-function showRetry() {
-  const m = modal(`
-    <div class="ribbon red">${t('fail')}</div>
-    <p>${t('retrySub')}</p>
-    <button class="btn green" data-a="retry">${t('retry')}</button>
-    <button class="link" data-a="levels">${t('levels')}</button>
-    <button class="link" data-a="home">${t('home')}</button>`, false);
+  };
+  // Start the level again, or go and pick another one: right on the fail card.
   m.on('retry', () => {
-    m.close();
+    giveUp();
     startLevel(current!.id);
   });
   m.on('levels', () => {
-    m.close();
-    showLevels(current?.id);
-  });
-  m.on('home', () => {
-    m.close();
-    showHome();
+    const n = current!.id;
+    giveUp();
+    showLevels(n);
   });
 }
 
 function confirmQuit() {
-  const m = modal(`<h2>${t('home')}?</h2><p>${t('quitConfirm')}</p>
-    <button class="btn green" data-a="stay">${t('stay')}</button><button class="link" data-a="quit">${t('quit')}</button>`, true);
+  const m = modal(`<h2>${t('quitTitle')}</h2><p>${t('quitConfirm')}</p>
+    <button class="btn green" data-a="stay">${t('stay')}</button><button class="link" data-a="quit">${t('quit')}</button>`, true, undefined, '', { x: false, cls: 'confirm' });
   m.on('stay', () => m.close());
   m.on('quit', () => {
     m.close();
@@ -797,13 +1073,14 @@ function confirmQuit() {
 
 function showShop() {
   const ready = storeReady();
+  track('shop', { act: 'open', lv: save.level, ready, game: !!scene });
   const noads = PRODUCTS.find((p) => p.kind === 'noads')!;
   const packs = PRODUCTS.filter((p) => p.kind === 'coins');
   const price = (id: string) => priceOf(id) ?? '—';
   const m = modal(`
-    <h2>${t('shop')}</h2>
+    <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}${num(save.coins)}</span></div>
     ${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
-    <div class="shoplist">
+    <div class="shoplist rise">
       <button class="sitem noads" data-buy="${noads.id}" ${save.noAds || !priceOf(noads.id) ? 'disabled' : ''}>
         <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t('noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
         <em>${save.noAds ? t('owned') : price(noads.id)}</em></button>
@@ -811,13 +1088,14 @@ function showShop() {
         <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
         <em>${price(p.id)}</em></button>`).join('')}
     </div>
-    <button class="link" data-a="restore">${t('restore')}</button>`, true);
+    <button class="link" data-a="restore">${t('restore')}</button>`, true, undefined, 'sheet');
   m.el.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest('[data-buy]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     b.disabled = true;
     const r = await buy(b.dataset.buy!);
     b.disabled = false;
+    track('shop', { act: 'buy', id: b.dataset.buy!.split('.').slice(-2).join('.'), r, lv: save.level });
     if (r === 'error') toast(t('buyFailed'));
     if (r === 'ok') {
       m.close();
@@ -827,7 +1105,7 @@ function showShop() {
   m.on('restore', async () => {
     const had = save.noAds;
     const owned = await restore();
-    toast(owned ? t('restored') : t('nothingRestored'));
+    toast(owned ? t('restored') : t('nothingRestored'), owned ? 'ok' : false);
     if (owned !== had) {
       m.close();
       if (!scene) showHome();
@@ -838,6 +1116,7 @@ function showShop() {
 function showSettings() {
   const m = modal(`
     <h2>${t('settings')}</h2>
+    <span class="sec-h">${t('secGame')}</span>
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
@@ -845,12 +1124,13 @@ function showSettings() {
       <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
       ${LANGS.map((l) => `<option value="${l}" ${save.lang === l ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}
     </select></label>
+    <span class="sec-h">${t('secPrivacy')}</span>
     <label class="row"><span>${t('shareStats')}<small class="rowsub">${t('shareStatsDesc')}</small></span><input type="checkbox" data-k="analytics" ${save.analytics ? 'checked' : ''}><i class="switch"></i></label>
-    <button class="btn light" data-a="restore">${t('restore')}</button>
-    ${needsPrivacyOptions() ? `<button class="btn light" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}
-    <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button></div>
-    <button class="link danger" data-a="reset">${t('resetProgress')}</button>
-    <small>${t('version', { v: __APP_VERSION__ })}</small>`, true);
+    <div class="row pid"><span>${t('playerId')}<small class="rowsub">${t('playerIdDesc')}</small></span>
+      <span class="pidline"><code>${esc(save.pid)}</code><button class="chipbtn" data-a="copyId">${t('copy')}</button><button class="chipbtn" data-a="newId">${t('newId')}</button></span></div>
+    <div class="links"><button class="link" data-a="restore">${t('restore')}</button>${needsPrivacyOptions() ? `<button class="link" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}</div>
+    <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button><button class="link danger" data-a="reset">${t('resetProgress')}</button></div>
+    <small class="ver">${t('version', { v: __APP_VERSION__ })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
   m.el.addEventListener('change', (e) => {
     const inp = e.target as HTMLInputElement;
     if (inp.dataset.lang !== undefined) {
@@ -866,19 +1146,40 @@ function showSettings() {
     if (k) {
       save[k] = inp.checked;
       commit();
-      if (k === 'sound' || k === 'music') setMusic(save.sound && save.music);
-      if (k === 'analytics' && !inp.checked) void clearEvents();
+      if (k === 'sound' || k === 'music') refreshAudio();
+      if (k === 'analytics' && !inp.checked) {
+        // Turning statistics off also drops the player ID: a later "on" starts as a new player.
+        void clearEvents();
+        save.pid = newPid();
+        commit();
+        const code = m.el.querySelector('.pid code');
+        if (code) code.textContent = save.pid;
+      }
     }
   });
   m.on('restore', async () => {
     const owned = await restore();
-    toast(owned ? t('restored') : t('nothingRestored'));
+    toast(owned ? t('restored') : t('nothingRestored'), owned ? 'ok' : false);
   });
   m.on('privacyOptions', () => void showPrivacyOptions());
+  m.on('copyId', async () => {
+    try {
+      await navigator.clipboard.writeText(save.pid);
+      toast(t('copied'), 'ok');
+    } catch {
+      // Clipboard not allowed here: the ID stays visible to copy by hand.
+    }
+  });
+  m.on('newId', () => {
+    save.pid = newPid();
+    commit();
+    (m.el.querySelector('.pid code') as HTMLElement).textContent = save.pid;
+  });
   m.on('privacy', () => void openUrl(PRIVACY_URL));
   m.on('support', () => void openUrl(SUPPORT_URL));
   m.on('reset', () => {
-    const c = modal(`<p>${t('resetConfirm')}</p><button class="btn red" data-a="yes">${t('resetProgress')}</button><button class="link" data-a="no">${t('cancel')}</button>`, true);
+    const c = modal(`<div class="warnic">${icon.warn}</div><h2>${t('resetTitle')}</h2><p>${t('resetDesc')}</p>
+      <button class="btn red" data-a="yes">${t('resetBtn')}</button><button class="link" data-a="no">${t('cancel')}</button>`, true, undefined, '', { x: false, cls: 'confirm' });
     c.on('no', () => c.close());
     c.on('yes', async () => {
       const noAds = save.noAds;
@@ -903,10 +1204,10 @@ function showDaily() {
   const cell = (r: (typeof ECONOMY.daily)[number], i: number) => {
     const art = typeof r === 'number' ? `${icon.coin}<b>${r}</b>` : `${r === 'crane' ? icon.crane : icon.sorter}<b>1</b>`;
     const cls = i < idx || (i === idx && !can) ? 'done' : i === idx ? 'today' : '';
-    return `<div class="dcell ${cls}"><small>${t('dailyDay', { n: i + 1 })}</small>${art}${cls === 'done' ? `<i class="ok">${icon.check}</i>` : ''}</div>`;
+    return `<div class="dcell ${cls}" style="--i:${i}"><small>${t('dailyDay', { n: i + 1 })}</small>${art}${cls === 'done' ? `<i class="ok">${icon.check}</i>` : ''}</div>`;
   };
   const m = modal(`<h2>${t('daily')}</h2><div class="daily">${ECONOMY.daily.map(cell).join('')}</div>
-    <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${t('claim')}</button>`, true);
+    <button class="btn green ${can ? 'pulse' : ''}" data-a="claim" ${can ? '' : 'disabled'}>${t('claim')}</button>`, true, undefined, 'sheet');
   m.on('claim', () => {
     claimDaily();
     sfx.coin();
@@ -924,12 +1225,25 @@ interface ModalHandle {
   on: (action: string, fn: (btn: HTMLButtonElement) => void) => void;
 }
 
-function modal(inner: string, closable: boolean, onClose?: () => void): ModalHandle {
+type ModalKind = '' | 'top' | 'bottom' | 'sheet' | 'moment' | 'pop';
+
+/**
+ * One pop-up. kind says how it shows: '' a centred card (confirmations only), 'top' / 'bottom' the
+ * fail card at that edge over a board the player should still see, 'sheet' a bottom sheet that
+ * springs up and closes when dragged down, 'moment' a full-screen celebration, 'pop' a popover
+ * the caller places next to the button that opened it. cls adds classes to the card; x: false
+ * leaves out the close button (the backdrop still closes a closable one).
+ */
+function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean } = {}): ModalHandle {
   const root = $('#modal');
   const wrap = document.createElement('div');
-  wrap.className = 'mwrap';
-  wrap.innerHTML = `<div class="mcard">${closable ? `<button class="mclose" aria-label="${t('close')}">${icon.close}</button>` : ''}${inner}</div>`;
+  const edge = kind === 'top' || kind === 'bottom';
+  wrap.className = `mwrap ${edge ? 'edge' : kind}`;
+  const x = closable && opts.x !== false;
+  const cardCls = [edge ? `failcard ${kind}` : kind, x ? '' : 'nox', opts.cls ?? ''].join(' ');
+  wrap.innerHTML = `<div class="mcard ${cardCls}" role="dialog" aria-modal="true">${kind === 'sheet' ? '<i class="grab" aria-hidden="true"></i>' : ''}${x ? `<button class="mclose" aria-label="${t('close')}">${icon.close}</button>` : ''}${inner}</div>`;
   root.appendChild(wrap);
+  document.body.classList.add('modal-open');
   requestAnimationFrame(() => wrap.classList.add('in'));
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
@@ -937,7 +1251,10 @@ function modal(inner: string, closable: boolean, onClose?: () => void): ModalHan
     if (closed) return;
     closed = true;
     wrap.classList.remove('in');
-    setTimeout(() => wrap.remove(), 200);
+    setTimeout(() => {
+      wrap.remove();
+      if (!root.childElementCount) document.body.classList.remove('modal-open');
+    }, kind === 'sheet' ? 240 : 200);
     onClose?.();
   };
   wrap.addEventListener('click', (e) => {
@@ -947,39 +1264,126 @@ function modal(inner: string, closable: boolean, onClose?: () => void): ModalHan
     const b = target.closest('[data-a]') as HTMLButtonElement | null;
     if (b && !b.disabled) handlers.get(b.dataset.a!)?.(b);
   });
+  if (kind === 'sheet' && closable) dragToClose(wrap.firstElementChild as HTMLElement, close);
   return { el: wrap, close, on: (a, fn) => handlers.set(a, fn) };
+}
+
+/**
+ * A sheet follows the finger down and closes past a short pull. Settings, shop and daily fit on the
+ * screen, so the whole sheet can be dragged; only a sheet that overflows (a very long translation)
+ * scrolls, and then the pull starts from its top. A drag never also counts as a tap.
+ */
+function dragToClose(card: HTMLElement, close: () => void) {
+  const fits = () => card.scrollHeight <= card.clientHeight + 1;
+  card.classList.toggle('fit', fits());
+  requestAnimationFrame(() => card.classList.toggle('fit', fits()));
+  let y0 = -1;
+  let dy = 0;
+  card.addEventListener('pointerdown', (e) => {
+    const fromTop = e.clientY - card.getBoundingClientRect().top;
+    if (!fits() && (card.scrollTop > 0 || fromTop > 70)) return;
+    y0 = e.clientY;
+    dy = 0;
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (y0 < 0) return;
+    dy = Math.max(0, e.clientY - y0);
+    if (dy > 6) {
+      card.classList.add('dragging');
+      card.style.setProperty('--drag', `${dy}px`);
+    }
+  });
+  const end = () => {
+    if (y0 < 0) return;
+    y0 = -1;
+    card.classList.remove('dragging');
+    if (dy > 6) {
+      const eat = (ev: Event) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      card.addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => card.removeEventListener('click', eat, { capture: true }), 350);
+    }
+    if (dy > Math.min(110, card.offsetHeight * 0.22)) close();
+    else card.style.setProperty('--drag', '0px');
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
 }
 
 function closeModal() {
   $('#modal').innerHTML = '';
+  document.body.classList.remove('modal-open');
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-export function toast(msg: string, game = false) {
+/** A pill that drops from the top. true or 'warn': something went wrong in play (red); 'ok': done (green). */
+export function toast(msg: string, kind: boolean | 'warn' | 'ok' = false) {
   const el = $('#toast');
   el.textContent = msg;
-  el.className = game ? 'show game' : 'show';
+  const k = kind === true ? 'warn' : kind || '';
+  el.className = '';
+  void el.offsetWidth;
+  el.className = `show ${k}`;
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.className = ''), 1400);
+  toastTimer = setTimeout(() => (el.className = k), 1600);
 }
 
 /**
- * Level 1 coach: one card that walks a new player through the four ideas of the game, each step
- * shown when the player reaches it (tap, bags board, a full cart departs, keep docks free).
+ * Level 1 coach. The game keeps running; each idea is shown on the board itself:
+ * 1 the cart to tap (the rest of the garage dims), the bags of its colour and the dock it will
+ *   drive to; 2 bags boarding; 3 a full cart leaving; 4 keep docks free. A card under the garage
+ *   carries the words, one step at a time.
  */
 const coach = (() => {
   const KEYS = ['coach1', 'coach2', 'coach3', 'coach4'] as const;
-  /** Each tip stays at least this long, so quick play never skips one. */
+  /** Each step stays at least this long, so quick play never skips one. */
   const DWELL = 2600;
   let shown = 0;
   let wanted = 0;
   let shownAt = 0;
   let el: HTMLElement | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Step 1 on the board: spotlight on the suggested cart, rings on its bags, a path to a free dock. */
+  const showTap = () => {
+    if (!scene) return;
+    const id = scene.suggest();
+    const box = scene.cartBox(id);
+    if (!box) return;
+    const g = new Guide('coach');
+    const d = scene.freeDockOnScreen();
+    const dock = d >= 0 ? scene.dockBox(d) : null;
+    // The route starts where the headlights point: that is the way the cart drives off.
+    const h = scene.heading(id);
+    const fx = box.x + box.w / 2 + h.dx * box.w * 0.62, fy = box.y + box.h / 2 + h.dy * box.h * 0.62;
+    const path = dock ? dottedPath(fx, fy, dock.x + dock.w / 2, dock.y + dock.h + 4) : '';
+    // Keep the cart and the light in front of it out of the dim.
+    const lit = { x: Math.min(box.x, box.x + h.dx * box.w * 0.6), y: Math.min(box.y, box.y + h.dy * box.h * 0.6), w: box.w * (1 + Math.abs(h.dx) * 0.6), h: box.h * (1 + Math.abs(h.dy) * 0.6) };
+    g.dim([grow(lit, 6)], grow(scene.garageBox(), 6), 0.55, path);
+    g.ring(grow(box, 8));
+    if (dock) g.ring(dock).classList.add('soft');
+    g.hand(box.x + box.w * 0.55, box.y + box.h * 0.55);
+    g.chip(t('tapHere'), box.x + box.w * 0.55 + 70, box.y + box.h * 0.7, 'big');
+    // Rings follow the bags of the cart's colour as the belt moves.
+    const color = scene.sim.revealed[id] ? current!.carts[id].color : -1;
+    const rings: HTMLElement[] = [];
+    if (color >= 0) g.follow(() => {
+      if (!scene) return;
+      const boxes = scene.bagBoxes(color);
+      while (rings.length < boxes.length) rings.push(g.ring({ x: 0, y: 0, w: 0, h: 0 }, 'circle'));
+      rings.forEach((r, i) => {
+        const b = boxes[i];
+        r.hidden = !b;
+        if (b) Object.assign(r.style, { left: `${((b.x - 4) / 780) * 100}%`, top: `${((b.y - 4) / 1688) * 100}%`, width: `${((b.w + 8) / 780) * 100}%`, height: `${((b.h + 8) / 1688) * 100}%` });
+      });
+    });
+  };
   const show = (k: number) => {
     if (!el) {
       el = document.createElement('div');
       el.className = 'coach';
+      el.setAttribute('role', 'status');
       $('#stage').appendChild(el);
     }
     el.innerHTML = `<b>${k}/4</b><span></span>`;
@@ -989,6 +1393,13 @@ const coach = (() => {
     el.classList.add('bump');
     shown = k;
     shownAt = Date.now();
+    track('tutorial', { lv: current?.id ?? 0, step: k, sec: Math.round((Date.now() - attempt.startedAt) / 1000) });
+    if (k === 1) showTap();
+    else Guide.clear('coach');
+    if (k === 4 && scene) {
+      const g = new Guide('coach');
+      g.ring(scene.docksBox());
+    }
   };
   const pump = () => {
     if (timer) clearTimeout(timer);
@@ -1014,15 +1425,76 @@ const coach = (() => {
       wanted = k;
       pump();
     },
+    /** The player tapped a cart: the spotlight has done its job. */
+    tapped() {
+      if (shown === 1) Guide.clear('coach');
+    },
     reset() {
       shown = wanted = 0;
       if (timer) clearTimeout(timer);
       timer = null;
       el?.remove();
       el = null;
+      Guide.clear('coach');
     },
   };
   return api;
+})();
+
+/**
+ * Tips for new mechanics and boosters, one at a time, next to the thing they explain. The game
+ * keeps running; a tip closes when tapped or when the next cart leaves the garage.
+ */
+const tips = (() => {
+  interface Tip { box: () => Box | null; title: string; desc: string; key: string }
+  let queue: Tip[] = [];
+  let shownAt = 0;
+  let open = false;
+  let openKey = '';
+  const report = (how: 'tap' | 'auto') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
+  const strip = (s: string) => s.replace(/^[^:：]{1,24}[:：]\s*/, '');
+  const next = () => {
+    open = false;
+    Guide.clear('tip');
+    while (queue.length) {
+      const tp = queue.shift()!;
+      const b = tp.box();
+      if (!b) continue;
+      const g = new Guide('tip');
+      g.ring(grow(b, 6));
+      g.chip(t('newTag'), b.x, b.y - 34);
+      g.tip(b, strip(tp.title), tp.desc, () => {
+        report('tap');
+        openKey = '';
+        setTimeout(next, 250);
+      });
+      open = true;
+      openKey = tp.key;
+      shownAt = Date.now();
+      return;
+    }
+  };
+  return {
+    add(box: () => Box | null, title: string, desc: string, key: string) {
+      queue.push({ box, title, desc, key });
+    },
+    start() {
+      if (!open) next();
+    },
+    /** A cart left the garage: a tip that has been read for a while makes way. */
+    departed() {
+      if (open && Date.now() - shownAt > 1800) {
+        report('auto');
+        openKey = '';
+        next();
+      }
+    },
+    reset() {
+      queue = [];
+      open = false;
+      Guide.clear('tip');
+    },
+  };
 })();
 
 function banner(msg: string) {

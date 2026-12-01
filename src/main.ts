@@ -1,3 +1,8 @@
+import '@fontsource/barlow/500.css';
+import '@fontsource/barlow/600.css';
+import '@fontsource/barlow/700.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
 import { App } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -9,14 +14,21 @@ import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
 import { setLang } from './ui/i18n.ts';
-import { flushEvents, initAnalytics, track } from './services/analytics.ts';
+import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './services/analytics.ts';
 import { initUi } from './ui/ui.ts';
+import { initRemoteLevels } from './services/remoteLevels.ts';
 
 async function boot() {
   await loadSave();
   setLang(save.lang);
   await initAnalytics();
+  await initRemoteLevels();
   track('app_open', { lv: save.level, wins: save.stats.wins });
+  // The game canvas draws text with Barlow: load it first (bundled, no network), but never wait long.
+  await Promise.race([
+    Promise.all(['700 20px "Barlow Condensed"', '600 20px Barlow', '700 20px Barlow'].map((f) => document.fonts.load(f))),
+    new Promise((r) => setTimeout(r, 1500)),
+  ]).catch(() => {});
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -24,17 +36,25 @@ async function boot() {
     height: H,
     transparent: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    render: { antialias: true, roundPixels: false, powerPreference: 'high-performance' },
-    fps: { target: 60 },
+    render: { antialias: true, roundPixels: false, powerPreference: 'default' },
+    // A hard cap (the target alone lets 120 Hz screens draw twice as often); the scene drops to 30 when idle.
+    fps: { target: 60, limit: 60 },
     disableContextMenu: true,
     banner: false,
     input: { activePointers: 2 },
     // All sound is our own Web Audio (services/audio.ts): no second audio context from Phaser.
     audio: { noAudio: true },
   });
+  // Same jitter allowance as GameScene.setFps: an exact 16.67 ms limit drops frames that come early.
+  (game.loop as unknown as { _limitRate: number })._limitRate = 1000 / 60 - 1;
   game.events.once('ready', () => {
     game.scene.add('game', GameScene, false);
     initUi(game);
+    // Phaser starts its loop right after 'ready', so the first home screen's leaveGame() came too
+    // early to stop it: put it to sleep on the first frame unless a level is already running.
+    game.events.once('poststep', () => {
+      if (!game.scene.isActive('game')) game.loop.sleep();
+    });
     // Development-only test hook (stripped from production builds by Vite).
     if (import.meta.env.DEV) Object.assign(window, { __dbg: { game, save, commit } });
     document.getElementById('boot')?.remove();
@@ -49,8 +69,11 @@ async function boot() {
     App.addListener('appStateChange', ({ isActive }) => {
       setMuted(!isActive);
       if (isActive) {
-        game.loop.wake();
+        sessionStart();
+        // Only a level needs the loop; menus keep it asleep (ui.ts leaveGame).
+        if (game.scene.isActive('game')) game.loop.wake();
       } else {
+        sessionEnd();
         game.loop.sleep();
         void flush();
         void flushEvents();
@@ -59,7 +82,9 @@ async function boot() {
   } else {
     document.addEventListener('visibilitychange', () => {
       setMuted(document.hidden);
+      if (!document.hidden) sessionStart();
       if (document.hidden) {
+        sessionEnd();
         void flush();
         void flushEvents();
       }

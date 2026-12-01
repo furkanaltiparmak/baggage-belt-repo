@@ -38,6 +38,13 @@ export interface SaveData {
   helpStage: number;
   /** Best stars per level (index = level - 1, 0 = not finished yet). */
   levelStars: number[];
+  /** Day each city's postcard was finished (YYYY-MM-DD, index = city). */
+  cardDates: string[];
+  /**
+   * Random player ID for the statistics (made on this device, tied to nothing else: not the
+   * device's or advertising ID). New one when statistics are turned off or progress is reset.
+   */
+  pid: string;
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -70,7 +77,20 @@ function fresh(): SaveData {
     helpLevel: 0,
     helpStage: 0,
     levelStars: [],
+    cardDates: [],
+    pid: newPid(),
   };
+}
+
+/** A random version-4 UUID. */
+export function newPid(): string {
+  const c = globalThis.crypto as Crypto;
+  if (typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = c.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 export let save: SaveData = fresh();
@@ -82,6 +102,7 @@ export async function loadSave() {
     if (value) {
       const old = JSON.parse(value);
       save = { ...fresh(), ...old };
+      if (typeof save.pid !== 'string' || save.pid.length < 32) save.pid = newPid();
       // Saves from before the level map: levels already passed count as 1 star, so they can
       // still be improved. Lives are gone, drop their fields.
       if (!Array.isArray(old.levelStars)) save.levelStars = Array.from({ length: Math.max(0, save.level - 1) }, () => 1);

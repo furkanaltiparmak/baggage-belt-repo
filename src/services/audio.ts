@@ -16,27 +16,45 @@ export function unlockAudio() {
     // iOS can stop the context on its own ("interrupted"), e.g. when an ad or a call takes the
     // audio session. Bring it back as soon as that happens, unless we muted it on purpose.
     ctx.onstatechange = () => {
-      if (!muted && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeSoon();
+      if (!quiet() && ctx && ctx.state !== 'running' && ctx.state !== 'closed') resumeSoon();
     };
   }
-  if (!muted && ctx.state !== 'running') void ctx.resume().catch(() => {});
+  if (quiet()) {
+    if (ctx.state === 'running') void ctx.suspend().catch(() => {});
+  } else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   if (save.music && save.sound) setMusic(true);
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
 /** Resume now and retry a few times: right after an ad iOS may refuse the first attempt. */
 function resumeSoon(tries = 4) {
-  if (!ctx || muted) return;
+  if (!ctx || quiet()) return;
   if (retry) clearTimeout(retry);
   void ctx.resume().catch(() => {});
   if (tries > 0) retry = setTimeout(() => ctx && ctx.state !== 'running' && resumeSoon(tries - 1), 400);
+}
+
+/**
+ * Nothing to play: muted on purpose (an ad, the background) or sound turned off in the settings.
+ * Then the audio context is suspended, so the audio hardware can sleep instead of playing silence.
+ */
+const quiet = () => muted || !save.sound;
+
+/** After the sound / music switches change: suspend or resume, start or stop the music. */
+export function refreshAudio() {
+  if (!ctx) return;
+  if (quiet()) {
+    if (retry) clearTimeout(retry);
+    void ctx.suspend().catch(() => {});
+  } else resumeSoon();
+  setMusic(save.sound && save.music);
 }
 
 /** Muted while an ad plays or the app is in the background. */
 export function setMuted(m: boolean) {
   muted = m;
   if (!ctx) return;
-  if (m) {
+  if (quiet()) {
     if (retry) clearTimeout(retry);
     void ctx.suspend().catch(() => {});
   } else resumeSoon();

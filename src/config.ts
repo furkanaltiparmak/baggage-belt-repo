@@ -54,6 +54,13 @@ export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefin
 export const ANALYTICS_URL =
   (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (IS_DEV ? '' : 'https://analytics-production-d062bb43.up.railway.app/e');
 
+/**
+ * Levels published from the admin panel, on the same server as the statistics. The browser
+ * preview fetches nothing unless VITE_LEVELS_URL is set.
+ */
+export const LEVELS_URL =
+  (import.meta.env.VITE_LEVELS_URL as string | undefined) ?? (ANALYTICS_URL ? ANALYTICS_URL.replace(/\/e$/, '/levels.json') : '');
+
 export const ECONOMY = {
   startCoins: 200,
   /**
@@ -66,7 +73,7 @@ export const ECONOMY = {
   comboCap: 0.5,
   price: { crane: 300, sorter: 350, dock: 400 },
   continueCoins: [450, 700, 950],
-  /** Level a booster unlocks at, with two free uses. */
+  /** Level a booster unlocks at, with one free use. */
   unlock: { crane: 5, sorter: 9, dock: 13 },
   interstitialFromLevel: 8,
   interstitialEveryWins: 2,
