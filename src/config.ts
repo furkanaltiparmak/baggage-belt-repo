@@ -74,7 +74,8 @@ export const ECONOMY = {
   price: { crane: 300, sorter: 350, dock: 400 },
   continueCoins: [450, 700, 950],
   /** Level a booster unlocks at, with one free use. */
-  unlock: { crane: 5, sorter: 9, dock: 13 },
+  // Each on a level that introduces nothing else (mini 5, van 7, diag 11, hidden 12, barrier 14 …), so it gets its own tip.
+  unlock: { crane: 6, sorter: 9, dock: 13 },
   interstitialFromLevel: 8,
   interstitialEveryWins: 2,
   interstitialMinGapMs: 120_000,

@@ -211,6 +211,20 @@ export const strings: Dict = {
   retryShort: "Recommencer",
   cardNo: "Carte n° {n} / {m}",
   tagHeavy: "Bagage lourd",
+  newQueue: "Prochaines valises",
+  newQueueDesc: "Voici les 3 prochaines valises qui arrivent sur le tapis. Anticipe !",
+  openBarrier: "Barrière levée !",
+  openBarrierDesc: "Une barrière se lève quand un chariot de sa couleur part. Ceux derrière peuvent sortir.",
+  openLock: "Déverrouillé !",
+  openLockDesc: "Quand assez de chariots sont partis, le chariot verrouillé est libre. Touche-le.",
+  openReveal: "Couleur révélée !",
+  openRevealDesc: "Un chariot « ? » montre sa couleur dès que sa sortie est libre.",
+  openFog: "Brouillard dissipé !",
+  openFogDesc: "Un chariot dans le brouillard montre sa direction et sa couleur dès que sa sortie est libre.",
+  openGate: "Portes inversées !",
+  openGateDesc: "Les portes s’ouvrent et se ferment à chaque départ du garage. Feu vert : ouverte.",
+  openSpin: "Plateau tourné !",
+  openSpinDesc: "Un chariot sur un plateau tourne d’un quart à chaque départ. Regarde ses phares.",
 };
 
 export const cities = ["Istanbul", "Paris", "Tokyo", "New York", "Rio", "Le Caire", "Sydney", "Reykjavik", "Dubaï", "Rome", "Séoul", "Lima", "Londres", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapour", "Bombay", "Pékin", "Toronto", "Mexico", "Buenos Aires", "Le Cap", "Nairobi", "Marrakech", "Athènes", "Vienne", "Prague", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoï", "Doha", "Antalya", "Izmir", "Bali", "Barcelone"];

@@ -93,27 +93,44 @@ export class Guide {
   }
 
   /**
-   * A tip box beside `b` (left of it when it sits on the right half), with a pointer towards it.
-   * Tapping the tip closes it.
+   * A tip box next to `b` with its pointer on the target's centre: beside it when there is room on
+   * that side, otherwise under it (target in the top half) or over it. The small × closes it, and
+   * so does a tap anywhere on the tip.
    */
-  tip(b: Box, title: string, body: string, onClose?: () => void) {
-    const tip = document.createElement('button');
-    const right = b.x + b.w / 2 < W / 2;
-    tip.className = `tip ${right ? 'right' : 'left'}`;
-    tip.innerHTML = '<b></b><span></span>';
+  tip(b: Box, title: string, body: string, onClose?: () => void, tag = '') {
+    const tip = document.createElement('div');
+    tip.setAttribute('role', 'note');
+    tip.innerHTML = `<button class="tipx" aria-label="×">×</button>${tag ? '<em class="tiptag"></em>' : ''}<b></b><span></span>`;
+    if (tag) (tip.querySelector('.tiptag') as HTMLElement).textContent = tag;
     (tip.querySelector('b') as HTMLElement).textContent = title;
     (tip.querySelector('span') as HTMLElement).textContent = body;
-    const tw = 400;
-    const x = right ? Math.min(W - tw - 16, b.x + b.w + 26) : Math.max(16, b.x - tw - 26);
-    const cy = b.y + b.h / 2;
-    tip.style.left = `${(x / W) * 100}%`;
+    const tw = 380, gap = 26, edge = 16, top = 200, bottom = H - 260;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     tip.style.width = `${(tw / W) * 100}%`;
+    tip.className = 'tip';
     this.el.appendChild(tip);
-    // Centre on the target, but keep it on screen; the pointer stays aimed at the target.
     const hh = (tip.offsetHeight / this.el.clientHeight) * H || 160;
-    const y = Math.max(220, Math.min(H - 300 - hh, cy - hh / 2));
+    const roomRight = b.x + b.w + gap + tw <= W - edge;
+    const roomLeft = b.x - gap - tw >= edge;
+    const fitsBeside = cy - 40 >= top && cy + 40 <= bottom;
+    let x: number, y: number;
+    if (fitsBeside && (roomRight || roomLeft)) {
+      // Beside: prefer the side with more room. The pointer sits at the target's height.
+      const right = roomRight && (!roomLeft || W - (b.x + b.w) >= b.x);
+      x = right ? b.x + b.w + gap : b.x - gap - tw;
+      y = Math.max(top, Math.min(bottom - hh, cy - hh / 2));
+      tip.classList.add(right ? 'right' : 'left');
+      tip.style.setProperty('--ay', `${(Math.max(16, Math.min(hh - 16, cy - y)) / hh) * 100}%`);
+    } else {
+      // Under or over: centred on the target as far as the screen allows; the pointer at its centre.
+      const below = cy < H / 2;
+      x = Math.max(edge, Math.min(W - edge - tw, cx - tw / 2));
+      y = below ? b.y + b.h + gap : b.y - gap - hh;
+      tip.classList.add(below ? 'up' : 'down');
+      tip.style.setProperty('--ax', `${(Math.max(22, Math.min(tw - 22, cx - x)) / tw) * 100}%`);
+    }
+    tip.style.left = `${(x / W) * 100}%`;
     tip.style.top = `${(y / H) * 100}%`;
-    tip.style.setProperty('--ay', `${Math.max(14, Math.min(hh - 14, cy - y)) / hh * 100}%`);
     tip.addEventListener('click', () => {
       this.remove();
       onClose?.();

@@ -211,6 +211,20 @@ export const strings: Dict = {
   retryShort: "Neu starten",
   cardNo: "Postkarte Nr. {n} / {m}",
   tagHeavy: "Schweres Gepäck",
+  newQueue: "Nächste Koffer",
+  newQueueDesc: "Das sind die nächsten 3 Koffer für das Band. Plane voraus!",
+  openBarrier: "Schranke offen!",
+  openBarrierDesc: "Eine Schranke öffnet sich, wenn ein Wagen ihrer Farbe abfährt. Die Wagen dahinter können jetzt los.",
+  openLock: "Entriegelt!",
+  openLockDesc: "Wenn genug Wagen abgefahren sind, ist ein gesperrter Wagen frei. Tippe ihn jetzt an.",
+  openReveal: "Farbe enthüllt!",
+  openRevealDesc: "Ein „?“-Wagen zeigt seine Farbe, sobald sein Weg frei ist.",
+  openFog: "Nebel weg!",
+  openFogDesc: "Ein Wagen im Nebel zeigt Richtung und Farbe, sobald sein Weg frei ist.",
+  openGate: "Tore gewechselt!",
+  openGateDesc: "Tore öffnen und schließen sich bei jeder Abfahrt aus der Garage. Grünes Licht heißt offen.",
+  openSpin: "Drehscheibe gedreht!",
+  openSpinDesc: "Ein Wagen auf der Drehscheibe dreht sich bei jeder Abfahrt um eine Vierteldrehung. Achte auf die Scheinwerfer.",
 };
 
 export const cities = ["Istanbul", "Paris", "Tokio", "New York", "Rio", "Kairo", "Sydney", "Reykjavík", "Dubai", "Rom", "Seoul", "Lima", "London", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapur", "Mumbai", "Peking", "Toronto", "Mexiko-Stadt", "Buenos Aires", "Kapstadt", "Nairobi", "Marrakesch", "Athen", "Wien", "Prag", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "Izmir", "Bali", "Barcelona"];

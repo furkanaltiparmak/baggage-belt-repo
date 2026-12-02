@@ -212,6 +212,20 @@ export const strings: Dict = {
   retryShort: "Recomeçar",
   cardNo: "Postal nº {n} / {m}",
   tagHeavy: "Bagagem pesada",
+  newQueue: "Próximas malas",
+  newQueueDesc: "Estas são as próximas 3 malas que chegam à esteira. Planeje!",
+  openBarrier: "Cancela aberta!",
+  openBarrierDesc: "Uma cancela sobe quando sai um carrinho da sua cor. Os de trás já podem sair.",
+  openLock: "Desbloqueado!",
+  openLockDesc: "Quando saem carrinhos suficientes, o carrinho bloqueado fica livre. Já pode tocá-lo.",
+  openReveal: "Cor revelada!",
+  openRevealDesc: "Um carrinho \"?\" mostra sua cor quando a saída fica livre.",
+  openFog: "Neblina dissipada!",
+  openFogDesc: "Um carrinho na neblina mostra direção e cor quando a saída fica livre.",
+  openGate: "Portões trocados!",
+  openGateDesc: "Os portões abrem e fecham a cada saída da garagem. Luz verde: aberto.",
+  openSpin: "Plataforma girou!",
+  openSpinDesc: "Um carrinho na plataforma gira um quarto a cada saída. Veja os faróis.",
 };
 
 export const cities = ["Istambul", "Paris", "Tóquio", "Nova York", "Rio", "Cairo", "Sydney", "Reykjavík", "Dubai", "Roma", "Seul", "Lima", "Londres", "Berlim", "Madri", "Amsterdã", "Bangkok", "Singapura", "Mumbai", "Pequim", "Toronto", "Cidade do México", "Buenos Aires", "Cidade do Cabo", "Nairóbi", "Marrakech", "Atenas", "Viena", "Praga", "Estocolmo", "Los Angeles", "São Francisco", "Miami", "Vancouver", "Hanói", "Doha", "Antália", "Esmirna", "Bali", "Barcelona"];

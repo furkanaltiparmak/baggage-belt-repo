@@ -210,6 +210,20 @@ export const strings = {
   retryShort: "Baştan dene",
   cardNo: "Kartpostal №{n} / {m}",
   tagHeavy: "Ağır bagaj",
+  newQueue: "Sıradaki valizler",
+  newQueueDesc: "Banda gelecek sıradaki 3 valiz burada. Planını ona göre yap!",
+  openBarrier: "Bariyer kalktı!",
+  openBarrierDesc: "Bariyerin renginde bir araba gidince bariyer kalkar. Arkasındaki araçlar artık çıkabilir.",
+  openLock: "Kilit açıldı!",
+  openLockDesc: "Yeterli araba gidince kilitli araç serbest kalır. Artık ona dokunabilirsin.",
+  openReveal: "Rengi ortaya çıktı!",
+  openRevealDesc: "Önü açılınca \"?\" işaretli aracın rengi görünür.",
+  openFog: "Sis dağıldı!",
+  openFogDesc: "Önü açılınca sisteki aracın yönü ve rengi görünür.",
+  openGate: "Kapı değişti!",
+  openGateDesc: "Garajdan her araba çıkışında kapılar açılıp kapanır. Yeşil ışık açık demek.",
+  openSpin: "Tabla döndü!",
+  openSpinDesc: "Her araba çıkışında tabladaki araç çeyrek tur döner. Farlarına bak.",
 };
 
 export type Dict = typeof strings;

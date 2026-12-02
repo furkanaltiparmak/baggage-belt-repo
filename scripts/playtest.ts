@@ -24,7 +24,7 @@ const ECON = {
   winCoins: { easy: 15, normal: 18, hard: 30, super: 45 } as Record<Tier, number>,
   price: { crane: 300, sorter: 350, dock: 400 },
   continueCoins: [450, 700, 950],
-  unlock: { crane: 5, sorter: 9, dock: 13 },
+  unlock: { crane: 6, sorter: 9, dock: 13 },
   interstitialFromLevel: 8,
   interstitialEveryWins: 2,
   interstitialMinGapSec: 120,

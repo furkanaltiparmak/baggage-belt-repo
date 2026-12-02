@@ -15,7 +15,7 @@ import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
 import { setLang } from './ui/i18n.ts';
 import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './services/analytics.ts';
-import { initUi } from './ui/ui.ts';
+import { initUi, inLevel } from './ui/ui.ts';
 import { initRemoteLevels } from './services/remoteLevels.ts';
 
 async function boot() {
@@ -52,8 +52,10 @@ async function boot() {
     initUi(game);
     // Phaser starts its loop right after 'ready', so the first home screen's leaveGame() came too
     // early to stop it: put it to sleep on the first frame unless a level is already running.
+    // Ask the UI, not the scene manager: a level started right after launch is still "starting"
+    // there on this frame, and sleeping then left its board blank.
     game.events.once('poststep', () => {
-      if (!game.scene.isActive('game')) game.loop.sleep();
+      if (!inLevel()) game.loop.sleep();
     });
     // Development-only test hook (stripped from production builds by Vite).
     if (import.meta.env.DEV) Object.assign(window, { __dbg: { game, save, commit } });
@@ -71,7 +73,7 @@ async function boot() {
       if (isActive) {
         sessionStart();
         // Only a level needs the loop; menus keep it asleep (ui.ts leaveGame).
-        if (game.scene.isActive('game')) game.loop.wake();
+        if (inLevel()) game.loop.wake();
       } else {
         sessionEnd();
         game.loop.sleep();

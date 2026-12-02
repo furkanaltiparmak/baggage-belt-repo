@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { Sim } from '../core/sim.ts';
 import { hint } from '../core/solver.ts';
+import { HIDDEN_NEXT } from '../core/features.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
@@ -43,6 +44,9 @@ interface Layout {
   garageBottom: number;
 }
 
+/** Board changes worth explaining the first time a player sees them. */
+export type OpenKind = 'barrier' | 'lock' | 'reveal' | 'fog' | 'gate' | 'spin';
+
 /** What the flight panel in the HUD shows. */
 export interface BoardInfo {
   code: string;
@@ -70,6 +74,8 @@ export interface SceneHooks {
   onCombo: (n: number) => void;
   /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
   onTutorial?: (what: 'board' | 'depart') => void;
+  /** Something on the board changed for the first time in this level (the UI explains it once ever). */
+  onOpen?: (kind: OpenKind, box: Box) => void;
   onBoard?: (info: BoardInfo) => void;
 }
 
@@ -87,7 +93,6 @@ interface Mover {
 
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Bags the panel keeps hidden before the preview starts (they are about to drop). */
-const HIDDEN_NEXT = 3;
 
 export class GameScene extends Phaser.Scene {
   sim!: Sim;
@@ -107,6 +112,8 @@ export class GameScene extends Phaser.Scene {
   private beltLen = 0;
   /** Belt slats: one image each, only moved per frame (redrawing a Graphics every frame cost CPU). */
   private slats: Phaser.GameObjects.Image[] = [];
+  /** What the + bay next to the docks offers: extra docks in stock, or the level that unlocks them. */
+  private dockOffer = { count: 0, lockedAt: 0 };
   /** Frame-rate cap now in force: 60 while something moves, 30 while the board just waits. */
   private fpsNow = 60;
   private dockLayer!: Phaser.GameObjects.Graphics;
@@ -502,11 +509,23 @@ export class GameScene extends Phaser.Scene {
         for (let yy = top; yy < top + h - 10; yy += 16) g.lineBetween(x, yy, x, Math.min(yy + 9, top + h - 10)).lineBetween(x + ww, yy, x + ww, Math.min(yy + 9, top + h - 10));
         for (let xx = x; xx < x + ww; xx += 16) g.lineBetween(xx, top + h, Math.min(xx + 9, x + ww), top + h);
         const bs = Math.min(76, ww - 16);
-        g.fillStyle(0x283142, 1).fillRoundedRect(p.x - bs / 2, p.y - bs / 2, bs, bs, 14);
-        g.fillStyle(0xc3cad6, 1).fillRoundedRect(p.x - 3, p.y - 15, 6, 30, 3).fillRoundedRect(p.x - 15, p.y - 3, 30, 6, 3);
+        const offer = d === this.sim.dockCount;
+        const by = offer ? p.y - 12 : p.y;
+        g.fillStyle(offer ? 0x2c3547 : 0x283142, 1).fillRoundedRect(p.x - bs / 2, by - bs / 2, bs, bs, 14);
+        if (offer) g.lineStyle(3, 0xffc72c, 0.9).strokeRoundedRect(p.x - bs / 2, by - bs / 2, bs, bs, 14);
+        g.fillStyle(offer ? 0xffc72c : 0xc3cad6, 1).fillRoundedRect(p.x - 3, by - 15, 6, 30, 3).fillRoundedRect(p.x - 15, by - 3, 30, 6, 3);
         const zone = this.add.zone(p.x, top + h / 2, ww, h).setInteractive();
         zone.on('pointerdown', (ptr: Phaser.Input.Pointer) => this.onCanvas(ptr) && this.events.emit('lockedDock'));
         this.dockLabels.push(zone);
+        // The extra-dock booster lives here: a count of those in stock, or the level that unlocks them.
+        const { count, lockedAt } = this.dockOffer;
+        const badge = offer ? (lockedAt ? `🔒${lockedAt}` : count > 0 ? String(count) : '') : '';
+        if (badge) {
+          const bt = this.add.text(p.x + bs / 2 - 4, by - bs / 2 + 4, badge, { fontFamily: FONT, fontSize: '22px', color: lockedAt ? '#C3CAD6' : '#111318', fontStyle: '700' }).setOrigin(0.5).setDepth(6);
+          const bw = Math.max(34, bt.width + 14);
+          g.fillStyle(lockedAt ? 0x39445a : 0xffc72c, 1).fillRoundedRect(bt.x - bw / 2, bt.y - 16, bw, 32, 16);
+          this.dockLabels.push(bt);
+        }
       } else {
         g.lineStyle(4, this.pal.bay, 1);
         g.beginPath();
@@ -518,7 +537,8 @@ export class GameScene extends Phaser.Scene {
         g.lineTo(x + ww, top);
         g.strokePath();
       }
-      const label = this.add.text(p.x, top + h - 18, `R${d + 1}`, { fontFamily: FONT, fontSize: '24px', color: locked ? '#6B778E' : '#FFC72C', fontStyle: '700' }).setOrigin(0.5);
+      const offerLabel = locked && d === this.sim.dockCount;
+      const label = this.add.text(p.x, top + h - 18, offerLabel ? t('dockShort') : `R${d + 1}`, { fontFamily: FONT, fontSize: offerLabel ? '19px' : '24px', color: offerLabel ? '#FFC72C' : locked ? '#6B778E' : '#FFC72C', fontStyle: '700' }).setOrigin(0.5);
       this.dockLabels.push(label);
       if (animate && d === this.sim.dockCount - 1) {
         const fx = this.add.circle(p.x, p.y, 20, 0xffc72c, 0.9).setDepth(8);
@@ -608,6 +628,8 @@ export class GameScene extends Phaser.Scene {
     const bar = o.getData('bar') as Phaser.GameObjects.Graphics;
     this.tweens.add({ targets: bar, angle: open ? -80 : 0, duration: 260, ease: 'Back.out' });
     (o.getData('lamp') as Phaser.GameObjects.Arc).setFillStyle(open ? 0x2fb37a : 0xe5533c);
+    const g = this.lvl.gates?.[i];
+    if (g) this.opened('gate', this.cellBox(g.x, g.y));
   }
 
 
@@ -619,6 +641,8 @@ export class GameScene extends Phaser.Scene {
     sfx.unlock();
     this.sparkle(o.x, o.y, [0xffffff, 0xffc72c], 10);
     this.tweens.add({ targets: o, y: o.y - 40, alpha: 0, scale: 0.6, duration: 320, ease: 'Quad.in', onComplete: () => o.destroy() });
+    const b = this.lvl.barriers?.[i];
+    if (b) this.opened('barrier', this.cellBox(b.x, b.y));
   }
 
 
@@ -805,11 +829,15 @@ export class GameScene extends Phaser.Scene {
       const c = this.carts.get(cid);
       if (!c) continue;
       const dir = this.sim.dirs[cid] as Dir;
-      const bx = c.x, by = c.y;
-      this.tweens.add({
-        targets: c, x: bx + DX[dir] * 8, y: by + DY[dir] * 8, duration: 70, yoyo: true, repeat: 1,
-        onComplete: () => c.setPosition(bx, by),
-      });
+      // Always from the parking spot, never from where the last nudge left it: quick repeated taps
+      // started each nudge mid-way through the previous one and walked the cart off its cell.
+      const home = this.cartHome(cid);
+      (c.getData('nudge') as Phaser.Tweens.Tween | undefined)?.stop();
+      c.setPosition(home.x, home.y);
+      c.setData('nudge', this.tweens.add({
+        targets: c, x: home.x + DX[dir] * 8, y: home.y + DY[dir] * 8, duration: 70, yoyo: true, repeat: 1,
+        onComplete: () => c.setPosition(home.x, home.y),
+      }));
     }
   }
 
@@ -953,6 +981,7 @@ export class GameScene extends Phaser.Scene {
             const to = headingOf(this.sim.dirs[id] as Dir);
             this.at(now + 160, () => {
               this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => c.setRotation(to) });
+              this.opened('spin', this.cartBox(id));
               for (const k of ['q', 'lockUi']) {
                 const o = c.getData(k) as Phaser.GameObjects.Container;
                 this.tweens.add({ targets: o, rotation: -to, duration: 300 });
@@ -1065,6 +1094,7 @@ export class GameScene extends Phaser.Scene {
     const c = this.carts.get(id);
     if (!c) return;
     const def = this.lvl.carts[id];
+    this.time.delayedCall(350, () => this.opened(def.fog ? 'fog' : 'reveal', this.cartBox(id)));
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
@@ -1122,13 +1152,28 @@ export class GameScene extends Phaser.Scene {
     if (this.dockCart[dock] === cartId) this.dockCart[dock] = null;
     sfx.depart();
     haptic.light();
-    // Off to the flight panel at the top: the bags are on their way to the plane.
-    const target = new Phaser.Math.Vector2(390, this.lay.beltTop - 80);
+    // Full: a little hop, then it backs out of the dock onto the service road, turns towards the
+    // nearer side and drives off the map. Slower than a fly-away, so the eye can follow it.
     const color = COLORS[this.lvl.carts[cartId].color];
     this.sparkle(c.x, c.y, [color, shade(color, 0.5), 0xffffff], 16);
-    this.tweens.add({ targets: c, y: c.y - 24, duration: 120, ease: 'Quad.out' });
-    this.tweens.add({
-      targets: c, x: target.x, y: target.y, scale: c.scale * 0.35, alpha: 0, delay: 120, duration: 480, ease: 'Quad.in',
+    const q = c.getData('q') as Phaser.GameObjects.Container;
+    const beam = c.getData('beam') as Phaser.GameObjects.Image;
+    const road = this.lay.roadY;
+    const right = c.x >= 390;
+    const turn = right ? Math.PI / 2 : -Math.PI / 2;
+    const offX = right ? W + 140 : -140;
+    const keepSeatsUpright = () => q.setRotation(-c.rotation);
+    this.tweens.chain({
+      targets: c,
+      tweens: [
+        { y: c.y - 22, duration: 140, ease: 'Quad.out', yoyo: true },
+        { y: road, duration: 380, ease: 'Sine.inOut' },
+        {
+          rotation: turn, duration: 260, ease: 'Sine.inOut', onUpdate: keepSeatsUpright,
+          onStart: () => beam.setVisible(this.kindOf(cartId) !== 'trailer'),
+        },
+        { x: offX, duration: 900, ease: 'Quad.in', onUpdate: keepSeatsUpright },
+      ],
       onComplete: () => {
         c.destroy();
         this.carts.delete(cartId);
@@ -1174,6 +1219,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         sfx.unlock();
         this.tweens.add({ targets: ui, scale: 1.8, alpha: 0, y: ui.y - 20, duration: 320, ease: 'Quad.out', onComplete: () => ui.setVisible(false) });
+        this.opened('lock', this.cartBox(id));
       }
     }
   }
@@ -1403,6 +1449,31 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** First fixture (gate, barrier, turntable) of a kind, or a cart with a feature, for "new" tips. */
+  /** Update what the + bay shows (called by the UI whenever the booster stock changes). */
+  setDockOffer(count: number, lockedAt: number) {
+    if (count === this.dockOffer.count && lockedAt === this.dockOffer.lockedAt) return;
+    this.dockOffer = { count, lockedAt };
+    if (this.dockLayer) this.drawDocks(false);
+  }
+
+  /** The + bay that adds a dock, in game coordinates (null when all docks are open). */
+  plusBox(): Box | null {
+    if (this.sim.dockCount >= MAX_DOCKS) return null;
+    const p = this.dockPos(this.sim.dockCount);
+    const w = this.dockW();
+    return { x: p.x - w / 2 + 5, y: this.lay.dockTop, w: w - 10, h: DOCK_H };
+  }
+
+  /** The box of one garage cell, in game coordinates. */
+  private cellBox(x: number, y: number): Box {
+    const p = this.cellPos(x, y);
+    return { x: p.x - this.cs / 2, y: p.y - this.cs / 2, w: this.cs, h: this.cs };
+  }
+
+  private opened(kind: OpenKind, box: Box | null) {
+    if (box) this.hooks.onOpen?.(kind, box);
+  }
+
   featureBox(kind: 'gate' | 'barrier' | 'spin' | 'lock' | 'hidden' | 'fog' | 'long' | 'train' | 'mini' | 'van' | 'diag' | 'cart'): Box | null {
     const cs = this.cs;
     const cell = (x: number, y: number) => {

@@ -2,6 +2,7 @@ import { Browser } from '@capacitor/browser';
 import type Phaser from 'phaser';
 import { ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, SUPPORT_URL } from '../config.ts';
 import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
+import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
 import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded } from '../services/ads.ts';
@@ -28,6 +29,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let game: Phaser.Game;
 let scene: GameScene | null = null;
 let current: LevelDef | null = null;
+/** True from the moment a level starts (even before its scene has finished starting) until it is left. */
+export const inLevel = () => current !== null;
 const freshAttempt = () => ({
   continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
   fails: 0, startedAt: Date.now(), ended: false,
@@ -37,6 +40,10 @@ const freshAttempt = () => ({
   helpStage: 0,
 });
 let attempt = freshAttempt();
+/** Features the level being played introduces (their tips show in this level only). */
+let introHere = new Set<Feature>();
+/** "It opened" tips already shown in this attempt (each event once per attempt). */
+const openShown = new Set<string>();
 /** Where the crane being aimed came from, reported once it is used. */
 let craneSrc: BoosterSrc = 'stock';
 type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
@@ -89,6 +96,7 @@ export function initUi(g: Phaser.Game) {
   onSave(renderTopBars);
   // A new published set arrived while a menu is open: show what it opened.
   onLevelsChange(() => {
+    clearFeatureMemo();
     if (scene || $('#modal').childElementCount) return;
     const cls = $('#screen').className;
     if (cls === 'home') showHome();
@@ -462,6 +470,8 @@ async function startLevel(n: number) {
   trackScreen('game');
   current = level;
   attempt = freshAttempt();
+  introHere = new Set();
+  openShown.clear();
   if (save.tryLevel !== n) {
     save.tryLevel = n;
     save.tries = 0;
@@ -508,6 +518,16 @@ async function startLevel(n: number) {
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
     onFirstTap: () => coach.tapped(),
+    // The first time a barrier lifts, a lock opens, a colour is revealed, fog clears, gates switch
+    // or a turntable turns: say what just happened, on the spot, once.
+    onOpen: (kind, box) => {
+      const feature: Feature = kind === 'reveal' ? 'hidden' : kind;
+      if (current?.id !== n || !introHere.has(feature)) return;
+      if (openShown.has(kind)) return;
+      openShown.add(kind);
+      const T = { barrier: ['openBarrier', 'openBarrierDesc'], lock: ['openLock', 'openLockDesc'], reveal: ['openReveal', 'openRevealDesc'], fog: ['openFog', 'openFogDesc'], gate: ['openGate', 'openGateDesc'], spin: ['openSpin', 'openSpinDesc'] } as const;
+      tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`);
+    },
     onTutorial: (what) => {
       if (what === 'depart') tips.departed();
       if (n !== 1) return;
@@ -530,27 +550,40 @@ async function startLevel(n: number) {
   coach.reset();
   tips.reset();
   const sc = scene;
-  const intro = (key: string, has: boolean, kind: Parameters<GameScene['featureBox']>[0], title: string, desc: string) => {
-    if (!has || localStorage.getItem(key)) return;
-    localStorage.setItem(key, '1');
-    tips.add(() => sc.featureBox(kind), title, desc, key.replace('seen-', ''));
-  };
-  if (n > 1) intro('seen-arrows', level.carts.some((c) => c.dir !== 0 && c.role !== 2), 'cart', t('tutorialArrow'), t('tutorial1'));
-  intro('seen-hidden', level.carts.some((c) => c.hidden && !c.fog), 'hidden', t('newHidden'), t('newHiddenDesc'));
-  intro('seen-lock', level.carts.some((c) => c.lock), 'lock', t('newLock'), t('newLockDesc'));
-  intro('seen-diag', level.carts.some((c) => c.dir >= 4), 'diag', t('newDiag'), t('newDiagDesc'));
-  intro('seen-mini', level.carts.some((c) => c.role === 0 && c.seats === 2), 'mini', t('newMini'), t('newMiniDesc'));
-  intro('seen-van', level.carts.some((c) => c.role === 0 && c.seats === 4), 'van', t('newVan'), t('newVanDesc'));
-  intro('seen-barrier', !!level.barriers?.length, 'barrier', t('newBarrier'), t('newBarrierDesc'));
-  intro('seen-long', level.carts.some((c) => c.role === 3), 'long', t('newLong'), t('newLongDesc'));
-  intro('seen-spin', level.carts.some((c) => c.spin), 'spin', t('newSpin'), t('newSpinDesc'));
-  intro('seen-fog', level.carts.some((c) => c.fog), 'fog', t('newFog'), t('newFogDesc'));
-  intro('seen-gate', !!level.gates?.length, 'gate', t('newGate'), t('newGateDesc'));
-  intro('seen-train', level.carts.some((c) => c.role === 1), 'train', t('newTrain'), t('newTrainDesc'));
+  // Tips for what this level introduces, and only for that: a feature is explained in the first
+  // level that has it (worked out from the level data, see core/features.ts), never anywhere else.
+  // Two new things in one level show one after the other.
+  const fresh = await introducedIn(n, level, getLevel);
+  if (scene !== sc) return;
+  introHere = fresh;
+  const TIPS: [Feature, Parameters<GameScene['featureBox']>[0], string, string][] = [
+    ['arrows', 'cart', 'tutorialArrow', 'tutorial1'], ['mini', 'mini', 'newMini', 'newMiniDesc'], ['van', 'van', 'newVan', 'newVanDesc'],
+    ['diag', 'diag', 'newDiag', 'newDiagDesc'], ['hidden', 'hidden', 'newHidden', 'newHiddenDesc'], ['barrier', 'barrier', 'newBarrier', 'newBarrierDesc'],
+    ['long', 'long', 'newLong', 'newLongDesc'], ['train', 'train', 'newTrain', 'newTrainDesc'], ['lock', 'lock', 'newLock', 'newLockDesc'],
+    ['spin', 'spin', 'newSpin', 'newSpinDesc'], ['fog', 'fog', 'newFog', 'newFogDesc'], ['gate', 'gate', 'newGate', 'newGateDesc'],
+  ];
+  for (const [f, kind, title, desc] of TIPS) {
+    // Level 1 has its own coach, which already teaches the headlights.
+    if (fresh.has(f) && !(n === 1 && f === 'arrows')) tips.add(() => sc.featureBox(kind), t(title as 'newMini'), t(desc as 'newMiniDesc'), f);
+  }
+  // The three bags next in line (in the flight panel): in the first level that shows them. Last,
+  // after the level's other new things.
+  if (fresh.has('queue') && n > 1) {
+    tips.add(() => {
+      // One box around the bag count and the three bags after it, so the ring frames them both.
+      const parts = [...document.querySelectorAll('#hud .flt .left, #hud .flt .nx svg')];
+      if (parts.length < 2) return null;
+      const bs = parts.map(boxOf);
+      const x0 = Math.min(...bs.map((q) => q.x)), y0 = Math.min(...bs.map((q) => q.y));
+      const x1 = Math.max(...bs.map((q) => q.x + q.w)), y1 = Math.max(...bs.map((q) => q.y + q.h));
+      return { x: x0 - 4, y: y0 - 4, w: x1 - x0 + 8, h: y1 - y0 + 8 };
+    }, t('newQueue'), t('newQueueDesc'), 'queue');
+  }
   // A newly unlocked booster: point at its button (one free use comes with it).
   for (const id of unlockFor(n)) {
     const b = BOOSTERS.find((x) => x.id === id)!;
     tips.add(() => {
+      if (id === 'dock') return sc.plusBox();
       const el = document.querySelector(`#boosters [data-b="${id}"]`);
       return el ? boxOf(el) : null;
     }, b.name(), `${b.desc()} ${t('free1')}`, `booster-${id}`);
@@ -646,7 +679,9 @@ function tierSplash(tier: 'hard' | 'super' | 'finale'): Promise<void> {
 function renderBoosters() {
   const bar = $('#boosters');
   if (!current) return;
-  bar.innerHTML = BOOSTERS.map((b) => {
+  // The extra dock is offered on the board itself (the + bay beside the docks), not in this bar.
+  scene?.setDockOffer(save.boosters.dock + attempt.help.dock, save.unlocked.includes('dock') ? 0 : ECONOMY.unlock.dock);
+  bar.innerHTML = BOOSTERS.filter((b) => b.id !== 'dock').map((b) => {
     const unlockAt = ECONOMY.unlock[b.id];
     const locked = !save.unlocked.includes(b.id);
     const gift = attempt.help[b.id];
@@ -713,15 +748,23 @@ function buyBooster(id: BoosterId) {
       ${rewardedAvailable() ? `<button class="btn light" data-a="ad">${icon.ad}${id === 'dock' ? t('continueAd') : t('adOne')}</button>` : ''}
     </div>
     ${save.coins < price ? `<button class="link" data-a="shop">${t('notEnoughCoins')} · ${t('shop')}</button>` : ''}`, true, undefined, 'pop');
-  // Point the card's tail at the button that opened it.
-  const btn = document.querySelector(`#boosters [data-b="${id}"]`);
+  // Point the card's tail at what opened it: the booster button below, or the + bay up by the docks.
   const card = m.el.firstElementChild as HTMLElement;
-  if (btn) {
-    const st = $('#stage').getBoundingClientRect();
-    const br = btn.getBoundingClientRect();
-    // offsetLeft, not the bounding box: the card is still scaled down for its entrance here.
-    card.style.setProperty('--pb', `${st.bottom - br.top + 14}px`);
-    card.style.setProperty('--ax', `${br.left - st.left + br.width / 2 - card.offsetLeft}px`);
+  const st = $('#stage').getBoundingClientRect();
+  const k = st.width / 780;
+  const plus = id === 'dock' ? scene?.plusBox() : null;
+  if (plus) {
+    card.classList.add('below');
+    card.style.setProperty('--pt', `${(plus.y + plus.h) * k + 14}px`);
+    card.style.setProperty('--ax', `${(plus.x + plus.w / 2) * k - card.offsetLeft}px`);
+  } else {
+    const btn = document.querySelector(`#boosters [data-b="${id}"]`);
+    if (btn) {
+      const br = btn.getBoundingClientRect();
+      // offsetLeft, not the bounding box: the card is still scaled down for its entrance here.
+      card.style.setProperty('--pb', `${st.bottom - br.top + 14}px`);
+      card.style.setProperty('--ax', `${br.left - st.left + br.width / 2 - card.offsetLeft}px`);
+    }
   }
   m.on('coins', () => {
     if (spendCoins(price)) {
@@ -1314,6 +1357,8 @@ function dragToClose(card: HTMLElement, close: () => void) {
 
 function closeModal() {
   $('#modal').innerHTML = '';
+  // Closing every dialog at once skips their onClose: drop the fail card's marks on the board too.
+  Guide.clear('fail');
   document.body.classList.remove('modal-open');
 }
 
@@ -1462,12 +1507,11 @@ const tips = (() => {
       if (!b) continue;
       const g = new Guide('tip');
       g.ring(grow(b, 6));
-      g.chip(t('newTag'), b.x, b.y - 34);
       g.tip(b, strip(tp.title), tp.desc, () => {
         report('tap');
         openKey = '';
         setTimeout(next, 250);
-      });
+      }, t('newTag'));
       open = true;
       openKey = tp.key;
       shownAt = Date.now();
@@ -1478,12 +1522,19 @@ const tips = (() => {
     add(box: () => Box | null, title: string, desc: string, key: string) {
       queue.push({ box, title, desc, key });
     },
+    /** Explain something that just happened on the board, right away (ahead of any waiting tip). */
+    now(box: () => Box | null, title: string, desc: string, key: string) {
+      queue.unshift({ box, title, desc, key });
+      if (open) report('auto');
+      openKey = '';
+      next();
+    },
     start() {
       if (!open) next();
     },
     /** A cart left the garage: a tip that has been read for a while makes way. */
     departed() {
-      if (open && Date.now() - shownAt > 1800) {
+      if (open && Date.now() - shownAt > 3500) {
         report('auto');
         openKey = '';
         next();

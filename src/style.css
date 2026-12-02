@@ -146,7 +146,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .dep-row.head { padding-top: calc(8 * var(--p)); padding-bottom: calc(6 * var(--p)); font-size: .8em; letter-spacing: .1em; color: var(--dim); border: 0; }
 .dep-row .no { color: var(--sign); font-size: 1.35em; }
 .dep-row .to { display: flex; align-items: center; gap: calc(6 * var(--p)); min-width: 0; font-size: 1.45em; letter-spacing: .05em; }
-.dep-row .to span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dep-row .to span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The city name keeps its room; a long tag ("BIG DEPARTURE") is the one that gets cut. */
+.dep-row .to .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dep-row .gate { color: var(--muted); font-size: 1.2em; }
 .dep-row .st { text-align: center; color: var(--muted); font-size: 1em; letter-spacing: .08em; padding: calc(3 * var(--p)) 0; border-radius: calc(4 * var(--p)); }
 .dep-row.now { background: #1A1E10; }
@@ -453,6 +455,15 @@ svg { width: 1em; height: 1em; flex: none; }
 .tip::after { content: ''; position: absolute; top: calc(var(--ay, 50%) - 9 * var(--p)); border: calc(9 * var(--p)) solid transparent; }
 .tip.left::after { right: calc(-20 * var(--p)); border-left: calc(11 * var(--p)) solid var(--sign); }
 .tip.right::after { left: calc(-20 * var(--p)); border-right: calc(11 * var(--p)) solid var(--sign); }
+/* Under or over the target: the pointer on the top or bottom edge, right below or above its centre. */
+.tip.up::after, .tip.down::after { left: calc(var(--ax, 50%) - 9 * var(--p)); }
+.tip.up::after { top: calc(-20 * var(--p)); border-bottom: calc(11 * var(--p)) solid var(--sign); }
+.tip.down::after { top: auto; bottom: calc(-20 * var(--p)); border-top: calc(11 * var(--p)) solid var(--sign); }
+.tip { padding-right: calc(40 * var(--p)); cursor: pointer; }
+.tiptag { align-self: flex-start; font-style: normal; font-family: var(--cond); font-weight: 700; font-size: .8em; letter-spacing: .1em; text-transform: uppercase;
+  background: var(--sign); color: var(--ink); border-radius: calc(4 * var(--p)); padding: calc(1 * var(--p)) calc(7 * var(--p)); }
+.tipx { position: absolute; top: calc(4 * var(--p)); right: calc(4 * var(--p)); width: calc(32 * var(--p)); height: calc(32 * var(--p)); border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.25em; line-height: 1; color: var(--muted-2); background: rgba(255, 255, 255, .06); }
 /* Level 1 coach card, under the garage, above the boosters. */
 .coach { position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); bottom: calc(max(calc(var(--sab) * .6), calc(12 * var(--p))) + 66 * var(--p)); z-index: 20;
   display: flex; align-items: center; gap: calc(10 * var(--p)); padding: calc(10 * var(--p)) calc(14 * var(--p)); border-radius: var(--r-m); background: var(--ink); border: calc(2 * var(--p)) solid var(--sign);
@@ -598,6 +609,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .pophead small { display: block; margin: calc(2 * var(--p)) 0 0 !important; color: var(--muted-2) !important; font-size: .88em !important; line-height: 1.35; }
 .popacts { display: flex; gap: calc(8 * var(--p)); margin-top: calc(12 * var(--p)); }
 .popacts .btn { flex: 1; margin: 0; min-height: calc(46 * var(--p)); font-size: 1em; }
+.mcard.pop.below { bottom: auto; top: var(--pt, 30%); transform-origin: var(--ax, 50%) 0; transform: translateY(calc(-10 * var(--p))) scale(.6); }
+.mwrap.in .mcard.pop.below { transform: none; }
+.mcard.pop.below::after { bottom: auto; top: calc(-10 * var(--p)); border-right: 0; border-bottom: 0; border-left: calc(2 * var(--p)) solid var(--line); border-top: calc(2 * var(--p)) solid var(--line); }
 .mcard.pop .link { display: block; margin: calc(6 * var(--p)) auto 0; }
 .mcard.pop .mclose { top: calc(6 * var(--p)); right: calc(6 * var(--p)); width: calc(36 * var(--p)); height: calc(36 * var(--p)); }
 

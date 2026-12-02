@@ -211,6 +211,20 @@ export const strings: Dict = {
   retryShort: "Start over",
   cardNo: "Postcard №{n} / {m}",
   tagHeavy: "Heavy bag",
+  newQueue: "Next bags",
+  newQueueDesc: "These are the next 3 bags coming onto the belt. Plan ahead!",
+  openBarrier: "Barrier lifted!",
+  openBarrierDesc: "A barrier lifts when a cart of its colour leaves. The carts behind it can go now.",
+  openLock: "Unlocked!",
+  openLockDesc: "Once enough carts have left, a locked cart is free. You can tap it now.",
+  openReveal: "Colour revealed!",
+  openRevealDesc: "A \"?\" cart shows its colour once its way out is clear.",
+  openFog: "Fog cleared!",
+  openFogDesc: "A cart in the fog shows its direction and colour once its way out is clear.",
+  openGate: "Gates switched!",
+  openGateDesc: "Gates open and close each time a cart leaves the garage. Green light means open.",
+  openSpin: "Turntable turned!",
+  openSpinDesc: "A cart on a turntable turns a quarter each time a cart leaves. Watch its headlights.",
 };
 
 export const cities = ["Istanbul", "Paris", "Tokyo", "New York", "Rio", "Cairo", "Sydney", "Reykjavik", "Dubai", "Rome", "Seoul", "Lima", "London", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapore", "Mumbai", "Beijing", "Toronto", "Mexico City", "Buenos Aires", "Cape Town", "Nairobi", "Marrakesh", "Athens", "Vienna", "Prague", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "Izmir", "Bali", "Barcelona"];
