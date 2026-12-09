@@ -13,7 +13,7 @@ import {
 } from '../services/economy.ts';
 import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
-import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
+import { buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
 import { commit, newPid, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
@@ -1102,6 +1102,13 @@ function showFail() {
   });
 }
 
+/** What "Restore purchases" says: nothing when the player cancelled the App Store sign-in. */
+function restoreToast(r: RestoreResult) {
+  if (r === 'ok') toast(t('restored'), 'ok');
+  else if (r === 'none') toast(t('nothingRestored'));
+  else if (r === 'error') toast(t('storeUnavailable'));
+}
+
 function confirmQuit() {
   const m = modal(`<h2>${t('quitTitle')}</h2><p>${t('quitConfirm')}</p>
     <button class="btn green" data-a="stay">${t('stay')}</button><button class="link" data-a="quit">${t('quit')}</button>`, true, undefined, '', { x: false, cls: 'confirm' });
@@ -1153,9 +1160,9 @@ function showShop() {
   });
   m.on('restore', async () => {
     const had = save.noAds;
-    const owned = await restore();
-    toast(owned ? t('restored') : t('nothingRestored'), owned ? 'ok' : false);
-    if (owned !== had) {
+    const r = await restore();
+    restoreToast(r);
+    if (save.noAds !== had) {
       m.close();
       if (!scene) showHome();
     }
@@ -1207,8 +1214,7 @@ function showSettings() {
     }
   });
   m.on('restore', async () => {
-    const owned = await restore();
-    toast(owned ? t('restored') : t('nothingRestored'), owned ? 'ok' : false);
+    restoreToast(await restore());
   });
   m.on('privacyOptions', () => void showPrivacyOptions());
   m.on('copyId', async () => {

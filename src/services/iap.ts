@@ -103,13 +103,27 @@ export async function buy(id: string): Promise<BuyResult> {
 }
 
 /** Required for the non-consumable "Remove ads" (Guideline 3.1.1). */
-export async function restore(): Promise<boolean> {
-  if (!IS_NATIVE) return save.noAds;
+export type RestoreResult = 'ok' | 'none' | 'cancelled' | 'error';
+
+/**
+ * Asks the App Store for this Apple ID's purchases. 'cancelled' when the player closes the
+ * sign-in sheet: the caller then says nothing (nothing was restored, even if "Remove ads" is
+ * already active from the check at launch).
+ */
+export async function restore(): Promise<RestoreResult> {
+  if (!IS_NATIVE) return save.noAds ? 'ok' : 'none';
   try {
     await NativePurchases.restorePurchases();
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e).toLowerCase();
+    console.warn(e);
+    return msg.includes('cancel') ? 'cancelled' : 'error';
+  }
+  try {
     await syncEntitlements();
   } catch (e) {
     console.warn(e);
+    return 'error';
   }
-  return save.noAds;
+  return save.noAds ? 'ok' : 'none';
 }
