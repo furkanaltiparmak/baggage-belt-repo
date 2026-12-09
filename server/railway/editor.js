@@ -402,6 +402,14 @@ export async function action(db, path, form) {
     const r = await db.query('DELETE FROM events WHERE pid = $1', [pid]);
     return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay silindi.`)}`;
   }
+  if (path === '/privacy/delete-versions') {
+    const versions = form.getAll('v').map((v) => String(v).slice(0, 40));
+    if (String(form.get('confirm') ?? '').trim().toLocaleUpperCase('tr-TR') !== 'SİL') return `/privacy?msg=${encodeURIComponent('Onay için SİL yazılmadı; hiçbir şey silinmedi.')}`;
+    if (!versions.length) return `/privacy?msg=${encodeURIComponent('Sürüm seçilmedi; hiçbir şey silinmedi.')}`;
+    const named = versions.filter((v) => v !== '');
+    const r = await db.query('DELETE FROM events WHERE v = ANY($1::text[])' + (versions.includes('') ? ' OR v IS NULL' : ''), [named]);
+    return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay silindi (${versions.map((v) => v || 'sürümsüz').join(', ')}).`)}`;
+  }
   if (path === '/releases/activate') {
     const v = num(form.get('version'), 0, 1e9);
     if (v === undefined) return '/releases';
@@ -520,9 +528,19 @@ const cardsHtml = (items) => items.map(([label, v]) => `<div class="card"><b>${e
 
 /** Deleting one player's data on request: they find their player ID in the game's settings. */
 export async function privacy(db, url) {
+  const vs = await db.query(`SELECT COALESCE(v, '') AS v, COUNT(*) AS events, COUNT(DISTINCT pid) AS players,
+      MIN(ts) AS first, MAX(ts) AS last FROM events GROUP BY 1 ORDER BY 1`);
+  const day = (ts) => new Date(Number(ts) * 1000).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  const rows = vs.rows.map((r) => `<tr><td><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="v" value="${esc(r.v)}"> <code>${esc(r.v || '(sürümsüz)')}</code></label></td><td>${esc(r.events)}</td><td>${esc(r.players)}</td><td>${esc(day(r.first))} – ${esc(day(r.last))}</td></tr>`).join('');
   const body = `<h1>Veri silme</h1><p class="muted">Bir oyuncu verilerinin silinmesini isterse, oyunun Ayarlar ekranındaki "Oyuncu kimliği"ni gönderir. O kimlikle gelen bütün olaylar buradan kalıcı olarak silinir. Kimliği olmayan eski olaylar (build 5 öncesi) zaten kimseye bağlanamaz. Oyuncunun geçmişini silmeden önce görmek için <a href="/players">Oyuncular</a> sayfasında kimliği arayabilirsin.</p>
     <div class="panel"><form method="post" action="/privacy/delete" class="row" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
-      <label style="flex:1">Oyuncu kimliği<input name="pid" placeholder="xxxxxxxx-xxxx-4xxx-xxxx-xxxxxxxxxxxx" required pattern="[0-9a-fA-F-]{36}"></label><button class="danger">Kalıcı olarak sil</button></form></div>`;
+      <label style="flex:1">Oyuncu kimliği<input name="pid" placeholder="xxxxxxxx-xxxx-4xxx-xxxx-xxxxxxxxxxxx" required pattern="[0-9a-fA-F-]{36}"></label><button class="danger">Kalıcı olarak sil</button></form></div>
+    <h2>Sürüme göre sil (test verisi)</h2>
+    <p class="muted">Yayından önceki test build'lerinin istatistiklerini temizlemek için: seçtiğin sürümlerden gelen bütün olaylar (oyuncular, bölümler, oturumlar, satın alma denemeleri) kalıcı olarak silinir, geri alınamaz. Yayınlar, bölümler, kartpostal ve reklam ayarları etkilenmez.</p>
+    ${vs.rows.length ? `<div class="panel"><form method="post" action="/privacy/delete-versions" onsubmit="return confirm('Seçilen sürümlerin bütün olayları kalıcı olarak silinecek. Geri alınamaz. Emin misin?')">
+      <div class="scroll"><table><thead><tr><th>Sürüm</th><th>Olay</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="row" style="margin-top:12px"><label>Onay için <b>SİL</b> yaz<input name="confirm" required autocomplete="off" size="6"></label><button class="danger">Seçilen sürümleri kalıcı olarak sil</button></div>
+    </form></div>` : '<p class="muted">Hiç olay yok.</p>'}`;
   return page('/privacy', 'Veri silme', body, { flash: url.searchParams.get('msg') ?? '' });
 }
 
