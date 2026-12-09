@@ -27,7 +27,7 @@ export const strings: Dict = {
   continueAd: "Regarder une pub : +1 quai",
   continueCoins: "+1 quai",
   rescueOffer: "Pack de secours",
-  rescueDesc: "+1 quai, 1000 pièces et un bonus de chaque",
+  rescueDesc: "Continue, plus 1000 pièces et un bonus de chaque",
   giveUp: "Abandonner",
   retry: "Réessayer",
   home: "Accueil",

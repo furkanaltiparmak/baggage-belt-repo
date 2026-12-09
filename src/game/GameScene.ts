@@ -1172,7 +1172,7 @@ export class GameScene extends Phaser.Scene {
           rotation: turn, duration: 260, ease: 'Sine.inOut', onUpdate: keepSeatsUpright,
           onStart: () => beam.setVisible(this.kindOf(cartId) !== 'trailer'),
         },
-        { x: offX, duration: 900, ease: 'Quad.in', onUpdate: keepSeatsUpright },
+        { x: offX, duration: 580, ease: 'Quad.in', onUpdate: keepSeatsUpright },
       ],
       onComplete: () => {
         c.destroy();

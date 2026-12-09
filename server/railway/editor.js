@@ -12,14 +12,15 @@ import { compose } from './postcard/kit.ts';
 import { SPECS } from './postcard/specs.ts';
 import { CITIES } from './pages.js';
 import { esc, page, table } from './ui.js';
+import { adRulesForGame } from './adsettings.js';
 
 const MECHS = [['diag', 'Çapraz'], ['barrier', 'Bariyer'], ['long', 'Uzun araç'], ['train', 'Tren'], ['spin', 'Döner tabla'], ['fog', 'Sis'], ['gate', 'Kapı']];
 const TIERS = [['easy', 'Kolay'], ['normal', 'Normal'], ['hard', 'Zor'], ['super', 'Çok zor']];
 const TIER_TR = Object.fromEntries(TIERS);
 const COLORS = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
 const MAX_LEVEL = 5000;
-/** Levels open when nothing is published: the first four cities (same as the game's OPEN_DEFAULT). */
-const OPEN_DEFAULT = 80;
+/** Levels open when nothing is published: the first five cities (same as the game's OPEN_DEFAULT). */
+const OPEN_DEFAULT = 100;
 /** Postcards open when nothing is published (the game's CARDS_DEFAULT). */
 const CARDS_DEFAULT = 10;
 const PER_CITY = 20;
@@ -113,9 +114,11 @@ function json(req, res, body, maxAge) {
  */
 export async function levelsJson(db, url, res, req) {
   const a = await active(db);
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id }), 60);
+  // Ad pacing rides along in both answers, so a change reaches devices whose levels are current.
+  const ads = await adRulesForGame(db);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, ads }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, ads, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */

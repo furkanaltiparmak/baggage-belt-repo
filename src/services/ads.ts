@@ -5,7 +5,8 @@ import {
   MaxAdContentRating,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
-import { ADS, ECONOMY, IS_NATIVE } from '../config.ts';
+import { ADS, IS_NATIVE } from '../config.ts';
+import { adRules } from './remoteLevels.ts';
 import { setMuted } from './audio.ts';
 import { commit, save } from './save.ts';
 
@@ -28,7 +29,7 @@ export async function initAds() {
   try {
     await AdMob.initialize({
       initializeForTesting: ADS.testing,
-      maxAdContentRating: MaxAdContentRating.ParentalGuidance,
+      maxAdContentRating: MaxAdContentRating.Teen,
       tagForChildDirectedTreatment: false,
     });
     const consent = await AdMob.requestConsentInfo();
@@ -132,11 +133,13 @@ export function rewardedAvailable() {
 
 /** Called after a win. Shows an interstitial only when the pacing rules allow. */
 export async function maybeInterstitial(level: number): Promise<void> {
-  if (save.noAds || level < ECONOMY.interstitialFromLevel) return;
+  // Pacing comes from the panel ("Reklam ayarları") when the server has sent it.
+  const rules = adRules();
+  if (save.noAds || !rules.on || level < rules.from) return;
   save.winsSinceAd++;
   commit();
-  if (save.winsSinceAd < ECONOMY.interstitialEveryWins) return;
-  if (Date.now() - save.lastAdAt < ECONOMY.interstitialMinGapMs) return;
+  if (save.winsSinceAd < rules.every) return;
+  if (Date.now() - save.lastAdAt < rules.gapMs) return;
   if (!IS_NATIVE) {
     await mockAd(false);
   } else {

@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences';
-import { LEVELS_URL } from '../config.ts';
+import { ECONOMY, LEVELS_URL } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
 
 /**
@@ -11,14 +11,40 @@ import type { Packed } from '../core/pack.ts';
 interface Release { v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string> }
 
 /**
- * Levels open to play when the device has never reached the server: the first four cities.
+ * Levels open to play when the device has never reached the server: the first five cities (all of the bundled chunk).
  * Later cities ship in the app too, but open only when they are published from the panel.
  */
-export const OPEN_DEFAULT = 80;
+export const OPEN_DEFAULT = 100;
 /** Postcards open to build when nothing is published: the first ten. */
 export const CARDS_DEFAULT = 10;
 
 const KEY = 'bagaj-bandi-levels';
+const ADS_KEY = 'bagaj-bandi-ads';
+
+/**
+ * Interstitial pacing set in the panel ("Reklam ayarları"), sent with every /levels.json answer.
+ * Kept on the device; until the server has answered once, the built-in ECONOMY values apply.
+ */
+export interface AdRules { on: boolean; from: number; every: number; gapMs: number }
+const AD_DEFAULTS: AdRules = { on: true, from: ECONOMY.interstitialFromLevel, every: ECONOMY.interstitialEveryWins, gapMs: ECONOMY.interstitialMinGapMs };
+let ads: AdRules = AD_DEFAULTS;
+
+/** Accepts the server's {on, from, every, gap (seconds)}; anything malformed keeps the current rules. */
+function useAds(v: unknown): boolean {
+  const o = v as { on?: unknown; from?: unknown; every?: unknown; gap?: unknown };
+  if (!o || typeof o !== 'object') return false;
+  const ok = (x: unknown, lo: number, hi: number): x is number => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
+  if (typeof o.on !== 'boolean' || !ok(o.from, 1, 500) || !ok(o.every, 1, 20) || !ok(o.gap, 0, 3600)) return false;
+  const next = { on: o.on, from: o.from, every: o.every, gapMs: o.gap * 1000 };
+  if (next.on === ads.on && next.from === ads.from && next.every === ads.every && next.gapMs === ads.gapMs) return false;
+  ads = next;
+  return true;
+}
+
+/** Current interstitial pacing (panel's, or the built-in one). */
+export function adRules(): AdRules {
+  return ads;
+}
 let release: Release = { v: 0, id: '', levels: {}, open: OPEN_DEFAULT, cards: CARDS_DEFAULT, names: {} };
 
 /** Checks the shape of one level, so a broken file can never break play. */
@@ -52,6 +78,15 @@ export async function initRemoteLevels() {
   } catch {
     // A damaged copy: ignore it, the shipped levels are used.
   }
+  try {
+    const { value } = await Preferences.get({ key: ADS_KEY });
+    if (value) {
+      const r = JSON.parse(value);
+      useAds({ on: r.on, from: r.from, every: r.every, gap: Math.round(r.gapMs / 1000) });
+    }
+  } catch {
+    // A damaged copy: the built-in rules apply.
+  }
   void refresh();
 }
 
@@ -64,7 +99,8 @@ async function refresh() {
     clearTimeout(timer);
     if (!res.ok) return;
     const data = await res.json();
-    // The server answers {"v", "id"} alone when the copy on the device is already current.
+    if (data && useAds(data.ads)) await Preferences.set({ key: ADS_KEY, value: JSON.stringify(ads) });
+    // The server answers {"v", "id", "ads"} alone when the copy on the device is already current.
     if (data && data.id === release.id && !data.levels) return;
     if (use(data)) {
       await Preferences.set({ key: KEY, value: JSON.stringify(release) });

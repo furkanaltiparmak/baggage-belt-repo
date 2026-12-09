@@ -28,7 +28,7 @@ export const strings: Dict = {
   continueAd: "看广告：装货位+1",
   continueCoins: "装货位+1",
   rescueOffer: "救援礼包",
-  rescueDesc: "装货位+1、1000金币，每种道具各1个",
+  rescueDesc: "继续关卡，另得1000金币和每种道具各1个",
   giveUp: "放弃",
   retry: "再试一次",
   home: "主页",

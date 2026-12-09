@@ -26,7 +26,7 @@ export const strings = {
   continueAd: 'Reklam izle: +1 rampa',
   continueCoins: '+1 rampa',
   rescueOffer: 'Kurtarma paketi',
-  rescueDesc: '+1 rampa, 1000 jeton ve her güçlendiriciden 1',
+  rescueDesc: 'Bölüme devam et, 1000 jeton ve her güçlendiriciden 1',
   giveUp: 'Pes et',
   retry: 'Tekrar dene',
   home: 'Ana sayfa',

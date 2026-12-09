@@ -19,7 +19,8 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, o
 | `booster` | Joker kullanılınca | joker, kaynağı (stoktan / jetonla / reklamla) |
 | `ad_reward` | Ödüllü reklam bitince | yer (devam / 2 kat / joker / can), izlendi mi |
 | `build` | Kartpostala parça eklenince | adım, maliyet, şehir, parça (0–4), kart bitti mi |
-| `help_pack` | Yardım paketi gösterilince | aşama (1 veya 2), kaçıncı deneme, verilen jokerler, rampa verildi mi |
+| `help_pack` | Yardım paketi gösterilince | aşama (artık hep 1), kaçıncı deneme, üst üste kaçıncı "baştan başla" (`run`, 8), rampa verildi mi |
+| `review_ask` | Oyun Apple'ın puan isteme penceresini istediğinde (ilk kez 3 yıldızla kazanılan bölümde, 15., 45. ve 100. bölümden itibaren, en fazla 3 kez) | bölüm, kaçıncı istek. Pencerenin gerçekten çıkıp çıkmadığını Apple söylemez. |
 | `tutorial` | 1. bölüm anlatımının her adımında | adım (1–4), bölüm başından beri saniye |
 | `screen` | Ana ekran, Kartpostal, Bölümler veya oyun açılınca (değişince) | ekran |
 | `tip` | Yeni mekanik veya joker ipucu kapanınca | ipucu, nasıl kapandı (`tap` dokunarak, `auto` araç çıkınca), açık kaldığı saniye |

@@ -20,7 +20,7 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 | Yerelleştirme | 2.3.7 | Oyun 11 dilde. Ana ekran adı ve ATT metni her dilde `InfoPlist.strings` ile veriliyor. Mağaza sayfası metni girilmeyen dillerde App Store İngilizce sayfayı gösterir. |
 | Gizlilik politikası bağlantısı | 5.1.1 | Ayarlar → Gizlilik politikası. Adres `.env.production` dosyasındaki `VITE_PRIVACY_URL`. |
 | Hesap silme | 5.1.1(v) | Hesap sistemi yok, bu yüzden gerekmiyor. Veriler cihazda tutuluyor. Ayarlar → "İlerlemeyi sıfırla" hepsini siliyor. |
-| Çocuklar | 1.3 | "Çocuklar" kategorisinde değil. Reklam içeriği en fazla PG (`maxAdContentRating: ParentalGuidance`). |
+| Çocuklar | 1.3 | "Çocuklar" kategorisinde değil. Reklam içeriği en fazla T, gençler (`maxAdContentRating: Teen`; AdMob hesabında da T). Mağaza yaşı buna uygun olarak 13+. |
 | Şifreleme beyanı | Export | `ITSAppUsesNonExemptEncryption = NO`. Yalnızca Apple'ın standart HTTPS'i kullanılıyor. |
 | Tamlık | 2.1 | Yer tutucu ekran, "beta" yazısı ya da test butonu yok. Tarayıcıdaki sahte reklam ve satın alma yalnızca web önizlemesinde çalışıyor (`IS_NATIVE` kontrolü). Geliştirici kancası yalnızca geliştirme build'inde var. |
 | Minimum işlev / web sarmalayıcı | 4.2 | Oyun ve 2000 bölüm uygulamanın içinde. İnternet olmadan da oynanıyor (reklam ve mağaza hariç). Uzaktan web sitesi yüklenmiyor. |
@@ -36,18 +36,23 @@ Bu liste, App Store İnceleme Yönergeleri'nin bu oyunu ilgilendiren maddelerini
 2. **Destek sayfası.** Basit bir sayfa yeterli (iletişim e-postası ve SSS). Adresini `VITE_SUPPORT_URL` olarak gir.
 3. **AdMob.** Uygulamayı oluştur, iki reklam birimini al (ödüllü ve geçiş). Uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına, birim kimliklerini `.env.production` dosyasına gir. AdMob → Gizlilik ve mesajlaşma bölümünde **GDPR mesajını** ve **IDFA açıklama mesajını** oluştur, Oyunun dillerinde yayınla (en azından Türkçe ve İngilizce).
 4. **App Store Connect → Uygulama Gizliliği.** Aşağıdaki "Gizlilik etiketleri" bölümünü kullan.
-5. **Yaş derecelendirmesi.** Anketi dürüstçe doldur. Reklam içeriği PG ile sınırlı olduğu için 9+ önerilir.
+5. **Yaş derecelendirmesi.** Anketi dürüstçe doldur (sonuç 4+ çıkar), sonra "Override to Higher Age Rating" ile **13+** seç: reklam içeriği T seviyesinde (kullanıcının kararı, 2026-12-10; PG gelirin yaklaşık yarısını kesiyordu).
 6. **Son kontrol.** `npm run release-check` yer tutucu kalan her şeyi listeler; boş çıkmadan arşiv alma.
 7. **IAP ürünleri.** `PRODUCTS` listesindeki 5 ürünü (`src/config.ts`) aynı kimliklerle oluştur, her birine inceleme ekran görüntüsü ekle ve ilk sürümle birlikte gönder.
 8. **İnceleme notu.** "Hesap gerekmiyor. Ödüllü reklamlar isteğe bağlıdır. Joker ve rampa tekliflerinin hepsi oyun içi jetonla da alınabilir." gibi kısa bir not yeterli.
 
 ## Gizlilik etiketleri (App Store Connect)
 
-Kendi kodumuz yalnızca anonim oyun istatistiği topluyor: **Kullanım verileri → Ürün etkileşimi, sana bağlı değil, takip için değil, amaç Analiz** (`VITE_ANALYTICS_URL` boşsa bu da yok). Diğer etiketleri Google Mobile Ads SDK belirliyor. Göndermeden önce Google'ın güncel rehberiyle karşılaştır: <https://developers.google.com/admob/ios/privacy/data-disclosure>
+Kendi istatistiklerimiz rastgele bir oyuncu kimliğiyle gider (save.pid; isim, cihaz kimliği, reklam kimliği, konum, IP yok). Reklam etiketleri Google Mobile Ads SDK'dan gelir; göndermeden önce Google'ın güncel rehberiyle karşılaştır: <https://developers.google.com/admob/ios/privacy/data-disclosure>
 
-Rehberin özeti (genellikle):
+| Veri türü | Kaynak | Amaç | Sana bağlı | Takip |
+|---|---|---|---|---|
+| Konum → Yaklaşık konum | AdMob (IP'den) | Üçüncü taraf reklamcılığı, Analiz | Hayır | Hayır |
+| Tanımlayıcılar → Kullanıcı kimliği | Bizim rastgele oyuncu kimliğimiz | Analiz | Hayır | Hayır |
+| Tanımlayıcılar → Cihaz kimliği | AdMob (IDFA, yalnızca ATT izniyle) | Üçüncü taraf reklamcılığı, Analiz | Hayır | Evet |
+| Satın alımlar → Satın alma geçmişi | Bizim istatistik (hangi ürün, tamamlandı mı) | Analiz | Hayır | Hayır |
+| Kullanım verileri → Ürün etkileşimi | Bizim istatistik + AdMob | Analiz, Üçüncü taraf reklamcılığı | Hayır | Hayır |
+| Kullanım verileri → Reklam verileri | AdMob | Üçüncü taraf reklamcılığı, Analiz | Hayır | Evet |
+| Teşhis → Çökme, Performans, Diğer teşhis verileri | AdMob | Analiz | Hayır | Hayır |
 
-- **Seni takip etmek için kullanılan veriler:** Tanımlayıcılar → Cihaz kimliği (IDFA, yalnızca ATT izni varsa); Kullanım verileri → Reklam verileri.
-- **Sana bağlı olmayan veriler:** Konum → Yaklaşık konum (IP'den); Kullanım verileri → Ürün etkileşimi; Teşhis → Çökme ve performans verileri.
-- **Amaçlar:** Üçüncü taraf reklamcılığı, Analiz.
-- **Satın alımlar:** Apple işler. Uygulama ödeme bilgisi görmez veya saklamaz.
+Ödeme bilgileri Apple'dadır; uygulama görmez ve saklamaz.

@@ -20,6 +20,9 @@ export interface SaveData {
   dailyLast: string;
   winsSinceAd: number;
   lastAdAt: number;
+  /** Rating prompt: how many times the game asked, and when last (services/review.ts). */
+  reviewAsks: number;
+  reviewAskedAt: number;
   processedTx: string[];
   stats: { wins: number; fails: number; ads: number };
   /** 'auto' follows the device language. */
@@ -33,9 +36,6 @@ export interface SaveData {
   tries: number;
   /** Losses in a row across levels (reset by a win). */
   lossStreak: number;
-  /** Help pack: level it was last offered on, and which stage (1 boosters, 2 boosters + dock). */
-  helpLevel: number;
-  helpStage: number;
   /** Best stars per level (index = level - 1, 0 = not finished yet). */
   levelStars: number[];
   /** Day each city's postcard was finished (YYYY-MM-DD, index = city). */
@@ -66,6 +66,8 @@ function fresh(): SaveData {
     dailyLast: '',
     winsSinceAd: 0,
     lastAdAt: 0,
+    reviewAsks: 0,
+    reviewAskedAt: 0,
     processedTx: [],
     stats: { wins: 0, fails: 0, ads: 0 },
     lang: 'auto',
@@ -74,8 +76,6 @@ function fresh(): SaveData {
     tryLevel: 0,
     tries: 0,
     lossStreak: 0,
-    helpLevel: 0,
-    helpStage: 0,
     levelStars: [],
     cardDates: [],
     pid: newPid(),

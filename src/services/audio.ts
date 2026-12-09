@@ -10,9 +10,17 @@ export function unlockAudio() {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    // Loud enough to hear at a middle phone volume (was 0.55, ~5 dB quieter). A limiter after
+    // it keeps sounds that land together (combo + coins + departure) from clipping.
     master = ctx.createGain();
-    master.gain.value = 0.55;
-    master.connect(ctx.destination);
+    master.gain.value = 1;
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -8;
+    limit.knee.value = 6;
+    limit.ratio.value = 12;
+    limit.attack.value = 0.003;
+    limit.release.value = 0.15;
+    master.connect(limit).connect(ctx.destination);
     // iOS can stop the context on its own ("interrupted"), e.g. when an ad or a call takes the
     // audio session. Bring it back as soon as that happens, unless we muted it on purpose.
     ctx.onstatechange = () => {

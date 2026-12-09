@@ -27,7 +27,7 @@ export const strings: Dict = {
   continueAd: "Ver un anuncio: +1 rampa",
   continueCoins: "+1 rampa",
   rescueOffer: "Pack de rescate",
-  rescueDesc: "+1 rampa, 1000 monedas y uno de cada potenciador",
+  rescueDesc: "Sigue jugando + 1000 monedas y 1 de cada potenciador",
   giveUp: "Rendirse",
   retry: "Reintentar",
   home: "Inicio",

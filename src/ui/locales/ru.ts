@@ -28,7 +28,7 @@ export const strings: Dict = {
   continueAd: "Смотреть рекламу: +1 рампа",
   continueCoins: "+1 рампа",
   rescueOffer: "Набор спасения",
-  rescueDesc: "+1 рампа, 1000 монет и по одному бустеру",
+  rescueDesc: "Продолжи уровень + 1000 монет и по одному бустеру",
   giveUp: "Сдаться",
   retry: "Ещё раз",
   home: "Главная",

@@ -13,6 +13,7 @@ export const NAV = [
   ['/cards', 'Kartpostallar', 'M3 5h18v14H3zM13 9h5M13 12h5M6 9h4v5H6z'],
   ['/groups', 'Şehirler', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
   ['/editor', 'Bölüm düzenleyici', 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4'],
+  ['/ads', 'Reklam ayarları', 'M3 5h18v12H3zM8 21h8M12 17v4M10 9l4 2-4 2z'],
   ['/releases', 'Yayınlar', 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7'],
   ['/privacy', 'Veri silme', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'],
 ];

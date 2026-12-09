@@ -27,7 +27,7 @@ export const strings: Dict = {
   continueAd: "Guarda un video: +1 rampa",
   continueCoins: "+1 rampa",
   rescueOffer: "Pacchetto salvataggio",
-  rescueDesc: "+1 rampa, 1000 monete e un potenziamento per tipo",
+  rescueDesc: "Continua + 1000 monete e un potenziamento per tipo",
   giveUp: "Arrenditi",
   retry: "Riprova",
   home: "Home",

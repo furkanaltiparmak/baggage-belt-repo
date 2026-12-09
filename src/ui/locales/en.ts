@@ -27,7 +27,7 @@ export const strings: Dict = {
   continueAd: 'Watch an ad: +1 dock',
   continueCoins: '+1 dock',
   rescueOffer: 'Rescue pack',
-  rescueDesc: '+1 dock, 1000 coins and one of each booster',
+  rescueDesc: 'Keep playing, plus 1000 coins and one of each booster',
   giveUp: 'Give up',
   retry: 'Try again',
   home: 'Home',

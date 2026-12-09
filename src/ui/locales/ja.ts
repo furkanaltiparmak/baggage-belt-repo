@@ -27,7 +27,7 @@ export const strings: Dict = {
   continueAd: "広告を見る：ランプ+1",
   continueCoins: "ランプ+1",
   rescueOffer: "レスキューパック",
-  rescueDesc: "ランプ+1、コイン1000枚、ブースター各1個",
+  rescueDesc: "レベル続行＋コイン1000枚、ブースター各1個",
   giveUp: "あきらめる",
   retry: "もう一度",
   home: "ホーム",

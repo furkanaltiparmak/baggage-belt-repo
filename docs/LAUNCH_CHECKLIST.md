@@ -25,7 +25,7 @@
 | 7 | `.env.production` dosyasını doldur: reklam birimleri, gizlilik ve destek adresleri. | `.env.example` |
 | 8 | AdMob uygulama kimliğini gir. | `scripts/ios-setup.py` → `GAD_APP_ID` |
 | 9 | ✅ İstatistik sunucusu Railway'de kurulu, oyuna eklendi (derleme 2'den itibaren veri gönderir). Pano: `…/dash`. | `server/railway`, `ANALYTICS.md` |
-| 10 | App Store Connect'te gizlilik etiketleri, yaş anketi (9+ önerilir), telif satırı, inceleme notu. | `COMPLIANCE.md` |
+| 10 | App Store Connect'te gizlilik etiketleri, yaş anketi (13+, reklamlar T seviyesinde), telif satırı, inceleme notu. | `COMPLIANCE.md` |
 
 ## Kararını bekleyenler
 

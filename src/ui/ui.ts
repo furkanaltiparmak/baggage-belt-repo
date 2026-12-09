@@ -17,6 +17,7 @@ import { buy, onGrant, priceOf, restore, storeReady } from '../services/iap.ts';
 import { commit, newPid, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
+import { maybeAskReview } from '../services/review.ts';
 import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, openLimit } from '../services/remoteLevels.ts';
 import { bagIcon, icon } from './icons.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
@@ -55,24 +56,26 @@ const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => 
   { id: 'dock', icon: icon.dock, name: () => t('dock'), short: () => t('dockShort'), desc: () => t('dockDesc') },
 ];
 
-/** Help pack thresholds: offered at the start of the 4th and 6th try at the same level. */
-const HELP_TRIES = [4, 6];
-
 /**
- * Which help pack (if any) this attempt gets. Depends only on attempts at this level, never on
- * spending. Stage 1: one crane and one sorter (those unlocked), stage 2: the same plus a dock open
- * from the start. Each stage is offered once per level.
+ * Help pack: +1 dock open from the start, only on the 8th start in a row of the same level made
+ * with "start over" on the fail card. Leaving the level (home, level map, another level, closing
+ * the app) resets the count. Never depends on spending; given once per run of retries.
  */
+const HELP_RUN = 8;
+/** Starts in a row of `runLevel` via start over (in memory only: closing the app resets it). */
+let runLevel = 0;
+let run = 0;
+/** Set by the fail card's start over, read once by the next startLevel. */
+let retrying = false;
+
 function helpPackFor(n: number): { stage: number; items: BoosterId[]; dock: boolean } | null {
-  if (save.helpLevel !== n) {
-    save.helpLevel = n;
-    save.helpStage = 0;
+  if (retrying && runLevel === n) run++;
+  else {
+    runLevel = n;
+    run = 1;
   }
-  const stage = HELP_TRIES.filter((x) => save.tries >= x).length;
-  if (stage <= save.helpStage) return null;
-  save.helpStage = stage;
-  const items = (['crane', 'sorter'] as BoosterId[]).filter((b) => save.unlocked.includes(b));
-  return { stage, items, dock: stage >= 2 || items.length === 0 };
+  retrying = false;
+  return run === HELP_RUN ? { stage: 1, items: [], dock: true } : null;
 }
 
 const cityOf = (level: number) => Math.floor((level - 1) / LEVELS_PER_CITY);
@@ -618,7 +621,7 @@ function renderFlight(info: BoardInfo) {
  */
 function helpStrip(pack: { stage: number; items: BoosterId[]; dock: boolean }): Promise<void> {
   const lv = current!.id;
-  track('help_pack', { lv, stage: pack.stage, try: save.tries, items: pack.items.join(','), dock: pack.dock });
+  track('help_pack', { lv, stage: pack.stage, try: save.tries, run, items: pack.items.join(','), dock: pack.dock });
   if (!scene) return Promise.resolve();
   for (const id of pack.items) attempt.help[id]++;
   attempt.helpStage = pack.stage;
@@ -632,6 +635,7 @@ function helpStrip(pack: { stage: number; items: BoosterId[]; dock: boolean }): 
   renderBoosters();
   const names = pack.items.map((id) => BOOSTERS.find((x) => x.id === id)!.name() + ' +1');
   if (dock) names.push(t('helpDock'));
+  if (!names.length) return Promise.resolve(); // every dock already open: nothing to give
   const el = document.createElement('button');
   el.className = 'strip';
   el.setAttribute('role', 'status');
@@ -859,6 +863,7 @@ async function onWin() {
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
   confetti(m.el.querySelector('.cfall') as HTMLElement);
+  maybeAskReview(lvl.id, stars, won.first);
   const counter = $('[data-count]', m.el);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
@@ -1087,6 +1092,7 @@ function showFail() {
   // Start the level again, or go and pick another one: right on the fail card.
   m.on('retry', () => {
     giveUp();
+    retrying = true;
     startLevel(current!.id);
   });
   m.on('levels', () => {
@@ -1242,11 +1248,15 @@ async function openUrl(url: string) {
 }
 
 function showDaily() {
-  const idx = save.dailyIndex % ECONOMY.daily.length;
+  const len = ECONOMY.daily.length;
+  const idx = save.dailyIndex % len;
   const can = dailyAvailable();
+  // Days of this week already taken. Right after day 7 is taken (same day) the index has wrapped
+  // to 0, but the finished week still shows, all ticked, until tomorrow starts a new one.
+  const taken = !can && idx === 0 && save.dailyIndex > 0 ? len : idx;
   const cell = (r: (typeof ECONOMY.daily)[number], i: number) => {
     const art = typeof r === 'number' ? `${icon.coin}<b>${r}</b>` : `${r === 'crane' ? icon.crane : icon.sorter}<b>1</b>`;
-    const cls = i < idx || (i === idx && !can) ? 'done' : i === idx ? 'today' : '';
+    const cls = i < taken ? 'done' : can && i === idx ? 'today' : '';
     return `<div class="dcell ${cls}" style="--i:${i}"><small>${t('dailyDay', { n: i + 1 })}</small>${art}${cls === 'done' ? `<i class="ok">${icon.check}</i>` : ''}</div>`;
   };
   const m = modal(`<h2>${t('daily')}</h2><div class="daily">${ECONOMY.daily.map(cell).join('')}</div>

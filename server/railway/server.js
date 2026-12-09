@@ -15,10 +15,11 @@ import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypt
 import { action, editor, groups, levelChunk, levelsJson, postcards, privacy, releases, SCHEMA } from './editor.js';
 import { economy, funnels, levels, overview, sessions } from './pages.js';
 import { players } from './players.js';
+import { adsAction, adsPage, ADS_SCHEMA } from './adsettings.js';
 import { loginPage } from './ui.js';
 import pg from 'pg';
 
-const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share']);
+const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask']);
 const MAX_BODY = 64 * 1024;
 const MAX_EVENTS = 50;
 const KEEP_SECONDS = 730 * 86400;
@@ -143,7 +144,7 @@ async function login(req, res) {
   redirect(res, '/overview', { 'Set-Cookie': `bb_s=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure(req)}` });
 }
 
-const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': groups, '/privacy': privacy };
+const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': groups, '/privacy': privacy, '/ads': adsPage };
 
 // ---------------------------------------------------------------- server
 
@@ -167,7 +168,8 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await readBody(req, res);
       if (body === null) return;
-      const to = await action(db, path, new URLSearchParams(body));
+      const form = new URLSearchParams(body);
+      const to = (await adsAction(db, path, form)) ?? (await action(db, path, form));
       if (to) return redirect(res, to);
     }
     send(res, 404, 'not found');
@@ -188,6 +190,7 @@ async function prune() {
 
 await db.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
 await db.query(SCHEMA);
+await db.query(ADS_SCHEMA);
 await prune();
 setInterval(prune, 24 * 3600 * 1000).unref();
 const port = Number(process.env.PORT ?? 8080);

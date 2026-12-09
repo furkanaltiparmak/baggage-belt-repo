@@ -28,7 +28,8 @@ export type EventName =
   | 'tip'
   | 'shop'
   | 'session'
-  | 'share';
+  | 'share'
+  | 'review_ask';
 
 export interface GameEvent {
   e: EventName;
