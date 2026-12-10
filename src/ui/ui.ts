@@ -171,6 +171,9 @@ function leaveGame() {
   $('#game').style.visibility = 'hidden';
   closeModal();
   coach.reset();
+  // Tips and other board overlays belong to the level: drop them, or they stay on the menus.
+  tips.reset();
+  Guide.clear();
   $('#hud').hidden = true;
   $('#boosters').hidden = true;
 }

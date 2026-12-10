@@ -50,6 +50,27 @@
 4. **İnternetsiz oyun.** Uçak modunda bölüm oynanıyor mu, reklam ve mağaza düğmeleri düzgün kapanıyor mu?
 5. **Müzik ve ses.** Bölüm geçişlerinde ve reklamdan sonra müzik geri geliyor mu? Son düzeltme telefonda doğrulanmadı.
 
+## Deneme açılışı (2026-12-10'da başladı)
+
+Ülkeler: Türkiye, Kanada, Avustralya, Yeni Zelanda, Filipinler. Mağaza sayfası yalnızca İngilizce (diğer dillerde "Baggage Belt" adı alınmış çıktı). Yaş 13+, reklam içeriği en fazla T. Panelde 100 bölüm açık.
+
+- [ ] Oyun yayına girince AdMob'da uygulamayı App Store kaydına bağla (Uygulama ayarları → Uygulama mağazası ayrıntıları). app-ads.txt doğrulaması buna bağlı.
+- [ ] Panelde test sürümlerinin kayıtlarını sil (Veri silme → Sürüme göre sil: b5–b10).
+- [ ] Panelde Reklam ayarları 8 / 2 / 120 (denemeden sonra geri alındığını kontrol et).
+- [ ] 2–3 hafta panelde izle: 1., 3., 7. gün geri dönüş, oyuncuların bıraktığı bölümler, oyuncu başına reklam geliri, çökmeler (App Store Connect → Analytics / Xcode Organizer).
+
+## Dünya geneline açılıştan önce (unutma)
+
+- [ ] **AB tüccar (DSA) beyanı:** App Store Connect → Business / App Compliance. Adres, telefon ve e-posta AB mağazasında herkese açık görünür; istersen önce sanal ofis adresi, ayrı telefon hattı ve iş e-postası ayarla. Beyan olmadan oyun AB'de görünmez.
+- [ ] **AdMob GDPR mesajına "Kabul etme" düğmesi:** Gizlilik ve mesajlaşma → Avrupa tüzükleri → mesajı düzenle → "Do not consent" düğmesini aç → yayınla. Reddetmek kabul etmek kadar kolay olmalı. Kod ve build gerekmez.
+- [ ] **AdMob ABD eyalet yönetmelikleri mesajı:** Gizlilik ve mesajlaşma → ABD eyalet yönetmelikleri → Oluştur → yayınla (Kaliforniya vb.). Kod ve build gerekmez.
+- [ ] **Ülkeler:** Pricing and Availability → bütün ülkeler; **Çin anakarası** (oyun lisansı gerekir) ve **Vietnam** (yerel lisans gerekir) hariç. **Güney Kore** derecelendirme numarası (GRAC) isterse Kore'yi çıkar.
+- [ ] **Mağaza dilleri:** Diğer dilleri yerel adla yeniden dene (ör. Türkçe "Bagaj Bandı: Valiz Bulmacası"); "Baggage Belt" adı diğer dillerde alınmış çıkıyordu.
+- [ ] **Apple'a öne çıkarma başvurusu (Featuring Nomination):** App Store Connect → Growth & Marketing, açılıştan en az birkaç hafta önce.
+- [ ] **Reklam kampanyası ölçümü:** Google, Meta veya TikTok kampanyası yapılacaksa bir ölçüm SDK'sı (ör. Firebase) kararı; gizlilik etiketi ve politikası buna göre güncellenir. Apple Search Ads için gerekmez.
+- [ ] **Mağaza metni:** Açık bölüm/şehir sayısı değiştiyse açıklamadaki "100 levels across 5 cities" satırını güncelle (yeni sürümle). Tanıtım metni yeni şehir duyurusu için her zaman değiştirilebilir.
+- [ ] **Sonra düşünülecek:** "Kendi şehrinden kalkış" (ilk şehri telefonun bölgesine göre seçmek), deneme açılışı verisine bakarak.
+
 ## Bilinen sınırlar
 
 - 2000. bölümden sonrası oyun sırasında üretiliyor. Telefonda bölüm açılırken birkaç saniye bekleme olabilir. Oraya ulaşan oyuncu olursa güncellemeyle yeni bölümler eklenir.
