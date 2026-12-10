@@ -4,33 +4,35 @@ Aşağıdaki İngilizce metni App Store Connect → App Review → mesaja **ceva
 
 ---
 
-Hello, and thank you for the review. Here is the information you asked for. A screen recording from a physical iPhone (iOS 26, TestFlight build 1.0.0 (11)) is attached.
+Hi, and thanks for taking a look at Baggage Belt!
+
+I'm a solo developer, so I'm happy to explain anything. I've attached a screen recording from my own iPhone (iOS 26, TestFlight build 1.0.0 (11)), and here are the answers to your questions.
 
 **1. Screen recording**
-The attached recording starts with launching the app and shows: the tracking explanation and the system App Tracking Transparency prompt, the first level with its short tutorial, playing and winning a level, the level map, the postcard album, a lost level with the optional rescue offers, a rewarded ad, the Shop with all in-app purchases (bought in the sandbox), "Restore purchases", and Settings. The app has no accounts, no login and no user-generated content, so there is no registration, account deletion or content reporting flow.
+The video starts with opening the app from TestFlight. You'll see the tracking explanation and Apple's tracking prompt (0:12-0:17), the first level with its short tutorial, a few levels being played and won (with a tip for a new cart type), rewarded and interstitial ads (test ads, since my phone is a registered test device), the postcard album, a purchase in the Shop using the sandbox, and Settings, where "Restore purchases" is. There are no accounts, logins or user-generated content in the game, so there's nothing to show for sign-up, account deletion or reporting.
 
-**2. Purpose and audience**
-Baggage Belt is an original, offline-friendly colour-sorting puzzle game for teens and adults (rated 13+). Colourful suitcases ride an airport baggage belt; the player taps luggage carts that have a clear way out, each cart drives to a limited number of docks and collects the bags of its colour. The value is a relaxing, short-session brain game: 100 levels across 5 cities (every level is checked by a solver, so each one can be won), no lives or timers, and a postcard album to complete with earned stars.
+**2. What the app is and who it's for**
+Baggage Belt is a relaxing colour-sorting puzzle for teens and adults. Suitcases ride around an airport baggage belt, and you tap the luggage carts that have a free way out. Each cart drives up to a dock and picks up the bags of its colour, but there are only a few docks, so you have to plan the order. It's made for short, calm play sessions: 100 levels across 5 cities (every one checked by a solver, so each can be won), no lives and no timers, plus a postcard album you fill with the stars you earn.
 
-**3. How to access the main features**
-No login, setup or sample files are needed. Open the app and tap "Go to Boarding" to play. Level 1 has a short guided tutorial. The bottom tabs open Play, Postcards (spend stars on postcard pieces), Levels (the level map) and Shop. Settings is the gear icon on the home screen.
+**3. How to get started**
+Nothing to set up and no login. Open the app and tap "Go to Boarding". Level 1 walks you through the basics. The tabs at the bottom are Play, Postcards, Levels (the level map) and Shop, and Settings is the gear icon on the home screen.
 
-**4. External services**
-- Apple StoreKit: in-app purchases.
-- Google AdMob (Google Mobile Ads SDK) with Google's User Messaging Platform: ads, the consent form in the EEA/UK/Switzerland and the tracking explanation before Apple's ATT prompt.
-- Our own server (Railway): receives anonymous gameplay statistics under a random player ID made on the device (no name, e-mail, device or advertising identifier, location or IP address is stored; players can turn it off in Settings), and serves level data and settings as plain JSON. The JSON only contains level layouts and numbers; no code is downloaded.
-No AI services, no login or authentication providers.
+**4. Outside services**
+- Apple's In-App Purchase (StoreKit) for purchases.
+- Google AdMob for ads, together with Google's consent tools (the consent form in the EEA, UK and Switzerland, and the short note shown before Apple's tracking prompt).
+- My own small server (on Railway). It receives anonymous gameplay stats under a random ID created on the phone. No name, email, device or ad identifier, location or IP address is stored, and players can turn this off in Settings. It also sends level updates and a few settings as plain JSON data; no code is ever downloaded.
+That's all. There are no AI services and no login providers.
 
-**5. Regional differences**
-The game works the same in all regions. The only difference is legal: players in the EEA, UK and Switzerland see Google's consent form for ads before the first ad. The game is available in 11 languages and follows the device language.
+**5. Differences between regions**
+The game is the same everywhere. The only difference is that players in the EEA, UK and Switzerland see Google's ad consent form first, as the law requires there. The game is in 11 languages and follows the phone's language.
 
-**6. Regulated industry / third-party material**
-Not applicable. The game is not in a regulated industry and contains no protected third-party material: all art, levels and sounds are original, and the fonts (Barlow, Barlow Condensed) are under the SIL Open Font License.
+**6. Regulated content or third-party material**
+Doesn't apply. All the art, levels and sounds are my own, and the fonts (Barlow and Barlow Condensed) are free under the SIL Open Font License.
 
 **7. In-App Purchases**
-All are optional; the whole game can be played without paying, and every booster can also be bought with coins earned in play.
-- Remove Ads (non-consumable, $3.99): removes the interstitial ads between levels permanently. Rewarded ads stay optional. Restorable with "Restore purchases" in the Shop and in Settings.
-- 1,000 Coins ($1.99), 3,000 Coins + 2 of each booster ($4.99), 7,000 Coins + 5 of each booster ($9.99) (consumable): coins are spent in the Shop and on boosters (Crane, Belt Sorter, Extra Dock).
-- Rescue Pack (consumable, $2.99): offered on the fail card when a level is lost; it lets the level continue (an extra dock, a crane lift or a belt sort, whichever helps) and adds 1,000 coins and one of each booster.
+Everything is optional; the whole game can be played for free, and boosters can also be bought with coins earned by playing.
+- Remove Ads ($3.99, non-consumable): turns off the ads between levels for good. Rewarded ads stay optional. It can be restored with "Restore purchases" in the Shop or in Settings.
+- 1,000 Coins ($1.99), 3,000 Coins + 2 of each booster ($4.99) and 7,000 Coins + 5 of each booster ($9.99): coins are spent on the boosters (Crane, Belt Sorter and Extra Dock).
+- Rescue Pack ($2.99): offered when you lose a level. It lets you keep playing (with an extra dock, a crane lift or a belt sort, whichever helps) and adds 1,000 coins and one of each booster.
 
-Thank you!
+Thanks again for your time. If anything is unclear, just let me know.

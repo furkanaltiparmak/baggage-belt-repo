@@ -9,3 +9,4 @@ h1 { font-size: 1.7em; margin: .3em 0; } h2 { font-size: 1.15em; margin-top: 1.6
 .links { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
 .links a { background: linear-gradient(165deg, #ffd45c, #ff8f1f 55%, #ff5f3d); color: #fff; text-decoration: none; font-weight: 800; padding: 12px 22px; border-radius: 14px; }
 hr { margin: 40px 0; border: 0; border-top: 1px solid rgba(255,255,255,.15); }
+.store { display: inline-block; margin-top: 22px; background: #fff; color: #161b26; text-decoration: none; font-weight: 800; font-size: 1.1em; padding: 15px 28px; border-radius: 16px; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
