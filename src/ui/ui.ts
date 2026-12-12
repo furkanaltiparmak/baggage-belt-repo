@@ -674,6 +674,8 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
     onFirstTap: () => coach.tapped(),
+    // Tapping a cart means the player is playing again: the open tip bubble closes.
+    onCartTap: () => tips.dismiss(),
     // The first time a barrier lifts, a lock opens, a colour is revealed, fog clears, gates switch
     // or a turntable turns: say what just happened, on the spot, once.
     onOpen: (kind, box) => {
@@ -1640,7 +1642,7 @@ function showSettings() {
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
-    ${notifySupported() ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
+    ${notifySupported() && (notifyRules() || save.notify === 'on') ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
     <label class="row"><span>${t('language')}</span><select data-lang>
       <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
       ${LANGS.map((l) => `<option value="${l}" ${save.lang === l ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}
@@ -2006,7 +2008,7 @@ const tips = (() => {
   let shownAt = 0;
   let open = false;
   let openKey = '';
-  const report = (how: 'tap' | 'auto') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
+  const report = (how: 'tap' | 'auto' | 'cart') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
   const strip = (s: string) => s.replace(/^[^:：]{1,24}[:：]\s*/, '');
   const next = () => {
     open = false;
@@ -2041,6 +2043,15 @@ const tips = (() => {
     },
     start() {
       if (!open) next();
+    },
+    /** The player tapped a cart: the open tip closes (the next waiting one, if any, follows). */
+    dismiss() {
+      if (!open) return;
+      report('cart');
+      openKey = '';
+      open = false;
+      Guide.clear('tip');
+      setTimeout(next, 250);
     },
     /** A cart left the garage: a tip that has been read for a while makes way. */
     departed() {

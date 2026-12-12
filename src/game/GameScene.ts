@@ -71,6 +71,8 @@ export interface SceneHooks {
   onCraneDone: () => void;
   toast: (msg: 'blocked' | 'docksFull' | 'needTwo' | 'lastDock') => void;
   onFirstTap: () => void;
+  /** Any tap on a cart still in the garage (whether it can leave or not). */
+  onCartTap?: () => void;
   onLocked: (left: number) => void;
   onCombo: (n: number) => void;
   /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
@@ -771,6 +773,7 @@ export class GameScene extends Phaser.Scene {
   private tapCart(id: number) {
     if (this.ended || this.sim.status !== 'play' || !this.sim.inGarage[id]) return;
     this.clearHint();
+    this.hooks.onCartTap?.();
     if (!this.tapped) {
       this.tapped = true;
       this.hooks.onFirstTap();
