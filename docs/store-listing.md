@@ -6,8 +6,8 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 
 ## Türkçe
 
-- **Ad (30):** Baggage Belt
-- **Alt başlık (30):** Valiz sıralama bulmacası
+- **Ad (30):** Baggage Belt: Valiz Bulmacası (Türkçede yalnız "Baggage Belt" alınmış sayıldı; 12 Ara 2026)
+- **Alt başlık (30):** Havalimanında renk eşleştirme
 - **Anahtar kelimeler (100):** renk,renkli,bagaj,bavul,havalimanı,araba,park,eşleştirme,zeka,mantık,rahatlatıcı,oyun,uçak
 - **Tanıtım metni (170):** Valizler bantta dönüyor, arabalar sırada bekliyor. Doğru arabayı doğru anda rampaya çek, tüm bagajları uçağa yetiştir!
 - **Açıklama:**
@@ -87,7 +87,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Deutsch
 
-- **Untertitel (30):** Sortier-Puzzle am Flughafen
+- **Name (30):** Baggage Belt: Koffer-Puzzle
+- **Untertitel (30):** Farben sortieren am Flughafen
 - **Keywords (100):** rätsel,sortieren,farbe,koffer,gepäck,wagen,parken,logik,denkspiel,entspannend,knobeln,match
 - **Werbetext (170):** Koffer sortieren, Wagen beladen, Flieger starten! Ein entspanntes Farb-Puzzle mit Gepäckzügen und Zollschlössern.
 - **Beschreibung:**
@@ -116,7 +117,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Français
 
-- **Sous-titre (30) :** Puzzle de tri à l'aéroport
+- **Name (30):** Baggage Belt: Puzzle Valises
+- **Sous-titre (30) :** Tri de couleurs à l'aéroport
 - **Mots-clés (100) :** casse-tête,trier,couleur,valise,bagage,chariot,parking,logique,cerveau,relaxant,match,réflexion
 - **Texte promotionnel (170) :** Trie les valises, charge les chariots, fais décoller les avions ! Un puzzle de couleurs détendu avec trains de bagages et douane.
 - **Description :**
@@ -145,7 +147,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Español
 
-- **Subtítulo (30):** Puzle de ordenar maletas
+- **Name (30):** Baggage Belt: Puzle Maletas
+- **Subtítulo (30):** Colores en el aeropuerto
 - **Palabras clave (100):** rompecabezas,clasificar,color,equipaje,aeropuerto,carro,parking,lógica,mente,relajante,juego
 - **Texto promocional (170):** ¡Ordena maletas, carga carros y haz despegar aviones! Un puzle relajante con trenes de equipaje y aduanas.
 - **Descripción:**
@@ -174,7 +177,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Português (Brasil)
 
-- **Subtítulo (30):** Quebra-cabeça no aeroporto
+- **Name (30):** Baggage Belt: Puzzle de Malas
+- **Subtítulo (30):** Separe cores no aeroporto
 - **Palavras-chave (100):** puzzle,ordenar,cor,mala,bagagem,carrinho,estacionar,lógica,mente,relaxante,jogo,combinar
 - **Texto promocional (170):** Organize malas, carregue carrinhos e faça os aviões decolarem! Um quebra-cabeça de cores relaxante com trens de bagagem e alfândega.
 - **Descrição:**
@@ -203,7 +207,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Italiano
 
-- **Sottotitolo (30):** Puzzle di colori in aeroporto
+- **Name (30):** Baggage Belt: Puzzle Valigie
+- **Sottotitolo (30):** Smista i colori in aeroporto
 - **Parole chiave (100):** rompicapo,ordinare,valigia,bagagli,carrello,parcheggio,logica,mente,rilassante,gioco,smistare
 - **Testo promozionale (170):** Smista le valigie, carica i carrelli e fai decollare gli aerei! Un puzzle rilassante con treni bagagli e dogana.
 - **Descrizione:**
@@ -232,7 +237,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### Русский
 
-- **Подзаголовок (30):** Головоломка в аэропорту
+- **Name (30):** Baggage Belt: Пазл с багажом
+- **Подзаголовок (30):** Сортировка цветов в аэропорту
 - **Ключевые слова (100):** сортировка,цвет,чемодан,багаж,тележка,парковка,логика,пазл,мозг,расслабляющая,игра
 - **Рекламный текст (170):** Сортируй чемоданы, загружай тележки и отправляй самолёты! Спокойная цветная головоломка с багажными поездами и таможней.
 - **Описание:**
@@ -261,7 +267,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### 日本語
 
-- **サブタイトル (30):** 空港の色分けパズル
+- **Name (30):** Baggage Belt: 荷物仕分けパズル
+- **サブタイトル (30):** 空港で色をそろえよう
 - **キーワード (100):** 仕分け,整理,スーツケース,荷物,カート,駐車,脳トレ,ロジック,癒し,マッチ,暇つぶし,ゲーム,色合わせ,飛行機,旅行,ベルト,無料,カジュアル,頭脳
 - **プロモーションテキスト (170):** スーツケースを仕分けて、カートに積んで、飛行機を出発させよう！荷物列車や税関も登場するリラックスパズル。
 - **説明:**
@@ -290,7 +297,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### 한국어
 
-- **부제 (30):** 공항 색깔 정리 퍼즐
+- **Name (30):** Baggage Belt: 수하물 퍼즐
+- **부제 (30):** 공항에서 색깔 맞추기
 - **키워드 (100):** 분류,정렬,가방,수하물,카트,주차,두뇌,논리,힐링,매치,게임,여행,비행기,색맞추기,캐주얼,무료,여행가방,캐리어,두뇌게임
 - **프로모션 텍스트 (170):** 가방을 분류하고 카트에 실어 비행기를 띄우세요! 수하물 열차와 세관이 있는 편안한 색깔 퍼즐.
 - **설명:**
@@ -319,7 +327,8 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 
 ### 简体中文
 
-- **副标题 (30):** 机场颜色分类解谜
+- **Name (30):** Baggage Belt: 行李分拣解谜
+- **副标题 (30):** 机场颜色配对
 - **关键词 (100):** 排序,行李,行李箱,推车,停车,益智,烧脑,逻辑,休闲,解压,小游戏,匹配,整理,旅行,飞机,传送带,休闲游戏,免费,动脑,配色
 - **推广文本 (170):** 分拣行李、装上推车、送飞机起飞！带有行李列车和海关的轻松配色解谜。
 - **描述:**
