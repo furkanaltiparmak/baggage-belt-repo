@@ -7,6 +7,13 @@ import { esc, page } from './ui.js';
 export const AD_DEFAULTS = { on: true, from: 8, every: 2, gap: 120 };
 export const AD_LIMITS = { from: [1, 500], every: [1, 20], gap: [0, 3600] };
 
+/**
+ * Help pack: after this many starts of the same level in a row through the fail card's "start over",
+ * the next attempt opens with +1 dock (src/ui/ui.ts helpPackFor). Same defaults as the game's own.
+ */
+export const HELP_DEFAULTS = { on: true, run: 8 };
+export const HELP_LIMITS = { run: [2, 50] };
+
 export const ADS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS app_settings (
   key TEXT PRIMARY KEY,
@@ -39,6 +46,27 @@ export async function adRulesForGame(db) {
   return { on, from, every, gap };
 }
 
+let helpCache = null;
+
+export function cleanHelp(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const [lo, hi] = HELP_LIMITS.run;
+  return { on: typeof o.on === 'boolean' ? o.on : HELP_DEFAULTS.on, run: Number.isInteger(o.run) && o.run >= lo && o.run <= hi ? o.run : HELP_DEFAULTS.run };
+}
+
+export async function helpRules(db) {
+  if (helpCache) return helpCache;
+  const r = await db.query("SELECT value, updated FROM app_settings WHERE key = 'help'");
+  helpCache = { ...cleanHelp(r.rows[0]?.value), updated: r.rows[0] ? Number(r.rows[0].updated) : 0 };
+  return helpCache;
+}
+
+/** What the game gets. */
+export async function helpForGame(db) {
+  const { on, run } = await helpRules(db);
+  return { on, run };
+}
+
 /** Levels after which an interstitial would show, if every level is won on the first try (gap ignored). */
 function adLevels(a, upTo = 24) {
   const out = new Set();
@@ -56,6 +84,8 @@ const human = (sec) => (sec % 60 === 0 && sec >= 60 ? `${sec / 60} dk` : `${sec}
 
 export async function adsPage(db, url) {
   const a = await adRules(db);
+  const h = await helpRules(db);
+  const helpWhen = h.updated ? new Date(h.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const when = a.updated ? new Date(a.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const num = (k, title, hint, unit) => `<div class="setrow"><div><b>${title}</b><span>${hint}</span></div>
     <div class="unit"><input name="${k}" value="${a[k]}" inputmode="numeric" pattern="\\d*" required data-k="${k}" aria-label="${title}"><em>${unit}</em></div></div>`;
@@ -64,6 +94,7 @@ export async function adsPage(db, url) {
     : 'Geçiş reklamı <b>kapalı</b>. Oyuncular yalnızca kendi seçtikleri ödüllü reklamları görür.';
   const body = `<div class="top"><div><h1>Reklam ayarları</h1><p class="muted" style="margin:0">Bölüm aralarındaki geçiş reklamının sıklığı. Uygulama güncellemesi gerekmez.</p></div></div>
     <div class="settings-grid">
+      <div class="side-stack">
       <form method="post" action="/ads/save" class="panel setcard" id="adform">
         <div class="card-h"><h2>Geçiş reklamı</h2><span class="muted small">Kaydedince oyuncular bir sonraki açılışta alır</span></div>
         <div class="setrow"><div><b>Durum</b><span>Kapalıyken hiç geçiş reklamı çıkmaz.</span></div>
@@ -73,6 +104,16 @@ export async function adsPage(db, url) {
         ${num('gap', 'En az aralık', `İki reklam arasında en az bu kadar süre geçer (${AD_LIMITS.gap[0]}–${AD_LIMITS.gap[1]}).`, 'saniye')}
         <div class="setfoot"><button type="button" class="link" id="adreset">Varsayılana dön (${AD_DEFAULTS.from} / ${AD_DEFAULTS.every} / ${AD_DEFAULTS.gap})</button><button class="primary">Kaydet</button></div>
       </form>
+      <form method="post" action="/ads/help" class="panel setcard" id="helpform">
+        <div class="card-h"><h2>Yardım paketi</h2>${h.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
+        <p class="muted small" style="margin:0;padding:0 20px 16px">Aynı bölüme kaybetme ekranındaki "Baştan dene" ile üst üste bu kadar kez başlayan oyuncu, o denemeye ücretsiz +1 rampayla başlar. Başka bölüme geçince sayaç sıfırlanır.</p>
+        <div class="setrow"><div><b>Durum</b><span>Kapalıyken yardım paketi hiç çıkmaz.</span></div>
+          <div class="seg" role="radiogroup" aria-label="Yardım paketi"><label><input type="radio" name="on" value="1" ${h.on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="on" value="0" ${h.on ? '' : 'checked'}><span>Kapalı</span></label></div></div>
+        <div class="setrow"><div><b>Kaçıncı denemede</b><span>Aynı bölüme üst üste kaçıncı başlayışta çıksın (${HELP_LIMITS.run[0]}–${HELP_LIMITS.run[1]}).</span></div>
+          <div class="unit"><input name="run" value="${h.run}" inputmode="numeric" pattern="\\d*" required aria-label="Kaçıncı denemede"><em>deneme</em></div></div>
+        <div class="setfoot"><span class="muted small">${helpWhen ? `Son değişiklik: ${esc(helpWhen)}` : `Henüz değiştirilmedi; oyunun kendi ayarı (${HELP_DEFAULTS.run}) geçerli.`}</span><button class="primary">Kaydet</button></div>
+      </form>
+      </div>
       <div class="side-stack">
         <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${a.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
           <p class="big">${summary}</p>
@@ -99,6 +140,17 @@ export async function adsPage(db, url) {
 }
 
 export async function adsAction(db, path, form) {
+  if (path === '/ads/help') {
+    const s = String(form.get('run') ?? '').trim();
+    const [lo, hi] = HELP_LIMITS.run;
+    if (!/^\d{1,3}$/.test(s) || Number(s) < lo || Number(s) > hi) return `/ads?msg=${encodeURIComponent(`Yardım paketi: deneme sayısı ${lo}–${hi} arası olmalı; kaydedilmedi.`)}`;
+    await db.query(
+      "INSERT INTO app_settings (key, value, updated) VALUES ('help', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
+      [JSON.stringify({ on: form.get('on') !== '0', run: Number(s) }), Math.floor(Date.now() / 1000)],
+    );
+    helpCache = null;
+    return `/ads?msg=${encodeURIComponent('Yardım paketi kaydedildi. Oyuncular bir sonraki açılışta alır.')}`;
+  }
   if (path !== '/ads/save') return null;
   const num = (k) => {
     const s = String(form.get(k) ?? '').trim();

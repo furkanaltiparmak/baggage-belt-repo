@@ -313,6 +313,143 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 >
 > 免费游戏；包含可选的应用内购买和广告。
 
+## 1.1.0: Yenilikler (What's New) metinleri
+
+Dilleri 1.1.0 sürümüyle eklediğin için App Store Connect her dilde **Yenilikler (What's New in This Version)** alanını da ister. Her dil sayfasında bu kutuya ilgili metni yapıştır. Tema ve iz adları oyunun kendi çevirileriyle aynı. Panelde kapalı olan yeni temalar ve efektler bilerek yazılmadı: açılınca bir sonraki sürümün metnine eklenir.
+
+### Türkçe (Turkish)
+
+```
+1.1 ile gelenler:
+• Mağazada temalar: apronu Gün Doğumu, Tropik, Karlı Apron, Yılbaşı, Retro ve Neon Şehir görünümleriyle süsle.
+• Sürüş izleri: arabalarının arkasında konfeti, yıldızlar, duman izi ve havai fişek.
+• Meydan okumalar: sınırlı süreli özel bölüm paketleri; bir bölümü yardımsız geçersen 2 kat jeton.
+• İsteğe bağlı hatırlatmalar: günlük hediyen hazır olunca haber verelim (Ayarlar'dan istediğin zaman kapatabilirsin).
+• Şehirlerin uzunluğu artık değişiyor ve her şehir bir Büyük Kalkış'la bitiyor.
+• Daha akıcı ipuçları ve birçok küçük düzeltme.
+```
+
+### English (U.S.), birincil dil
+
+```
+New in Baggage Belt 1.1:
+• Shop themes: dress up the apron with Sunrise, Tropical, Snowy Apron, Holidays, Retro and Neon City looks.
+• Departure trails: confetti, stars, contrail and fireworks behind your carts.
+• Challenges: special level packs for a limited time, with double coins when you clear a level without help.
+• Optional reminders when your daily gift is ready (you choose; turn them off any time in Settings).
+• Cities now vary in length, and every city ends with a Big Departure.
+• Smoother tips and many small fixes.
+```
+
+### Deutsch (German)
+
+```
+Neu in Baggage Belt 1.1:
+• Themen im Shop: Gestalte das Vorfeld mit Sonnenaufgang, Tropisch, Verschneites Vorfeld, Feiertage, Retro und Neon-Stadt.
+• Fahrspuren: Konfetti, Sterne, Kondensstreifen und Feuerwerk hinter deinen Wagen.
+• Herausforderungen: besondere Levelpakete für kurze Zeit, mit doppelten Münzen, wenn du ein Level ohne Hilfe schaffst.
+• Optionale Erinnerungen, wenn dein tägliches Geschenk bereit ist (du entscheidest; jederzeit in den Einstellungen abschaltbar).
+• Städte sind jetzt unterschiedlich lang, und jede Stadt endet mit einem Großen Abflug.
+• Flüssigere Tipps und viele kleine Verbesserungen.
+```
+
+### Français (French, French (Canada))
+
+```
+Nouveautés de Baggage Belt 1.1 :
+• Thèmes dans la boutique : décore le tarmac avec Lever du soleil, Tropical, Tarmac enneigé, Fêtes, Rétro et Ville néon.
+• Traînées de départ : confettis, étoiles, traînée blanche et feu d'artifice derrière tes chariots.
+• Défis : des packs de niveaux spéciaux pour une durée limitée, avec des pièces doublées si tu réussis un niveau sans aide.
+• Rappels facultatifs quand ton cadeau du jour est prêt (c'est toi qui choisis ; désactivables à tout moment dans les Réglages).
+• Les villes ont maintenant des longueurs différentes, et chaque ville se termine par un Grand Départ.
+• Des conseils plus fluides et de nombreuses petites corrections.
+```
+
+### Español (Spanish (Spain), Spanish (Mexico))
+
+```
+Novedades de Baggage Belt 1.1:
+• Temas en la tienda: decora la pista con Amanecer, Tropical, Pista nevada, Fiestas, Retro y Ciudad neón.
+• Estelas de salida: confeti, estrellas, estela y fuegos artificiales detrás de tus carros.
+• Desafíos: paquetes de niveles especiales por tiempo limitado, con monedas dobles si superas un nivel sin ayuda.
+• Recordatorios opcionales cuando tu regalo diario esté listo (tú decides; desactívalos cuando quieras en Ajustes).
+• Ahora las ciudades tienen distinta longitud y cada una termina con un Gran Despegue.
+• Consejos más fluidos y muchas pequeñas mejoras.
+```
+
+### Português (Portuguese (Brazil), Portuguese (Portugal))
+
+```
+Novidades do Baggage Belt 1.1:
+• Temas na loja: decore o pátio com Nascer do sol, Tropical, Pátio nevado, Festas, Retrô e Cidade neon.
+• Rastros de partida: confete, estrelas, rastro de fumaça e fogos de artifício atrás dos seus carrinhos.
+• Desafios: pacotes de fases especiais por tempo limitado, com moedas em dobro quando você passa uma fase sem ajuda.
+• Lembretes opcionais quando seu presente diário estiver pronto (você escolhe; desative quando quiser em Ajustes).
+• Agora as cidades têm tamanhos diferentes e cada uma termina com uma Grande Partida.
+• Dicas mais suaves e várias pequenas correções.
+```
+
+### Italiano (Italian)
+
+```
+Novità di Baggage Belt 1.1:
+• Temi nel negozio: decora il piazzale con Alba, Tropicale, Piazzale innevato, Feste, Retrò e Città neon.
+• Scie di partenza: coriandoli, stelle, scia di condensa e fuochi d'artificio dietro i tuoi carrelli.
+• Sfide: pacchetti di livelli speciali per un periodo limitato, con monete doppie se superi un livello senza aiuti.
+• Promemoria facoltativi quando il tuo regalo giornaliero è pronto (scegli tu; disattivali quando vuoi nelle Impostazioni).
+• Ora le città hanno lunghezze diverse e ognuna si conclude con una Grande Partenza.
+• Suggerimenti più fluidi e tante piccole correzioni.
+```
+
+### Русский (Russian)
+
+```
+Новое в Baggage Belt 1.1:
+• Темы в магазине: украсьте перрон темами «Рассвет», «Тропики», «Снежный перрон», «Праздники», «Ретро» и «Неоновый город».
+• Следы при отъезде: конфетти, звёзды, инверсионный след и фейерверк за вашими тележками.
+• Испытания: особые наборы уровней на ограниченное время; пройдите уровень без подсказок и получите вдвое больше монет.
+• Необязательные напоминания, когда готов ежедневный подарок (решаете вы; отключить можно в любой момент в Настройках).
+• Теперь города разной длины, и каждый заканчивается Большим вылетом.
+• Более плавные подсказки и много мелких исправлений.
+```
+
+### 日本語 (Japanese)
+
+```
+Baggage Belt 1.1 の新機能:
+• ショップのテーマ:朝焼け、トロピカル、雪のエプロン、ホリデー、レトロ、ネオンシティでエプロンを飾ろう。
+• 出発の軌跡:カートのうしろに紙吹雪、スター、飛行機雲、花火。
+• チャレンジ:期間限定の特別ステージパック。ブースターなしでクリアするとコイン2倍。
+• デイリーギフトの準備ができたらお知らせ(任意。設定からいつでもオフにできます)。
+• 都市ごとにステージ数が変わり、どの都市も最後は「ビッグフライト」で締めくくり。
+• ヒントがよりスムーズに。そのほか多数の細かな修正。
+```
+
+### 한국어 (Korean)
+
+```
+Baggage Belt 1.1 새로운 기능:
+• 상점 테마: 해돋이, 트로피컬, 눈 덮인 계류장, 연말, 레트로, 네온 시티로 계류장을 꾸며 보세요.
+• 출발 흔적: 카트 뒤로 색종이, 별, 비행운, 불꽃놀이.
+• 챌린지: 기간 한정 특별 레벨 팩. 도움 없이 레벨을 깨면 코인 2배.
+• 일일 선물이 준비되면 알림(선택 사항이며 설정에서 언제든 끌 수 있어요).
+• 이제 도시마다 길이가 다르고, 모든 도시는 '빅 출발'로 마무리돼요.
+• 더 매끄러워진 팁과 여러 작은 수정.
+```
+
+### 简体中文 (Chinese (Simplified))
+
+```
+Baggage Belt 1.1 新内容：
+• 商店主题：用日出、热带、雪中停机坪、节日、复古和霓虹城装扮停机坪。
+• 出发尾迹：推车后面留下彩纸、星星、尾迹云和烟花。
+• 挑战：限时特别关卡包，不用道具通关可获得双倍金币。
+• 每日礼物准备好时提醒你（可选，随时可在设置中关闭）。
+• 城市的长度现在各不相同，每座城市都以“盛大起飞”收尾。
+• 更流畅的提示和许多小修复。
+```
+
+
 ## Diğer alanlar
 
 - **Kategori:** Oyunlar → Bulmaca (ikincil: Gündelik)

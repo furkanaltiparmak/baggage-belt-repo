@@ -2,6 +2,7 @@
 // progress, and one player's full history. The ID ties events together and nothing else.
 import { esc, cards, page, table } from './ui.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
+import { playerGifts, what } from './giftpage.js';
 
 const PID = /^[0-9a-f-]{36}$/;
 const PAGE = 50;
@@ -195,6 +196,7 @@ function describe(r) {
     case 'level_fail': return `<span class="bad">${lv} kaybetti</span> · ${d.sec ?? '?'} sn · ${esc(d.help ?? '')}`;
     case 'booster': return `${lv} joker: ${esc(d.id)} (${esc(d.src)})`;
     case 'ad_reward': return `Reklam (${esc(d.place)}) · ${d.ok ? 'izledi' : 'izlemedi'}`;
+    case 'gift': return `<span class="good">Hediye aldı</span>: ${esc(what(d) || '?')}${Number(d.n) > 1 ? ` (${Number(d.n)} hediye)` : ''}`;
     case 'build': return `Kartpostal ${Number(d.city) + 1}: parça eklendi${d.done ? ' · <span class="good">tamamlandı</span>' : ''} (${d.cost} yıldız)`;
     case 'share': return `Kartpostal ${Number(d.city) + 1} paylaştı`;
     case 'help_pack': return `Yardım paketi, aşama ${esc(d.stage)}`;
@@ -242,10 +244,15 @@ async function player(db, pid, url) {
   const lvPts = sr.lv ?? {};
   for (const r of lvls.rows) [r.pts, r.clean] = lvPts[r.lv] ?? [null, false];
   const s = sum.rows[0];
-  if (!Number(s.events)) return page('/players', 'Oyuncu', `<h1>Oyuncu</h1><p class="muted">Bu kimlikle olay yok (hiç gelmedi ya da silindi). <a href="/players">Bütün oyuncular</a></p>`);
+  const gifts = await playerGifts(db, pid);
+  const giftSection = `<h2>Hediyeler${gifts.count ? ` <span class="muted small">(${gifts.count})</span>` : ''}</h2>${gifts.html}`;
+  // A player with statistics off sends no events, but can still have been sent gifts.
+  if (!Number(s.events)) return page('/players', 'Oyuncu', `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
+    <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div><a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}" style="text-decoration:none">Hediye gönder</a></div>
+    <p class="muted">Bu kimlikle olay yok: istatistik paylaşımı kapalı olabilir, ya da veriler silinmiş olabilir.</p>${giftSection}`);
   const TIER = { easy: 'kolay', normal: 'normal', hard: 'zor', super: 'çok zor' };
   const body = `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
-    <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div></div>
+    <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div><a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}" style="text-decoration:none">Hediye gönder</a></div>
     ${cards([['Bagaj Puanı', sr.score ? Number(sr.score).toLocaleString('tr-TR') : '0'], ['Sıra', sr.rank ? `${sr.rank} / ${sr.ranked}` : '–'], ['Temiz geçiş', sr.cleans ?? 0],
       ['İlk görülme', when(s.first)], ['Son görülme', ago(s.last)], ['Aktif gün', s.days], ['Oturum', s.sessions], ['Toplam süre', mins(s.play_sec)],
       ['En ileri bölüm', s.max_lv ?? '–'], ['Geçilen bölüm', s.won], ['Kayıp', s.fails], ['Joker', s.boosters], ['İzlenen reklam', s.ads], ['Satın alma', s.buys], ['Kartpostal parçası', s.pieces]])}
@@ -256,6 +263,7 @@ async function player(db, pid, url) {
       ['stars', 'Yıldız', (v) => (v ? '★'.repeat(Number(v)) : '–')],
       ['pts', 'Puan', (v, r) => (v === null ? '–' : `<b>${esc(v)}</b>${r.clean ? ' <span class="tag yellow">temiz</span>' : ''}`)], ['win_try', 'Kaçıncı denemede'], ['sec', 'Toplam sn'], ['boosters', 'Joker'], ['ads', 'Reklam'],
     ])}
+    ${giftSection}
     <h2>Son 300 olay</h2>${table(tl.rows, [['ts', 'Zaman (UTC)', (v) => esc(when(v))], ['name', 'Ne oldu', (v, r) => describe(r)]])}
     <h2>Veri silme</h2><div class="panel"><form method="post" action="/privacy/delete" class="row" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
       <input type="hidden" name="pid" value="${esc(pid)}"><span class="muted small" style="flex:1">Oyuncu verilerinin silinmesini isterse bu kimlikle gelen bütün olaylar kalıcı olarak silinir.</span><button class="danger">Bu oyuncunun verisini sil</button></form></div>`;

@@ -5,9 +5,13 @@
 import Phaser from 'phaser';
 import type { ThemeId } from './themes.ts';
 import { ART_FOR, DECOR_ART } from './decorArt.ts';
+import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
+import { decorAbove2, decorBelow2, isNewTheme } from './decor2.ts';
 
-export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks';
-export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks'];
+export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks'
+  // Second set (next version, switched on from the panel).
+  | 'hearts' | 'sakura' | 'leaves' | 'snow' | 'bubbles' | 'rainbow';
+export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks', 'hearts', 'sakura', 'leaves', 'snow', 'bubbles', 'rainbow'];
 
 /** Where things are on screen, from the scene's layout. */
 export interface DecorGeo {
@@ -29,9 +33,10 @@ const BAG = [0xe5533c, 0x3d8bf2, 0xf4c430, 0x2fb37a, 0x9b6bf0, 0xff8a1f, 0xf27cb
 
 /** Queues the theme's artwork (decorArt.ts); call from the scene's preload. */
 export function preloadDecor(s: Phaser.Scene, theme: ThemeId) {
-  for (const key of ART_FOR[theme] ?? []) {
+  const keys = [...(ART_FOR[theme] ?? []), ...(ART_FOR2[theme] ?? []), ...(theme === 'beach' ? ['dc-waves'] : [])];
+  for (const key of keys) {
     if (s.textures.exists(key)) continue;
-    const a = DECOR_ART[key];
+    const a = DECOR_ART[key] ?? DECOR_ART2[key];
     s.load.svg(key, a.url, { width: a.w * 2, height: a.h * 2 });
   }
 }
@@ -53,6 +58,26 @@ export function makeDecorTextures(s: Phaser.Scene) {
   }
   g.fillPoints(pts, true);
   g.generateTexture('fx-star', 22, 22);
+  // Heart (18 × 16).
+  g.clear().fillStyle(0xffffff, 1).fillCircle(5, 5, 5).fillCircle(13, 5, 5).fillTriangle(0.4, 7, 17.6, 7, 9, 16);
+  g.generateTexture('fx-heart', 18, 16);
+  // Petal (14 × 10).
+  g.clear().fillStyle(0xffffff, 1).fillEllipse(7, 5, 13, 8);
+  g.generateTexture('fx-petal', 14, 10);
+  // Maple leaf (22 × 22).
+  const lf = [[0, -11], [3, -5], [8, -7], [6, -1], [11, 0], [6, 3], [7, 8], [2, 6], [0, 11], [-2, 6], [-7, 8], [-6, 3], [-11, 0], [-6, -1], [-8, -7], [-3, -5]];
+  g.clear().fillStyle(0xffffff, 1).fillPoints(lf.map(([x, y]) => new Phaser.Math.Vector2(11 + x, 11 + y)), true);
+  g.generateTexture('fx-leaf', 22, 22);
+  // Snowflake (20 × 20).
+  g.clear().lineStyle(2.4, 0xffffff, 1);
+  for (let k = 0; k < 3; k++) {
+    const a = (k * Math.PI) / 3;
+    g.lineBetween(10 - Math.cos(a) * 9, 10 - Math.sin(a) * 9, 10 + Math.cos(a) * 9, 10 + Math.sin(a) * 9);
+  }
+  g.generateTexture('fx-flake', 20, 20);
+  // Soap bubble (24 × 24): a thin ring with a highlight.
+  g.clear().lineStyle(2, 0xffffff, 0.95).strokeCircle(12, 12, 10).fillStyle(0xffffff, 0.18).fillCircle(12, 12, 9).fillStyle(0xffffff, 0.85).fillCircle(8, 8, 2.5);
+  g.generateTexture('fx-bubble', 24, 24);
   g.destroy();
 }
 
@@ -99,6 +124,7 @@ function beltInner(geo: DecorGeo, step: number) {
 
 /** Decorations under the belt, garage and carts. Call right after the background. */
 export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isNewTheme(theme)) return decorBelow2(s, theme, geo);
   const g = s.add.graphics();
   const r = rnd(7);
   const { W, H, roadY } = geo;
@@ -165,6 +191,7 @@ export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
 
 /** Decorations above the garage: belt-cover caps, frame trims, lights, weather. Call after the carts. */
 export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isNewTheme(theme)) return decorAbove2(s, theme, geo);
   const { W } = geo;
   const r = rnd(11);
   const gr = geo.garage;
@@ -218,6 +245,42 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
   void r;
 }
 
+/** Effect when a cart is tapped, and the celebration when a level is won (shop "Effects"). */
+export type TapId = 'none' | 'sparkle' | 'ripple';
+export type WinId = 'confetti' | 'balloons' | 'lanterns';
+export const TAPS: TapId[] = ['none', 'sparkle', 'ripple'];
+export const WINS: WinId[] = ['confetti', 'balloons', 'lanterns'];
+
+/** Plays the tap effect on a cart at x, y (above everything on the board, gone in under a second). */
+export function tapEffect(s: Phaser.Scene, kind: TapId, x: number, y: number) {
+  if (kind === 'sparkle') {
+    const em = s.add.particles(x, y, 'fx-star', {
+      speed: { min: 120, max: 230 }, lifespan: 520, scale: { start: 0.95, end: 0 }, alpha: { start: 1, end: 0 },
+      rotate: { min: 0, max: 360 }, tint: [0xffc72c, 0xfff3c4, 0xffffff], emitting: false,
+    }).setDepth(30);
+    em.explode(12);
+    s.time.delayedCall(700, () => em.destroy());
+  } else if (kind === 'ripple') {
+    for (let k = 0; k < 3; k++) {
+      const c = s.add.circle(x, y, 18).setStrokeStyle(4, 0x7fd4ff, 1).setFillStyle(0x7fd4ff, 0).setDepth(30).setAlpha(0);
+      s.tweens.add({ targets: c, scale: 3.4, alpha: { from: 1, to: 0 }, duration: 620, delay: k * 120, ease: 'Quad.out', onComplete: () => c.destroy() });
+    }
+  }
+}
+
+/** Rainbow beam colours (outer to inner) and how long a point of it lasts, in ms. */
+const RAINBOW = [0xe5533c, 0xff8a1f, 0xf4c430, 0x2fb37a, 0x3d8bf2, 0x9b6bf0];
+const RIBBON_LIFE = 900;
+
+/** Emitters of the second set of trails (textures from makeDecorTextures); kept in step with ui/trailPreview.ts. */
+export const EMIT2: Partial<Record<TrailId, { tex: string; cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig }>> = {
+  hearts: { tex: 'fx-heart', cfg: { speed: { min: 40, max: 100 }, lifespan: 1300, gravityY: -40, quantity: 1, frequency: 30, rotate: { min: -20, max: 20 }, scale: { start: 1.1, end: 0.5 }, alpha: { start: 1, end: 0 }, tint: [0xff5e9c, 0xff8ac2, 0xffd1e6] } },
+  sakura: { tex: 'fx-petal', cfg: { speed: { min: 60, max: 150 }, lifespan: 1400, gravityY: 70, quantity: 1, frequency: 24, rotate: { start: 0, end: 540 }, scale: { start: 1.1, end: 0.7 }, alpha: { start: 1, end: 0 }, tint: [0xffb7d0, 0xffd6e4, 0xff9ec0] } },
+  leaves: { tex: 'fx-leaf', cfg: { speed: { min: 70, max: 160 }, lifespan: 1400, gravityY: 120, quantity: 1, frequency: 28, rotate: { start: 0, end: 600 }, scale: { start: 1, end: 0.75 }, alpha: { start: 1, end: 0 }, tint: [0xe5533c, 0xff8a1f, 0xf4c430, 0xc2421f] } },
+  snow: { tex: 'fx-flake', cfg: { speed: { min: 30, max: 90 }, lifespan: 1500, gravityY: 40, quantity: 1, frequency: 22, rotate: { start: 0, end: 240 }, scale: { start: 1, end: 0.45 }, alpha: { start: 1, end: 0 }, tint: [0xffffff, 0xbfe3ff] } },
+  bubbles: { tex: 'fx-bubble', cfg: { speed: { min: 20, max: 60 }, lifespan: 1300, gravityY: -60, quantity: 1, frequency: 40, scale: { start: 0.55, end: 1.25 }, alpha: { start: 0.95, end: 0 }, tint: [0xbfe8ff, 0xffffff, 0xd9c8ff] } },
+};
+
 /** The trail behind one cart: on its way from the garage to a dock, and as it drives off the map. */
 export class Trail {
   private em: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
@@ -226,6 +289,10 @@ export class Trail {
   private y = 0;
   /** Where the last smoke puff or firework burst went (null before the first one). */
   private last: { x: number; y: number } | null = null;
+  /** Rainbow: the light beam drawn along the cart's recent path, fading with age. */
+  private ribbon: Phaser.GameObjects.Graphics | null = null;
+  private path: { x: number; y: number; t: number }[] = [];
+  private fading = false;
   constructor(private s: Phaser.Scene, private kind: TrailId, private slow = 1) {
     if (kind === 'confetti') {
       this.em = s.add.particles(0, 0, 'fx-conf', {
@@ -242,6 +309,10 @@ export class Trail {
         speed: { min: 0, max: 14 }, lifespan: 1600, quantity: 1, frequency: 9,
         scale: { start: 0.75, end: 2 }, alpha: { start: 0.6, end: 0 }, tint: 0xeef4ff,
       });
+    } else if (EMIT2[kind]) {
+      this.em = s.add.particles(0, 0, EMIT2[kind]!.tex, EMIT2[kind]!.cfg);
+    } else if (kind === 'rainbow') {
+      this.ribbon = s.add.graphics().setDepth(3);
     }
     // Nothing comes out until the first update has put the start point behind the cart.
     this.em?.stop();
@@ -271,6 +342,11 @@ export class Trail {
       const deg = Phaser.Math.RadToDeg(back);
       this.em.setEmitterAngle({ min: deg - 28, max: deg + 28 });
     }
+    if (this.ribbon) {
+      const p = this.path[this.path.length - 1];
+      if (!p || Math.hypot(this.x - p.x, this.y - p.y) > 4) this.path.push({ x: this.x, y: this.y, t: now });
+      this.drawRibbon(this.ribbon, now);
+    }
     if (this.kind === 'fireworks') {
       // A burst every so far along the path (and every so often when slow), so a fast cart leaves
       // as many as a slow one.
@@ -288,8 +364,49 @@ export class Trail {
       }
     }
   }
+  /** The beam: six colour bands side by side along the path, brightest near the cart, gone after RIBBON_LIFE ms. */
+  private drawRibbon(g: Phaser.GameObjects.Graphics, now: number) {
+    g.clear();
+    this.path = this.path.filter((p) => now - p.t < RIBBON_LIFE * this.slowLife());
+    const pts = this.path;
+    if (pts.length < 2) return;
+    // Soft glow under the bands.
+    for (let i = 1; i < pts.length; i++) {
+      const a = 1 - (now - pts[i].t) / (RIBBON_LIFE * this.slowLife());
+      g.lineStyle(26, 0xffffff, 0.06 * a).lineBetween(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+    }
+    RAINBOW.forEach((c, j) => {
+      const off = (j - 2.5) * 3.6;
+      for (let i = 1; i < pts.length; i++) {
+        const a = 1 - (now - pts[i].t) / (RIBBON_LIFE * this.slowLife());
+        const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y, len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * off, ny = (dx / len) * off;
+        g.lineStyle(4.2, c, 0.9 * a).lineBetween(pts[i - 1].x + nx, pts[i - 1].y + ny, pts[i].x + nx, pts[i].y + ny);
+      }
+    });
+  }
+  private slowLife() {
+    return 1 / this.slow;
+  }
   /** The cart has parked: let what is in the air fade, then clean up. */
   stop() {
+    if (this.ribbon && !this.fading) {
+      // Keep fading the beam where the cart left it, then remove it.
+      this.fading = true;
+      const g = this.ribbon;
+      const tick = () => {
+        // The graphics object is passed in: this.ribbon is already cleared (the cart is done with it).
+        this.drawRibbon(g, this.s.time.now);
+        if (!this.path.length) {
+          this.s.events.off('update', tick);
+          g.destroy();
+        }
+      };
+      this.s.events.on('update', tick);
+      this.s.events.once('shutdown', () => this.s.events.off('update', tick));
+      this.ribbon = null;
+      return;
+    }
     if (!this.em) return;
     const em = this.em;
     em.stop();

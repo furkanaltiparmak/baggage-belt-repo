@@ -23,11 +23,12 @@ import { noticesAction, noticesPage, NOTICES_SCHEMA } from './noticespage.js';
 import { notifyAction, notifyPage } from './notifypage.js';
 import { shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
 import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepage.js';
+import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
 import { loginPage } from './ui.js';
 import pg from 'pg';
 
-const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal']);
+const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal', 'gift']);
 const MAX_BODY = 64 * 1024;
 const MAX_EVENTS = 50;
 const KEEP_SECONDS = 730 * 86400;
@@ -152,7 +153,7 @@ async function login(req, res) {
   redirect(res, '/overview', { 'Set-Cookie': `bb_s=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure(req)}` });
 }
 
-const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage };
+const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage };
 
 // ---------------------------------------------------------------- server
 
@@ -164,6 +165,13 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/e') return await ingest(req, res);
     if (req.method === 'GET' && path === '/health') return send(res, 200, 'ok');
     if (req.method === 'GET' && path === '/levels.json') return await levelsJson(db, url, res, req);
+    // Gifts for one player (by the random ID the game shows in Settings), and the game's "taken" report.
+    if (req.method === 'GET' && path === '/gifts.json') return await giftsJson(db, url, res);
+    if (req.method === 'POST' && path === '/gifts/claim') {
+      const body = await readBody(req, res);
+      if (body === null) return;
+      return await claimGifts(db, body, res);
+    }
     const lc = req.method === 'GET' && /^\/levels\/(\d{1,3})\.json$/.exec(path);
     if (lc) return await levelChunk(db, Number(lc[1]), res, req);
     if (req.method === 'GET' && (path === '/' || path === '/dash')) return loggedIn(req) ? redirect(res, '/overview') : html(res, 200, loginPage());
@@ -181,7 +189,7 @@ const server = createServer(async (req, res) => {
       const body = await readBody(req, res);
       if (body === null) return;
       const form = new URLSearchParams(body);
-      const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await action(db, path, form));
+      const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await giftAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await action(db, path, form));
       if (to) return redirect(res, to);
     }
     send(res, 404, 'not found');
@@ -219,6 +227,7 @@ await db.query(BOTS_SCHEMA);
 await db.query(NOTICES_SCHEMA);
 await db.query(SHOP_SCHEMA);
 await db.query(CHALLENGE_SCHEMA);
+await db.query(GIFTS_SCHEMA);
 await prune();
 setInterval(prune, 24 * 3600 * 1000).unref();
 const port = Number(process.env.PORT ?? 8080);

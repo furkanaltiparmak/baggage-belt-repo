@@ -111,16 +111,16 @@ export async function initRemoteLevels() {
 
 /**
  * Settings the panel sends with every /levels.json answer besides the levels: update rules, the
- * announcement, local notification rules, shop prices and the weekly challenge. Kept on the device
+ * announcement, local notification rules, shop prices, the weekly challenge and the help pack. Kept on the device
  * (the last answer wins), so they apply offline too. Each part is checked by the module that uses it.
  */
-export interface Live { update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown }
+export interface Live { update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown }
 const LIVE_KEY = 'bagaj-bandi-live';
 let live: Live = {};
 let liveChanged: (() => void) | null = null;
 
 async function useLive(data: Record<string, unknown>) {
-  const next: Live = { update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge };
+  const next: Live = { update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help };
   const same = JSON.stringify(next) === JSON.stringify(live);
   live = next;
   if (same) return;

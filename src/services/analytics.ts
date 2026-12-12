@@ -33,7 +33,8 @@ export type EventName =
   | 'notice'
   | 'notify'
   | 'cosm'
-  | 'chal';
+  | 'chal'
+  | 'gift';
 
 export interface GameEvent {
   e: EventName;

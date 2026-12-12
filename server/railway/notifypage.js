@@ -6,7 +6,9 @@ import { LANG_TR, LANGS } from './editor.js';
 import { esc, page } from './ui.js';
 
 const DEFAULTS = {
-  on: false,
+  // On unless switched off in the panel (an emergency stop): nothing reaches a player who has not
+  // allowed notifications, and versions before 1.1 ignore the setting.
+  on: true,
   daily: {
     on: true, hour: 19,
     texts: {

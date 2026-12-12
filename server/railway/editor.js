@@ -12,7 +12,7 @@ import { compose } from './postcard/kit.ts';
 import { SPECS } from './postcard/specs.ts';
 import { CITIES } from './pages.js';
 import { esc, page, table } from './ui.js';
-import { adRulesForGame } from './adsettings.js';
+import { adRulesForGame, helpForGame } from './adsettings.js';
 import { versionForGame } from './versionpage.js';
 import { noticeForGame } from './noticespage.js';
 import { notifyForGame } from './notifypage.js';
@@ -130,9 +130,10 @@ export async function levelsJson(db, url, res, req) {
   const notify = await notifyForGame(db);
   const shop = await shopForGame(db);
   const challenge = await challengeForGame(db);
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, ads, update, notice, notify, shop, challenge }), 60);
+  const help = await helpForGame(db);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, ads, update, notice, notify, shop, challenge, help }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, ads, update, notice, notify, shop, challenge, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, ads, update, notice, notify, shop, challenge, help, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */
@@ -484,7 +485,9 @@ export async function action(db, path, form) {
     const pid = String(form.get('pid') ?? '').trim().toLowerCase();
     if (!/^[0-9a-f-]{36}$/.test(pid)) return '/privacy?msg=Bu%20bir%20oyuncu%20kimli%C4%9Fi%20de%C4%9Fil.';
     const r = await db.query('DELETE FROM events WHERE pid = $1', [pid]);
-    return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay silindi.`)}`;
+    // Gifts sent to this ID go too (waiting or taken).
+    const g = await db.query('DELETE FROM gifts WHERE pid = $1', [pid]);
+    return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay${g.rowCount ? ` ve ${g.rowCount} hediye` : ''} silindi.`)}`;
   }
   if (path === '/privacy/delete-versions') {
     const versions = form.getAll('v').map((v) => String(v).slice(0, 40));

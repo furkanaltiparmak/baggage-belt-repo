@@ -18,6 +18,7 @@ import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './s
 import { initUi, inLevel } from './ui/ui.ts';
 import { initRemoteLevels } from './services/remoteLevels.ts';
 import { initNotify, reschedule } from './services/notify.ts';
+import { checkGifts } from './services/gifts.ts';
 
 async function boot() {
   await loadSave();
@@ -76,6 +77,8 @@ async function boot() {
         sessionStart();
         // Only a level needs the loop; menus keep it asleep (ui.ts leaveGame).
         if (inLevel()) game.loop.wake();
+        // A gift sent from the panel while the game was in the background.
+        void checkGifts();
       } else {
         sessionEnd();
         game.loop.sleep();

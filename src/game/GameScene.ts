@@ -10,7 +10,8 @@ import {
 } from './textures.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
-import { decorAbove, decorBelow, makeDecorTextures, preloadDecor, Trail, type DecorGeo, type TrailId } from './decor.ts';
+import { decorAbove, decorBelow, makeDecorTextures, preloadDecor, tapEffect, Trail, type DecorGeo, type TapId, type TrailId } from './decor.ts';
+import { dockDecor } from './decor2.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
@@ -107,6 +108,7 @@ export class GameScene extends Phaser.Scene {
   /** Apron theme and departure trail picked in the shop. */
   themeId: ThemeId = 'apron';
   trailId: TrailId = 'none';
+  tapId: TapId = 'none';
   /** This level is a city's big departure (gold lights, gold accent). */
   finale = false;
   /** Slow motion for design screenshots of moving carts (1 = normal; the game never changes it). */
@@ -130,6 +132,7 @@ export class GameScene extends Phaser.Scene {
   private fpsNow = 60;
   private dockLayer!: Phaser.GameObjects.Graphics;
   private dockLabels: Phaser.GameObjects.GameObject[] = [];
+  private dockDecorObjs: Phaser.GameObjects.GameObject[] = [];
   private dockCart: (number | null)[] = [];
   private dockFreeAt: number[] = [];
   private dockReadyAt: number[] = [];
@@ -170,9 +173,10 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; finale?: boolean }) {
+  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; tap?: TapId; finale?: boolean }) {
     this.themeId = data.theme ?? 'apron';
     this.trailId = data.trail ?? 'none';
+    this.tapId = data.tap ?? 'none';
     this.lvl = data.level;
     this.hooks = data.hooks;
     this.city = data.city;
@@ -525,6 +529,12 @@ export class GameScene extends Phaser.Scene {
       o.destroy();
     });
     this.dockLabels = [];
+    // Theme pieces in the bays' background (a lantern, a heart…), under the carts that park there.
+    this.dockDecorObjs.forEach((o) => {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    });
+    this.dockDecorObjs = [];
     const n = this.visibleDocks();
     const w = this.dockW();
     const top = this.lay.dockTop;
@@ -558,6 +568,7 @@ export class GameScene extends Phaser.Scene {
           this.dockLabels.push(bt);
         }
       } else {
+        this.dockDecorObjs.push(...dockDecor(this, this.themeId, x, top, ww, h, d));
         g.lineStyle(4, this.pal.bay, 1);
         g.beginPath();
         g.moveTo(x, top);
@@ -774,6 +785,10 @@ export class GameScene extends Phaser.Scene {
     if (this.ended || this.sim.status !== 'play' || !this.sim.inGarage[id]) return;
     this.clearHint();
     this.hooks.onCartTap?.();
+    if (this.tapId !== 'none' && !REDUCED_MOTION) {
+      const c = this.carts.get(id);
+      if (c) tapEffect(this, this.tapId, c.x, c.y);
+    }
     if (!this.tapped) {
       this.tapped = true;
       this.hooks.onFirstTap();

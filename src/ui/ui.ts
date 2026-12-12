@@ -14,18 +14,19 @@ import {
 import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
-import { commit, newPid, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
+import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
 import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
 import { maybeAskReview } from '../services/review.ts';
 import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
-import { currentChallenge, currentNotice, FREE_ITEMS, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
+import { currentChallenge, currentNotice, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
 import { askPermission, notifySupported, reschedule, turnOff } from '../services/notify.ts';
+import { checkGifts, onGifts, pendingGifts, takeGifts, type Gift, type GiftTotals } from '../services/gifts.ts';
 import { unpack } from '../core/pack.ts';
 import { coinsFor } from '../services/economy.ts';
 import { THEMES, type ThemeId } from '../game/themes.ts';
-import type { TrailId } from '../game/decor.ts';
+import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/decor.ts';
 import shopApron from './shop/apron.jpg';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
@@ -33,8 +34,18 @@ import shopSnow from './shop/snow.jpg';
 import shopXmas from './shop/xmas.jpg';
 import shopRetro from './shop/retro.jpg';
 import shopNeon from './shop/neon.jpg';
+import shopLunar from './shop/lunar.jpg';
+import shopValentine from './shop/valentine.jpg';
+import shopRamadan from './shop/ramadan.jpg';
+import shopSakura from './shop/sakura.jpg';
+import shopSpring from './shop/spring.jpg';
+import shopBeach from './shop/beach.jpg';
+import shopAutumn from './shop/autumn.jpg';
+import shopHalloween from './shop/halloween.jpg';
+import shopAurora from './shop/aurora.jpg';
+import shopSpace from './shop/space.jpg';
 import { bagIcon, icon } from './icons.ts';
-import { startTrailPreviews, trailCanvas } from './trailPreview.ts';
+import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 declare const __APP_VERSION__: string;
@@ -72,7 +83,7 @@ let tryTheme: ThemeId | null = null;
 const statLv = () => (chalPlay ? 0 : current?.id ?? 0);
 
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
-const TRAIL_IDS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks'];
+const TRAIL_IDS: TrailId[] = TRAILS;
 const owns = (id: string) => FREE_ITEMS.includes(id) || save.owned.includes(id);
 /** Theme and trail in use (only ones the player owns; anything else falls back to the free ones). */
 function themeInUse(): ThemeId {
@@ -83,6 +94,28 @@ function trailInUse(): TrailId {
   const id = save.trail as TrailId;
   return TRAIL_IDS.includes(id) && owns(`trail:${id}`) ? id : 'none';
 }
+/** Tap effect and win celebration in use (owned ones only; else the free standard ones). */
+function tapInUse(): TapId {
+  const id = save.tap as TapId;
+  return TAPS.includes(id) && owns(`tap:${id}`) ? id : 'none';
+}
+function winInUse(): WinId {
+  const id = save.win as WinId;
+  return WINS.includes(id) && owns(`win:${id}`) ? id : 'confetti';
+}
+/** The item of this kind in use now ("theme:snow" → is snow the theme in use?). */
+const inUse = (id: string) => {
+  const [kind, k] = id.split(':');
+  return kind === 'theme' ? themeInUse() === k : kind === 'trail' ? trailInUse() === k : kind === 'tap' ? tapInUse() === k : winInUse() === k;
+};
+/** Puts an owned item to use. */
+const setInUse = (id: string) => {
+  const [kind, k] = id.split(':');
+  if (kind === 'theme') save.theme = k;
+  else if (kind === 'trail') save.trail = k;
+  else if (kind === 'tap') save.tap = k;
+  else if (kind === 'win') save.win = k;
+};
 const setBodyTheme = (id: ThemeId | null) => {
   document.body.className = document.body.className.replace(/\btheme-\w+/g, '').trim();
   if (id && id !== 'apron') document.body.classList.add(`theme-${id}`);
@@ -95,11 +128,11 @@ const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => 
 ];
 
 /**
- * Help pack: +1 dock open from the start, only on the 8th start in a row of the same level made
- * with "start over" on the fail card. Leaving the level (home, level map, another level, closing
- * the app) resets the count. Never depends on spending; given once per run of retries.
+ * Help pack: +1 dock open from the start, only on the Nth start in a row of the same level made
+ * with "start over" on the fail card (N from the panel, 8 by default; the panel can also switch it
+ * off: services/panel.ts helpRun). Leaving the level (home, level map, another level, closing the
+ * app) resets the count. Never depends on spending; given once per run of retries.
  */
-const HELP_RUN = 8;
 /** Starts in a row of `runLevel` via start over (in memory only: closing the app resets it). */
 let runLevel = 0;
 let run = 0;
@@ -113,7 +146,7 @@ function helpPackFor(n: number): { stage: number; items: BoosterId[]; dock: bool
     run = 1;
   }
   retrying = false;
-  return run === HELP_RUN ? { stage: 1, items: [], dock: true } : null;
+  return run === helpRun() ? { stage: 1, items: [], dock: true } : null;
 }
 
 /** Name of city group i: the one set in the panel, else the built-in list ("İstanbul 2" after 40). */
@@ -150,7 +183,13 @@ export function initUi(g: Phaser.Game) {
     if (scene || $('#modal').childElementCount) return;
     if ($('#screen').className === 'home') showHome();
   });
+  // Gifts from the panel: shown on the home screen (never during a level), after an update card.
+  onGifts(() => {
+    if (scene || $('#modal').childElementCount) return;
+    if ($('#screen').className === 'home') homePopups();
+  });
   showHome();
+  void checkGifts();
 }
 
 function coinsPill() {
@@ -326,8 +365,88 @@ function homePopups() {
     popupsShown.add(`u${u.latest}`);
     return showUpdate(false, u.latest, u.url);
   }
+  const gifts = pendingGifts();
+  if (gifts.length) return showGifts(gifts);
   const n = currentNotice();
   if (n && !save.seenNotices.includes(n.id)) return showNotice(n);
+}
+
+/** "+1.500 coins, 2 Crane, 1 Dock": what a gift (or several) adds, for its tiles' toast. */
+function giftList(g: GiftTotals) {
+  return [
+    g.coins ? t('coinPack', { n: num(g.coins) }) : '',
+    g.crane ? `${g.crane} ${t('craneShort')}` : '',
+    g.sorter ? `${g.sorter} ${t('sorterShort')}` : '',
+    g.dock ? `${g.dock} ${t('giftDock')}` : '',
+  ].filter(Boolean).join(', ');
+}
+
+/**
+ * Gifts sent from the panel, full screen like a win. Several gifts page through one by one (1/3 and
+ * arrows on the panel): "take" adds the one shown and moves to the next not taken, "take all" (only
+ * while two or more are left) adds the rest at once. No close button: it closes when all are taken.
+ */
+function showGifts(list: Gift[]) {
+  let i = 0;
+  const got = new Set<number>();
+  const sum: GiftTotals = { coins: 0, crane: 0, sorter: 0, dock: 0 };
+  const many = list.length > 1;
+  const m = modal(`<div class="cfall" aria-hidden="true"></div>
+    <div class="hero"><div class="bicon big giftbox">${icon.gift}</div><div class="ribbon gold">${esc(t('giftTitle'))}</div><p data-sub></p></div>
+    <div class="panel giftpanel"></div>`, false, undefined, 'moment', { cls: 'giftm' });
+  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  sfx.star(2);
+  haptic.success();
+  const panel = $('.giftpanel', m.el);
+  const sub = $('[data-sub]', m.el);
+  const tile = (ic: string, label: string) => `<div class="tile">${ic}${label}</div>`;
+  const draw = () => {
+    const g = list[i];
+    const left = list.filter((x) => !got.has(x.id)).length;
+    sub.textContent = many ? t('giftWaiting', { n: left }) : t('giftFrom');
+    const tiles = [
+      g.coins ? tile(icon.coin, `+${num(g.coins)}`) : '',
+      g.crane ? tile(icon.crane, `<span>${esc(t('craneShort'))} ×${g.crane}</span>`) : '',
+      g.sorter ? tile(icon.sorter, `<span>${esc(t('sorterShort'))} ×${g.sorter}</span>`) : '',
+      g.dock ? tile(icon.dock, `<span>${esc(t('giftDock'))} ×${g.dock}</span>`) : '',
+    ].join('');
+    const nav = (dir: -1 | 1) => `<button class="gnav" data-a="${dir < 0 ? 'prev' : 'next'}" aria-label="${esc(t(dir < 0 ? 'giftPrev' : 'giftNext'))}" ${(dir < 0 ? i === 0 : i === list.length - 1) ? 'disabled' : ''}>${dir < 0 ? icon.back : icon.next}</button>`;
+    panel.innerHTML = `${many ? `<div class="ghead"><b>${esc(t('giftN', { n: i + 1 }))}</b><div class="gpager">${nav(-1)}<span>${i + 1}/${list.length}</span>${nav(1)}</div></div>` : ''}
+      <div class="tiles gtiles">${tiles}</div>
+      ${g.note ? `<div class="gnote"><span>“${esc(g.note)}”</span><small>${esc(t('giftTeam'))}</small></div>` : ''}
+      ${many ? `<div class="gdots" aria-hidden="true">${list.map((x, k) => `<i class="${k === i ? 'on' : got.has(x.id) ? 'got' : ''}"></i>`).join('')}</div>` : ''}
+      ${got.has(g.id) ? `<button class="btn light" disabled>${icon.check}${esc(t('giftTaken'))}</button>` : `<button class="btn green" data-a="take">${esc(t('claim'))}</button>`}
+      ${many && left > 1 ? `<button class="btn light" data-a="all">${esc(t('giftAll', { n: left }))}</button>` : ''}`;
+  };
+  const add = (ids: number[]) => {
+    const s = takeGifts(ids);
+    for (const k of Object.keys(sum) as (keyof GiftTotals)[]) sum[k] += s[k];
+    ids.forEach((id) => got.add(id));
+    track('gift', { n: ids.length, coins: s.coins, crane: s.crane, sorter: s.sorter, dock: s.dock });
+    sfx.coin();
+    haptic.success();
+  };
+  const finish = () => {
+    m.close();
+    toast(t('giftDone', { list: giftList(sum) }), 'ok');
+    // Anything that came in meanwhile (another gift, an announcement) shows next.
+    setTimeout(homePopups, 400);
+  };
+  m.on('prev', () => { if (i > 0) { i--; draw(); } });
+  m.on('next', () => { if (i < list.length - 1) { i++; draw(); } });
+  m.on('take', () => {
+    add([list[i].id]);
+    if (got.size === list.length) return finish();
+    // On to the next one not taken (after this one, else from the start).
+    const next = [...list.keys()].find((k) => k > i && !got.has(list[k].id)) ?? [...list.keys()].find((k) => !got.has(list[k].id))!;
+    i = next;
+    draw();
+  });
+  m.on('all', () => {
+    add(list.filter((x) => !got.has(x.id)).map((x) => x.id));
+    finish();
+  });
+  draw();
 }
 
 /** Opens the App Store page (the system opens App Store links in the App Store app). */
@@ -698,7 +817,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
   setBodyTheme(theme);
-  game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), ...(chal ? { finale: false } : {}) });
+  game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal ? { finale: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   scene.events.removeAllListeners('lockedDock');
@@ -1025,7 +1144,7 @@ async function onWin() {
       <button class="btn green" data-a="next">${t('next')}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  confetti(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement);
   maybeAskReview(lvl.id, stars, won.first);
   const counter = $('[data-count]', m.el);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
@@ -1133,7 +1252,7 @@ async function onChalWin() {
       <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  confetti(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
     setTimeout(() => {
@@ -1241,6 +1360,23 @@ function fitTitle(el: HTMLElement) {
   fit();
   // Measured again once the condensed font has loaded (its letters are narrower than the fallback's).
   void document.fonts?.ready.then(() => el.isConnected && fit());
+}
+
+/** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
+function celebrate(box: HTMLElement) {
+  const kind = winInUse();
+  if (kind === 'confetti') return confetti(box);
+  box.style.setProperty('--fall', `${box.offsetHeight + 120}px`);
+  const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
+  const n = kind === 'balloons' ? 22 : 18;
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('i');
+    const r = Math.random;
+    c.className = kind === 'balloons' ? 'bal' : 'lan';
+    c.style.cssText = `left:${(4 + r() * 88).toFixed(1)}%;--c:${tints[i % tints.length]};--d:${(3.6 + r() * 1.8).toFixed(2)}s;--dl:${(r() * 1.8).toFixed(2)}s;--sx:${Math.round((r() - 0.5) * 60)}px;--sw:${(1.2 + r() * 0.8).toFixed(2)}s`;
+    c.innerHTML = '<b></b>';
+    box.appendChild(c);
+  }
 }
 
 /** Confetti that falls the whole height of the screen, fluttering, behind the win panel. */
@@ -1462,13 +1598,21 @@ function confirmQuit() {
 
 type ShopTab = 'coins' | 'themes' | 'trails';
 
-const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon };
-const THEME_NAME: Record<ThemeId, 'thApron'> = { apron: 'thApron', sunrise: 'thSunrise', tropic: 'thTropic', snow: 'thSnow', xmas: 'thXmas', retro: 'thRetro', neon: 'thNeon' } as unknown as Record<ThemeId, 'thApron'>;
-const TRAIL_NAME: Record<TrailId, 'trNone'> = { none: 'trNone', confetti: 'trConfetti', stars: 'trStars', contrail: 'trContrail', fireworks: 'trFireworks' } as unknown as Record<TrailId, 'trNone'>;
-const themeName = (id: ThemeId) => t(THEME_NAME[id]);
-const itemName = (id: string) => {
+const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace };
+/** Locale key of each item's name: "theme:lunar" → thLunar, "trail:snow" → trSnow, "tap:ripple" → tpRipple, "win:balloons" → wnBalloons. */
+const NAME_PREFIX: Record<string, string> = { theme: 'th', trail: 'tr', tap: 'tp', win: 'wn' };
+const nameKey = (id: string) => {
   const [kind, k] = id.split(':');
-  return kind === 'theme' ? themeName(k as ThemeId) : t(TRAIL_NAME[k as TrailId]);
+  return (NAME_PREFIX[kind] + k[0].toUpperCase() + k.slice(1)) as 'thApron';
+};
+const themeName = (id: ThemeId) => t(nameKey(`theme:${id}`));
+const itemName = (id: string) => t(nameKey(id));
+/** The description under an item's big view. */
+const DESC = { theme: 'themeDesc', trail: 'trailDesc', tap: 'tapDesc', win: 'winDesc' } as unknown as Record<string, 'themeDesc'>;
+/** An item's picture: a screenshot for themes, a live preview for effects. */
+const itemArt = (id: string, lazy = true) => {
+  const [kind, k] = id.split(':');
+  return kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt=""${lazy ? ' loading="lazy"' : ''}>` : fxCanvas(id);
 };
 
 /** Discount badge: "-%50" in Turkish, "-50%" elsewhere. */
@@ -1492,7 +1636,7 @@ function showShop(tab: ShopTab = 'coins') {
   const m = modal(`
     <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}<b data-have>${num(save.coins)}</b></span></div>
     <div class="shoptabs" role="tablist">${tabBtn('coins', t('shopCoins'))}${tabBtn('themes', t('shopThemes'))}${tabBtn('trails', t('shopTrails'))}</div>
-    <div class="shopbody"></div>`, true, undefined, 'sheet', { cls: 'shop' });
+    <div class="shopbody mscroll"></div>`, true, undefined, 'sheet', { cls: 'shop' });
   const body = $('.shopbody', m.el);
   let cur: ShopTab = tab;
   const coinsHtml = () => `${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
@@ -1508,9 +1652,10 @@ function showShop(tab: ShopTab = 'coins') {
   const cardHtml = (it: ShopItem) => {
     const k = it.id.split(':')[1];
     const mine = owns(it.id);
-    const using = it.kind === 'theme' ? themeInUse() === k : trailInUse() === k;
+    const using = inUse(it.id);
     const cost = it.sale ?? it.price;
-    const art = it.kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt="" loading="lazy">` : trailCanvas(k as TrailId);
+    const art = itemArt(it.id);
+    void k;
     const badge = mine ? '' : it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : '';
     const btn = using ? `<span class="cs-btn on">${esc(t('inUse'))}</span>`
       : mine ? `<span class="cs-btn use">${esc(t('use'))}</span>`
@@ -1518,12 +1663,17 @@ function showShop(tab: ShopTab = 'coins') {
           : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}${icon.coin}${num(cost)}</span>`;
     return `<button class="cosm ${using ? 'using' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
   };
-  const cosmHtml = (kind: 'theme' | 'trail') => {
+  const cosmHtml = (tabKind: 'theme' | 'trail') => {
     const st = shopState();
-    const items = st.items.filter((i) => i.kind === kind && (i.on || owns(i.id)));
-    const saleHere = st.sale && items.some((i) => i.sale !== null && !owns(i.id));
+    const shown = (kind: string) => st.items.filter((i) => i.kind === kind && (i.on || owns(i.id)));
+    // The Effects tab: trails, then tap effects and win celebrations, each section only once
+    // something in it is for sale (a section with only its free standard item stays hidden).
+    const kinds = tabKind === 'theme' ? ['theme'] : ['trail', 'tap', 'win'].filter((k) => k === 'trail' || shown(k).some((i) => !FREE_ITEMS.includes(i.id)));
+    const all = kinds.flatMap(shown);
+    const saleHere = st.sale && all.some((i) => i.sale !== null && !owns(i.id));
+    const SEC = { trail: 'secTrails', tap: 'secTap', win: 'secWin' } as unknown as Record<string, 'secTrails'>;
     return `${saleHere ? `<div class="salebar"><b>${esc(st.sale!.banner || t('saleTitle'))}</b><span>${esc(leftText(st.sale!.ends))}</span></div>` : ''}
-      <div class="cosmgrid">${items.map(cardHtml).join('')}</div>`;
+      ${kinds.map((k) => `${kinds.length > 1 ? `<h3 class="cs-sec">${esc(t(SEC[k]))}</h3>` : ''}<div class="cosmgrid">${shown(k).map(cardHtml).join('')}</div>`).join('')}`;
   };
   const render = (next: ShopTab) => {
     cur = next;
@@ -1537,14 +1687,33 @@ function showShop(tab: ShopTab = 'coins') {
     if (have) have.textContent = num(save.coins);
     // The sheet was measured with the first tab: a longer tab must scroll (dragToClose's "fit" turns scrolling off).
     const card = m.el.firstElementChild as HTMLElement;
-    card.classList.toggle('fit', card.scrollHeight <= card.clientHeight + 1);
-    requestAnimationFrame(() => card.classList.toggle('fit', card.scrollHeight <= card.clientHeight + 1));
+    body.scrollTop = 0;
+    card.classList.toggle('fit', sheetFits(card));
+    requestAnimationFrame(() => card.classList.toggle('fit', sheetFits(card)));
   };
   render(tab);
+  /**
+   * After "use", a buy or a claim: only the cards' buttons and marks change. Each card keeps its
+   * picture (and a running trail preview keeps going), so nothing on screen starts over.
+   */
+  const refreshCards = () => {
+    const st = shopState();
+    body.querySelectorAll<HTMLElement>('.cosm[data-item]').forEach((old) => {
+      const it = st.items.find((i) => i.id === old.dataset.item);
+      if (!it) return;
+      const tmp = document.createElement('div');
+      tmp.innerHTML = cardHtml(it);
+      const fresh = tmp.firstElementChild as HTMLElement;
+      const oldPic = old.querySelector('.cs-art')?.firstElementChild;
+      const newPic = fresh.querySelector('.cs-art')?.firstElementChild;
+      if (oldPic && newPic) newPic.replaceWith(oldPic);
+      old.replaceWith(fresh);
+    });
+    const have = m.el.querySelector('[data-have]');
+    if (have) have.textContent = num(save.coins);
+  };
   const use = (id: string) => {
-    const [kind, k] = id.split(':');
-    if (kind === 'theme') save.theme = k;
-    else save.trail = k;
+    setInUse(id);
     commit();
     track('cosm', { id, act: 'use' });
   };
@@ -1558,9 +1727,9 @@ function showShop(tab: ShopTab = 'coins') {
       if (owns(id)) {
         use(id);
         haptic.light();
-        return render(cur);
+        return refreshCards();
       }
-      return showItem(id, () => render(cur), (to) => render(to), m.close);
+      return showItem(id, refreshCards, (to) => render(to), m.close);
     }
     const b = el.closest('[data-buy]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
@@ -1594,11 +1763,11 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
   const sale = shopState().sale;
   const short = save.coins < cost;
   const canTry = kind === 'theme' && !scene && canPlay(save.level);
-  const art = kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt="">` : trailCanvas(k as TrailId);
+  const art = itemArt(id, false);
   const m = modal(`
     <div class="cd-art ${kind}">${art}</div>
     <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
-    <p>${esc(kind === 'theme' ? t('themeDesc') : t('trailDesc'))}</p>
+    <p>${esc(t(DESC[kind]))}</p>
     ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
     <button class="btn green ${short && cost > 0 ? 'short' : ''}" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>
@@ -1612,8 +1781,7 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
       return toTab('coins');
     }
     save.owned = [...save.owned, id];
-    if (kind === 'theme') save.theme = k;
-    else save.trail = k;
+    setInUse(id);
     commit();
     track('cosm', { id, act: cost === 0 ? 'claim' : 'buy', price: cost, sale: it.sale !== null ? 1 : 0 });
     sfx.coin();
@@ -1642,7 +1810,7 @@ function showSettings() {
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
-    ${notifySupported() && (notifyRules() || save.notify === 'on') ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
+    ${notifySupported() && notifyRules() ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
     <label class="row"><span>${t('language')}</span><select data-lang>
       <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
       ${LANGS.map((l) => `<option value="${l}" ${save.lang === l ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}
@@ -1650,7 +1818,7 @@ function showSettings() {
     <span class="sec-h">${t('secPrivacy')}</span>
     <label class="row"><span>${t('shareStats')}<small class="rowsub">${t('shareStatsDesc')}</small></span><input type="checkbox" data-k="analytics" ${save.analytics ? 'checked' : ''}><i class="switch"></i></label>
     <div class="row pid"><span>${t('playerId')}<small class="rowsub">${t('playerIdDesc')}</small></span>
-      <span class="pidline"><code>${esc(save.pid)}</code><button class="chipbtn" data-a="copyId">${t('copy')}</button><button class="chipbtn" data-a="newId">${t('newId')}</button></span></div>
+      <span class="pidline"><code>${esc(save.pid)}</code><button class="chipbtn" data-a="copyId">${t('copy')}</button></span></div>
     <div class="links"><button class="link" data-a="restore">${t('restore')}</button>${needsPrivacyOptions() ? `<button class="link" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}</div>
     <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button><button class="link danger" data-a="reset">${t('resetProgress')}</button></div>
     <small class="ver">${t('version', { v: __APP_VERSION__ })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
@@ -1678,14 +1846,10 @@ function showSettings() {
       save[k] = inp.checked;
       commit();
       if (k === 'sound' || k === 'music') refreshAudio();
-      if (k === 'analytics' && !inp.checked) {
-        // Turning statistics off also drops the player ID: a later "on" starts as a new player.
-        void clearEvents();
-        save.pid = newPid();
-        commit();
-        const code = m.el.querySelector('.pid code');
-        if (code) code.textContent = save.pid;
-      }
+      // Turning statistics off stops sending (and drops what was not sent yet); the player ID stays,
+      // so turning them on again carries on as the same player (user's choice, 2026-12-12). Only a
+      // progress reset makes a new ID.
+      if (k === 'analytics' && !inp.checked) void clearEvents();
     }
   });
   m.on('restore', async () => {
@@ -1699,11 +1863,6 @@ function showSettings() {
     } catch {
       // Clipboard not allowed here: the ID stays visible to copy by hand.
     }
-  });
-  m.on('newId', () => {
-    save.pid = newPid();
-    commit();
-    (m.el.querySelector('.pid code') as HTMLElement).textContent = save.pid;
   });
   m.on('privacy', () => void openUrl(PRIVACY_URL));
   m.on('support', () => void openUrl(SUPPORT_URL));
@@ -1828,15 +1987,27 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
  * screen, so the whole sheet can be dragged; only a sheet that overflows (a very long translation)
  * scrolls, and then the pull starts from its top. A drag never also counts as a tap.
  */
+/**
+ * Does a sheet's content fit without scrolling? A sheet with a fixed header (the shop) scrolls only
+ * its `.mscroll` part; any other sheet scrolls as a whole.
+ */
+function sheetFits(card: HTMLElement) {
+  const sc = card.querySelector<HTMLElement>('.mscroll') ?? card;
+  return sc.scrollHeight <= sc.clientHeight + 1;
+}
+
 function dragToClose(card: HTMLElement, close: () => void) {
-  const fits = () => card.scrollHeight <= card.clientHeight + 1;
+  const fits = () => sheetFits(card);
   card.classList.toggle('fit', fits());
   requestAnimationFrame(() => card.classList.toggle('fit', fits()));
   let y0 = -1;
   let dy = 0;
   card.addEventListener('pointerdown', (e) => {
     const fromTop = e.clientY - card.getBoundingClientRect().top;
-    if (!fits() && (card.scrollTop > 0 || fromTop > 70)) return;
+    const sc = card.querySelector<HTMLElement>('.mscroll');
+    // A list that scrolls under a fixed header: the finger scrolls it; the header drags the sheet.
+    if (sc && !fits() && sc.contains(e.target as Node)) return;
+    if (!sc && !fits() && (card.scrollTop > 0 || fromTop > 70)) return;
     y0 = e.clientY;
     dy = 0;
   });

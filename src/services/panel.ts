@@ -88,8 +88,12 @@ export function notifyRules(): NotifyRules | null {
 
 // ---------------------------------------------------------------- shop (themes and trails)
 
-/** Built-in prices (same as the panel's defaults), used until the server has answered once. */
-export const CATALOG: { id: string; kind: 'theme' | 'trail'; price: number }[] = [
+export type CosmKind = 'theme' | 'trail' | 'tap' | 'win';
+/**
+ * Built-in prices (same as the panel's defaults), used until the server has answered once.
+ * `off`: on sale only once the panel switches it on (the seasonal set shipped ahead of time).
+ */
+export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean }[] = [
   { id: 'theme:apron', kind: 'theme', price: 0 }, { id: 'theme:sunrise', kind: 'theme', price: 1500 },
   { id: 'theme:tropic', kind: 'theme', price: 2000 }, { id: 'theme:snow', kind: 'theme', price: 2000 },
   { id: 'theme:xmas', kind: 'theme', price: 2500 }, { id: 'theme:retro', kind: 'theme', price: 2500 },
@@ -97,11 +101,22 @@ export const CATALOG: { id: string; kind: 'theme' | 'trail'; price: number }[] =
   { id: 'trail:none', kind: 'trail', price: 0 }, { id: 'trail:confetti', kind: 'trail', price: 800 },
   { id: 'trail:stars', kind: 'trail', price: 1000 }, { id: 'trail:contrail', kind: 'trail', price: 1200 },
   { id: 'trail:fireworks', kind: 'trail', price: 1500 },
+  // Second set: in the app ahead of time, off until the panel switches each one on.
+  { id: 'theme:lunar', kind: 'theme', price: 2500, off: true }, { id: 'theme:valentine', kind: 'theme', price: 2000, off: true },
+  { id: 'theme:ramadan', kind: 'theme', price: 2500, off: true }, { id: 'theme:sakura', kind: 'theme', price: 2000, off: true },
+  { id: 'theme:spring', kind: 'theme', price: 2000, off: true }, { id: 'theme:beach', kind: 'theme', price: 2000, off: true },
+  { id: 'theme:autumn', kind: 'theme', price: 2000, off: true }, { id: 'theme:halloween', kind: 'theme', price: 2500, off: true },
+  { id: 'theme:aurora', kind: 'theme', price: 3000, off: true }, { id: 'theme:space', kind: 'theme', price: 3000, off: true },
+  { id: 'trail:hearts', kind: 'trail', price: 1000, off: true }, { id: 'trail:sakura', kind: 'trail', price: 1000, off: true },
+  { id: 'trail:leaves', kind: 'trail', price: 1000, off: true }, { id: 'trail:snow', kind: 'trail', price: 1200, off: true },
+  { id: 'trail:bubbles', kind: 'trail', price: 1200, off: true }, { id: 'trail:rainbow', kind: 'trail', price: 1500, off: true },
+  { id: 'tap:none', kind: 'tap', price: 0 }, { id: 'tap:sparkle', kind: 'tap', price: 800, off: true }, { id: 'tap:ripple', kind: 'tap', price: 800, off: true },
+  { id: 'win:confetti', kind: 'win', price: 0 }, { id: 'win:balloons', kind: 'win', price: 1500, off: true }, { id: 'win:lanterns', kind: 'win', price: 1500, off: true },
 ];
 /** Owned by everyone, always. */
-export const FREE_ITEMS = ['theme:apron', 'trail:none'];
+export const FREE_ITEMS = ['theme:apron', 'trail:none', 'tap:none', 'win:confetti'];
 
-export interface ShopItem { id: string; kind: 'theme' | 'trail'; on: boolean; price: number; sale: number | null }
+export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null }
 export interface ShopState { items: ShopItem[]; sale: { id: number; ends: number; banner: string } | null }
 
 export function shopState(): ShopState {
@@ -111,7 +126,7 @@ export function shopState(): ShopState {
   const items = CATALOG.map((c) => {
     const it = s?.items?.[c.id];
     const fixed = FREE_ITEMS.includes(c.id);
-    const on = fixed || !it || typeof it !== 'object' ? true : it.on !== false;
+    const on = fixed ? true : !it || typeof it !== 'object' ? !c.off : it.on !== false;
     const price = fixed ? 0 : it && okPrice(it.price) ? it.price : c.price;
     const sp = sale?.prices?.[c.id];
     return { id: c.id, kind: c.kind, on, price, sale: !fixed && okPrice(sp) && sp < price ? sp : null };
@@ -121,6 +136,20 @@ export function shopState(): ShopState {
 }
 
 // ---------------------------------------------------------------- weekly challenge
+
+/** Help pack: the start-over on which it comes when the panel does not say (old servers, offline first run). */
+export const HELP_RUN_DEFAULT = 8;
+
+/**
+ * Which start of the same level in a row (through the fail card's "start over") opens with the help
+ * pack, or null when the panel has switched it off. Set in the panel's "Reklam ayarları" page.
+ */
+export function helpRun(): number | null {
+  const h = liveSettings().help as { on?: unknown; run?: unknown } | undefined;
+  if (!h || typeof h !== 'object') return HELP_RUN_DEFAULT;
+  if (h.on === false) return null;
+  return Number.isInteger(h.run) && (h.run as number) >= 2 && (h.run as number) <= 50 ? (h.run as number) : HELP_RUN_DEFAULT;
+}
 
 /** Road level the challenge card shows from when the panel does not say (old servers). */
 export const CHAL_FROM_DEFAULT = 21;

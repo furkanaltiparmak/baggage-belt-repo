@@ -6,7 +6,7 @@ Amaç: **hangi bölümlerin fazla zor ya da fazla kolay olduğunu** gerçek oyun
 
 **Gönderilmeyenler:** isim, e-posta, cihaz kimlikleri (IDFV), reklam kimliği (IDFA), konum. Sunucu IP adresini kaydetmez. Başka uygulamalarla eşleştirme ya da reklam yok, bu yüzden ATT izni gerekmez.
 
-**Oyuncu kimliği (build 5'ten itibaren):** oyun ilk açılışta rastgele bir kimlik (`save.pid`, UUID) üretir ve her olayla gönderir. Tekil oyuncu sayısını ve gerçek geri dönüşü (1., 3., 7. gün) bununla ölçeriz. Ayarlar'da görünür, kopyalanır, yenilenir; istatistik kapatılınca veya ilerleme sıfırlanınca yenisi üretilir. Oyuncu verisinin silinmesini isterse kimliğini gönderir, panelde **Veri silme** sayfasından silinir. App Store etiketinde **Tanımlayıcılar → Cihaz kimliği** (bağlı değil, takip yok, Analiz) olarak işaretlenmeli.
+**Oyuncu kimliği (build 5'ten itibaren):** oyun ilk açılışta rastgele bir kimlik (`save.pid`, UUID) üretir ve her olayla gönderir. Tekil oyuncu sayısını ve gerçek geri dönüşü (1., 3., 7. gün) bununla ölçeriz. Ayarlar'da görünür ve kopyalanır. İstatistik kapatılınca gönderim durur ama kimlik aynı kalır (yeniden açılınca aynı oyuncu olarak devam eder); yenisi yalnızca ilerleme sıfırlanınca üretilir. Oyuncu verisinin silinmesini isterse kimliğini gönderir, panelde **Veri silme** sayfasından silinir. App Store etiketinde **Tanımlayıcılar → Cihaz kimliği** (bağlı değil, takip yok, Analiz) olarak işaretlenmeli.
 
 Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, oyuncu kimliği, **kurulum günü** (YYYY-AA-GG) ve kurulumdan bu yana geçen gün.
 

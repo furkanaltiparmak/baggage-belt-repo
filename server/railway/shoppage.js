@@ -19,6 +19,29 @@ export const CATALOG = [
   { id: 'trail:stars', kind: 'Sürüş izi', name: 'Yıldız yağmuru', base: 1000 },
   { id: 'trail:contrail', kind: 'Sürüş izi', name: 'Uçak izi', base: 1200 },
   { id: 'trail:fireworks', kind: 'Sürüş izi', name: 'Havai fişek', base: 1500 },
+  // Second set, shipped ahead of time: off until switched on here (seasonal ones when their time comes).
+  { id: 'theme:lunar', kind: 'Tema', name: 'Ay Yeni Yılı', base: 2500, off: true },
+  { id: 'theme:valentine', kind: 'Tema', name: 'Sevgililer Günü', base: 2000, off: true },
+  { id: 'theme:ramadan', kind: 'Tema', name: 'Ramazan Gecesi', base: 2500, off: true },
+  { id: 'theme:sakura', kind: 'Tema', name: 'Sakura', base: 2000, off: true },
+  { id: 'theme:spring', kind: 'Tema', name: 'Bahar Şenliği', base: 2000, off: true },
+  { id: 'theme:beach', kind: 'Tema', name: 'Plaj', base: 2000, off: true },
+  { id: 'theme:autumn', kind: 'Tema', name: 'Sonbahar', base: 2000, off: true },
+  { id: 'theme:halloween', kind: 'Tema', name: 'Cadılar Bayramı', base: 2500, off: true },
+  { id: 'theme:aurora', kind: 'Tema', name: 'Kuzey Işıkları', base: 3000, off: true },
+  { id: 'theme:space', kind: 'Tema', name: 'Uzay İstasyonu', base: 3000, off: true },
+  { id: 'trail:hearts', kind: 'Sürüş izi', name: 'Kalpler', base: 1000, off: true },
+  { id: 'trail:sakura', kind: 'Sürüş izi', name: 'Sakura yaprakları', base: 1000, off: true },
+  { id: 'trail:leaves', kind: 'Sürüş izi', name: 'Sonbahar yaprakları', base: 1000, off: true },
+  { id: 'trail:snow', kind: 'Sürüş izi', name: 'Kar taneleri', base: 1200, off: true },
+  { id: 'trail:bubbles', kind: 'Sürüş izi', name: 'Baloncuklar', base: 1200, off: true },
+  { id: 'trail:rainbow', kind: 'Sürüş izi', name: 'Gökkuşağı', base: 1500, off: true },
+  { id: 'tap:none', kind: 'Dokunma efekti', name: 'Standart', base: 0, fixed: true },
+  { id: 'tap:sparkle', kind: 'Dokunma efekti', name: 'Parıltı', base: 800, off: true },
+  { id: 'tap:ripple', kind: 'Dokunma efekti', name: 'Halka', base: 800, off: true },
+  { id: 'win:confetti', kind: 'Kutlama', name: 'Konfeti (standart)', base: 0, fixed: true },
+  { id: 'win:balloons', kind: 'Kutlama', name: 'Balonlar', base: 1500, off: true },
+  { id: 'win:lanterns', kind: 'Kutlama', name: 'Uçan fenerler', base: 1500, off: true },
 ];
 const MAX_PRICE = 100000;
 const now = () => Math.floor(Date.now() / 1000);
@@ -43,7 +66,7 @@ async function items(db) {
   return Object.fromEntries(CATALOG.map((c) => {
     const o = r[c.id] ?? {};
     const price = c.fixed ? 0 : Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base;
-    return [c.id, { on: c.fixed ? true : o.on !== false, price }];
+    return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price }];
   }));
 }
 
@@ -71,7 +94,7 @@ export async function shopPage(db, url) {
   const rows = CATALOG.map((c) => {
     const s = st.get(c.id) ?? {};
     const sale = live?.prices?.[c.id];
-    return `<tr><td><b>${esc(c.name)}</b> <span class="muted small">${esc(c.kind)}</span></td>
+    return `<tr><td><b>${esc(c.name)}</b> <span class="muted small">${esc(c.kind)}</span>${c.off ? ' <span class="tag" title="Oyunun bir sonraki sürümüyle gelir; eski sürümler göstermez.">yeni set</span>' : ''}</td>
       <td>${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${it[c.id].on ? 'checked' : ''}>satışta</label>`}</td>
       <td>${c.fixed ? '<span class="muted">ücretsiz</span>' : `<div class="unit"><input name="price_${c.id}" value="${it[c.id].price}" inputmode="numeric" style="width:90px"><em style="min-width:60px">jeton</em></div>`}</td>
       <td>${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? '<span class="tag green">ücretsiz</span>' : `<s class="muted">${it[c.id].price}</s> <b>${sale}</b>`}</td>

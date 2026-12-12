@@ -42,7 +42,7 @@ export interface SaveData {
   cardDates: string[];
   /**
    * Random player ID for the statistics (made on this device, tied to nothing else: not the
-   * device's or advertising ID). New one when statistics are turned off or progress is reset.
+   * device's or advertising ID). Kept when statistics are turned off; a new one only when progress is reset.
    */
   pid: string;
   /** Version 1.1: announcements already shown (ids), and the newest version whose "update" card was dismissed. */
@@ -52,10 +52,15 @@ export interface SaveData {
   owned: string[];
   theme: string;
   trail: string;
+  /** Tap effect on carts and the celebration when a level is won (shop "Effects"; next version). */
+  tap: string;
+  win: string;
   /** Weekly challenge progress, for the challenge with this id (a new challenge starts afresh). */
   chal: { id: number; stars: number[]; clean: boolean[]; bonus: boolean } | null;
   /** Local notifications: 'ask' until the first daily gift, then what the player answered. */
   notify: 'ask' | 'on' | 'off';
+  /** Panel gifts already taken on this device (ids; services/gifts.ts), so none is given twice. */
+  giftsTaken: number[];
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -95,8 +100,11 @@ function fresh(): SaveData {
     owned: [],
     theme: 'apron',
     trail: 'none',
+    tap: 'none',
+    win: 'confetti',
     chal: null,
     notify: 'ask',
+    giftsTaken: [],
   };
 }
 
