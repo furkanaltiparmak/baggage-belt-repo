@@ -2,7 +2,7 @@
 
 Deneme açılışının amacı çok indirme almak değil, **oyunun kendini döndürüp döndürmediğini ölçmek**: bir oyuncuyu getirmek, o oyuncunun oyunda bıraktığı paradan ucuz mu? Bu dosya yayın gününden itibaren sırayla ne yapılacağını, Apple Search Ads kurulumunu ve karar kurallarını içeriyor. Dünya geneline açılış listesi `LAUNCH_CHECKLIST.md`'de.
 
-Ülkeler: **CA, AU, NZ, PH** (mağaza sayfası İngilizce) ve **TR** (Türkçe sayfa 1.0.1 ile gelecek).
+Ülkeler: **CA, AU, NZ, PH** (mağaza sayfası İngilizce) ve **TR**. Türkçe ve Fransızca (Kanada) sayfaları 1.1.0 ile geliyor (2026-12-12'de incelemeye gönderildi).
 
 ## Zaman çizelgesi
 
@@ -12,7 +12,7 @@ Deneme açılışının amacı çok indirme almak değil, **oyunun kendini dönd
 | Yayın günü | 1) Panelde test kayıtlarını sil, Reklam ayarları 8/2/120 mi bak. 2) "Release This Version". 3) AdMob'da uygulamayı App Store kaydına bağla. 4) Organik paylaşımlar başlar. |
 | 2–4. gün | Kontrol: çökme (App Store Connect → Crashes), panele veri geliyor mu, reklamlar gösteriliyor mu, AdMob'da uygulama **Ready** mi. |
 | AdMob "Ready" olunca (~1. hafta) | Apple Search Ads kampanyası açılır (aşağıda). |
-| 1.0.1 yayınlanınca | Türkçe ve Fransızca (Kanada) mağaza sayfaları girilir, TR kampanyası açılır. |
+| AdMob "Ready" (2026-12-12) ve 1.1.0 yayın günü | Dört kampanyanın başlangıç tarihi (şu an 2026-12-21) 1.1.0'ın yayınlandığı güne çekilir. 1.1'den önce açılmaz: reklam ürün sayfasını gösterir, Türkçe ve Fransızca sayfalar 1.1 ile canlıya çıkar. |
 | 2–3. hafta sonu | Sayılara bakılıp karar verilir (aşağıda). |
 
 **AdMob onay vermeden paralı reklam açma.** Onaya kadar reklamlar az gösterilir ve oyuncu başına gelir olduğundan düşük çıkar; test yanlış sonuç verir.
@@ -37,13 +37,13 @@ Hesap: Advanced, para birimi ve saat dilimi açılışta seçildi.
 
 **Kampanya 1: "EN - Search - Soft"**
 
-Durum (2026-12-11): kuruldu, başlangıç tarihi 2026-12-21 (AdMob "Ready" erken gelirse tarih öne çekilir). Exact ve Discovery grupları hazır; 9 negatif kelime kampanya düzeyinde, Exact grubunun 20 kelimesi Discovery grubunda negatif.
+Durum (2026-12-11): kuruldu, başlangıç tarihi 2026-12-21 (1.1.0 yayın gününe çekilecek). 2026-12-12: Philippines çıkarıldı, kendi kampanyasına (PH - Search) taşındı. Exact ve Discovery grupları hazır; 9 negatif kelime kampanya düzeyinde, Exact grubunun 20 kelimesi Discovery grubunda negatif.
 - **Yer:** Search Results (yalnızca bu).
-- **Ülkeler:** Canada, Australia, New Zealand, Philippines.
+- **Ülkeler:** Canada, Australia, New Zealand.
 - **Günlük bütçe:** $15–20. İlk hafta toplam ~$100–150'yi geçmesin.
 - **Hedefleme:** Tüm cihazlar (iPhone), yaş/cinsiyet kısıtı yok. Customer type: **New users**.
 
-**Reklam grubu A: "Exact"** (Match type: Exact, Search Match kapalı). Başlangıç teklifi kelime başına $0.60, PH için ayrı kampanya açılırsa $0.20.
+**Reklam grubu A: "Exact"** (Match type: Exact, Search Match kapalı). Başlangıç teklifi kelime başına $0.60.
 
 ```
 sort puzzle
@@ -91,7 +91,25 @@ Başka oyunların adına teklif verme. Apple buna izin veriyor ama ilk testte pa
 2. 30+ dokunuşu olup hiç indirme getirmeyen kelimeyi durdur.
 3. İndirme başına maliyeti hedefin altında olan kelimede teklifi %20 artır, üstünde olanda %20 düşür.
 
-**Kampanya 2: "TR - Search"** (1.0.1 ve Türkçe sayfa çıkınca). Aynı yapı, Türkçe kelimeler: `renk sıralama, sıralama oyunu, bulmaca oyunu, valiz oyunu, bagaj oyunu, havalimanı oyunu, araba park bulmaca, zeka oyunu, rahatlatıcı oyun, internetsiz oyun`. Başlangıç teklifi ~$0.15–0.25.
+Bütün kampanyalarda aynı yapı: Search Results, Customer type **New users**, yalnızca iPhone, Manage Bids, Ad: Default. Exact grubunda Search Match kapalı ve kelimeler Exact; Discovery grubunda Search Match açık, kelime yok, Exact grubunun kelimeleri Exact negatif. Negatif kelimeler kampanya düzeyinde.
+
+**Kampanya 2: "TR - Search"** (2026-12-12 kuruldu, ID 2145332266, başlangıç 2026-12-21). Türkiye · günlük **$5** · Exact **$0.20** · Discovery **$0.15**. Apple'ın önerisi $1.52 idi, uygulanmadı; ilk gün gösterim gelmezse Exact $0.30–0.40'a çıkar.
+
+```
+renk sıralama, renk eşleştirme, sıralama oyunu, sıralama bulmaca, bulmaca oyunu, eşleştirme oyunu, valiz oyunu, bavul oyunu, bagaj oyunu, havalimanı oyunu, havaalanı oyunu, araba park oyunu, otopark bulmaca, trafik bulmaca, zeka oyunu, mantık oyunu, beyin oyunu, rahatlatıcı oyun, internetsiz oyun, çevrimdışı oyun
+```
+Negatif: `uçuş takip, bagaj takip, kayıp bagaj, havayolu, uçak bileti, biniş kartı, check in, havalimanı haritası`
+
+**Kampanya 3: "CA-FR - Search"** (2026-12-12 kuruldu, ID 2145333240, başlangıç 2026-12-21). Yalnızca Canada, Fransızca aramalar (İngilizce aramalar EN kampanyasında) · günlük **$5** · Exact **$0.50** · Discovery **$0.40**.
+
+```
+jeu de tri, tri de couleurs, trier les couleurs, puzzle couleurs, jeu de valises, jeu de bagages, jeu d'aéroport, casse-tête, jeu de logique, jeu de réflexion, puzzle relaxant, jeu sans internet, jeu hors ligne, jeu de parking, jeu de stationnement
+```
+Negatif: `vol, suivi de vol, suivi bagages, bagage perdu, compagnie aérienne, carte d'embarquement, enregistrement, plan aéroport`
+
+**Kampanya 4: "PH - Search"** (2026-12-12 kuruldu, ID 2145333047, başlangıç 2026-12-21). Yalnızca Philippines: tıklama ve reklam geliri düşük olduğu için kendi küçük bütçesiyle ayrı ölçülür · günlük **$3** · Exact **$0.20** · Discovery **$0.15**. Kelimeler ve negatifler Kampanya 1 ile aynı.
+
+Toplam günlük ~$28–33; ilk hafta toplam ~$200'ü geçmesin.
 
 ## Kampanya linkleri (ücretsiz kaynak takibi)
 
