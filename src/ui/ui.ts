@@ -15,11 +15,26 @@ import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
 import { commit, newPid, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
-import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, LEVELS_PER_CITY, num, setLang, t, type Lang } from './i18n.ts';
+import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
+import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
 import { maybeAskReview } from '../services/review.ts';
-import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, openLimit } from '../services/remoteLevels.ts';
+import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
+import { currentChallenge, currentNotice, FREE_ITEMS, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
+import { askPermission, notifySupported, reschedule, turnOff } from '../services/notify.ts';
+import { unpack } from '../core/pack.ts';
+import { coinsFor } from '../services/economy.ts';
+import { THEMES, type ThemeId } from '../game/themes.ts';
+import type { TrailId } from '../game/decor.ts';
+import shopApron from './shop/apron.jpg';
+import shopSunrise from './shop/sunrise.jpg';
+import shopTropic from './shop/tropic.jpg';
+import shopSnow from './shop/snow.jpg';
+import shopXmas from './shop/xmas.jpg';
+import shopRetro from './shop/retro.jpg';
+import shopNeon from './shop/neon.jpg';
 import { bagIcon, icon } from './icons.ts';
+import { startTrailPreviews, trailCanvas } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 declare const __APP_VERSION__: string;
@@ -49,6 +64,29 @@ const openShown = new Set<string>();
 let craneSrc: BoosterSrc = 'stock';
 type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
 let craneActive = false;
+/** The level being played is one of the weekly challenge's (k = 1…), not a level of the path. */
+let chalPlay: { ch: Challenge; k: number } | null = null;
+/** A theme tried for one attempt from the shop ("Try it in a level"). */
+let tryTheme: ThemeId | null = null;
+/** Level number for statistics: challenge levels report 0, so they never mix with the path's levels. */
+const statLv = () => (chalPlay ? 0 : current?.id ?? 0);
+
+const THEME_IDS = Object.keys(THEMES) as ThemeId[];
+const TRAIL_IDS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks'];
+const owns = (id: string) => FREE_ITEMS.includes(id) || save.owned.includes(id);
+/** Theme and trail in use (only ones the player owns; anything else falls back to the free ones). */
+function themeInUse(): ThemeId {
+  const id = save.theme as ThemeId;
+  return THEME_IDS.includes(id) && owns(`theme:${id}`) ? id : 'apron';
+}
+function trailInUse(): TrailId {
+  const id = save.trail as TrailId;
+  return TRAIL_IDS.includes(id) && owns(`trail:${id}`) ? id : 'none';
+}
+const setBodyTheme = (id: ThemeId | null) => {
+  document.body.className = document.body.className.replace(/\btheme-\w+/g, '').trim();
+  if (id && id !== 'apron') document.body.classList.add(`theme-${id}`);
+};
 
 const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => string; desc: () => string }[] = [
   { id: 'crane', icon: icon.crane, name: () => t('crane'), short: () => t('craneShort'), desc: () => t('craneDesc') },
@@ -78,7 +116,6 @@ function helpPackFor(n: number): { stage: number; items: BoosterId[]; dock: bool
   return run === HELP_RUN ? { stage: 1, items: [], dock: true } : null;
 }
 
-const cityOf = (level: number) => Math.floor((level - 1) / LEVELS_PER_CITY);
 /** Name of city group i: the one set in the panel, else the built-in list ("İstanbul 2" after 40). */
 const cityName = (i: number) => cityNameFor(i, LANG) ?? CITIES[i % CITIES.length] + (i >= CITIES.length ? ` ${Math.floor(i / CITIES.length) + 1}` : '');
 /**
@@ -107,6 +144,12 @@ export function initUi(g: Phaser.Game) {
     else if (cls === 'cards') showCards();
   });
   onGrant(() => toast(t('thanks'), 'ok'));
+  // Newer panel settings: notifications set again, and on the home screen what they bring (update, announcement, challenge).
+  onLiveChange(() => {
+    void reschedule();
+    if (scene || $('#modal').childElementCount) return;
+    if ($('#screen').className === 'home') showHome();
+  });
   showHome();
 }
 
@@ -176,6 +219,9 @@ function leaveGame() {
   Guide.clear();
   $('#hud').hidden = true;
   $('#boosters').hidden = true;
+  setBodyTheme(null);
+  chalPlay = null;
+  tryTheme = null;
 }
 
 const destOf = (n: number) => DESTINATIONS[(n * 3) % DESTINATIONS.length];
@@ -209,7 +255,7 @@ export function showHome() {
         <div class="dep-row head" aria-hidden="true"><span>${esc(t('colFlight'))}</span><span>${esc(t('colDest'))}</span><span>${esc(t('colGate'))}</span><span class="st">${esc(t('colStatus'))}</span></div>
         ${Array.from({ length: 9 }, (_, i) => row(lvl + i, i)).join('')}
       </section>
-      ${cityCardHtml()}
+      ${chalCardHtml()}${cityCardHtml()}
       ${canPlay(lvl)
     ? `<button class="cta" data-go="play"><span><b>${esc(t('boardNow'))}</b><small>${esc(t('level', { n: lvl }))} · ${esc(destOf(lvl))}</small></span>${icon.arrow}</button>`
     : `<div class="cta soon" role="status"><span><b>${esc(t('comingSoon'))}</b><small>${esc(t('comingSoonSub'))}</small></span></div>`}
@@ -234,7 +280,91 @@ export function showHome() {
     if (go === 'daily') showDaily();
     if (go === 'cards') showCards();
     if (go === 'levels') showLevels();
+    if (go === 'chal') showChallenge();
   };
+  setTimeout(homePopups, 350);
+}
+
+/** "3 days left", "5 h left", "12 min left". */
+function leftText(ends: number) {
+  const l = timeLeft(ends);
+  return l.d > 0 ? t('daysLeft', { n: l.d }) : l.h > 0 ? t('hoursLeft', { n: l.h }) : t('minsLeft', { n: l.m });
+}
+
+/** Weekly challenge progress on this device, for this challenge (a new challenge starts afresh). */
+function chalProgress(ch: Challenge) {
+  if (!save.chal || save.chal.id !== ch.id) save.chal = { id: ch.id, stars: [], clean: [], bonus: false };
+  return save.chal;
+}
+const chalDone = (ch: Challenge) => ch.levels.filter((_, i) => (save.chal?.id === ch.id ? save.chal.stars[i] ?? 0 : 0) > 0).length;
+
+/**
+ * Home card of the weekly challenge, while one is running, for players who reached the pack's
+ * opening level on the road (set per pack in the panel; 21 = the first city done).
+ */
+function chalCardHtml() {
+  const ch = currentChallenge();
+  if (!ch || save.level < ch.from) return '';
+  const done = chalDone(ch);
+  const all = done === ch.levels.length;
+  return `<button class="chalcard ${all ? 'all' : ''}" data-go="chal">
+    <span class="ch-ic">${icon.star}</span>
+    <span class="cc-text"><b>${esc(ch.title || t('chal'))}</b><small>${esc(t('chalSub', { n: ch.levels.length, left: leftText(ch.ends) }))}</small></span>
+    <em>${all ? icon.check : ''}${done}/${ch.levels.length}</em></button>`;
+}
+
+/**
+ * What the panel wants the player to see, one at a time, on the home screen: a required update
+ * (blocks the game), a suggested one (once per version), then the announcement (once per id).
+ */
+const popupsShown = new Set<string>();
+function homePopups() {
+  if (scene || $('#screen').className !== 'home' || $('#modal').childElementCount) return;
+  const u = updateState();
+  if (u.kind === 'force') return showUpdate(true, u.latest, u.url);
+  if (u.kind === 'suggest' && save.updateSeen !== u.latest && !popupsShown.has(`u${u.latest}`)) {
+    popupsShown.add(`u${u.latest}`);
+    return showUpdate(false, u.latest, u.url);
+  }
+  const n = currentNotice();
+  if (n && !save.seenNotices.includes(n.id)) return showNotice(n);
+}
+
+/** Opens the App Store page (the system opens App Store links in the App Store app). */
+function openStore(url: string) {
+  if (IS_NATIVE) window.open(url, '_blank');
+  else window.open(url, '_blank', 'noopener');
+}
+
+function showUpdate(force: boolean, latest: string, url: string) {
+  const m = modal(`<div class="bicon big">${icon.arrow}</div><h2>${esc(t('updateTitle'))}</h2>
+    <p>${esc(force ? t('updateForceDesc') : t('updateSuggestDesc', { v: latest }))}</p>
+    <button class="btn green" data-a="go">${esc(t('updateBtn'))}</button>
+    ${force ? '' : `<button class="link" data-a="later">${esc(t('later'))}</button>`}`, !force, () => {
+    if (force) return;
+    save.updateSeen = latest;
+    commit();
+    // Then whatever else is waiting (the announcement).
+    setTimeout(homePopups, 300);
+  }, '', { x: false, cls: `update ${force ? 'force' : ''}` });
+  m.on('go', () => {
+    openStore(url);
+    if (!force) m.close();
+  });
+  m.on('later', () => m.close());
+}
+
+function showNotice(n: NonNullable<ReturnType<typeof currentNotice>>) {
+  save.seenNotices = [...save.seenNotices.filter((x) => x !== n.id).slice(-30), n.id];
+  commit();
+  track('notice', { id: n.id, act: 'show' });
+  const m = modal(`${n.title ? `<h2>${esc(n.title)}</h2>` : ''}${n.body ? `<p class="notice-body">${esc(n.body)}</p>` : ''}
+    <button class="btn green" data-a="ok">${esc(n.button || t('okBtn'))}</button>`, true, undefined, '', { cls: 'notice' });
+  m.on('ok', () => {
+    track('notice', { id: n.id, act: 'tap' });
+    m.close();
+    if (n.url) void openUrl(n.url);
+  });
 }
 
 /** Home shortcut to the postcard in progress. */
@@ -426,12 +556,12 @@ function showLevels(focus = save.level) {
       ${locked ? `<span class="lk">${icon.lock}</span>` : ''}<b>${n}</b><span class="lvst">${locked ? '' : stars}</span></button>`;
   };
   const sections = Array.from({ length: cities }, (_, c) => {
-    const first = c * LEVELS_PER_CITY + 1;
-    const nums = Array.from({ length: LEVELS_PER_CITY }, (_, i) => first + i);
+    const first = cityFirst(c);
+    const nums = Array.from({ length: cityLen(c) }, (_, i) => first + i);
     const got = nums.reduce((a, n) => a + bestStars(n), 0);
     const open = first <= top;
     return `<section class="lvcity ${open ? '' : 'closed'}">
-      <header><b>${esc(cityName(c))}</b><span>${icon.star}${got}/${LEVELS_PER_CITY * 3}</span></header>
+      <header><b>${esc(cityName(c))}</b><span>${icon.star}${got}/${nums.length * 3}</span></header>
       <div class="lvgrid">${nums.map(cell).join('')}</div></section>`;
   }).join('');
   const total = save.levelStars.reduce((a, b) => a + b, 0);
@@ -463,38 +593,58 @@ function showLevels(focus = save.level) {
 
 // ---------------------------------------------------------------- level
 
-async function startLevel(n: number) {
-  if (!canPlay(n)) return;
+/**
+ * Starts level n of the path, or (opts.chal) level k of the weekly challenge: that one is built
+ * from the challenge's own data, pays its own rewards and never moves the path forward.
+ * opts.tryTheme plays this one attempt with a theme from the shop the player does not own yet.
+ */
+async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryTheme?: ThemeId } = {}) {
   let level: LevelDef;
-  try {
-    level = await getLevel(n);
-  } catch (e) {
-    // Levels past the first 100 come from the server: without a connection and a kept copy, wait.
-    if (e instanceof LevelUnavailable) return toast(t('needNet'));
-    throw e;
+  if (opts.chal) {
+    const { ch, k } = opts.chal;
+    n = ch.base + k;
+    level = unpack(n, ch.levels[k - 1]);
+  } else {
+    if (!canPlay(n)) return;
+    try {
+      level = await getLevel(n);
+    } catch (e) {
+      // Levels past the first 100 come from the server: without a connection and a kept copy, wait.
+      if (e instanceof LevelUnavailable) return toast(t('needNet'));
+      throw e;
+    }
   }
   trackScreen('game');
   current = level;
+  chalPlay = opts.chal ?? null;
+  tryTheme = opts.tryTheme ?? null;
   attempt = freshAttempt();
   introHere = new Set();
   openShown.clear();
-  if (save.tryLevel !== n) {
-    save.tryLevel = n;
-    save.tries = 0;
+  if (chalPlay) {
+    track('chal', { cid: chalPlay.ch.id, k: chalPlay.k, act: 'start', tier: level.tier });
+  } else {
+    if (save.tryLevel !== n) {
+      save.tryLevel = n;
+      save.tries = 0;
+    }
+    save.tries++;
+    commit();
+    track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n), lvv: levelVersion(n) });
   }
-  save.tries++;
-  commit();
-  track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n), lvv: levelVersion(n) });
+  const chal = chalPlay;
+  const shownNo = chal ? chal.k : n;
   craneActive = false;
   $('#screen').hidden = true;
   closeModal();
   const hud = $('#hud');
   hud.hidden = false;
-  const tierCls = isFinale(n) ? 'finale' : level.tier === 'hard' || level.tier === 'super' ? level.tier : '';
-  const tierName = isFinale(n) ? t('finaleLevel') : level.tier === 'hard' ? t('hard') : level.tier === 'super' ? t('super') : '';
+  const finale = !chal && isFinale(n);
+  const tierCls = [finale ? 'finale' : level.tier === 'hard' || level.tier === 'super' ? level.tier : '', chal ? 'chal' : ''].join(' ').trim();
+  const tierName = finale ? t('finaleLevel') : level.tier === 'hard' ? t('hard') : level.tier === 'super' ? t('super') : '';
   hud.innerHTML = `
     <div class="topbar"><button class="round" data-act="quit" aria-label="${esc(t('home'))}">${icon.back}</button>
-    <div class="flt ${tierCls}"><span class="no" aria-label="${esc(t('level', { n }) + (tierName ? ` · ${tierName}` : ''))}">${n}</span>
+    <div class="flt ${tierCls}"><span class="no" aria-label="${esc((chal ? `${t('chal')} · ${t('chalLevelN', { k: shownNo })}` : t('level', { n })) + (tierName ? ` · ${tierName}` : ''))}">${shownNo}</span>
       <span class="body"><span class="line"><span class="dest"></span><span class="left"></span></span><span class="line2"><span class="fsegs"></span><span class="nx" aria-hidden="true"></span></span></span></div>
     <div data-slot="coins"></div></div>
     <div id="cranebar" hidden><span>${t('craneMode')}</span><button class="ghost" data-act="cancelCrane">${t('cancel')}</button></div>`;
@@ -516,7 +666,7 @@ async function startLevel(n: number) {
       else save.boosters.crane = Math.max(0, save.boosters.crane - 1);
       attempt.boosters++;
       attempt.used.crane++;
-      track('booster', { lv: n, id: 'crane', src: craneSrc });
+      track('booster', { lv: statLv(), id: 'crane', src: craneSrc });
       commit();
       setCrane(false, true);
     },
@@ -544,7 +694,9 @@ async function startLevel(n: number) {
   $('#game').style.visibility = '';
   game.loop.wake();
   game.scene.stop('game');
-  game.scene.start('game', { level, hooks, city: cityOf(n) });
+  const theme = tryTheme ?? themeInUse();
+  setBodyTheme(theme);
+  game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), ...(chal ? { finale: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   scene.events.removeAllListeners('lockedDock');
@@ -559,7 +711,8 @@ async function startLevel(n: number) {
   // Tips for what this level introduces, and only for that: a feature is explained in the first
   // level that has it (worked out from the level data, see core/features.ts), never anywhere else.
   // Two new things in one level show one after the other.
-  const fresh = await introducedIn(n, level, getLevel);
+  // Challenge levels teach nothing new (they come after the path's lessons) and unlock nothing.
+  const fresh = chal ? new Set<Feature>() : await introducedIn(n, level, getLevel);
   if (scene !== sc) return;
   introHere = fresh;
   const TIPS: [Feature, Parameters<GameScene['featureBox']>[0], string, string][] = [
@@ -586,7 +739,7 @@ async function startLevel(n: number) {
     }, t('newQueue'), t('newQueueDesc'), 'queue');
   }
   // A newly unlocked booster: point at its button (one free use comes with it).
-  for (const id of unlockFor(n)) {
+  for (const id of chal ? [] : unlockFor(n)) {
     const b = BOOSTERS.find((x) => x.id === id)!;
     tips.add(() => {
       if (id === 'dock') return sc.plusBox();
@@ -594,10 +747,11 @@ async function startLevel(n: number) {
       return el ? boxOf(el) : null;
     }, b.name(), `${b.desc()} ${t('free1')}`, `booster-${id}`);
   }
-  const pack = helpPackFor(n);
+  const pack = chal ? null : helpPackFor(n);
   commit();
   if (pack) queue.unshift(() => helpStrip(pack));
-  if (isFinale(n)) queue.unshift(() => tierSplash('finale'));
+  if (tryTheme) queue.push(async () => banner(t('trying', { name: themeName(tryTheme!) })));
+  if (finale) queue.unshift(() => tierSplash('finale'));
   else if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
   if (scene !== sc) return;
@@ -664,13 +818,13 @@ function helpStrip(pack: { stage: number; items: BoosterId[]; dock: boolean }): 
 /** Hard, super hard or the city's big departure: a luggage tag swings down, then goes on its own. */
 function tierSplash(tier: 'hard' | 'super' | 'finale'): Promise<void> {
   return new Promise((res) => {
-    const n = current?.id ?? 0;
+    const n = chalPlay ? chalPlay.k : current?.id ?? 0;
     const el = document.createElement('div');
     el.className = `tiersplash ${tier}`;
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="ltag"><i class="str"></i><div class="tb">${tier === 'finale'
       ? `<small>${esc(t('level', { n }))}</small><b>${esc(t('finaleLevel'))}</b><em>${esc(t('finaleSub'))}</em>`
-      : `<small>${esc(t('tagHeavy'))}</small><b>${esc(t(tier === 'hard' ? 'hard' : 'super'))}</b><em>${esc(t('level', { n }))}</em>`}</div></div>`;
+      : `<small>${esc(t('tagHeavy'))}</small><b>${esc(t(tier === 'hard' ? 'hard' : 'super'))}</b><em>${esc(chalPlay ? t('chalLevelN', { k: n }) : t('level', { n }))}</em>`}</div></div>`;
     $('#stage').appendChild(el);
     setTimeout(() => haptic.medium(), 380);
     setTimeout(() => {
@@ -737,7 +891,7 @@ function useBooster(id: BoosterId, src: BoosterSrc = 'stock') {
     else save.boosters[id]--;
     attempt.boosters++;
     attempt.used[id]++;
-    track('booster', { lv: current.id, id, src });
+    track('booster', { lv: statLv(), id, src });
     commit();
     haptic.medium();
   } else if (id === 'sorter') toast(t('useWhen'));
@@ -783,7 +937,7 @@ function buyBooster(id: BoosterId) {
   });
   m.on('ad', async () => {
     const ok = await showRewarded();
-    track('ad_reward', { place: 'booster', id, ok, lv: current?.id ?? 0 });
+    track('ad_reward', { place: 'booster', id, ok, lv: statLv() });
     if (!ok) return toast(t('adUnavailable'));
     save.boosters[id]++;
     commit();
@@ -800,6 +954,8 @@ function buyBooster(id: BoosterId) {
 function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
   if (!current || !scene || attempt.ended) return;
   attempt.ended = true;
+  // Challenge levels have their own events ('chal'), so the path's level statistics stay clean.
+  if (chalPlay) return;
   const st = scene.stats;
   track('level_end', {
     lv: current.id, tier: current.tier, try: save.tries, res, stars,
@@ -816,7 +972,9 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
 }
 
 async function onWin() {
-  if (!current || !scene) return;
+  // Once per attempt: a second call (the scene finishing its last animation late) changes nothing.
+  if (!current || !scene || attempt.ended) return;
+  if (chalPlay) return onChalWin();
   coach.reset();
   const lvl = current;
   // Stars reward playing without help; they buy the pieces of the city's postcard.
@@ -920,6 +1078,169 @@ async function onWin() {
   });
 }
 
+// ---------------------------------------------------------------- weekly challenge
+
+/**
+ * A challenge level won. Coins as for a path level of the same tier, twice that when won without
+ * help (3 stars); a replay pays only what a better result adds. Finishing every level pays the
+ * pack bonus once. Challenge stars do not buy postcard pieces.
+ */
+async function onChalWin() {
+  const cp = chalPlay!;
+  const lvl = current!;
+  coach.reset();
+  const helps = attempt.continues + attempt.boosters;
+  const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
+  attempt.ended = true;
+  const pr = chalProgress(cp.ch);
+  const prev = pr.stars[cp.k - 1] ?? 0;
+  const pay = (st: number) => (st ? coinsFor(lvl.tier, st) * (st === 3 ? 2 : 1) : 0);
+  const reward = Math.max(0, pay(Math.max(prev, stars)) - pay(prev));
+  if (stars > prev) {
+    while (pr.stars.length < cp.k) pr.stars.push(0);
+    while (pr.clean.length < cp.k) pr.clean.push(false);
+    pr.stars[cp.k - 1] = stars;
+    pr.clean[cp.k - 1] = stars === 3;
+  }
+  if (reward) addCoins(reward);
+  save.stats.wins++;
+  const all = cp.ch.levels.every((_, i) => (pr.stars[i] ?? 0) > 0);
+  const bonus = all && !pr.bonus ? cp.ch.bonus : 0;
+  const justDone = all && !pr.bonus;
+  if (justDone) pr.bonus = true;
+  if (bonus) addCoins(bonus);
+  commit();
+  track('chal', { cid: cp.ch.id, k: cp.k, act: 'win', clean: stars === 3, stars, coins: reward });
+  if (justDone) track('chal', { cid: cp.ch.id, k: cp.k, act: 'done', bonus });
+  // Next: the first level of the pack not won yet (after this one, then from the start).
+  const order = [...cp.ch.levels.keys()].map((i) => (cp.k + i) % cp.ch.levels.length);
+  const nextI = order.find((i) => !(pr.stars[i] > 0));
+  const total = reward + bonus;
+  const m = modal(`
+    <div class="cfall" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="ribbon gold">${t('win')}</div>
+      <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
+      <p>${esc(t('chal'))} · ${esc(t('chalLevelN', { k: cp.k }))}</p>
+      ${stars === 3 && reward ? `<p class="best-line up">${esc(t('chalClean'))}</p>` : ''}
+      ${!reward && prev ? `<p class="best-line">${esc(t('replayNoReward', { n: prev }))}</p>` : ''}
+    </div>
+    <div class="panel">
+      ${total ? `<div class="tiles"><div class="tile">${icon.coin}<b data-count>+0</b></div></div>` : ''}
+      ${justDone ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('chalPackDone'))}</b><small>${esc(t('chalBonus'))}${bonus ? `: +${num(bonus)}` : ''}</small></div></div>` : ''}
+      <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
+      ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
+    </div>`, false, undefined, 'moment');
+  confetti(m.el.querySelector('.cfall') as HTMLElement);
+  m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
+    if (i >= stars) return;
+    setTimeout(() => {
+      el.innerHTML = icon.star;
+      el.classList.add('on');
+      sfx.star(i);
+      haptic.light();
+    }, 450 + i * 280);
+  });
+  const counter = m.el.querySelector('[data-count]') as HTMLElement | null;
+  if (counter) setTimeout(() => {
+    counter.textContent = `+${num(total)}`;
+    sfx.coin();
+    flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
+  }, 1200 + stars * 280);
+  m.on('next', async () => {
+    m.close();
+    await maybeInterstitial(save.level);
+    const still = currentChallenge();
+    if (nextI !== undefined && still && still.id === cp.ch.id) startLevel(0, { chal: { ch: still, k: nextI + 1 } });
+    else showChallenge();
+  });
+  m.on('double', async (btn) => {
+    btn.disabled = true;
+    const ok = await showRewarded();
+    track('ad_reward', { place: 'double', ok, lv: 0 });
+    if (!ok) {
+      btn.disabled = false;
+      return toast(t('adUnavailable'));
+    }
+    addCoins(reward);
+    if (counter) counter.textContent = `+${num(total + reward)}`;
+    sfx.coin();
+    flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
+    btn.remove();
+    save.lastAdAt = Date.now();
+    commit();
+  });
+}
+
+/** The challenge screen: what it pays, how long it runs, and its levels (any order, replays allowed). */
+function showChallenge() {
+  const ch = currentChallenge();
+  leaveGame();
+  if (!ch) {
+    toast(t('chalEnded'));
+    return showHome();
+  }
+  trackScreen('chal');
+  const pr = chalProgress(ch);
+  const done = chalDone(ch);
+  const next = ch.levels.findIndex((_, i) => !(pr.stars[i] > 0));
+  const cell = (k: number) => {
+    const st = pr.stars[k - 1] ?? 0;
+    const tier = ch.levels[k - 1].t === 'h' ? 'hard' : ch.levels[k - 1].t === 's' ? 'super' : '';
+    const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
+    return `<button class="lv ${st ? 'done' : ''} ${k - 1 === next ? 'current' : ''} ${tier}" data-k="${k}" aria-label="${esc(t('chalLevelN', { k }))}"><b>${k}</b><span class="lvst">${stars}</span>${pr.clean[k - 1] ? '<i class="x2">×2</i>' : ''}</button>`;
+  };
+  const scr = $('#screen');
+  scr.hidden = false;
+  scr.className = 'levels chal';
+  scr.innerHTML = `
+    <div class="topbar"><button class="round" data-go="home" aria-label="${esc(t('home'))}">${icon.back}</button><h1 class="scr-title">${esc(t('chal'))}</h1><span class="sp"></span><div data-slot="coins"></div></div>
+    <div class="lvscroll">
+      <section class="chalhead">
+        <b>${esc(ch.title || t('chal'))}</b>
+        <span class="chal-left">${esc(leftText(ch.ends))}</span>
+        <p>${esc(t('chalDesc', { n: num(ch.bonus) }))}</p>
+        <div class="chalbar"><i style="width:${Math.round((done / ch.levels.length) * 100)}%"></i></div>
+        <div class="chalmeta"><span>${done}/${ch.levels.length}</span><span class="${pr.bonus ? 'got' : ''}">${pr.bonus ? icon.check : icon.coin}${esc(t('chalBonus'))} +${num(ch.bonus)}</span></div>
+      </section>
+      <section class="lvcity"><div class="lvgrid">${ch.levels.map((_, i) => cell(i + 1)).join('')}</div></section>
+      ${done === ch.levels.length ? `<p class="lvhint">${esc(t('chalAllDone'))}</p>` : ''}
+    </div>
+    ${tabbar('play')}`;
+  renderTopBars();
+  bindPills(scr);
+  fitTitle($('.scr-title', scr));
+  scr.onclick = (e) => {
+    if (onTab(e)) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-go="home"]')) return showHome();
+    const b = el.closest('[data-k]') as HTMLElement | null;
+    if (!b) return;
+    const now = currentChallenge();
+    if (!now || now.id !== ch.id) {
+      toast(t('chalEnded'));
+      return showHome();
+    }
+    startLevel(0, { chal: { ch: now, k: Number(b.dataset.k) } });
+  };
+}
+
+/** Shrinks a screen title until it fits on its one line beside the coins (long words in some languages). */
+function fitTitle(el: HTMLElement) {
+  const fit = () => {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    const min = size * 0.6;
+    while (el.scrollWidth > el.clientWidth && size > min) {
+      size -= 0.5;
+      el.style.fontSize = `${size}px`;
+    }
+  };
+  fit();
+  // Measured again once the condensed font has loaded (its letters are narrower than the fallback's).
+  void document.fonts?.ready.then(() => el.isConnected && fit());
+}
+
 /** Confetti that falls the whole height of the screen, fluttering, behind the win panel. */
 function confetti(box: HTMLElement) {
   const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
@@ -943,13 +1264,13 @@ function cityBoard(g: number): Promise<void> {
   return new Promise((res) => {
     const name = cityName(g).toLocaleUpperCase(LANG);
     const chars = [...name];
-    const first = g * LEVELS_PER_CITY + 1;
+    const first = cityFirst(g);
     const el = document.createElement('div');
     el.className = 'flapwrap';
     el.setAttribute('role', 'status');
     el.innerHTML = `<div class="flapboard"><div class="lbl"><span>${esc(t('newCity'))}</span><span>${gateOf(first)}</span></div>
       <div class="flaps" aria-label="${esc(name)}" style="--cw: calc(min(38, ${Math.floor(330 / Math.max(chars.length, 1)) - 4}) * var(--p))">${chars.map((ch, i) => `<span class="${ch === ' ' ? 'gap' : ''}" style="--i:${i}" aria-hidden="true">${esc(ch)}</span>`).join('')}</div>
-      <div class="sub">${esc(t('level', { n: `${first}–${first + LEVELS_PER_CITY - 1}` }))}<em>${esc(t('stBoarding'))}</em></div></div>`;
+      <div class="sub">${esc(t('level', { n: `${first}–${first + cityLen(g) - 1}` }))}<em>${esc(t('stBoarding'))}</em></div></div>`;
     $('#stage').appendChild(el);
     sfx.star(2);
     haptic.success();
@@ -1018,7 +1339,8 @@ function showFail() {
   const rescue = PRODUCTS.find((p) => p.kind === 'rescue')!;
   const rescuePrice = kind ? priceOf(rescue.id) : null;
   attempt.fails++;
-  track('level_fail', {
+  if (chalPlay) track('chal', { cid: chalPlay.ch.id, k: chalPlay.k, act: 'fail', help: kind ?? 'none' });
+  else track('level_fail', {
     lv: current.id, tier: current.tier, try: save.tries, n: attempt.fails,
     left: scene.sim.cartsLeft(), docks: scene.sim.dockCount, docksFull, dockHelps, help: kind ?? 'none', lvv: levelVersion(current.id),
     sec: Math.round((Date.now() - attempt.startedAt) / 1000),
@@ -1057,7 +1379,7 @@ function showFail() {
     ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
     </div>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
-    <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
+    <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
@@ -1069,7 +1391,7 @@ function showFail() {
     btn.disabled = true;
     const ok = await showRewarded();
     btn.disabled = false;
-    track('ad_reward', { place: 'continue', ok, lv: current?.id ?? 0 });
+    track('ad_reward', { place: 'continue', ok, lv: statLv() });
     if (!ok) return toast(t('adUnavailable'));
     attempt.adContinues++;
     resume('ad');
@@ -1081,27 +1403,31 @@ function showFail() {
     btn.setAttribute('disabled', '');
     const r = await buy(rescue.id);
     btn.removeAttribute('disabled');
-    track('shop', { act: 'buy', id: 'rescue', r, lv: current?.id ?? 0, place: 'fail' });
+    track('shop', { act: 'buy', id: 'rescue', r, lv: statLv(), place: 'fail' });
     if (r === 'ok') resume('iap');
     else if (r === 'error') toast(t('buyFailed'));
   });
+  const chal = chalPlay;
   const giveUp = () => {
     m.close();
     endAttempt('giveup');
-    save.lossStreak++;
+    // A lost challenge level does not count against the path (its losing streak drives help there).
+    if (!chal) save.lossStreak++;
     save.stats.fails++;
     commit();
   };
   // Start the level again, or go and pick another one: right on the fail card.
   m.on('retry', () => {
     giveUp();
+    if (chal) return void startLevel(0, { chal, tryTheme: tryTheme ?? undefined });
     retrying = true;
     startLevel(current!.id);
   });
   m.on('levels', () => {
     const n = current!.id;
     giveUp();
-    showLevels(n);
+    if (chal) showChallenge();
+    else showLevels(n);
   });
 }
 
@@ -1118,27 +1444,56 @@ function confirmQuit() {
   m.on('stay', () => m.close());
   m.on('quit', () => {
     m.close();
+    const chal = chalPlay;
     if (scene && scene.sim.status !== 'win') {
       endAttempt('quit');
-      save.lossStreak++;
+      if (!chal) save.lossStreak++;
       save.stats.fails++;
       commit();
     }
-    showHome();
+    if (chal) showChallenge();
+    else showHome();
   });
 }
 
 // ---------------------------------------------------------------- shop / settings / daily
 
-function showShop() {
+type ShopTab = 'coins' | 'themes' | 'trails';
+
+const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon };
+const THEME_NAME: Record<ThemeId, 'thApron'> = { apron: 'thApron', sunrise: 'thSunrise', tropic: 'thTropic', snow: 'thSnow', xmas: 'thXmas', retro: 'thRetro', neon: 'thNeon' } as unknown as Record<ThemeId, 'thApron'>;
+const TRAIL_NAME: Record<TrailId, 'trNone'> = { none: 'trNone', confetti: 'trConfetti', stars: 'trStars', contrail: 'trContrail', fireworks: 'trFireworks' } as unknown as Record<TrailId, 'trNone'>;
+const themeName = (id: ThemeId) => t(THEME_NAME[id]);
+const itemName = (id: string) => {
+  const [kind, k] = id.split(':');
+  return kind === 'theme' ? themeName(k as ThemeId) : t(TRAIL_NAME[k as TrailId]);
+};
+
+/** Discount badge: "-%50" in Turkish, "-50%" elsewhere. */
+const offText = (it: ShopItem) => {
+  const n = Math.round((1 - (it.sale ?? it.price) / it.price) * 100);
+  return LANG === 'tr' ? `-%${n}` : `-${n}%`;
+};
+
+/**
+ * Shop: coin packs and "no ads" (App Store purchases), then themes and departure trails bought with
+ * coins. Prices, what is for sale and campaigns (a discount, or free to claim) come from the panel;
+ * a claimed or bought item is the player's for good.
+ */
+function showShop(tab: ShopTab = 'coins') {
   const ready = storeReady();
-  track('shop', { act: 'open', lv: save.level, ready, game: !!scene });
+  track('shop', { act: 'open', lv: save.level, ready, game: !!scene, tab });
   const noads = PRODUCTS.find((p) => p.kind === 'noads')!;
   const packs = PRODUCTS.filter((p) => p.kind === 'coins');
   const price = (id: string) => priceOf(id) ?? '—';
+  const tabBtn = (id: ShopTab, label: string) => `<button class="stab" data-tab-s="${id}" role="tab">${esc(label)}</button>`;
   const m = modal(`
-    <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}${num(save.coins)}</span></div>
-    ${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
+    <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}<b data-have>${num(save.coins)}</b></span></div>
+    <div class="shoptabs" role="tablist">${tabBtn('coins', t('shopCoins'))}${tabBtn('themes', t('shopThemes'))}${tabBtn('trails', t('shopTrails'))}</div>
+    <div class="shopbody"></div>`, true, undefined, 'sheet', { cls: 'shop' });
+  const body = $('.shopbody', m.el);
+  let cur: ShopTab = tab;
+  const coinsHtml = () => `${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
     <div class="shoplist rise">
       <button class="sitem noads" data-buy="${noads.id}" ${save.noAds || !priceOf(noads.id) ? 'disabled' : ''}>
         <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t('noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
@@ -1147,9 +1502,65 @@ function showShop() {
         <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
         <em>${price(p.id)}</em></button>`).join('')}
     </div>
-    <button class="link" data-a="restore">${t('restore')}</button>`, true, undefined, 'sheet');
+    <button class="link" data-a="restore">${t('restore')}</button>`;
+  const cardHtml = (it: ShopItem) => {
+    const k = it.id.split(':')[1];
+    const mine = owns(it.id);
+    const using = it.kind === 'theme' ? themeInUse() === k : trailInUse() === k;
+    const cost = it.sale ?? it.price;
+    const art = it.kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt="" loading="lazy">` : trailCanvas(k as TrailId);
+    const badge = mine ? '' : it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : '';
+    const btn = using ? `<span class="cs-btn on">${esc(t('inUse'))}</span>`
+      : mine ? `<span class="cs-btn use">${esc(t('use'))}</span>`
+        : cost === 0 ? `<span class="cs-btn free">${esc(t('claimFree'))}</span>`
+          : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}${icon.coin}${num(cost)}</span>`;
+    return `<button class="cosm ${using ? 'using' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
+  };
+  const cosmHtml = (kind: 'theme' | 'trail') => {
+    const st = shopState();
+    const items = st.items.filter((i) => i.kind === kind && (i.on || owns(i.id)));
+    const saleHere = st.sale && items.some((i) => i.sale !== null && !owns(i.id));
+    return `${saleHere ? `<div class="salebar"><b>${esc(st.sale!.banner || t('saleTitle'))}</b><span>${esc(leftText(st.sale!.ends))}</span></div>` : ''}
+      <div class="cosmgrid">${items.map(cardHtml).join('')}</div>`;
+  };
+  const render = (next: ShopTab) => {
+    cur = next;
+    m.el.querySelectorAll<HTMLElement>('[data-tab-s]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.tabS === next);
+      b.setAttribute('aria-selected', String(b.dataset.tabS === next));
+    });
+    body.innerHTML = next === 'coins' ? coinsHtml() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
+    startTrailPreviews(body);
+    const have = m.el.querySelector('[data-have]');
+    if (have) have.textContent = num(save.coins);
+    // The sheet was measured with the first tab: a longer tab must scroll (dragToClose's "fit" turns scrolling off).
+    const card = m.el.firstElementChild as HTMLElement;
+    card.classList.toggle('fit', card.scrollHeight <= card.clientHeight + 1);
+    requestAnimationFrame(() => card.classList.toggle('fit', card.scrollHeight <= card.clientHeight + 1));
+  };
+  render(tab);
+  const use = (id: string) => {
+    const [kind, k] = id.split(':');
+    if (kind === 'theme') save.theme = k;
+    else save.trail = k;
+    commit();
+    track('cosm', { id, act: 'use' });
+  };
   m.el.addEventListener('click', async (e) => {
-    const b = (e.target as HTMLElement).closest('[data-buy]') as HTMLButtonElement | null;
+    const el = e.target as HTMLElement;
+    const tb = el.closest('[data-tab-s]') as HTMLElement | null;
+    if (tb) return render(tb.dataset.tabS as ShopTab);
+    const card = el.closest('[data-item]') as HTMLElement | null;
+    if (card) {
+      const id = card.dataset.item!;
+      if (owns(id)) {
+        use(id);
+        haptic.light();
+        return render(cur);
+      }
+      return showItem(id, () => render(cur), (to) => render(to), m.close);
+    }
+    const b = el.closest('[data-buy]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     b.disabled = true;
     const r = await buy(b.dataset.buy!);
@@ -1172,6 +1583,56 @@ function showShop() {
   });
 }
 
+/** A theme or trail not owned yet: a big look, its price, buy (or claim when free) and, for themes, a try in one level. */
+function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, closeShop: () => void) {
+  const it = shopState().items.find((i) => i.id === id);
+  if (!it) return;
+  const [kind, k] = id.split(':');
+  const cost = it.sale ?? it.price;
+  const sale = shopState().sale;
+  const short = save.coins < cost;
+  const canTry = kind === 'theme' && !scene && canPlay(save.level);
+  const art = kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt="">` : trailCanvas(k as TrailId);
+  const m = modal(`
+    <div class="cd-art ${kind}">${art}</div>
+    <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
+    <p>${esc(kind === 'theme' ? t('themeDesc') : t('trailDesc'))}</p>
+    ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
+    ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
+    <button class="btn green ${short && cost > 0 ? 'short' : ''}" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>
+    ${short && cost > 0 ? `<button class="link" data-a="coins">${esc(t('notEnoughCoins'))} · ${esc(t('shopCoins'))}</button>` : ''}
+    ${canTry ? `<button class="btn light" data-a="try">${esc(t('tryIt'))}</button>` : ''}`, true, undefined, 'sheet', { cls: 'cosmdetail' });
+  startTrailPreviews(m.el);
+  m.on('get', () => {
+    if (owns(id)) return m.close();
+    if (cost > 0 && !spendCoins(cost)) {
+      m.close();
+      return toTab('coins');
+    }
+    save.owned = [...save.owned, id];
+    if (kind === 'theme') save.theme = k;
+    else save.trail = k;
+    commit();
+    track('cosm', { id, act: cost === 0 ? 'claim' : 'buy', price: cost, sale: it.sale !== null ? 1 : 0 });
+    sfx.coin();
+    haptic.success();
+    toast(t('itsYours'), 'ok');
+    m.close();
+    refresh();
+  });
+  m.on('coins', () => {
+    m.close();
+    toTab('coins');
+  });
+  m.on('try', () => {
+    track('cosm', { id, act: 'try' });
+    m.close();
+    closeShop();
+    closeModal();
+    startLevel(save.level, { tryTheme: k as ThemeId });
+  });
+}
+
 function showSettings() {
   const m = modal(`
     <h2>${t('settings')}</h2>
@@ -1179,6 +1640,7 @@ function showSettings() {
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
+    ${notifySupported() ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
     <label class="row"><span>${t('language')}</span><select data-lang>
       <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
       ${LANGS.map((l) => `<option value="${l}" ${save.lang === l ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}
@@ -1199,6 +1661,14 @@ function showSettings() {
       m.close();
       showHome();
       showSettings();
+      return;
+    }
+    if (inp.dataset.notify !== undefined) {
+      if (!inp.checked) return void turnOff();
+      void askPermission('settings').then((r) => {
+        inp.checked = r === 'on';
+        if (r === 'denied') toast(t('notifyDenied'));
+      });
       return;
     }
     const k = inp.dataset.k as 'sound' | 'music' | 'haptics' | 'analytics';
@@ -1276,6 +1746,27 @@ function showDaily() {
     haptic.success();
     m.close();
     showHome();
+    // The first daily gift is when the game offers to say when the next one is ready (once).
+    if (notifySupported() && save.notify === 'ask' && notifyRules()) setTimeout(askNotify, 450);
+    else void reschedule();
+  });
+}
+
+/** The game's own few words before the phone asks for permission (asked once; settings can turn it on later). */
+function askNotify() {
+  if ($('#modal').childElementCount || scene) return;
+  const m = modal(`<div class="bicon big">${icon.gift}</div><h2>${esc(t('notifyTitle'))}</h2><p>${esc(t('notifyDesc'))}</p>
+    <button class="btn green" data-a="yes">${esc(t('notifyYes'))}</button><button class="link" data-a="no">${esc(t('notifyNo'))}</button>`, false, undefined, '', { x: false, cls: 'confirm' });
+  m.on('yes', async () => {
+    m.close();
+    const r = await askPermission('daily');
+    if (r === 'denied') toast(t('notifyDenied'));
+  });
+  m.on('no', () => {
+    save.notify = 'off';
+    commit();
+    track('notify', { k: 'daily', act: 'deny', pre: 1 });
+    m.close();
   });
 }
 

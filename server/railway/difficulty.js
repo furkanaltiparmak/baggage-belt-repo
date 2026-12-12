@@ -1,0 +1,26 @@
+// Difficulty multiplier: turns a multiplier into the judge bot's win-rate target for a tier.
+// It is set per ten-level group on the Şehirler page (citiespage.js).
+// "Difficulty" is the share of bot games lost: easy ~28, normal ~48, hard ~69, very hard
+// ~86 at ×1. A multiplier scales that, capped at 98 (the bot still wins 2 games in 100).
+// The tier labels players see do not change: they follow the ten-level rhythm as before.
+export const TIER_KEYS = ['easy', 'normal', 'hard', 'super'];
+export const TIER_NAMES = { easy: 'Kolay', normal: 'Normal', hard: 'Zor', super: 'Çok zor' };
+/** Centre of today's bands (src/core/generator.ts TARGET) as loss share, and half the band width. */
+const BASE_LOSS = { easy: 0.275, normal: 0.475, hard: 0.685, super: 0.86 };
+const HALF = { easy: 0.075, normal: 0.075, hard: 0.065, super: 0.04 };
+export const MAX_LOSS = 0.98;
+export const MULT_MIN = 0.5;
+export const MULT_MAX = 2;
+export const PRESETS = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5];
+
+/** Bot win-rate band [lo, hi] (0..1) for a tier at a multiplier; ×1 gives today's bands exactly. */
+export function bandFor(tier, mult = 1) {
+  const loss = Math.min(MAX_LOSS, BASE_LOSS[tier] * mult);
+  const w = 1 - loss;
+  const hw = Math.min(HALF[tier], Math.max(0.01, w * 0.5));
+  const r = (x) => Math.round(x * 1000) / 1000;
+  return [r(Math.max(0, w - hw)), r(Math.min(1, w + hw))];
+}
+/** Difficulty score (0–100) of a tier at a multiplier. */
+export const scoreFor = (tier, mult = 1) => Math.round(Math.min(MAX_LOSS, BASE_LOSS[tier] * mult) * 100);
+

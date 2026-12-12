@@ -9,7 +9,8 @@ import {
   BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, type Seat,
 } from './textures.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
-import { isFinale, themeFor, type Palette } from './themes.ts';
+import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
+import { decorAbove, decorBelow, makeDecorTextures, preloadDecor, Trail, type DecorGeo, type TrailId } from './decor.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
@@ -89,6 +90,8 @@ interface Mover {
   segPos: number;
   speed: number;
   done: () => void;
+  /** Departure trail bought in the shop (decor.ts). */
+  trail?: Trail;
 }
 
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -99,6 +102,13 @@ export class GameScene extends Phaser.Scene {
   lvl!: LevelDef;
   hooks!: SceneHooks;
   city = 0;
+  /** Apron theme and departure trail picked in the shop. */
+  themeId: ThemeId = 'apron';
+  trailId: TrailId = 'none';
+  /** This level is a city's big departure (gold lights, gold accent). */
+  finale = false;
+  /** Slow motion for design screenshots of moving carts (1 = normal; the game never changes it). */
+  slow = 1;
   /** This level's colours (themes.ts). */
   pal!: Palette;
   private lay!: Layout;
@@ -158,11 +168,15 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(data: { level: LevelDef; hooks: SceneHooks; city: number }) {
+  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; finale?: boolean }) {
+    this.themeId = data.theme ?? 'apron';
+    this.trailId = data.trail ?? 'none';
     this.lvl = data.level;
     this.hooks = data.hooks;
     this.city = data.city;
-    this.pal = themeFor(this.lvl.id, this.lvl.tier, this.city);
+    // A challenge level is never a city's big departure, whatever its number (ui.ts passes finale: false).
+    this.finale = data.finale ?? isFinale(this.lvl.id);
+    this.pal = themeFor(this.lvl.id, this.lvl.tier, this.city, data.theme, this.finale);
     this.sim = new Sim(this.lvl);
     // Send a tapped cart to a dock that is empty on screen right now, not one whose last cart is
     // still boarding or driving off (the rules already count that dock as free).
@@ -210,19 +224,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload() {
+    preloadDecor(this, this.themeId);
     if (!this.textures.exists('bag-0')) makeTextures(this);
   }
 
   create() {
     this.lay = this.layout();
+    this.layoutGarage();
+    makeDecorTextures(this);
     this.drawBackground();
+    decorBelow(this, this.themeId, this.decorGeo());
     this.drawBelt();
     this.dockLayer = this.add.graphics();
     this.drawDocks(false);
     this.danger = this.add.graphics().setDepth(2).setAlpha(0);
-    this.layoutGarage();
     this.drawGarage();
     for (const c of this.lvl.carts) this.makeCart(c.id);
+    decorAbove(this, this.themeId, this.decorGeo());
     for (let s = 0; s < this.sim.belt.length; s++) {
       const it = this.sim.belt[s];
       if (it) this.makeBag(it.uid, it.color, s);
@@ -332,6 +350,17 @@ export class GameScene extends Phaser.Scene {
   /** Frame around the garage grid, in cells. */
   private static readonly FRAME = 0.12;
 
+  /** Screen geometry for theme decorations (decor.ts). */
+  private decorGeo(): DecorGeo {
+    const { cols, rows } = this.lvl;
+    const pad = this.cs * GameScene.FRAME;
+    return {
+      W, H, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
+      belt: { x0: BELT_X0, x1: BELT_X1, w: BELT_W, r: BELT_R },
+      garage: { x: this.gx0 - pad, y: this.gy0 - pad, w: cols * this.cs + pad * 2, h: rows * this.cs + pad * 2 },
+    };
+  }
+
   private layoutGarage() {
     const { cols, rows } = this.lvl;
     const f = 2 * GameScene.FRAME;
@@ -393,7 +422,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(this.pal.road, 1).fillRect(0, y - 20, W, 40);
     g.fillStyle(this.pal.roadLine, 1);
     for (let x = 6; x < W; x += 68) g.fillRect(x, y - 3, 36, 6);
-    if (isFinale(this.lvl.id)) {
+    if (this.finale) {
       // Big departure: a few gold lights along the road.
       for (let i = 0; i < 12; i++) {
         const st = this.add.circle(30 + i * 66, y - 26, 4, 0xffc72c, 0.8).setDepth(0);
@@ -925,7 +954,8 @@ export class GameScene extends Phaser.Scene {
                 }),
               );
             } else {
-              this.movers.push({ obj: c, pts, seg: 1, segPos: 0, speed, done: () => this.parkAt(c, e.dock) });
+              const trail = this.trailId !== 'none' && !REDUCED_MOTION ? new Trail(this, this.trailId, this.slow) : undefined;
+              this.movers.push({ obj: c, pts, seg: 1, segPos: 0, speed, trail, done: () => { trail?.stop(); this.parkAt(c, e.dock); } });
               this.tweens.add({ targets: c, scale: this.dockScale(), duration: dur });
             }
           });
@@ -1163,18 +1193,25 @@ export class GameScene extends Phaser.Scene {
     const turn = right ? Math.PI / 2 : -Math.PI / 2;
     const offX = right ? W + 140 : -140;
     const keepSeatsUpright = () => q.setRotation(-c.rotation);
+    // The shop trail also follows the cart off the map: the longest drive the player sees.
+    let trail: Trail | undefined;
+    const trailOn = () => {
+      if (!trail && this.trailId !== 'none' && !REDUCED_MOTION) trail = new Trail(this, this.trailId, this.slow);
+    };
+    const trailAt = () => trail?.update(c.x, c.y, c.rotation, this.time.now);
     this.tweens.chain({
       targets: c,
       tweens: [
         { y: c.y - 22, duration: 140, ease: 'Quad.out', yoyo: true },
         { y: road, duration: 380, ease: 'Sine.inOut' },
         {
-          rotation: turn, duration: 260, ease: 'Sine.inOut', onUpdate: keepSeatsUpright,
-          onStart: () => beam.setVisible(this.kindOf(cartId) !== 'trailer'),
+          rotation: turn, duration: 260, ease: 'Sine.inOut', onUpdate: () => { keepSeatsUpright(); trailAt(); },
+          onStart: () => { beam.setVisible(this.kindOf(cartId) !== 'trailer'); trailOn(); },
         },
-        { x: offX, duration: 580, ease: 'Quad.in', onUpdate: keepSeatsUpright },
+        { x: offX, duration: 580, ease: 'Quad.in', onUpdate: () => { keepSeatsUpright(); trailAt(); } },
       ],
       onComplete: () => {
+        trail?.stop();
         c.destroy();
         this.carts.delete(cartId);
       },
@@ -1548,7 +1585,7 @@ export class GameScene extends Phaser.Scene {
     // movers
     for (let i = this.movers.length - 1; i >= 0; i--) {
       const m = this.movers[i];
-      let adv = m.speed * dt;
+      let adv = m.speed * dt * this.slow;
       while (adv > 0 && m.seg < m.pts.length) {
         const a = m.pts[m.seg - 1], b = m.pts[m.seg];
         const segLen = a.distance(b);
@@ -1566,6 +1603,7 @@ export class GameScene extends Phaser.Scene {
           m.segPos = 0;
         }
       }
+      m.trail?.update(m.obj.x, m.obj.y, m.obj.rotation, this.time.now);
       if (m.seg >= m.pts.length) {
         this.movers.splice(i, 1);
         m.done();

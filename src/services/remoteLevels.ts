@@ -1,6 +1,7 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY, LEVELS_URL } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
+import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
 
 /**
  * Levels published from the admin panel (server/railway): a small JSON file the game fetches at
@@ -8,7 +9,11 @@ import type { Packed } from '../core/pack.ts';
  * same number. The last copy is kept on the device, so play never waits for the network and works
  * offline; without any copy, the shipped levels are used.
  */
-interface Release { v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string> }
+interface Release {
+  v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string>; cities?: [number, string | null][];
+  /** 2 once a 1.1 app has read a full answer (with the city plan); a copy kept by 1.0 has none. */
+  fmt?: number;
+}
 
 /**
  * Levels open to play when the device has never reached the server: the first five cities (all of the bundled chunk).
@@ -56,6 +61,9 @@ function valid(p: unknown): p is Packed {
     && typeof q.q === 'string' && /^[0-7]+$/.test(q.q);
 }
 
+/** A copy kept by version 1.0 has no `fmt`: ask the server for the full answer once, to get the city plan. */
+const fmtOf = (r: Release) => (r.fmt === 2 ? 2 : 0);
+
 function use(data: unknown): boolean {
   const r = data as Release;
   if (!r || typeof r !== 'object' || !Number.isInteger(r.v) || typeof r.levels !== 'object' || !r.levels) return false;
@@ -66,7 +74,10 @@ function use(data: unknown): boolean {
   // City names set in the panel, per group of 20 levels: "tr|en|de|es|fr|it|pt|ru|ja|ko|zh".
   const names: Record<string, string> = {};
   if (r.names && typeof r.names === 'object') for (const [g, s] of Object.entries(r.names)) if (/^\d+$/.test(g) && typeof s === 'string' && s.length < 600) names[g] = s;
-  release = { v: r.v, id: typeof r.id === 'string' ? r.id : String(r.v), levels, open, cards, names };
+  // City lengths and names (1.1): a broken list keeps the 20-level cities rather than the whole set failing.
+  if (!setCityPlan(r.cities)) setCityPlan(null);
+  const cities = cityPlanRaw();
+  release = { v: r.v, id: typeof r.id === 'string' ? r.id : String(r.v), levels, open, cards, names, ...(cities.length ? { cities } : {}), fmt: fmtOf(r) };
   return true;
 }
 
@@ -87,7 +98,44 @@ export async function initRemoteLevels() {
   } catch {
     // A damaged copy: the built-in rules apply.
   }
+  try {
+    const { value } = await Preferences.get({ key: LIVE_KEY });
+    if (value) live = { ...live, ...JSON.parse(value) };
+  } catch {
+    // A damaged copy: nothing from the panel until the server answers.
+  }
   void refresh();
+}
+
+// ---------------------------------------------------------------- panel settings (1.1)
+
+/**
+ * Settings the panel sends with every /levels.json answer besides the levels: update rules, the
+ * announcement, local notification rules, shop prices and the weekly challenge. Kept on the device
+ * (the last answer wins), so they apply offline too. Each part is checked by the module that uses it.
+ */
+export interface Live { update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown }
+const LIVE_KEY = 'bagaj-bandi-live';
+let live: Live = {};
+let liveChanged: (() => void) | null = null;
+
+async function useLive(data: Record<string, unknown>) {
+  const next: Live = { update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge };
+  const same = JSON.stringify(next) === JSON.stringify(live);
+  live = next;
+  if (same) return;
+  await Preferences.set({ key: LIVE_KEY, value: JSON.stringify(live) }).catch(() => {});
+  liveChanged?.();
+}
+
+/** The panel settings kept on the device. */
+export function liveSettings(): Live {
+  return live;
+}
+
+/** Called when newer panel settings have arrived. */
+export function onLiveChange(fn: () => void) {
+  liveChanged = fn;
 }
 
 async function refresh() {
@@ -95,14 +143,17 @@ async function refresh() {
   try {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
-    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(release.id)}`, { signal: ctl.signal, cache: 'no-store' });
+    const have = release.fmt === 2 ? release.id : '';
+    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}`, { signal: ctl.signal, cache: 'no-store' });
     clearTimeout(timer);
     if (!res.ok) return;
     const data = await res.json();
     if (data && useAds(data.ads)) await Preferences.set({ key: ADS_KEY, value: JSON.stringify(ads) });
+    if (data && typeof data === 'object') await useLive(data);
     // The server answers {"v", "id", "ads"} alone when the copy on the device is already current.
     if (data && data.id === release.id && !data.levels) return;
     if (use(data)) {
+      release.fmt = 2;
       await Preferences.set({ key: KEY, value: JSON.stringify(release) });
       changed?.();
     }
@@ -185,6 +236,8 @@ export function cardsLimit(): number {
 const ORDER = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
 /** Name the panel gave city group `g` (0-based) in language `lang`, or null. */
 export function cityNameFor(g: number, lang: string): string | null {
+  // With a city plan (1.1 server), its names count; the per-20 names are for the 1.0 app.
+  if (release.cities?.length) return planName(g, lang);
   const s = release.names[String(g)];
   if (!s) return null;
   const parts = s.split('|');

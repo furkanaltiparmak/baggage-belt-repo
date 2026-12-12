@@ -65,4 +65,3 @@ export function num(n: number): string {
   return n.toLocaleString(LANG === 'zh' ? 'zh-CN' : LANG);
 }
 
-export const LEVELS_PER_CITY = 20;

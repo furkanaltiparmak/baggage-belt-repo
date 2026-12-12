@@ -1,0 +1,108 @@
+// Notification settings ("Bildirimler"): local notifications the game schedules on the phone
+// itself (no push server): "daily gift is ready" and "we miss you". Sent with /levels.json as
+// {notify: {...}} only when switched on; the game (1.1 and later) asks for permission after the
+// first daily gift and reports "notify" events ({k, act: "perm" | "deny" | "open"}).
+import { LANG_TR, LANGS } from './editor.js';
+import { esc, page } from './ui.js';
+
+const DEFAULTS = {
+  on: false,
+  daily: {
+    on: true, hour: 19,
+    texts: {
+      tr: 'Günlük hediyen hazır 🎁', en: 'Your daily gift is ready 🎁', de: 'Dein tägliches Geschenk ist bereit 🎁',
+      es: 'Tu regalo diario está listo 🎁', fr: 'Ton cadeau du jour est prêt 🎁', it: 'Il tuo regalo giornaliero è pronto 🎁',
+      pt: 'Seu presente diário está pronto 🎁', ru: 'Ежедневный подарок ждёт тебя 🎁', ja: '今日のプレゼントが届いています 🎁',
+      ko: '오늘의 선물이 준비됐어요 🎁', zh: '你的每日礼物已准备好 🎁',
+    },
+  },
+  missed: {
+    on: true, days: [3, 7], hour: 19,
+    texts: {
+      tr: 'Valizler seni bekliyor! 🧳', en: 'The suitcases are waiting for you! 🧳', de: 'Die Koffer warten auf dich! 🧳',
+      es: '¡Las maletas te esperan! 🧳', fr: "Les valises t'attendent ! 🧳", it: 'Le valigie ti aspettano! 🧳',
+      pt: 'As malas estão esperando por você! 🧳', ru: 'Чемоданы ждут тебя! 🧳', ja: 'スーツケースが待っています！🧳',
+      ko: '여행가방들이 기다리고 있어요! 🧳', zh: '行李箱在等你！🧳',
+    },
+  },
+};
+
+function clean(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const hour = (h, d) => (Number.isInteger(h) && h >= 6 && h <= 22 ? h : d);
+  const texts = (t, d) => Object.fromEntries(LANGS.map((l) => [l, typeof t?.[l] === 'string' && t[l].trim() ? t[l].trim().slice(0, 120) : d[l]]));
+  const days = Array.isArray(o.missed?.days) ? o.missed.days.filter((x) => Number.isInteger(x) && x >= 1 && x <= 30).slice(0, 3).sort((a, b) => a - b) : DEFAULTS.missed.days;
+  return {
+    on: typeof o.on === 'boolean' ? o.on : DEFAULTS.on,
+    daily: { on: o.daily?.on !== false, hour: hour(o.daily?.hour, DEFAULTS.daily.hour), texts: texts(o.daily?.texts, DEFAULTS.daily.texts) },
+    missed: { on: o.missed?.on !== false, days: days.length ? days : DEFAULTS.missed.days, hour: hour(o.missed?.hour, DEFAULTS.missed.hour), texts: texts(o.missed?.texts, DEFAULTS.missed.texts) },
+  };
+}
+
+let cache = null;
+export async function notifyRules(db) {
+  if (cache) return cache;
+  const r = await db.query("SELECT value, updated FROM app_settings WHERE key = 'notify'");
+  cache = { ...clean(r.rows[0]?.value), updated: r.rows[0] ? Number(r.rows[0].updated) : 0 };
+  return cache;
+}
+
+/** What the game gets: nothing while switched off (the game then cancels anything it scheduled). */
+export async function notifyForGame(db) {
+  const n = await notifyRules(db);
+  if (!n.on) return { on: false };
+  return { on: true, daily: n.daily.on ? { hour: n.daily.hour, texts: n.daily.texts } : undefined, missed: n.missed.on ? { days: n.missed.days, hour: n.missed.hour, texts: n.missed.texts } : undefined };
+}
+
+const hours = (sel) => Array.from({ length: 17 }, (_, i) => i + 6).map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+const textTable = (k, texts) => `<details><summary class="small">Metinler (11 dil)</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="${k}_${l}" value="${esc(texts[l])}" maxlength="120"></label>`).join('')}</div></details>`;
+
+export async function notifyPage(db, url) {
+  const n = await notifyRules(db);
+  const st = (await db.query(`SELECT data->>'k' AS k, data->>'act' AS act, COUNT(DISTINCT pid) AS players FROM events WHERE name = 'notify' GROUP BY 1, 2`)).rows;
+  const count = (k, act) => Number(st.find((r) => (k === null || r.k === k) && r.act === act)?.players ?? 0);
+  const perm = st.filter((r) => r.act === 'perm').reduce((t, r) => t + Number(r.players), 0);
+  const deny = st.filter((r) => r.act === 'deny').reduce((t, r) => t + Number(r.players), 0);
+  const when = n.updated ? new Date(n.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
+  const seg = (name, on) => `<div class="seg"><label><input type="radio" name="${name}" value="1" ${on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="${name}" value="0" ${on ? '' : 'checked'}><span>Kapalı</span></label></div>`;
+  const body = `<div class="top"><div><h1>Bildirimler</h1><p class="muted" style="margin:0">Telefonun kendisinin gösterdiği yerel bildirimler. Saatler oyuncunun kendi saatine göre.</p></div></div>
+    <div class="settings-grid">
+      <form method="post" action="/notify/save" class="panel setcard">
+        <div class="card-h"><h2>Ayarlar</h2><span class="muted small">Oyuncular bir sonraki açılışta alır</span></div>
+        <div class="setrow"><div><b>Bildirimler</b><span>Kapalıyken oyun hiç bildirim kurmaz, kurduklarını da siler.</span></div>${seg('on', n.on)}</div>
+        <div class="setrow notifrow"><div><b>Günlük hediye hazır</b><span>O gün oyunu açmadıysa, seçilen saatte günde bir kez.</span>${textTable('daily', n.daily.texts)}</div>
+          <div class="nctl">${seg('daily_on', n.daily.on)}<label>Saat<select name="daily_hour">${hours(n.daily.hour)}</select></label></div></div>
+        <div class="setrow notifrow"><div><b>Seni özledik</b><span>Oyunu şu kadar gündür açmayana, her biri için bir kez; sonra durur.</span>${textTable('missed', n.missed.texts)}</div>
+          <div class="nctl">${seg('missed_on', n.missed.on)}<label>Günler<input name="missed_days" value="${esc(n.missed.days.join(', '))}" placeholder="3, 7" style="width:100px"></label><label>Saat<select name="missed_hour">${hours(n.missed.hour)}</select></label></div></div>
+        <div class="setfoot"><span class="muted small">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz kaydedilmedi; varsayılanlar gösteriliyor.'}</span><button class="primary">Kaydet</button></div>
+      </form>
+      <div class="side-stack">
+        <div class="panel"><div class="card-h"><h2>Şu an</h2>${n.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
+          <div class="notif-preview"><div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.daily.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00</small></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.days.join('. ve ')}. gün</small></div></div></div>
+        <div class="panel"><div class="card-h"><h2>Oyuncular</h2></div><div class="cards mini">
+          <div class="card"><span>İzin verdi</span><b>${perm}</b></div><div class="card"><span>Reddetti</span><b>${deny}</b></div>
+          <div class="card"><span>Bildirimden açtı</span><b>${count('daily', 'open') + count('missed', 'open')}</b></div></div>
+          <p class="muted small" style="margin:10px 0 0">Oyunun 1.1.0 ve sonraki sürümleri. İzin, oyuncu ilk günlük hediyesini alınca sorulur.</p></div>
+        <div class="panel"><div class="card-h"><h2>Önerim</h2></div><ul class="notes">
+          <li>İlk 2 hafta kapalı tut ve bildirimsiz geri dönüş oranını (D1, D7) ölç. Sonra aç ve farka bak.</li>
+          <li>Günde birden fazla bildirim oyuncuyu bildirimleri kapatmaya iter.</li></ul></div>
+      </div>
+    </div>`;
+  return page('/notify', 'Bildirimler', body, { flash: url.searchParams.get('msg') ?? '' });
+}
+
+export async function notifyAction(db, path, f) {
+  if (path !== '/notify/save') return null;
+  const texts = (k) => Object.fromEntries(LANGS.map((l) => [l, String(f.get(`${k}_${l}`) ?? '').trim()]));
+  const days = String(f.get('missed_days') ?? '').split(/[,\s]+/).map(Number).filter((x) => Number.isInteger(x) && x >= 1 && x <= 30);
+  const value = clean({
+    on: f.get('on') === '1',
+    daily: { on: f.get('daily_on') !== '0', hour: Number(f.get('daily_hour')), texts: texts('daily') },
+    missed: { on: f.get('missed_on') !== '0', days, hour: Number(f.get('missed_hour')), texts: texts('missed') },
+  });
+  await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('notify', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
+    [JSON.stringify(value), Math.floor(Date.now() / 1000)]);
+  cache = null;
+  return `/notify?msg=${encodeURIComponent(value.on ? 'Kaydedildi: bildirimler açık. Oyuncular bir sonraki açılışta alır.' : 'Kaydedildi: bildirimler kapalı.')}`;
+}

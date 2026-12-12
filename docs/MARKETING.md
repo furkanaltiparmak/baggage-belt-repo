@@ -36,6 +36,8 @@ Kaynaklar: panel (geri dönüş, bölüm terkleri, reklam olayları), AdMob (rek
 Hesap: Advanced, para birimi ve saat dilimi açılışta seçildi.
 
 **Kampanya 1: "EN - Search - Soft"**
+
+Durum (2026-12-11): kuruldu, başlangıç tarihi 2026-12-21 (AdMob "Ready" erken gelirse tarih öne çekilir). Exact ve Discovery grupları hazır; 9 negatif kelime kampanya düzeyinde, Exact grubunun 20 kelimesi Discovery grubunda negatif.
 - **Yer:** Search Results (yalnızca bu).
 - **Ülkeler:** Canada, Australia, New Zealand, Philippines.
 - **Günlük bütçe:** $15–20. İlk hafta toplam ~$100–150'yi geçmesin.

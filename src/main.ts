@@ -17,12 +17,14 @@ import { setLang } from './ui/i18n.ts';
 import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './services/analytics.ts';
 import { initUi, inLevel } from './ui/ui.ts';
 import { initRemoteLevels } from './services/remoteLevels.ts';
+import { initNotify, reschedule } from './services/notify.ts';
 
 async function boot() {
   await loadSave();
   setLang(save.lang);
   await initAnalytics();
   await initRemoteLevels();
+  initNotify();
   track('app_open', { lv: save.level, wins: save.stats.wins });
   // The game canvas draws text with Barlow: load it first (bundled, no network), but never wait long.
   await Promise.race([
@@ -77,6 +79,8 @@ async function boot() {
       } else {
         sessionEnd();
         game.loop.sleep();
+        // "Miss you" days count from now: set the notifications again as the game goes away.
+        void reschedule();
         void flush();
         void flushEvents();
       }

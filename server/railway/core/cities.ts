@@ -1,0 +1,70 @@
+/**
+ * Cities of the level path (version 1.1). The panel sets how long each city is (10–100 levels) and
+ * may give it a name; the last level of every city is its "big departure". The plan comes with the
+ * published set (/levels.json `cities`: [[length, "tr|en|…" or null], …]). Past the end of the plan,
+ * and before the device has ever reached the server, cities are 20 levels long, as in 1.0.
+ */
+export const DEFAULT_CITY = 20;
+
+interface City { first: number; len: number; names: string | null }
+let plan: City[] = [];
+
+/** Accepts the server's list; anything malformed keeps the 20-level cities. Returns false when rejected. */
+export function setCityPlan(list: unknown): boolean {
+  if (!Array.isArray(list)) {
+    plan = [];
+    return list == null;
+  }
+  const out: City[] = [];
+  let first = 1;
+  for (const e of list) {
+    if (!Array.isArray(e)) return false;
+    const [len, names] = e as [unknown, unknown];
+    if (!Number.isInteger(len) || (len as number) < 1 || (len as number) > 500) return false;
+    out.push({ first, len: len as number, names: typeof names === 'string' && names.length < 600 ? names : null });
+    first += len as number;
+  }
+  plan = out;
+  return true;
+}
+
+/** The plan as the server sent it (kept on the device with the published set). */
+export function cityPlanRaw(): [number, string | null][] {
+  return plan.map((c) => [c.len, c.names]);
+}
+
+/** Index of the city (0-based) level n belongs to. */
+export function cityOf(n: number): number {
+  for (let i = 0; i < plan.length; i++) if (n < plan[i].first + plan[i].len) return i;
+  const end = plan.length ? plan[plan.length - 1].first + plan[plan.length - 1].len : 1;
+  return plan.length + Math.floor((n - end) / DEFAULT_CITY);
+}
+
+/** First level of city c. */
+export function cityFirst(c: number): number {
+  if (c < plan.length) return plan[c].first;
+  const end = plan.length ? plan[plan.length - 1].first + plan[plan.length - 1].len : 1;
+  return end + (c - plan.length) * DEFAULT_CITY;
+}
+
+/** How many levels city c has. */
+export function cityLen(c: number): number {
+  return c < plan.length ? plan[c].len : DEFAULT_CITY;
+}
+
+/** Last level of city c (its big departure). */
+export const cityLast = (c: number) => cityFirst(c) + cityLen(c) - 1;
+
+/** Is level n the last of its city (a big departure)? */
+export function isFinale(n: number): boolean {
+  return n >= 1 && n === cityLast(cityOf(n));
+}
+
+const ORDER = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+/** Name the panel gave city c in this language (English, then Turkish, when that one is empty), or null. */
+export function planName(c: number, lang: string): string | null {
+  const s = plan[c]?.names;
+  if (!s) return null;
+  const parts = s.split('|');
+  return parts[ORDER.indexOf(lang)] || parts[1] || parts[0] || null;
+}

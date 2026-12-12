@@ -39,20 +39,62 @@ export async function adRulesForGame(db) {
   return { on, from, every, gap };
 }
 
+/** Levels after which an interstitial would show, if every level is won on the first try (gap ignored). */
+function adLevels(a, upTo = 24) {
+  const out = new Set();
+  if (!a.on) return out;
+  for (let lv = a.from; lv <= upTo; lv++) if ((lv - a.from + 1) % a.every === 0) out.add(lv);
+  return out;
+}
+
+const strip = (a) => {
+  const ads = adLevels(a);
+  return Array.from({ length: 24 }, (_, i) => i + 1).map((lv) => `<i class="${ads.has(lv) ? 'ad' : lv < a.from ? 'free' : ''}" title="${lv}. bölüm${ads.has(lv) ? ': sonra reklam' : ''}">${lv}</i>`).join('');
+};
+
+const human = (sec) => (sec % 60 === 0 && sec >= 60 ? `${sec / 60} dk` : `${sec} sn`);
+
 export async function adsPage(db, url) {
   const a = await adRules(db);
-  const when = a.updated ? new Date(a.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : null;
-  const n = (k, label, hint) => `<label>${label}<input name="${k}" value="${a[k]}" inputmode="numeric" size="6" required><span class="muted small">${hint}</span></label>`;
-  const body = `<h1>Reklam ayarları</h1>
-    <p class="muted">Bölüm aralarındaki (geçiş) reklamın ne sıklıkla çıkacağı. Oyuncular yeni ayarı bir sonraki açılışta alır; uygulama güncellemesi gerekmez. Ödüllü reklamlar (oyuncunun kendi dokunduğu "+1 rampa" gibi) bu ayardan etkilenmez. "Reklamları Kaldır"ı alanlar hiç geçiş reklamı görmez.</p>
-    <div class="panel"><form method="post" action="/ads/save" class="row" style="align-items:flex-end;flex-wrap:wrap;gap:16px">
-      <label>Geçiş reklamı<select name="on"><option value="1" ${a.on ? 'selected' : ''}>Açık</option><option value="0" ${a.on ? '' : 'selected'}>Kapalı</option></select></label>
-      ${n('from', 'İlk reklam bölümü', `${AD_LIMITS.from[0]}–${AD_LIMITS.from[1]}. Bu bölümden önce hiç çıkmaz.`)}
-      ${n('every', 'Kaç galibiyette bir', `${AD_LIMITS.every[0]}–${AD_LIMITS.every[1]}`)}
-      ${n('gap', 'En az aralık (saniye)', `${AD_LIMITS.gap[0]}–${AD_LIMITS.gap[1]}. İki reklam arasında en az bu kadar süre geçer.`)}
-      <button class="primary">Kaydet</button>
-    </form></div>
-    <p class="muted small">Şu an: ${a.on ? `${a.from}. bölümden itibaren, her ${a.every} galibiyette bir, en az ${a.gap} saniye arayla` : 'geçiş reklamı kapalı'}. ${when ? `Son değişiklik: ${esc(when)}.` : 'Henüz değiştirilmedi (oyunun kendi ayarları).'} Varsayılan: ${AD_DEFAULTS.from}. bölüm, ${AD_DEFAULTS.every} galibiyet, ${AD_DEFAULTS.gap} saniye.</p>`;
+  const when = a.updated ? new Date(a.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
+  const num = (k, title, hint, unit) => `<div class="setrow"><div><b>${title}</b><span>${hint}</span></div>
+    <div class="unit"><input name="${k}" value="${a[k]}" inputmode="numeric" pattern="\\d*" required data-k="${k}" aria-label="${title}"><em>${unit}</em></div></div>`;
+  const summary = a.on
+    ? `<b>${a.from}.</b> bölümden itibaren, her <b>${a.every}</b> galibiyette bir, iki reklam arasında en az <b>${human(a.gap)}</b>.`
+    : 'Geçiş reklamı <b>kapalı</b>. Oyuncular yalnızca kendi seçtikleri ödüllü reklamları görür.';
+  const body = `<div class="top"><div><h1>Reklam ayarları</h1><p class="muted" style="margin:0">Bölüm aralarındaki geçiş reklamının sıklığı. Uygulama güncellemesi gerekmez.</p></div></div>
+    <div class="settings-grid">
+      <form method="post" action="/ads/save" class="panel setcard" id="adform">
+        <div class="card-h"><h2>Geçiş reklamı</h2><span class="muted small">Kaydedince oyuncular bir sonraki açılışta alır</span></div>
+        <div class="setrow"><div><b>Durum</b><span>Kapalıyken hiç geçiş reklamı çıkmaz.</span></div>
+          <div class="seg" role="radiogroup" aria-label="Geçiş reklamı"><label><input type="radio" name="on" value="1" ${a.on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="on" value="0" ${a.on ? '' : 'checked'}><span>Kapalı</span></label></div></div>
+        ${num('from', 'İlk reklam bölümü', `Bu bölümden önce hiç çıkmaz (${AD_LIMITS.from[0]}–${AD_LIMITS.from[1]}).`, 'bölüm')}
+        ${num('every', 'Kaç galibiyette bir', `Kazanılan her bu kadar bölümden sonra (${AD_LIMITS.every[0]}–${AD_LIMITS.every[1]}).`, 'galibiyet')}
+        ${num('gap', 'En az aralık', `İki reklam arasında en az bu kadar süre geçer (${AD_LIMITS.gap[0]}–${AD_LIMITS.gap[1]}).`, 'saniye')}
+        <div class="setfoot"><button type="button" class="link" id="adreset">Varsayılana dön (${AD_DEFAULTS.from} / ${AD_DEFAULTS.every} / ${AD_DEFAULTS.gap})</button><button class="primary">Kaydet</button></div>
+      </form>
+      <div class="side-stack">
+        <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${a.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
+          <p class="big">${summary}</p>
+          <p class="muted small" style="margin:0">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz değiştirilmedi; oyunun kendi ayarları geçerli.'}</p></div>
+        <div class="panel"><div class="card-h"><h2>Önizleme</h2><span class="muted small">ilk 24 bölüm</span></div>
+          <div class="adstrip" id="adstrip">${strip(a)}</div>
+          <p class="legend"><span><i class="ad"></i>sonrasında reklam</span><span><i class="free"></i>reklamsız başlangıç</span></p>
+          <p class="muted small" style="margin:0">Her bölüm ilk denemede geçilirse. En az aralık kuralı hızlı oynayanlarda bazı reklamları atlatır.</p></div>
+        <div class="panel"><div class="card-h"><h2>Bilmen gerekenler</h2></div><ul class="notes">
+          <li>Ödüllü reklamlar ("+1 rampa", kaybedince devam) bu ayardan etkilenmez; oyuncu kendisi seçer.</li>
+          <li>"Reklamları Kaldır"ı satın alanlar hiç geçiş reklamı görmez.</li>
+          <li>Değişikliğin etkisini ölçmek için aynı anda tek bir değeri değiştir.</li></ul></div>
+      </div>
+    </div>
+    <script>(function(){var f=document.getElementById('adform'),s=document.getElementById('adstrip');
+      function v(k){return parseInt(f.querySelector('[data-k='+k+']').value,10)}
+      function draw(){var on=f.querySelector('input[name=on]:checked').value==='1',from=v('from'),every=v('every'),h='';
+        for(var lv=1;lv<=24;lv++){var ad=on&&from>0&&every>0&&lv>=from&&(lv-from+1)%every===0;h+='<i class="'+(ad?'ad':lv<from?'free':'')+'">'+lv+'</i>'}s.innerHTML=h;
+        f.querySelectorAll('.setrow .unit input').forEach(function(i){i.disabled=!on})}
+      f.addEventListener('input',draw);f.addEventListener('change',draw);
+      document.getElementById('adreset').onclick=function(){f.querySelector('[data-k=from]').value=${AD_DEFAULTS.from};f.querySelector('[data-k=every]').value=${AD_DEFAULTS.every};f.querySelector('[data-k=gap]').value=${AD_DEFAULTS.gap};f.querySelector('input[name=on][value="1"]').checked=true;draw()};
+      f.addEventListener('submit',function(){f.querySelectorAll('input:disabled').forEach(function(i){i.disabled=false})});draw()})();</script>`;
   return page('/ads', 'Reklam ayarları', body, { flash: url.searchParams.get('msg') ?? '' });
 }
 

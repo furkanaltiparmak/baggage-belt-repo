@@ -1,0 +1,304 @@
+{
+ "levels": 100,
+ "perTier": 25,
+ "date": "2026-12-12",
+ "settings": [
+  {
+   "id": "d5",
+   "label": "5 rampa",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 91,
+     "normal": 82,
+     "hard": 68,
+     "super": 46,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 100,
+     "normal": 100,
+     "hard": 99,
+     "super": 94,
+     "ms": 110
+    },
+    "h10": {
+     "easy": 100,
+     "normal": 100,
+     "hard": 100,
+     "super": 100,
+     "ms": 557
+    }
+   }
+  },
+  {
+   "id": "base",
+   "label": "4 rampa, bölümün bandı",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 73,
+     "normal": 53,
+     "hard": 33,
+     "super": 14,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 99,
+     "normal": 99,
+     "hard": 95,
+     "super": 83,
+     "ms": 105
+    },
+    "h10": {
+     "easy": 100,
+     "normal": 100,
+     "hard": 100,
+     "super": 98,
+     "ms": 530
+    }
+   }
+  },
+  {
+   "id": "b8",
+   "label": "4 rampa, bant 8",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 39,
+     "normal": 36,
+     "hard": 20,
+     "super": 14,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 98,
+     "normal": 95,
+     "hard": 85,
+     "super": 78,
+     "ms": 103
+    },
+    "h10": {
+     "easy": 100,
+     "normal": 100,
+     "hard": 95,
+     "super": 94,
+     "ms": 517
+    }
+   }
+  },
+  {
+   "id": "b7",
+   "label": "4 rampa, bant 7",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 27,
+     "normal": 22,
+     "hard": 11,
+     "super": 7,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 94,
+     "normal": 91,
+     "hard": 76,
+     "super": 66,
+     "ms": 99
+    },
+    "h10": {
+     "easy": 100,
+     "normal": 99,
+     "hard": 91,
+     "super": 85,
+     "ms": 501
+    }
+   }
+  },
+  {
+   "id": "b6",
+   "label": "4 rampa, bant 6",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 16,
+     "normal": 11,
+     "hard": 3,
+     "super": 2,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 88,
+     "normal": 79,
+     "hard": 67,
+     "super": 48,
+     "ms": 93
+    },
+    "h10": {
+     "easy": 97,
+     "normal": 93,
+     "hard": 85,
+     "super": 72,
+     "ms": 467
+    }
+   }
+  },
+  {
+   "id": "b5",
+   "label": "4 rampa, bant 5",
+   "solvable": {
+    "easy": 100,
+    "normal": 96,
+    "hard": 96,
+    "super": 96
+   },
+   "bots": {
+    "b0": {
+     "easy": 9,
+     "normal": 5,
+     "hard": 1,
+     "super": 1,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 80,
+     "normal": 60,
+     "hard": 38,
+     "super": 30,
+     "ms": 86
+    },
+    "h10": {
+     "easy": 89,
+     "normal": 79,
+     "hard": 58,
+     "super": 51,
+     "ms": 423
+    }
+   }
+  },
+  {
+   "id": "d3b8",
+   "label": "3 rampa, bant 8",
+   "solvable": {
+    "easy": 100,
+    "normal": 100,
+    "hard": 100,
+    "super": 100
+   },
+   "bots": {
+    "b0": {
+     "easy": 10,
+     "normal": 8,
+     "hard": 2,
+     "super": 1,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 83,
+     "normal": 75,
+     "hard": 59,
+     "super": 42,
+     "ms": 84
+    },
+    "h10": {
+     "easy": 96,
+     "normal": 94,
+     "hard": 83,
+     "super": 65,
+     "ms": 424
+    }
+   }
+  },
+  {
+   "id": "d3b7",
+   "label": "3 rampa, bant 7",
+   "solvable": {
+    "easy": 100,
+    "normal": 96,
+    "hard": 100,
+    "super": 96
+   },
+   "bots": {
+    "b0": {
+     "easy": 5,
+     "normal": 3,
+     "hard": 0,
+     "super": 0,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 74,
+     "normal": 60,
+     "hard": 37,
+     "super": 27,
+     "ms": 77
+    },
+    "h10": {
+     "easy": 92,
+     "normal": 85,
+     "hard": 60,
+     "super": 50,
+     "ms": 394
+    }
+   }
+  },
+  {
+   "id": "d3b6",
+   "label": "3 rampa, bant 6",
+   "solvable": {
+    "easy": 100,
+    "normal": 96,
+    "hard": 76,
+    "super": 88
+   },
+   "bots": {
+    "b0": {
+     "easy": 2,
+     "normal": 1,
+     "hard": 0,
+     "super": 0,
+     "ms": 0
+    },
+    "b3": {
+     "easy": 61,
+     "normal": 35,
+     "hard": 27,
+     "super": 12,
+     "ms": 68
+    },
+    "h10": {
+     "easy": 79,
+     "normal": 53,
+     "hard": 54,
+     "super": 26,
+     "ms": 340
+    }
+   }
+  }
+ ]
+}

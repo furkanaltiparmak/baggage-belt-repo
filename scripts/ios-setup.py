@@ -19,8 +19,8 @@ GAD_APP_ID = 'ca-app-pub-6763922761741429~5557641407'
 # Apple Developer team that signs the app (Xcode → Signing & Capabilities).
 TEAM_ID = '55K6LY4F3M'
 # Version shown on the App Store, and the build number: raise BUILD_NUMBER for every upload.
-MARKETING_VERSION = '1.0.0'
-BUILD_NUMBER = 11
+MARKETING_VERSION = '1.1.0'
+BUILD_NUMBER = 12
 
 SKAN = """cstr6suwn9 4fzdc2evr5 2fnua5tdw4 ydx93a7ass p78axxw29g v72qych5uu ludvb6z3bs cp8zw746q7 3sh42y64q3 c6k4g5qg8m
 s39g8k73mm wg4vff78zm 3qy4746246 f38h382jlk hs6bdukanm mlmmfzh3r3 v4nxqhlyqp wzmmz9fp6w su67r6k2v3 yclnxrl5pm t38b2kh725
@@ -139,8 +139,30 @@ def pbx_languages():
     s = s[:regions.end(1)] + add + s[regions.end(1):]
     PBX.write_text(s)
 
+def swift_sources():
+    """Adds the app's own Swift files (local notification plugin, its view controller) to the App target."""
+    s = PBX.read_text()
+    for n, name in enumerate(['BBNotifyPlugin.swift', 'MainViewController.swift']):
+        if f'path = {name};' in s:
+            continue
+        ref, build = f'B0BA6200000000000000{n:04X}', f'B0BA6300000000000000{n:04X}'
+        s = s.replace('/* Begin PBXBuildFile section */\n', '/* Begin PBXBuildFile section */\n'
+            f'\t\t{build} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {ref} /* {name} */; }};\n', 1)
+        s = s.replace('/* Begin PBXFileReference section */\n', '/* Begin PBXFileReference section */\n'
+            f'\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = "<group>"; }};\n', 1)
+        s = s.replace('/* AppDelegate.swift */,\n', f'/* AppDelegate.swift */,\n\t\t\t\t{ref} /* {name} */,\n', 1)
+        s = s.replace('/* AppDelegate.swift in Sources */,\n', f'/* AppDelegate.swift in Sources */,\n\t\t\t\t{build} /* {name} in Sources */,\n', 1)
+    PBX.write_text(s)
+    # The scene delegate makes the web view controller itself: it must be ours, or the plugin is never registered.
+    sd = APP / 'SceneDelegate.swift'
+    if sd.exists():
+        sd.write_text(sd.read_text().replace('rootViewController = CAPBridgeViewController()', 'rootViewController = MainViewController()'))
+    sb = APP / 'Base.lproj/Main.storyboard'
+    sb.write_text(sb.read_text().replace('customClass="CAPBridgeViewController" customModule="Capacitor"', 'customClass="MainViewController" customModule="App" customModuleProvider="target"'))
+
 info_plist()
 resources()
 pbxproj()
 pbx_languages()
+swift_sources()
 print('iOS project configured')

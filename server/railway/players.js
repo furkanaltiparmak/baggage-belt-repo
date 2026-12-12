@@ -1,6 +1,7 @@
 // Players page of the admin panel: every random player ID (save.pid, build 5 on) with its
 // progress, and one player's full history. The ID ties events together and nothing else.
 import { esc, cards, page, table } from './ui.js';
+import { loadPlan, pointsFactorSql } from './citiespage.js';
 
 const PID = /^[0-9a-f-]{36}$/;
 const PAGE = 50;
@@ -48,14 +49,16 @@ const CONTS = n0('cont');
 const PACK = `(${n0('help')} > 0)`;
 const TRY = 'GREATEST(COALESCE(try, 1), 1)';
 /** SQL for the score of one winning level_end row. */
-export const SCORE_SQL = `ROUND(
+/** SQL for the score of one winning level_end row; `factor` scales cities whose points tick is on. */
+export const scoreSql = (factor = '1') => `ROUND(
+  ${factor} *
   (CASE tier ${Object.entries(SCORE.base).map(([k, v]) => `WHEN '${k}' THEN ${v}`).join(' ')} ELSE ${SCORE.base.normal} END)
   * (CASE ${SCORE.tries.slice(2, -1).map((v, i) => `WHEN ${TRY} = ${i + 2} THEN ${v}`).join(' ')} WHEN ${TRY} <= 1 THEN 1 ELSE ${SCORE.tries.at(-1)} END)
   * GREATEST(${SCORE.helpFloor}, 1 - ${SCORE.joker} * ${HELPS} - ${SCORE.cont} * ${CONTS} - CASE WHEN ${PACK} THEN ${SCORE.pack} ELSE 0 END)
   * (CASE WHEN ${TRY} <= 1 AND ${HELPS} = 0 AND ${CONTS} = 0 AND NOT ${PACK} THEN ${SCORE.clean} ELSE 1 END))::int`;
 /** Per player: total of each level's best score, and how many levels were won cleanly. */
-const SCORES_CTE = `best AS (
-    SELECT pid, lv, MAX(${SCORE_SQL}) AS pts, BOOL_OR(${TRY} <= 1 AND ${HELPS} = 0 AND ${CONTS} = 0 AND NOT ${PACK}) AS clean
+const scoresCte = (factor) => `best AS (
+    SELECT pid, lv, MAX(${scoreSql(factor)}) AS pts, BOOL_OR(${TRY} <= 1 AND ${HELPS} = 0 AND ${CONTS} = 0 AND NOT ${PACK}) AS clean
     FROM events WHERE name = 'level_end' AND res = 'win' AND pid IS NOT NULL AND lv IS NOT NULL GROUP BY pid, lv),
   sc AS (SELECT pid, SUM(pts)::int AS score, COUNT(*) FILTER (WHERE clean) AS cleans, RANK() OVER (ORDER BY SUM(pts) DESC) AS rank FROM best GROUP BY pid)`;
 const SCORE_HELP = `<details class="panel small" style="margin:10px 0"><summary><b>Bagaj Puanı nasıl hesaplanır?</b></summary>
@@ -63,7 +66,8 @@ const SCORE_HELP = `<details class="panel small" style="margin:10px 0"><summary>
   <p><b>Zorluk:</b> kolay ${SCORE.base.easy}, normal ${SCORE.base.normal}, zor ${SCORE.base.hard}, süper ${SCORE.base.super}.
   <b>Deneme:</b> 1. ×1, 2. ×${SCORE.tries[2]}, 3. ×${SCORE.tries[3]}, 4. ×${SCORE.tries[4]}, 5+ ×${SCORE.tries[5]}.
   <b>Yardım</b> (kazandığı denemede): joker başına −%${SCORE.joker * 100}, devam başına −%${SCORE.cont * 100}, yardım paketi −%${SCORE.pack * 100}, en az ×${SCORE.helpFloor}.
-  <b>Temiz geçiş</b> (ilk deneme, yardımsız): ×${SCORE.clean}.</p></details>`;
+  <b>Temiz geçiş</b> (ilk deneme, yardımsız): ×${SCORE.clean}.</p>
+  <p><b>Zor şehirler:</b> Şehirler sayfasında "Bagaj Puanı çarpan kadar artsın" seçilen şehirlerde bölüm puanı o şehrin zorluk çarpanıyla çarpılır (×1.2 şehirde çok zor bölüm 600 yerine 720).</p></details>`;
 
 export async function players(db, url) {
   const sp = url.searchParams;
@@ -105,8 +109,9 @@ export async function players(db, url) {
   if (f.v) outer.push(`v = ${arg(f.v)}`);
   if (f.lang) outer.push(`lang = ${arg(f.lang)}`);
 
+  const factor = pointsFactorSql(await loadPlan(db));
   const [list, opts] = await Promise.all([
-    db.query(`WITH ${SCORES_CTE}, s AS (
+    db.query(`WITH ${scoresCte(factor)}, s AS (
         SELECT pid, MIN(ts) AS first, MAX(ts) AS last, COUNT(DISTINCT ts / ${DAY}) AS days,
           COUNT(*) FILTER (WHERE name = 'session') AS sessions,
           SUM((data->>'sec')::int) FILTER (WHERE name = 'session') AS play_sec,
@@ -136,7 +141,7 @@ export async function players(db, url) {
     (_, i) => [i, `Şehir ${i + 1} (${i * LEVELS_PER_CITY + 1}–${(i + 1) * LEVELS_PER_CITY})`]);
   const numIn = (name, ph) => `<input name="${name}" value="${esc(f[name] ?? '')}" placeholder="${ph}" inputmode="numeric" size="5">`;
   const active = Object.keys(state).filter((k) => !['sort', 'dir'].includes(k)).length;
-  const filters = `<form method="get" class="panel row" style="margin:14px 0">
+  const filters = `<details class="panel filters" data-wide-open ${active ? 'open' : ''} style="margin:14px 0"><summary><b>Filtreler</b>${active ? `<span class="count">${active}</span>` : ''}</summary><form method="get" class="row">
     <input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}">
     <label>Kimlik<input name="q" value="${esc(f.q)}" placeholder="ilk haneler" size="10"></label>
     <label>Son görülme${sel('seen', Object.entries(SEEN).map(([k, [l]]) => [k, l]), f.seen)}</label>
@@ -148,7 +153,7 @@ export async function players(db, url) {
     <label>Reklam${sel('ads', [['yes', 'İzledi'], ['no', 'İzlemedi']], f.ads)}</label>
     <label>Sürüm${sel('v', (o.vs ?? []).sort().reverse().map((v) => [v, v]), f.v)}</label>
     <label>Dil${sel('lang', (o.langs ?? []).sort().map((v) => [v, v]), f.lang)}</label>
-    <button class="primary">Uygula</button>${active ? `<a href="/players?sort=${sort}&dir=${dir}">Filtreleri temizle</a>` : ''}</form>`;
+    <button class="primary">Uygula</button>${active ? `<a class="btn" href="/players?sort=${sort}&dir=${dir}">Temizle</a>` : ''}</form></details>`;
   const nav = n > PAGE ? `<p class="row small">${pg > 0 ? `<a href="${link({ p: pg - 1 })}">← Önceki</a>` : ''}<span class="muted">${pg * PAGE + 1}–${Math.min(n, (pg + 1) * PAGE)} / ${n}</span>${(pg + 1) * PAGE < n ? `<a href="${link({ p: pg + 1 })}">Sonraki →</a>` : ''}</p>` : '';
   const cols = [
     ['pid', 'Oyuncu', (v) => `<a href="/players?id=${esc(v)}"><code>${esc(short(v))}</code></a>`],
@@ -203,6 +208,7 @@ function describe(r) {
 }
 
 async function player(db, pid, url) {
+  const factor = pointsFactorSql(await loadPlan(db));
   const [sum, lvls, tl, scr] = await Promise.all([
     db.query(`SELECT MIN(ts) AS first, MAX(ts) AS last, COUNT(*) AS events, COUNT(DISTINCT ts / 86400) AS days,
         COUNT(*) FILTER (WHERE name = 'session') AS sessions,
@@ -228,7 +234,7 @@ async function player(db, pid, url) {
       FROM events WHERE pid = $1 AND lv IS NOT NULL AND name IN ('level_start', 'level_end', 'level_fail', 'booster', 'ad_reward')
       GROUP BY lv ORDER BY lv DESC LIMIT 300`, [pid]),
     db.query(`SELECT ts, name, lv, try, res, data FROM events WHERE pid = $1 ORDER BY ts DESC, id DESC LIMIT 300`, [pid]),
-    db.query(`WITH ${SCORES_CTE}
+    db.query(`WITH ${scoresCte(factor)}
       SELECT (SELECT json_object_agg(lv, json_build_array(pts, clean)) FROM best WHERE pid = $1) AS lv,
         sc.score, sc.cleans, sc.rank, (SELECT COUNT(*) FROM sc) AS ranked FROM sc WHERE pid = $1`, [pid]),
   ]);

@@ -33,7 +33,7 @@ export const POOL: Mech[] = ['diag', 'barrier', 'long', 'train', 'spin', 'fog', 
  */
 export const INTRO = { mini: 5, van: 7, diag: 11, hidden: 12, barrier: 14, long: 16, train: 18, lock: 21, spin: 22, fog: 24, gate: 26 } as const;
 
-interface Params {
+export interface Params {
   colors: number;
   carts: number;
   cols: number;
@@ -233,7 +233,7 @@ function buildQueue(carts: CartDef[], order: number[], mix: number, rng: Rng): n
   return out;
 }
 
-function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef | null {
+export function candidate(level: number, tier: Tier, P: Params, seed: number): LevelDef | null {
   const rng = makeRng(seed);
   const g = buildGarage(P, rng);
   if (!g) return null;
@@ -400,7 +400,9 @@ export function generateLevel(level: number, salt = 0, opts: GenOptions = {}): L
       best = lvl;
     }
     // Accept only clearly inside the band, confirmed by a second, independent measurement.
-    const m = 0.025;
+    // Narrow bands (set from the panel's difficulty multiplier) get a smaller margin, or nothing
+    // would ever count as inside; the standard bands (8+ points wide) keep 2.5 points.
+    const m = hi - lo >= 0.08 ? 0.025 : (hi - lo) / 4;
     const inside = (w: number) => w >= (lo > 0 ? lo + m : lo) && w <= (hi < 1 ? hi - m : hi);
     if (inside(wr) && inside(winRate(lvl, makeRng(level * 4409 + attempt), MEASURE_RUNS))) break;
     const step = attempt % 3;

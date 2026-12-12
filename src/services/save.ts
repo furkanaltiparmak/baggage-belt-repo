@@ -45,6 +45,17 @@ export interface SaveData {
    * device's or advertising ID). New one when statistics are turned off or progress is reset.
    */
   pid: string;
+  /** Version 1.1: announcements already shown (ids), and the newest version whose "update" card was dismissed. */
+  seenNotices: number[];
+  updateSeen: string;
+  /** Themes and trails owned (`theme:snow`, `trail:stars`; free ones are always owned) and the ones in use. */
+  owned: string[];
+  theme: string;
+  trail: string;
+  /** Weekly challenge progress, for the challenge with this id (a new challenge starts afresh). */
+  chal: { id: number; stars: number[]; clean: boolean[]; bonus: boolean } | null;
+  /** Local notifications: 'ask' until the first daily gift, then what the player answered. */
+  notify: 'ask' | 'on' | 'off';
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -79,6 +90,13 @@ function fresh(): SaveData {
     levelStars: [],
     cardDates: [],
     pid: newPid(),
+    seenNotices: [],
+    updateSeen: '',
+    owned: [],
+    theme: 'apron',
+    trail: 'none',
+    chal: null,
+    notify: 'ask',
   };
 }
 
