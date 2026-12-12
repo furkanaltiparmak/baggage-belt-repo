@@ -24,6 +24,9 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 > • Gümrük kilitleri, renkli bariyerler, açılıp kapanan kapılar, sisli garajlar ve "?" işaretli gizli arabalar
 > • Uçuş panelinde gelecek valizleri gör, planını yap: ama hemen sıradaki üçü kapağın altında!
 > • Yıldızlarla dünya şehirlerinin kartpostallarını parça parça tamamla
+> • Mağazada apron temaları ve arabaların arkasında sürüş izleri
+> • Sınırlı süreli meydan okumalar, yardımsız geçince 2 kat jeton
+> • İsteğe bağlı hatırlatma: günlük hediyen hazır olunca haber verelim
 > • Arka arkaya kalkışlarla kombo bonusu
 > • Vinç, Bant Düzenleyici ve Ekstra Rampa güçlendiricileri
 > • Renk körleri için her renkte ayrı sembol
@@ -51,6 +54,9 @@ Göndermeden önce adın App Store'da boş olduğunu kontrol et. Ad, alt başlı
 > • Customs locks, colour barriers, flipping gates, foggy garages and mystery "?" carts
 > • See upcoming bags on the flight panel and plan ahead, but the next three hide under the cover!
 > • Spend stars to piece together postcards of cities around the world
+> • Apron themes in the shop and departure trails behind your carts
+> • Limited-time challenges with double coins when you play without help
+> • Optional reminders when your daily gift is ready
 > • Combo bonus for back-to-back departures
 > • Crane, Belt Sorter and Extra Dock boosters
 > • A symbol for every colour, for colour-blind players
@@ -98,6 +104,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Zollschlösser, Farbschranken, Tore, Nebel und geheimnisvolle „?“-Wagen
 > • Sieh auf der Abflugtafel, welche Koffer kommen, und plane voraus – aber die nächsten drei sind verdeckt!
 > • Sammle Sterne und setze Postkarten von Städten aus aller Welt zusammen
+> • Vorfeld-Themen im Shop und Fahrspuren hinter deinen Wagen
+> • Zeitlich begrenzte Herausforderungen mit doppelten Münzen ohne Hilfe
+> • Optionale Erinnerungen, wenn dein tägliches Geschenk bereit ist
 > • Kombo-Bonus für Abflüge kurz hintereinander
 > • Booster: Kran, Bandsortierer und Extra-Rampe
 > • Ein eigenes Symbol für jede Farbe, für farbenblinde Spieler
@@ -124,6 +133,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Cadenas de douane, barrières colorées, portails, brouillard et chariots mystère « ? »
 > • Vois les prochaines valises sur le panneau des départs et anticipe… mais les trois suivantes sont cachées !
 > • Gagne des étoiles pour compléter des cartes postales de villes du monde entier
+> • Thèmes de tarmac dans la boutique et traînées derrière tes chariots
+> • Défis à durée limitée, pièces doublées si tu joues sans aide
+> • Rappels facultatifs quand ton cadeau du jour est prêt
 > • Bonus combo pour les départs enchaînés
 > • Boosters : Grue, Trieur de tapis et Quai bonus
 > • Un symbole pour chaque couleur, pour les joueurs daltoniens
@@ -150,6 +162,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Candados de aduana, barreras de color, puertas, niebla y carros misteriosos «?»
 > • Mira en el panel de salidas qué maletas vienen y planifica, ¡pero las tres siguientes están tapadas!
 > • Gana estrellas y completa postales de ciudades de todo el mundo
+> • Temas de pista en la tienda y estelas detrás de tus carros
+> • Desafíos por tiempo limitado con monedas dobles si juegas sin ayuda
+> • Recordatorios opcionales cuando tu regalo diario esté listo
 > • Bonus de combo por despegues seguidos
 > • Potenciadores: Grúa, Ordenador de cinta y Rampa extra
 > • Un símbolo para cada color, para jugadores daltónicos
@@ -176,6 +191,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Cadeados da alfândega, barreiras coloridas, portões, neblina e carrinhos misteriosos "?"
 > • Veja no painel de partidas as malas que estão chegando e planeje, mas as três próximas ficam cobertas!
 > • Ganhe estrelas e complete cartões-postais de cidades do mundo todo
+> • Temas de pátio na loja e rastros atrás dos seus carrinhos
+> • Desafios por tempo limitado com moedas em dobro se você jogar sem ajuda
+> • Lembretes opcionais quando seu presente diário estiver pronto
 > • Bônus de combo para partidas seguidas
 > • Reforços: Guindaste, Organizador de esteira e Rampa extra
 > • Um símbolo para cada cor, para jogadores daltônicos
@@ -202,6 +220,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Lucchetti della dogana, barriere colorate, cancelli, nebbia e carrelli misteriosi "?"
 > • Guarda sul tabellone delle partenze quali valigie arrivano e pianifica, ma le prossime tre sono coperte!
 > • Guadagna stelle e completa cartoline di città di tutto il mondo
+> • Temi del piazzale nel negozio e scie dietro i tuoi carrelli
+> • Sfide a tempo limitato con monete doppie se giochi senza aiuti
+> • Promemoria facoltativi quando il regalo giornaliero è pronto
 > • Bonus combo per partenze una dopo l'altra
 > • Potenziamenti: Gru, Riordina nastro e Rampa extra
 > • Un simbolo per ogni colore, per i giocatori daltonici
@@ -228,6 +249,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • Таможенные замки, цветные шлагбаумы, ворота, туман и тележки-загадки «?»
 > • Смотри на табло вылетов, какие чемоданы на подходе, и планируй — но следующие три скрыты!
 > • Собирай звёзды и складывай открытки городов мира
+> • Темы перрона в магазине и следы за тележками при отъезде
+> • Испытания на ограниченное время: вдвое больше монет без подсказок
+> • Необязательные напоминания о готовом ежедневном подарке
 > • Комбо-бонус за вылеты подряд
 > • Бустеры: Кран, Сортировщик ленты и Дополнительная рампа
 > • Свой символ для каждого цвета — для игроков с дальтонизмом
@@ -254,6 +278,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > ・税関ロック、カラーバー、ゲート、霧のガレージ、「？」のミステリーカート
 > ・出発案内板で次のスーツケースを確認して作戦を立てよう。ただし直近の3つはカバーの下！
 > ・星を集めて世界の街のポストカードを完成させよう
+> ・ショップでエプロンのテーマとカートの出発の軌跡
+> ・期間限定チャレンジ、ブースターなしならコイン2倍
+> ・デイリーギフトの準備ができたらお知らせ(任意)
 > ・連続出発でコンボボーナス
 > ・ブースター：クレーン、ベルト整理、追加ランプ
 > ・すべての色に専用マーク付き。色の見分けが苦手な方も安心
@@ -280,6 +307,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • 세관 자물쇠, 색깔 차단기, 게이트, 안개 차고, '?' 미스터리 카트
 > • 출발 안내판에서 다음 가방을 보고 계획을 세우세요. 단, 바로 다음 세 개는 덮개 아래에!
 > • 별을 모아 세계 도시의 엽서를 완성하세요
+> • 상점의 계류장 테마와 카트 뒤 출발 흔적
+> • 기간 한정 챌린지, 도움 없이 깨면 코인 2배
+> • 일일 선물이 준비되면 알림(선택)
 > • 연속 출발 콤보 보너스
 > • 부스터: 크레인, 벨트 정리기, 추가 램프
 > • 색맹 플레이어를 위해 색깔마다 고유한 기호
@@ -306,6 +336,9 @@ Anahtar kelimelerde ad ve alt başlıktaki kelimeler tekrar edilmedi: App Store 
 > • 海关锁、彩色栏杆、闸门、雾中车库和“？”神秘推车
 > • 在出发信息屏上查看即将到来的行李并提前规划——但接下来的三件被盖住了！
 > • 收集星星，拼出世界各地城市的明信片
+> • 商店里的停机坪主题和推车出发尾迹
+> • 限时挑战，不用道具通关金币翻倍
+> • 每日礼物准备好时提醒你（可选）
 > • 连续起飞获得连击奖励
 > • 道具：吊车、传送带整理和额外装货位
 > • 每种颜色都有专属符号，色盲玩家也能轻松游玩
