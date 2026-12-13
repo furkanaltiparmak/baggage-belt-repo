@@ -328,6 +328,22 @@ export const num = (v, lo, hi) => {
 
 /** POST actions of the editor and the releases page. Returns where to go next. */
 /**
+ * GET /plan.json (public): the city plan with its judges and multipliers, the open limit and which
+ * levels past 100 are published. Read by tools/gen-local.js, which makes levels on another computer
+ * into a file that is then loaded on the Yayınlar page ("Taslak yükle"). Level design only: no
+ * player data.
+ */
+export async function planJson(db, res) {
+  const [a, plan] = await Promise.all([active(db), loadPlan(db)]);
+  const published = Object.keys(a.levels).map(Number).filter((n) => n > BUNDLED).sort((x, y) => x - y);
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify({ v: a.v, open: a.open, published, plan: plan.map((c) => ({ idx: c.idx, name: c.name, start: c.start, end: c.end, len: c.len, groups: c.groups })) }));
+}
+
+/** Largest drafts file the Yayınlar page takes (server.js reads this much for /releases/import). */
+export const IMPORT_MAX = 8 * 1024 * 1024;
+
+/**
  * Opens levels up to `open` to players: a new release with the same levels and the new limit,
  * live at the players' next launch. Used by "Oyunculara aç", the Gelişmiş box and the automatic
  * opening (citiespage.js autoOpen). Returns {ok, msg, v} or {ok: false, msg}.
@@ -403,6 +419,35 @@ export async function action(db, path, form) {
   if (path === '/editor/unpublish' && n) {
     await saveDraft(db, n, null, noteOf('paketteki haline dön'));
     return back(n, 'Bir sonraki yayında bu bölüm paketteki haline döner.');
+  }
+  if (path === '/releases/import') {
+    // A drafts file made by tools/gen-local.js --out: checked level by level, then saved as drafts.
+    let file;
+    try { file = JSON.parse(String(form.get('file') ?? '')); } catch { return '/releases?msg=' + encodeURIComponent('Dosya okunamadı (JSON değil).'); }
+    const list = Array.isArray(file?.levels) ? file.levels : null;
+    if (!list?.length) return '/releases?msg=' + encodeURIComponent('Dosyada bölüm yok.');
+    const a = await active(db);
+    const plan = await loadPlan(db);
+    const planEnd = plan.at(-1)?.end ?? 0;
+    const busy = (await db.query('SELECT MIN(lv) AS lo, MAX(lv) AS hi FROM gen_queue WHERE NOT done')).rows[0];
+    const overwrite = form.get('overwrite') === '1';
+    const existing = new Set((await db.query('SELECT lv FROM level_drafts')).rows.map((r) => r.lv));
+    const bad = [], skipped = [];
+    const ok = [];
+    for (const l of list) {
+      const n = Number(l?.lv);
+      if (!Number.isInteger(n) || n <= BUNDLED || n > MAX_LEVEL) { bad.push(`${l?.lv}: numara geçersiz`); continue; }
+      if (n <= a.open) { bad.push(`${n}: oyunculara açık`); continue; }
+      if (n > planEnd) { bad.push(`${n}: şehir planının dışında`); continue; }
+      if (busy.lo !== null && n >= busy.lo && n <= busy.hi) { bad.push(`${n}: panelde üretiliyor`); continue; }
+      try { unpack(n, l.packed); } catch { bad.push(`${n}: bölüm verisi bozuk`); continue; }
+      if (!overwrite && (existing.has(n) || a.levels[String(n)])) { skipped.push(n); continue; }
+      ok.push(l);
+    }
+    if (bad.length) return '/releases?msg=' + encodeURIComponent(`Yüklenmedi, hiçbir şey değişmedi. Sorunlu bölümler: ${bad.slice(0, 8).join('; ')}${bad.length > 8 ? ` ve ${bad.length - 8} tane daha` : ''}.`);
+    for (const l of ok) await saveDraft(db, Number(l.lv), { packed: l.packed, ...(l.info ?? {}) }, String(l.note ?? 'Mac').slice(0, 200));
+    const range = ok.length ? `${Math.min(...ok.map((l) => l.lv))}–${Math.max(...ok.map((l) => l.lv))}` : '';
+    return '/releases?msg=' + encodeURIComponent(`${ok.length} bölüm taslağa kondu${range ? ` (${range})` : ''}.${skipped.length ? ` ${skipped.length} bölüm zaten taslakta ya da yayında olduğu için atlandı (üzerine yazmak için kutuyu işaretle).` : ''} Kontrol edip yayınla.`);
   }
   if (path === '/releases/publish') {
     const rb = await rebuildRange(db);
@@ -554,7 +599,17 @@ export async function releases(db, url) {
     ], { empty: 'Henüz yayın yok.' })}
     ${a.v && !(await activateBlock(db, 0)) ? `<div class="panel"><form method="post" action="/releases/activate"><input type="hidden" name="version" value="0"><button class="danger">Tüm yayınları durdur (paketteki bölümlere dön)</button></form></div>` : ''}
     ${a.v ? `<h2>Yayındaki bölümler</h2><p>${Object.keys(a.levels).map(Number).sort((x, y) => x - y).map((k) => `<a class="tag" href="/editor?lv=${k}">${k}</a>`).join(' ')}</p>` : ''}`;
-  return page('/releases', 'Yayınlar', body, { flash: url.searchParams.get('msg') ?? '' });
+  // Drafts made on another computer (tools/gen-local.js --out): the file is read in the browser and sent as text.
+  const upload = `<details class="panel"><summary><b>Taslak yükle</b><span class="muted small">Mac'te üretilen bölüm dosyası (tools/gen-local.js)</span></summary>
+    <form method="post" action="/releases/import" class="row" data-import><input type="file" accept=".json,application/json" required><textarea name="file" hidden></textarea>
+      <label class="tick"><input type="checkbox" name="overwrite" value="1">Var olan taslakların ve kapalı yayındaki bölümlerin üzerine yaz</label>
+      <button class="primary" disabled>Yükle</button><span class="muted small" data-info>Dosya seç.</span></form>
+    <p class="muted small" style="margin:8px 0 0">Açık bölümler, şehir planının dışındaki ve panelde o an üretilen bölümler reddedilir; bir sorun varsa hiçbiri yüklenmez. Yüklenenler taslak olur, yayınlayana kadar oyunculara gitmez.</p></details>
+    <script>(function(){var f=document.querySelector('[data-import]');if(!f)return;var inp=f.querySelector('input[type=file]'),ta=f.querySelector('textarea'),btn=f.querySelector('button'),info=f.querySelector('[data-info]');
+      inp.addEventListener('change',function(){var file=inp.files[0];btn.disabled=true;if(!file)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result),n=(j.levels||[]).length;if(!n)throw 0;var lv=j.levels.map(function(l){return l.lv});ta.value=r.result;info.textContent=n+' bölüm ('+Math.min.apply(null,lv)+'–'+Math.max.apply(null,lv)+')';btn.disabled=false}catch(e){info.textContent='Bu dosya okunamadı.'}};r.readAsText(file)});
+      f.addEventListener('submit',function(){btn.disabled=true;info.textContent='Yükleniyor…'});})();</script>`;
+  // Right under the page's intro, so it is found without scrolling.
+  return page('/releases', 'Yayınlar', body.replace('</p>', `</p>${upload}`), { flash: url.searchParams.get('msg') ?? '' });
 }
 
 const cardsHtml = (items) => items.map(([label, v]) => `<div class="card"><span>${esc(label)}</span><b>${esc(v)}</b></div>`).join('');

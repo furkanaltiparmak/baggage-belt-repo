@@ -13,7 +13,7 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, normalize } from 'node:path';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { action, editor, levelChunk, levelsJson, playLevel, postcards, privacy, releases, SCHEMA } from './editor.js';
+import { action, editor, IMPORT_MAX, levelChunk, levelsJson, planJson, playLevel, postcards, privacy, releases, SCHEMA } from './editor.js';
 import { economy, funnels, levels, overview, sessions } from './pages.js';
 import { players } from './players.js';
 import { adsAction, adsPage, ADS_SCHEMA } from './adsettings.js';
@@ -52,13 +52,13 @@ function send(res, status, body, headers = {}) {
 }
 
 /** Reads the body, or answers 413 and closes the connection once it passes MAX_BODY (resolves null). */
-function readBody(req, res) {
+function readBody(req, res, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     const onData = (c) => {
       size += c.length;
-      if (size <= MAX_BODY) return void chunks.push(c);
+      if (size <= max) return void chunks.push(c);
       req.off('data', onData);
       send(res, 413, 'too large', { Connection: 'close' });
       res.on('finish', () => req.destroy());
@@ -167,6 +167,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/e') return await ingest(req, res);
     if (req.method === 'GET' && path === '/health') return send(res, 200, 'ok');
     if (req.method === 'GET' && path === '/levels.json') return await levelsJson(db, url, res, req);
+    if (req.method === 'GET' && path === '/plan.json') return await planJson(db, res);
     // Gifts for one player (by the random ID the game shows in Settings), and the game's "taken" report.
     if (req.method === 'GET' && path === '/gifts.json') return await giftsJson(db, url, res);
     if (req.method === 'POST' && path === '/gifts/claim') {
@@ -189,7 +190,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/alerts') return await alertsJson(db, res);
     if (req.method === 'GET' && path.startsWith('/play/')) return servePlay(path, res);
     if (req.method === 'POST') {
-      const body = await readBody(req, res);
+      const body = await readBody(req, res, path === '/releases/import' ? IMPORT_MAX : MAX_BODY);
       if (body === null) return;
       const form = new URLSearchParams(body);
       const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await giftAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await action(db, path, form));
