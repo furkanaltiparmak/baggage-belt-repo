@@ -1676,14 +1676,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Game frames come on whole screen frames: every k-th one, k the most that still gives about `fps`
-   * (60 Hz: 1 then 2 for 30; 120 Hz: 2 then 4; 90 Hz: every frame, 90, then every third, 30: a 60 cap
-   * there would give an uneven 45 or a juddering 60). Phaser's limiter forgets what is left over
+   * Game frames come on whole screen frames: every k-th one, k the widest step that still gives at least `fps`
+   * at full speed, the least that keeps it at most `fps` when idle (60 Hz: 1 then 2 for 30; 120 Hz:
+   * 2 then 4; 90 Hz: every frame, 90, then every third, 30: a 60 cap there would give an uneven 45 or
+   * a juddering 60; 45 Hz: 45, then every second, 22.5). Phaser's limiter forgets what is left over
    * after each step, so the limit sits half a screen frame under k frames: early or late frames
    * (jitter) still step on the k-th one.
    */
   private setFps(fps: number) {
-    const k = Math.max(1, Math.floor(1000 / fps / this.frameMs + 0.1));
+    // Full speed: at least `fps` (90 Hz plays at 90). The idle rate: at most `fps` (45 Hz idles at 22.5, not 45).
+    const r = 1000 / fps / this.frameMs;
+    const k = Math.max(1, fps >= 60 ? Math.floor(r + 0.1) : Math.ceil(r - 0.1));
     if (fps === this.fpsNow && k === this.stepFrames) return;
     this.fpsNow = fps;
     this.stepFrames = k;
