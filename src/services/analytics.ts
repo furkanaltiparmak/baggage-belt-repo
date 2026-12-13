@@ -1,5 +1,5 @@
 import { Preferences } from '@capacitor/preferences';
-import { ANALYTICS_URL, IS_DEV, IS_NATIVE } from '../config.ts';
+import { ANALYTICS_URL, IS_DEV, PLATFORM } from '../config.ts';
 import { LANG } from '../ui/i18n.ts';
 import { save } from './save.ts';
 
@@ -84,7 +84,7 @@ export function track(e: EventName, props: Record<string, unknown> = {}) {
     ts: Math.floor(Date.now() / 1000),
     v: __APP_VERSION__,
     lang: LANG,
-    os: IS_NATIVE ? 'ios' : 'web',
+    os: PLATFORM,
     inst: save.installDay,
     day: daysSince(save.installDay),
     pid: save.pid,

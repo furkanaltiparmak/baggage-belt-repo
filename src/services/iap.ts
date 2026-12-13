@@ -1,12 +1,14 @@
 import { NativePurchases, PURCHASE_TYPE, type Transaction } from '@capgo/native-purchases';
-import { IS_NATIVE, PRODUCTS, type ProductDef } from '../config.ts';
+import { IS_ANDROID, IS_NATIVE, PRODUCTS, type ProductDef } from '../config.ts';
 import { addBoosters, addCoins } from './economy.ts';
 import { commit, flush, save } from './save.ts';
 
 /**
- * StoreKit 2 through @capgo/native-purchases. Transactions are finished only after the reward
- * is granted and saved, so a purchase interrupted by a crash is delivered on the next launch.
- * All digital goods are sold through Apple In-App Purchase only (Guideline 3.1.1).
+ * StoreKit 2 (iOS) and Google Play Billing (Android) through @capgo/native-purchases. Transactions
+ * are finished only after the reward is granted and saved, so a purchase interrupted by a crash is
+ * delivered on the next launch. All digital goods are sold through the store's own in-app purchase
+ * only (Apple Guideline 3.1.1, Google Play payments policy). On Android a consumable must also be
+ * consumed, or it cannot be bought again; a purchase not acknowledged in 3 days is refunded.
  */
 const prices = new Map<string, string>();
 let ready = false;
@@ -64,7 +66,16 @@ async function handle(tx: Transaction) {
     grant(def);
     await flush();
   }
-  await NativePurchases.finishTransaction({ transactionId: tx.transactionId }).catch(() => {});
+  await finish(tx, def);
+}
+
+/** Ends a delivered purchase: consumed (Android coin packs) or finished / acknowledged. */
+async function finish(tx: Transaction, def: ProductDef) {
+  if (IS_ANDROID && def.consumable && !tx.revocationDate && tx.purchaseToken) {
+    await NativePurchases.consumePurchase({ purchaseToken: tx.purchaseToken }).catch(() => {});
+  } else {
+    await NativePurchases.finishTransaction({ transactionId: tx.transactionId }).catch(() => {});
+  }
 }
 
 async function syncEntitlements() {

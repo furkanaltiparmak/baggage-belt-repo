@@ -226,7 +226,7 @@ export const strings: Dict = {
   openSpinDesc: "カートが出るたびにターンテーブルのカートが90度回ります。ライトの向きに注目。",
   updateTitle: "新しいバージョンがあります",
   updateForceDesc: "プレイを続けるにはゲームをアップデートしてください。",
-  updateSuggestDesc: "バージョン{v}がApp Storeに登場。アップデートして新要素をチェック！",
+  updateSuggestDesc: "バージョン{v}が登場。アップデートして新しい内容をチェック！",
   updateBtn: "アップデート",
   later: "あとで",
   okBtn: "OK",

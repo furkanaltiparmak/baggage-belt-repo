@@ -227,7 +227,7 @@ export const strings: Dict = {
   openSpinDesc: "Тележка на поворотном круге поворачивается на четверть при каждом выезде. Смотри на фары.",
   updateTitle: "Доступна новая версия",
   updateForceDesc: "Обнови игру, чтобы продолжить.",
-  updateSuggestDesc: "Версия {v} уже в App Store. Обнови и посмотри, что нового!",
+  updateSuggestDesc: "Вышла версия {v}. Обнови и посмотри, что нового!",
   updateBtn: "Обновить",
   later: "Позже",
   okBtn: "ОК",

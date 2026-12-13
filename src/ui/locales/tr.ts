@@ -225,7 +225,7 @@ export const strings = {
   openSpinDesc: "Her araba çıkışında tabladaki araç çeyrek tur döner. Farlarına bak.",
   updateTitle: "Yeni sürüm hazır",
   updateForceDesc: "Oynamaya devam etmek için oyunu güncellemen gerekiyor.",
-  updateSuggestDesc: "{v} sürümü App Store'da. Güncelleyip yenilikleri gör!",
+  updateSuggestDesc: "{v} sürümü çıktı. Güncelleyip yenilikleri gör!",
   updateBtn: "Güncelle",
   later: "Sonra",
   okBtn: "Tamam",

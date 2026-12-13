@@ -1576,6 +1576,31 @@ function restoreToast(r: RestoreResult) {
   else if (r === 'error') toast(t('storeUnavailable'));
 }
 
+/**
+ * The Android back button, one step back: close the top pop-up (one that cannot be closed, like
+ * the fail card, stays and the press is used up), cancel the crane, ask before leaving a level,
+ * or go home from another screen. false on the home screen: the caller sends the game to the
+ * background then.
+ */
+export function onBack(): boolean {
+  const top = openModals.at(-1);
+  if (top) {
+    if (top.closable) top.close();
+    return true;
+  }
+  if (inLevel()) {
+    if (craneActive) setCrane(false);
+    else confirmQuit();
+    return true;
+  }
+  const scr = $('#screen');
+  if (!scr.hidden && scr.className !== 'home') {
+    showHome();
+    return true;
+  }
+  return false;
+}
+
 function confirmQuit() {
   const m = modal(`<h2>${t('quitTitle')}</h2><p>${t('quitConfirm')}</p>
     <button class="btn green" data-a="stay">${t('stay')}</button><button class="link" data-a="quit">${t('quit')}</button>`, true, undefined, '', { x: false, cls: 'confirm' });
@@ -1948,6 +1973,9 @@ type ModalKind = '' | 'top' | 'bottom' | 'sheet' | 'moment' | 'pop';
  * the caller places next to the button that opened it. cls adds classes to the card; x: false
  * leaves out the close button (the backdrop still closes a closable one).
  */
+/** The pop-ups on screen, newest last: the Android back button closes the top one. */
+const openModals: { wrap: HTMLElement; closable: boolean; close: () => void }[] = [];
+
 function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean } = {}): ModalHandle {
   const root = $('#modal');
   const wrap = document.createElement('div');
@@ -1961,9 +1989,12 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   requestAnimationFrame(() => wrap.classList.add('in'));
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
+  const entry = { wrap, closable, close: () => close() };
+  openModals.push(entry);
   const close = () => {
     if (closed) return;
     closed = true;
+    openModals.splice(openModals.indexOf(entry), 1);
     wrap.classList.remove('in');
     setTimeout(() => {
       wrap.remove();
@@ -2039,6 +2070,7 @@ function dragToClose(card: HTMLElement, close: () => void) {
 }
 
 function closeModal() {
+  openModals.length = 0;
   $('#modal').innerHTML = '';
   // Closing every dialog at once skips their onClose: drop the fail card's marks on the board too.
   Guide.clear('fail');

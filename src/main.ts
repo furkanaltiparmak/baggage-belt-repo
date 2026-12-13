@@ -7,7 +7,7 @@ import { App } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import Phaser from 'phaser';
-import { IS_NATIVE } from './config.ts';
+import { IS_ANDROID, IS_NATIVE } from './config.ts';
 import { GameScene, H, W } from './game/GameScene.ts';
 import { initAds } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
@@ -15,7 +15,7 @@ import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
 import { setLang } from './ui/i18n.ts';
 import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './services/analytics.ts';
-import { initUi, inLevel } from './ui/ui.ts';
+import { initUi, inLevel, onBack } from './ui/ui.ts';
 import { initRemoteLevels } from './services/remoteLevels.ts';
 import { initNotify, reschedule } from './services/notify.ts';
 import { checkGifts } from './services/gifts.ts';
@@ -71,6 +71,11 @@ async function boot() {
 
   if (IS_NATIVE) {
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
+    // Android's back button steps back through the game (ui.ts onBack); on the home screen it sends
+    // the game to the background, as other apps do, instead of closing it.
+    if (IS_ANDROID) App.addListener('backButton', () => {
+      if (!onBack()) void App.minimizeApp();
+    });
     App.addListener('appStateChange', ({ isActive }) => {
       setMuted(!isActive);
       if (isActive) {

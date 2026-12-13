@@ -1,3 +1,4 @@
+import { IS_ANDROID } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
 import { LANG } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
@@ -43,14 +44,18 @@ export function pick(texts: unknown, fallback = ''): string {
 
 // ---------------------------------------------------------------- update
 
-export const STORE_URL = 'https://apps.apple.com/app/id6840464543';
+const APP_STORE_URL = 'https://apps.apple.com/app/id6840464543';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.sixfin.bagajbandi';
+export const STORE_URL = IS_ANDROID ? PLAY_URL : APP_STORE_URL;
+/** The panel sets one link for both: an App Store link becomes the Play page on Android, and back. */
+const storeLink = (u: string) => (IS_ANDROID && u.includes('apps.apple.com') ? PLAY_URL : !IS_ANDROID && u.includes('play.google.com') ? APP_STORE_URL : u);
 
 /** 'force': this version is below the minimum (blocking screen); 'suggest': a newer one is out. */
 export function updateState(): { kind: 'force' | 'suggest' | null; latest: string; url: string } {
   const u = liveSettings().update as { min?: unknown; latest?: unknown; url?: unknown } | undefined;
   const none = { kind: null, latest: '', url: STORE_URL };
   if (!u || typeof u !== 'object') return none;
-  const url = isUrl(u.url) ? u.url : STORE_URL;
+  const url = isUrl(u.url) ? storeLink(u.url) : STORE_URL;
   if (isVer(u.min) && cmpVersion(APP_VERSION, u.min) < 0) return { kind: 'force', latest: isVer(u.latest) ? u.latest : u.min, url };
   if (isVer(u.latest) && cmpVersion(APP_VERSION, u.latest) < 0) return { kind: 'suggest', latest: u.latest, url };
   return none;
