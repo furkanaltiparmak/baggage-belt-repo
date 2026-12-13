@@ -5,7 +5,7 @@ import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/level
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
-import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded } from '../services/ads.ts';
+import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
 import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
@@ -770,6 +770,8 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     }
   }
   trackScreen('game');
+  // A challenge level counts as the player's own path level for ad pacing (as maybeInterstitial does).
+  warmAds(opts.chal ? save.level : n);
   current = level;
   chalPlay = opts.chal ?? null;
   tryTheme = opts.tryTheme ?? null;

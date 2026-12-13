@@ -15,23 +15,30 @@ import { commit, save } from './save.ts';
  * - Rewarded ads are always the player's choice, shown only after they tap a button that says so.
  * - Interstitials only between levels, after a win, never during play, never in the first levels,
  *   at most one per two wins and two minutes. "Remove ads" turns them off for good.
- * - Consent (UMP, for EEA/UK) and App Tracking Transparency run before the first ad request.
+ * - Consent (UMP, for EEA/UK) and App Tracking Transparency run before the ads SDK starts, and the
+ *   SDK starts (and asks for ads) only when consent allows it.
+ * - Ads are loaded when they are about to be needed (warmAds), not all at launch.
  */
 let started = false;
 let canRequest = false;
 let rewardedReady = false;
 let interstitialReady = false;
+let rewardedLoading: Promise<void> | null = null;
+let interstitialLoading: Promise<void> | null = null;
 let privacyOptionsRequired = false;
+/** The level being played when initAds finished later than the level started (see warmAds). */
+let warmFor: number | null = null;
+/** A shown ad's replacement is loaded a few seconds after it closes, not while the game is coming back. */
+const RELOAD_AFTER_MS = 4000;
+/** Interstitials start loading this many levels before the first one may show (the panel's "from"). */
+const INTERSTITIAL_LEAD = 2;
 
 export async function initAds() {
   if (!IS_NATIVE || started) return;
   started = true;
   try {
-    await AdMob.initialize({
-      initializeForTesting: ADS.testing,
-      maxAdContentRating: MaxAdContentRating.Teen,
-      tagForChildDirectedTreatment: false,
-    });
+    // Order: consent information, the consent form if one is required, the iOS tracking prompt, and
+    // only then the ads SDK, if consent lets ads be requested at all.
     const consent = await AdMob.requestConsentInfo();
     let info = consent;
     if (consent.isConsentFormAvailable && consent.status === AdmobConsentStatus.REQUIRED) {
@@ -43,15 +50,37 @@ export async function initAds() {
       const att = await AdMob.trackingAuthorizationStatus();
       if (att.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
     }
-    canRequest = info.canRequestAds;
+    if (info.canRequestAds) {
+      await AdMob.initialize({
+        initializeForTesting: ADS.testing,
+        maxAdContentRating: MaxAdContentRating.Teen,
+        tagForChildDirectedTreatment: false,
+      });
+      canRequest = true;
+    }
   } catch (e) {
     console.warn('ads init failed', e);
     canRequest = false;
   }
-  if (canRequest) {
-    void prepareRewarded();
-    if (!save.noAds) void prepareInterstitial();
+  if (canRequest && warmFor !== null) warmAds(warmFor);
+}
+
+/**
+ * A level is starting: have the ads it may offer loaded by the time they can be asked for. Every
+ * rewarded button (continue, +1 booster, double coins) is on a level or its win screen; interstitials
+ * come after wins from the panel's "from" level on, so they load a couple of levels before that.
+ */
+export function warmAds(level: number) {
+  if (!IS_NATIVE) return;
+  if (!canRequest) {
+    // Consent and the SDK may still be starting: warm up as soon as they are done.
+    warmFor = level;
+    return;
   }
+  warmFor = null;
+  if (!rewardedReady) void prepareRewarded();
+  const rules = adRules();
+  if (!save.noAds && rules.on && level >= rules.from - INTERSTITIAL_LEAD && !interstitialReady) void prepareInterstitial();
 }
 
 export function needsPrivacyOptions() {
@@ -67,24 +96,21 @@ export async function showPrivacyOptions() {
   }
 }
 
-async function prepareRewarded() {
-  if (!canRequest) return;
-  try {
-    await AdMob.prepareRewardVideoAd({ adId: ADS.rewarded, isTesting: ADS.testing });
-    rewardedReady = true;
-  } catch {
-    rewardedReady = false;
-  }
+/** Loads a rewarded ad; a call while one is already loading waits for that load instead of starting another. */
+function prepareRewarded(): Promise<void> {
+  if (!canRequest) return Promise.resolve();
+  rewardedLoading ??= AdMob.prepareRewardVideoAd({ adId: ADS.rewarded, isTesting: ADS.testing })
+    .then(() => { rewardedReady = true; }, () => { rewardedReady = false; })
+    .finally(() => { rewardedLoading = null; });
+  return rewardedLoading;
 }
 
-async function prepareInterstitial() {
-  if (!canRequest) return;
-  try {
-    await AdMob.prepareInterstitial({ adId: ADS.interstitial, isTesting: ADS.testing });
-    interstitialReady = true;
-  } catch {
-    interstitialReady = false;
-  }
+function prepareInterstitial(): Promise<void> {
+  if (!canRequest) return Promise.resolve();
+  interstitialLoading ??= AdMob.prepareInterstitial({ adId: ADS.interstitial, isTesting: ADS.testing })
+    .then(() => { interstitialReady = true; }, () => { interstitialReady = false; })
+    .finally(() => { interstitialLoading = null; });
+  return interstitialLoading;
 }
 
 function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -113,7 +139,7 @@ export async function showRewarded(): Promise<boolean> {
       handles.forEach((h) => void h.then((x) => x.remove()));
       setMuted(false);
       rewardedReady = false;
-      void prepareRewarded();
+      setTimeout(() => void prepareRewarded(), RELOAD_AFTER_MS);
       if (got) {
         save.stats.ads++;
         commit();
@@ -156,7 +182,7 @@ export async function maybeInterstitial(level: number): Promise<void> {
         handles.forEach((h) => void h.then((x) => x.remove()));
         setMuted(false);
         interstitialReady = false;
-        void prepareInterstitial();
+        if (!save.noAds) setTimeout(() => void prepareInterstitial(), RELOAD_AFTER_MS);
         resolve();
       };
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, finish));
