@@ -169,6 +169,12 @@ button:disabled{opacity:.5;cursor:default}
 .unit input{width:96px;text-align:right;border-radius:var(--r-sm) 0 0 var(--r-sm);font-variant-numeric:tabular-nums;font-weight:700}
 .unit em{font-style:normal;display:flex;align-items:center;padding:0 12px;background:var(--raised);border:1px solid var(--line2);border-left:0;border-radius:0 var(--r-sm) var(--r-sm) 0;color:var(--muted);font-size:13px;font-weight:600;min-width:86px}
 .unit input:disabled{opacity:.45}
+.ossw{display:inline-flex;background:#0B0F16;border:1px solid var(--line2);border-radius:var(--r-sm);padding:3px;flex:none}
+.ossw a{display:block;padding:7px 16px;border-radius:7px;color:var(--soft);font-weight:700;font-size:14px;text-decoration:none}
+.ossw a.on{background:var(--yellow);color:var(--yellow-ink)}
+.tag.os-ios{background:rgba(108,180,255,.14);color:var(--blue)}
+.tag.os-android{background:rgba(67,214,147,.14);color:var(--green)}
+.card small{display:block;margin-top:4px;font-size:12px}
 .seg{display:inline-flex;background:#0B0F16;border:1px solid var(--line2);border-radius:var(--r-sm);padding:3px;flex:none}
 .seg label{flex-direction:row;cursor:pointer}
 .seg input{position:absolute;opacity:0;pointer-events:none}

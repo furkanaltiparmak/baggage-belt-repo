@@ -1,6 +1,7 @@
 // Players page of the admin panel: every random player ID (save.pid, build 5 on) with its
 // progress, and one player's full history. The ID ties events together and nothing else.
 import { esc, cards, page, table } from './ui.js';
+import { OS_NAME, osOf, osSwitch } from './pages.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
 import { playerGifts, what } from './giftpage.js';
 
@@ -13,13 +14,15 @@ const ago = (ts) => {
   if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
   return `${Math.floor(s / 86400)} gün önce`;
 };
+/** iOS / Android as a small tag. */
+const osTag = (os) => (os ? `<span class="tag os-${esc(os)}">${esc(OS_NAME[os] ?? os)}</span>` : '–');
 const short = (pid) => `${pid.slice(0, 8)}…`;
 const mins = (sec) => (Number(sec) ? `${Math.round(Number(sec) / 60)} dk` : '–');
 
 /** Columns the list can be sorted by (click a header): key → SQL over the per-player summary. */
 const SORTS = {
   score: 'score', last: 'last', first: 'first', days: 'days', sessions: 'sessions', play_sec: 'play_sec', max_lv: 'max_lv',
-  wins: 'wins', fails: 'fails', rate: 'rate', ads: 'ads', buys: 'buys', v: 'v', lang: 'lang',
+  wins: 'wins', fails: 'fails', rate: 'rate', ads: 'ads', buys: 'buys', v: 'v', lang: 'lang', os: 'os',
 };
 const DAY = 86400;
 /** "Son görülme" and "İlk görülme" choices: key → [label, SQL with :now]. */
@@ -109,6 +112,9 @@ export async function players(db, url) {
   if (f.ads) outer.push(f.ads === 'yes' ? 'ads > 0' : 'ads = 0');
   if (f.v) outer.push(`v = ${arg(f.v)}`);
   if (f.lang) outer.push(`lang = ${arg(f.lang)}`);
+  // Platform (top switch): by the player's latest platform.
+  const os = osOf(url);
+  if (os) outer.push(`os = ${arg(os)}`);
 
   const factor = pointsFactorSql(await loadPlan(db));
   const [list, opts] = await Promise.all([
@@ -121,7 +127,7 @@ export async function players(db, url) {
           COUNT(*) FILTER (WHERE name = 'level_fail') AS fails,
           COUNT(*) FILTER (WHERE name = 'ad_reward' AND (data->>'ok')::boolean) AS ads,
           COUNT(*) FILTER (WHERE name = 'shop' AND data->>'act' = 'buy' AND data->>'r' = 'ok') AS buys,
-          (ARRAY_AGG(v ORDER BY ts DESC))[1] AS v, (ARRAY_AGG(lang ORDER BY ts DESC))[1] AS lang
+          (ARRAY_AGG(v ORDER BY ts DESC))[1] AS v, (ARRAY_AGG(lang ORDER BY ts DESC))[1] AS lang, (ARRAY_AGG(os ORDER BY ts DESC))[1] AS os
         FROM events WHERE ${inner.join(' AND ')} GROUP BY pid),
       r AS (SELECT s.*, COALESCE(sc.score, 0) AS score, COALESCE(sc.cleans, 0) AS cleans,
           sc.rank,
@@ -164,19 +170,20 @@ export async function players(db, url) {
     ['days', 'Aktif gün'], ['sessions', 'Oturum'], ['play_sec', 'Toplam süre', (v) => mins(v)], ['max_lv', 'En ileri bölüm'],
     ['wins', 'Kazanma'], ['fails', 'Kayıp'], ['rate', 'Kazanma %', (v) => (v === null ? '–' : `${v}%`)], ['ads', 'Reklam'],
     ['buys', 'Satın alma', (v) => (Number(v) ? `<span class="tag yellow">${esc(v)}</span>` : '0')], ['v', 'Sürüm'], ['lang', 'Dil'],
+    ['os', 'Platform', (v) => osTag(v)],
   ];
   // A header click sorts by that column; clicking the sorted one flips the direction.
   const head = cols.map(([k, l]) => {
     if (!SORTS[k]) return `<th>${esc(l)}</th>`;
     const on = k === sort;
-    const nd = on ? (dir === 'desc' ? 'asc' : 'desc') : ['v', 'lang'].includes(k) ? 'asc' : 'desc';
+    const nd = on ? (dir === 'desc' ? 'asc' : 'desc') : ['v', 'lang', 'os'].includes(k) ? 'asc' : 'desc';
     return `<th><a href="${link({ sort: k, dir: nd, p: 0 })}" style="color:inherit;text-decoration:none">${esc(l)}${on ? (dir === 'desc' ? ' ▼' : ' ▲') : ''}</a></th>`;
   }).join('');
   const rows = list.rows.map((r) => `<tr>${cols.map(([k, , fmt]) => `<td>${fmt ? fmt(r[k], r) : esc(r[k] ?? '–')}</td>`).join('')}</tr>`).join('');
   const tbl = list.rows.length
     ? `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`
     : `<p class="muted">${active ? 'Bu filtrelere uyan oyuncu yok.' : 'Henüz kimlikli olay yok (build 5 ile başlar).'}</p>`;
-  const body = `<div class="top"><div><h1>Oyuncular</h1><p class="muted" style="margin:0">Cihazda üretilen rastgele oyuncu kimliğiyle (build 5 ve sonrası). İsim, e-posta, IP ya da reklam kimliği yok.</p></div></div>
+  const body = `<div class="top"><div><h1>Oyuncular</h1><p class="muted" style="margin:0">Cihazda üretilen rastgele oyuncu kimliğiyle (build 5 ve sonrası). İsim, e-posta, IP ya da reklam kimliği yok.</p></div>${osSwitch(url)}</div>
     ${filters}${SCORE_HELP}
     <p class="muted small">${n} oyuncu${active ? ' (filtreli)' : ''}. Sıralamak için sütun başlığına tıkla; tekrar tıklayınca yön değişir. Oyuncu kendi kimliğini oyunda Ayarlar ekranında görür.</p>
     ${tbl}${nav}`;
@@ -256,7 +263,7 @@ async function player(db, pid, url) {
     ${cards([['Bagaj Puanı', sr.score ? Number(sr.score).toLocaleString('tr-TR') : '0'], ['Sıra', sr.rank ? `${sr.rank} / ${sr.ranked}` : '–'], ['Temiz geçiş', sr.cleans ?? 0],
       ['İlk görülme', when(s.first)], ['Son görülme', ago(s.last)], ['Aktif gün', s.days], ['Oturum', s.sessions], ['Toplam süre', mins(s.play_sec)],
       ['En ileri bölüm', s.max_lv ?? '–'], ['Geçilen bölüm', s.won], ['Kayıp', s.fails], ['Joker', s.boosters], ['İzlenen reklam', s.ads], ['Satın alma', s.buys], ['Kartpostal parçası', s.pieces]])}
-    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${esc(s.os ?? '–')} · ${esc(s.events)} olay</p>
+    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${esc(s.events)} olay</p>
     ${SCORE_HELP}<h2>Bölümler</h2>${table(lvls.rows, [
       ['lv', 'Bölüm', (v) => `<a href="/editor?lv=${esc(v)}">${esc(v)}</a>`], ['tier', 'Zorluk', (v) => esc(TIER[v] ?? v ?? '–')],
       ['starts', 'Deneme'], ['fails', 'Kayıp'], ['won', 'Durum', (v) => (v ? '<span class="good">geçti</span>' : '<span class="muted">geçemedi</span>')],

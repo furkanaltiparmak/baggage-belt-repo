@@ -1,4 +1,5 @@
-// Data pages of the admin panel. Every page can be narrowed to one app version (?v=1.0.4).
+// Data pages of the admin panel. Every page can be narrowed to one app version (?v=1.0.4) and to
+// one platform (?os=ios / android; server.js keeps that choice in a cookie).
 import { readFileSync } from 'node:fs';
 import { bars, cards, esc, page, pct, table } from './ui.js';
 
@@ -7,12 +8,38 @@ const REPORT = readFileSync(new URL('./report.sql', import.meta.url), 'utf8');
 export const BANDS = { easy: [65, 80], normal: [45, 60], hard: [25, 38], super: [10, 18] };
 const TIER_TR = { easy: 'kolay', normal: 'normal', hard: 'zor', super: 'çok zor' };
 
-/** Version filter: a SQL condition on column v, with its parameter appended to `params`. */
+export const OS_CHOICES = ['ios', 'android'];
+export const OS_NAME = { ios: 'iOS', android: 'Android', web: 'Web (deneme)', '–': 'Bilinmiyor' };
+/** The platform chosen on the panel ('' for all). */
+export const osOf = (url) => (OS_CHOICES.includes(url.searchParams.get('os')) ? url.searchParams.get('os') : '');
+
+/** Version and platform filter: SQL conditions on columns v and os, their parameters appended to `params`. */
 function vf(url, params) {
+  let sql = '';
   const v = url.searchParams.get('v');
-  if (!v) return '';
-  params.push(v);
-  return ` AND v = $${params.length}`;
+  if (v) {
+    params.push(v);
+    sql += ` AND v = $${params.length}`;
+  }
+  const os = osOf(url);
+  if (os) {
+    params.push(os);
+    sql += ` AND os = $${params.length}`;
+  }
+  return sql;
+}
+
+/** Tümü / iOS / Android: links that keep the rest of the page's query. */
+export function osSwitch(url) {
+  const cur = osOf(url);
+  const link = (os) => {
+    const q = new URLSearchParams(url.searchParams);
+    q.set('os', os);
+    q.delete('p');
+    return `${url.pathname}?${q}`;
+  };
+  return `<nav class="ossw" aria-label="Platform">${[['', 'Tümü'], ['ios', 'iOS'], ['android', 'Android']]
+    .map(([k, l]) => `<a href="${esc(link(k))}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="true"' : ''}>${esc(l)}</a>`).join('')}</nav>`;
 }
 
 async function versions(db) {
@@ -25,7 +52,7 @@ async function head(db, url, title, sub) {
   const cur = url.searchParams.get('v') ?? '';
   const opts = [`<option value="">Tüm sürümler</option>`, ...vs.map((r) => `<option value="${esc(r.v)}" ${r.v === cur ? 'selected' : ''}>${esc(r.v)} (${r.n} olay)</option>`)].join('');
   return `<div class="top"><div><h1>${esc(title)}</h1>${sub ? `<p class="muted" style="margin:0">${esc(sub)}</p>` : ''}</div>
-    <form method="get" class="row"><label>Sürüm<select name="v" onchange="this.form.submit()">${opts}</select></label></form></div>`;
+    <div class="row">${osSwitch(url)}<form method="get" class="row">${osOf(url) ? `<input type="hidden" name="os" value="${osOf(url)}">` : ''}<label>Sürüm<select name="v" onchange="this.form.submit()">${opts}</select></label></form></div></div>`;
 }
 
 const day = (ts) => new Date(ts * 1000).toISOString().slice(5, 10);
@@ -33,7 +60,15 @@ const day = (ts) => new Date(ts * 1000).toISOString().slice(5, 10);
 export async function overview(db, url) {
   const p = [Math.floor(Date.now() / 1000) - 86400];
   const f = vf(url, p);
-  const [t, daily, cohorts, ret] = await Promise.all([
+  // The same filter for the queries that have no time parameter.
+  const p0 = [];
+  const f0 = vf(url, p0);
+  // Players per platform (each player's latest one): the version filter only.
+  const pp = [p[0]];
+  const vOnly = new URL(url);
+  vOnly.searchParams.delete('os');
+  const fv = vf(vOnly, pp);
+  const [t, daily, cohorts, ret, plat] = await Promise.all([
     db.query(`SELECT
         COUNT(*) FILTER (WHERE received > $1) AS events_24h,
         COUNT(*) FILTER (WHERE name = 'app_open' AND ts > $1) AS opens_24h,
@@ -57,28 +92,39 @@ export async function overview(db, url) {
         COUNT(*) FILTER (WHERE day = 0) AS d0, COUNT(*) FILTER (WHERE day = 1) AS d1,
         COUNT(*) FILTER (WHERE day BETWEEN 2 AND 6) AS d2_6, COUNT(*) FILTER (WHERE day >= 7) AS d7,
         MAX(lv) AS max_lv
-      FROM events WHERE name = 'app_open' AND inst IS NOT NULL${f.replace('$2', '$1')} GROUP BY inst ORDER BY inst DESC LIMIT 30`, f ? [p[1]] : []),
+      FROM events WHERE name = 'app_open' AND inst IS NOT NULL${f0} GROUP BY inst ORDER BY inst DESC LIMIT 30`, p0),
     // Real retention, by player ID: of the players first seen on a day, how many came back
     // the next day, 3 days and 7 days later (only for events that carry an ID, build 5 on).
-    db.query(`WITH first AS (SELECT pid, MIN(ts / 86400) AS d0 FROM events WHERE pid IS NOT NULL${f.replace('$2', '$1')} GROUP BY pid),
+    db.query(`WITH first AS (SELECT pid, MIN(ts / 86400) AS d0 FROM events WHERE pid IS NOT NULL${f0} GROUP BY pid),
         act AS (SELECT DISTINCT pid, ts / 86400 AS d FROM events WHERE pid IS NOT NULL)
       SELECT f.d0 * 86400 AS day, COUNT(DISTINCT f.pid) AS n,
         COUNT(DISTINCT a1.pid) AS d1, COUNT(DISTINCT a3.pid) AS d3, COUNT(DISTINCT a7.pid) AS d7
       FROM first f LEFT JOIN act a1 ON a1.pid = f.pid AND a1.d = f.d0 + 1
         LEFT JOIN act a3 ON a3.pid = f.pid AND a3.d = f.d0 + 3
         LEFT JOIN act a7 ON a7.pid = f.pid AND a7.d = f.d0 + 7
-      GROUP BY f.d0 ORDER BY f.d0 DESC LIMIT 30`, f ? [p[1]] : []),
+      GROUP BY f.d0 ORDER BY f.d0 DESC LIMIT 30`, p0),
+    db.query(`WITH s AS (SELECT pid, (ARRAY_AGG(os ORDER BY ts DESC))[1] AS os, MAX(ts) AS last FROM events WHERE pid IS NOT NULL${fv} GROUP BY pid)
+      SELECT COALESCE(os, '–') AS os, COUNT(*) FILTER (WHERE last > $1) AS d1, COUNT(*) FILTER (WHERE last > $1 - 6 * 86400) AS d7, COUNT(*) AS total
+      FROM s GROUP BY 1 ORDER BY total DESC`, pp),
   ]);
   const r = t.rows[0];
   const ratio = (a, b) => (Number(b) ? `${Math.round((100 * Number(a)) / Number(b))}%` : '–');
   return page('/overview', 'Genel bakış', `${await head(db, url, 'Genel bakış', 'Son 24 saat ve son 14 gün. Oyuncu sayıları rastgele oyuncu kimliğiyle (build 5 ve sonrası); diğerleri olay sayısıdır.')}
     ${cards([['Oyuncu, 24 saat', r.players_24h], ['Oyuncu, 7 gün', r.players_7d], ['Oyuncu, toplam', r.players_total], ['Açılış, 24 saat', r.opens_24h], ['İlk gün açılışı, 24 saat', r.new_24h], ['Bölüm başlangıcı, 24 saat', r.starts_24h], ['Kazanma, 24 saat', r.wins_24h], ['Kaybetme, 24 saat', r.fails_24h], ['Ort. oturum (dk)', r.session_min ?? '–'], ['Ulaşılan en ileri bölüm', r.max_lv ?? '–'], ['Toplam olay', r.events_total]])}
+    <h2>Platformlar</h2><p class="muted small">Oyuncunun son kullandığı platforma göre, yukarıdaki platform seçiminden bağımsız. Büyük sayı son 24 saatte oynayanlar.</p>
+    ${platformCards(plat.rows)}
     <h2>Son 14 gün: açılış</h2><div class="panel">${bars(daily.rows.map((d) => [day(d.d), d.opens]))}</div>
     <h2>Son 14 gün: bölüm başlangıcı ve kazanma</h2>${table(daily.rows, [['d', 'Gün', (v) => day(v)], ['opens', 'Açılış'], ['starts', 'Başlangıç'], ['wins', 'Kazanma'], ['wins', 'Kazanma / başlangıç', (v, row) => ratio(v, row.starts)]])}
     <h2>Geri dönüş (oyuncu kimliğiyle)</h2><p class="muted small">O gün ilk kez görülen oyunculardan kaçı 1, 3 ve 7 gün sonra yeniden oynadı. Kimlik build 5 ile geldi; öncekiler burada sayılmaz.</p>
     ${table(ret.rows, [['day', 'İlk gün', (v) => new Date(v * 1000).toISOString().slice(0, 10)], ['n', 'Yeni oyuncu'], ['d1', '1. gün', (v, row) => ratio(v, row.n)], ['d3', '3. gün', (v, row) => ratio(v, row.n)], ['d7', '7. gün', (v, row) => ratio(v, row.n)]])}
     <h2>Kurulum gününe göre açılışlar</h2><p class="muted small">Kimliksiz eski yöntem: aynı gün kuranların sonraki günlerdeki açılışları.</p>
     ${table(cohorts.rows, [['inst', 'Kurulum günü'], ['d0', '0. gün'], ['d1', '1. gün'], ['d1', '1. gün / 0. gün', (v, row) => ratio(v, row.d0)], ['d2_6', '2–6. gün'], ['d7', '7. gün +'], ['max_lv', 'En ileri bölüm']])}`);
+}
+
+/** One card per platform: players active in 24 hours, 7 days and in all. */
+function platformCards(rows) {
+  if (!rows.length) return '<p class="muted">Henüz kimlikli olay yok.</p>';
+  return `<div class="cards">${rows.map((r) => `<div class="card"><span>${esc(OS_NAME[r.os] ?? r.os)}</span><b>${esc(r.d1)}</b><small class="muted">7 gün ${esc(r.d7)} · toplam ${esc(r.total)}</small></div>`).join('')}</div>`;
 }
 
 export async function levels(db, url) {

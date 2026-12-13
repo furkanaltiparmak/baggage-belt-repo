@@ -14,7 +14,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { extname, normalize } from 'node:path';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { action, editor, IMPORT_MAX, levelChunk, levelsJson, planJson, playLevel, postcards, privacy, releases, SCHEMA } from './editor.js';
-import { economy, funnels, levels, overview, sessions } from './pages.js';
+import { economy, funnels, levels, OS_CHOICES, overview, sessions } from './pages.js';
 import { players } from './players.js';
 import { adsAction, adsPage, ADS_SCHEMA } from './adsettings.js';
 import { botsPage, BOTS_SCHEMA } from './botspage.js';
@@ -155,6 +155,7 @@ async function login(req, res) {
   redirect(res, '/overview', { 'Set-Cookie': `bb_s=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure(req)}` });
 }
 
+const OS_PAGES = new Set(['/overview', '/players', '/levels', '/funnels', '/sessions', '/economy']);
 const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/difficulty': difficultyPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage };
 
 // ---------------------------------------------------------------- server
@@ -183,7 +184,17 @@ const server = createServer(async (req, res) => {
     // Everything below is the panel: only with a session.
     const page = PAGES[path];
     if (!loggedIn(req)) return page || req.method === 'POST' || path.startsWith('/play/') || path === '/cities/progress' ? redirect(res, '/') : send(res, 404, 'not found');
-    if (req.method === 'GET' && page) return html(res, 200, await page(db, url));
+    if (req.method === 'GET' && page) {
+      // Platform choice (Tümü / iOS / Android): a link sets it, a cookie keeps it for every page.
+      const asked = url.searchParams.has('os');
+      const os = asked ? url.searchParams.get('os') : cookies(req).bb_os;
+      const ok = OS_CHOICES.includes(os);
+      // Only the pages that show the switch are narrowed; the others never filter unseen.
+      if (ok && OS_PAGES.has(path)) url.searchParams.set('os', os);
+      else url.searchParams.delete('os');
+      const set = asked ? { 'Set-Cookie': `bb_os=${ok ? os : ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ok ? 180 * 86400 : 0}${secure(req)}` } : {};
+      return html(res, 200, await page(db, url), set);
+    }
     // Play-test page (built by `npm run build:play`): panel only, nothing is saved or sent.
     if (req.method === 'GET' && path === '/play/level.json') return await playLevel(db, url, res);
     if (req.method === 'GET' && path === '/cities/progress') return await citiesProgress(db, res);
