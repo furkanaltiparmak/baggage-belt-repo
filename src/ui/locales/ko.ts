@@ -226,7 +226,7 @@ export const strings: Dict = {
   openSpinDesc: "카트가 나갈 때마다 회전판 위 카트가 90도 돌아요. 전조등을 보세요.",
   updateTitle: "새 버전이 나왔어요",
   updateForceDesc: "계속 플레이하려면 게임을 업데이트해 주세요.",
-  updateSuggestDesc: "App Store에 {v} 버전이 나왔어요. 업데이트하고 새 기능을 만나 보세요!",
+  updateSuggestDesc: "{v} 버전이 나왔어요. 업데이트하고 새 기능을 확인하세요!",
   updateBtn: "업데이트",
   later: "나중에",
   okBtn: "확인",

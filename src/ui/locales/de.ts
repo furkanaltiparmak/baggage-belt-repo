@@ -226,7 +226,7 @@ export const strings: Dict = {
   openSpinDesc: "Ein Wagen auf der Drehscheibe dreht sich bei jeder Abfahrt um eine Vierteldrehung. Achte auf die Scheinwerfer.",
   updateTitle: "Neue Version verfügbar",
   updateForceDesc: "Bitte aktualisiere das Spiel, um weiterzuspielen.",
-  updateSuggestDesc: "Version {v} ist im App Store. Aktualisiere und sieh dir die Neuheiten an!",
+  updateSuggestDesc: "Version {v} ist da. Aktualisiere und sieh dir die Neuheiten an!",
   updateBtn: "Aktualisieren",
   later: "Später",
   okBtn: "OK",

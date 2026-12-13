@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Baggage Belt</string>
+    <string name="title_activity_main">Baggage Belt</string>
+    <string name="package_name">com.sixfin.bagajbandi</string>
+    <string name="custom_url_scheme">com.sixfin.bagajbandi</string>
+    <string name="bb_channel_name">Reminders</string>
+    <!-- Google test app id; replace with the AdMob Android app id (ca-app-pub-…~…) before release. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

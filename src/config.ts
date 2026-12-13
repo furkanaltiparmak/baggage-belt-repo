@@ -6,19 +6,24 @@ import { Capacitor } from '@capacitor/core';
  * test ad units stay in use, so real ads are never clicked during development.
  */
 export const IS_NATIVE = Capacitor.isNativePlatform();
+/** 'ios', 'android' or 'web' (the browser preview). */
+export const PLATFORM = Capacitor.getPlatform() as 'ios' | 'android' | 'web';
+export const IS_ANDROID = PLATFORM === 'android';
 export const IS_DEV = import.meta.env.DEV;
 
 // Real ad unit ids come from .env.production (see .env.example). Without them, and in every
 // development build, Google's public test units are used, so a real ad is never served by mistake.
-const TEST_REWARDED = 'ca-app-pub-3940256099942544/1712485313';
-const TEST_INTERSTITIAL = 'ca-app-pub-3940256099942544/4411468910';
-const realRewarded = import.meta.env.VITE_ADMOB_REWARDED_IOS as string | undefined;
-const realInterstitial = import.meta.env.VITE_ADMOB_INTERSTITIAL_IOS as string | undefined;
+// Google's test units differ per platform; so do the real ones (one AdMob app each for iOS and Android).
+const TEST_REWARDED = IS_ANDROID ? 'ca-app-pub-3940256099942544/5224354917' : 'ca-app-pub-3940256099942544/1712485313';
+const TEST_INTERSTITIAL = IS_ANDROID ? 'ca-app-pub-3940256099942544/1033173712' : 'ca-app-pub-3940256099942544/4411468910';
+const env = import.meta.env as Record<string, string | undefined>;
+const realRewarded = IS_ANDROID ? env.VITE_ADMOB_REWARDED_ANDROID : env.VITE_ADMOB_REWARDED_IOS;
+const realInterstitial = IS_ANDROID ? env.VITE_ADMOB_INTERSTITIAL_ANDROID : env.VITE_ADMOB_INTERSTITIAL_IOS;
 const useReal = !IS_DEV && !!realRewarded && !!realInterstitial;
 
 export const ADS = {
-  rewardedIOS: useReal ? realRewarded! : TEST_REWARDED,
-  interstitialIOS: useReal ? realInterstitial! : TEST_INTERSTITIAL,
+  rewarded: useReal ? realRewarded! : TEST_REWARDED,
+  interstitial: useReal ? realInterstitial! : TEST_INTERSTITIAL,
   testing: !useReal,
 };
 

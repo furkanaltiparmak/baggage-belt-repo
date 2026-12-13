@@ -227,7 +227,7 @@ export const strings: Dict = {
   openSpinDesc: "每有一辆车离开，转盘上的车转动四分之一圈。注意车灯方向。",
   updateTitle: "有新版本",
   updateForceDesc: "请更新游戏以继续游玩。",
-  updateSuggestDesc: "{v} 版本已上架 App Store。更新看看有什么新内容！",
+  updateSuggestDesc: "{v} 版本已推出。更新看看有什么新内容！",
   updateBtn: "更新",
   later: "稍后",
   okBtn: "好",

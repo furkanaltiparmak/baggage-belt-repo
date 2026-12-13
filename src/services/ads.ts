@@ -5,7 +5,7 @@ import {
   MaxAdContentRating,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
-import { ADS, IS_NATIVE } from '../config.ts';
+import { ADS, IS_ANDROID, IS_NATIVE } from '../config.ts';
 import { adRules } from './remoteLevels.ts';
 import { setMuted } from './audio.ts';
 import { commit, save } from './save.ts';
@@ -38,8 +38,11 @@ export async function initAds() {
       info = await AdMob.showConsentForm();
     }
     privacyOptionsRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
-    const att = await AdMob.trackingAuthorizationStatus();
-    if (att.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
+    // App Tracking Transparency is an iOS prompt; Android has nothing like it.
+    if (!IS_ANDROID) {
+      const att = await AdMob.trackingAuthorizationStatus();
+      if (att.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
+    }
     canRequest = info.canRequestAds;
   } catch (e) {
     console.warn('ads init failed', e);
@@ -67,7 +70,7 @@ export async function showPrivacyOptions() {
 async function prepareRewarded() {
   if (!canRequest) return;
   try {
-    await AdMob.prepareRewardVideoAd({ adId: ADS.rewardedIOS, isTesting: ADS.testing });
+    await AdMob.prepareRewardVideoAd({ adId: ADS.rewarded, isTesting: ADS.testing });
     rewardedReady = true;
   } catch {
     rewardedReady = false;
@@ -77,7 +80,7 @@ async function prepareRewarded() {
 async function prepareInterstitial() {
   if (!canRequest) return;
   try {
-    await AdMob.prepareInterstitial({ adId: ADS.interstitialIOS, isTesting: ADS.testing });
+    await AdMob.prepareInterstitial({ adId: ADS.interstitial, isTesting: ADS.testing });
     interstitialReady = true;
   } catch {
     interstitialReady = false;

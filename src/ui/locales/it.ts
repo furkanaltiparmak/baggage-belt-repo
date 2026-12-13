@@ -226,7 +226,7 @@ export const strings: Dict = {
   openSpinDesc: "Un carrello sulla piattaforma gira di un quarto a ogni uscita. Guarda i fari.",
   updateTitle: "Nuova versione disponibile",
   updateForceDesc: "Aggiorna il gioco per continuare a giocare.",
-  updateSuggestDesc: "La versione {v} è sull'App Store. Aggiorna e scopri le novità!",
+  updateSuggestDesc: "È uscita la versione {v}. Aggiorna e scopri le novità!",
   updateBtn: "Aggiorna",
   later: "Più tardi",
   okBtn: "OK",
