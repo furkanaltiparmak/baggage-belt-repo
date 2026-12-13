@@ -58,8 +58,13 @@ let scene: GameScene | null = null;
 let current: LevelDef | null = null;
 /** The level is won and its board sits still under the win screen (see freezeBoard). */
 let boardFrozen = false;
-/** True from the moment a level starts (even before its scene has finished starting) until it is left or won. */
-export const inLevel = () => current !== null && !boardFrozen;
+/** A pop-up (fail card, quit, booster, shop …) is over the board: it waits, still, until the last one closes (see pauseBoard). */
+let boardPaused = false;
+/**
+ * True from the moment a level starts (even before its scene has finished starting) until it is left
+ * or won, except while a pop-up covers it: whenever the game loop should be running.
+ */
+export const inLevel = () => current !== null && !boardFrozen && !boardPaused;
 const freshAttempt = () => ({
   continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
   fails: 0, startedAt: Date.now(), ended: false,
@@ -247,6 +252,7 @@ function onTab(e: Event): boolean {
 /** Leave play: stop the scene and hide the game chrome. */
 function leaveGame() {
   boardFrozen = false;
+  boardPaused = false;
   scene = null;
   current = null;
   if (game.scene.isActive('game')) game.scene.stop('game');
@@ -817,6 +823,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   };
   $('#game').style.visibility = '';
   boardFrozen = false;
+  boardPaused = false;
   game.loop.wake();
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
@@ -1373,18 +1380,38 @@ function fitTitle(el: HTMLElement) {
 
 /**
  * Under a full-screen win the board only shows through the dimmed backdrop. Its own confetti goes and,
- * once the backdrop has faded in, the game loop stops: the phone then draws the win screen alone
- * instead of redrawing the whole canvas under it every frame. startLevel wakes it, leaveGame keeps it asleep.
+ * one frame later, the game loop stops: the phone then draws the win screen alone instead of
+ * redrawing the whole canvas under it every frame. Unlike a pause, closing the screen does not wake
+ * it: startLevel does, leaveGame keeps it asleep.
  */
 function freezeBoard() {
   scene?.calm();
   boardFrozen = true;
-  // After one more frame has been drawn without the confetti, or it would stay frozen on the canvas.
-  setTimeout(() => {
-    game.events.once('postrender', () => {
-      if (boardFrozen) game.loop.sleep();
-    });
-  }, 260);
+  sleepBoardSoon();
+}
+
+/**
+ * Stop the game loop after one more frame, if the board should still be still then: that frame is
+ * what stays on the canvas (without the win confetti, say, which calm() has just removed).
+ */
+function sleepBoardSoon() {
+  game.events.once('postrender', () => {
+    if (current && !inLevel()) game.loop.sleep();
+  });
+}
+
+/** A pop-up opened over a level being played: the board waits under it instead of being redrawn. */
+function pauseBoard() {
+  if (!current || boardFrozen || boardPaused) return;
+  boardPaused = true;
+  sleepBoardSoon();
+}
+
+/** The last pop-up over the board closed: play goes on (a won board stays frozen). */
+function resumeBoard() {
+  if (!boardPaused) return;
+  boardPaused = false;
+  if (inLevel()) game.loop.wake();
 }
 
 /** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
@@ -2025,10 +2052,12 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   let closed = false;
   const entry = { wrap, closable, close: () => close() };
   openModals.push(entry);
+  pauseBoard();
   const close = () => {
     if (closed) return;
     closed = true;
     openModals.splice(openModals.indexOf(entry), 1);
+    if (!openModals.length) resumeBoard();
     wrap.classList.remove('in');
     setTimeout(() => {
       wrap.remove();
@@ -2105,6 +2134,8 @@ function dragToClose(card: HTMLElement, close: () => void) {
 
 function closeModal() {
   openModals.length = 0;
+  // Only on the way to startLevel or leaveGame, which wake or stop the loop themselves.
+  boardPaused = false;
   $('#modal').innerHTML = '';
   // Closing every dialog at once skips their onClose: drop the fail card's marks on the board too.
   Guide.clear('fail');
