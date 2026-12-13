@@ -30,7 +30,7 @@ export function unlockAudio() {
   if (quiet()) {
     if (ctx.state === 'running') void ctx.suspend().catch(() => {});
   } else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
-  if (save.music && save.sound) setMusic(true);
+  if (save.music && !quiet()) setMusic(true);
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
@@ -58,7 +58,10 @@ export function refreshAudio() {
   setMusic(save.sound && save.music);
 }
 
-/** Muted while an ad plays or the app is in the background. */
+/**
+ * Muted while an ad plays or the app is in the background. The music's note timer stops too (it woke
+ * the phone about 11 times a second for nothing) and starts again, on the beat it left, after.
+ */
 export function setMuted(m: boolean) {
   muted = m;
   if (!ctx) return;
@@ -66,6 +69,7 @@ export function setMuted(m: boolean) {
     if (retry) clearTimeout(retry);
     void ctx.suspend().catch(() => {});
   } else resumeSoon();
+  setMusic(save.music && !quiet());
 }
 
 function ready() {
