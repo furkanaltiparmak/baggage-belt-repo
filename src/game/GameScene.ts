@@ -131,6 +131,10 @@ export class GameScene extends Phaser.Scene {
   private dockOffer = { count: 0, lockedAt: 0 };
   /** Frame-rate cap now in force: 60 while something moves, 30 while the board just waits. */
   private fpsNow = 60;
+  /** Screen frames per game frame at the current rate (see setFps). */
+  private stepFrames = 1;
+  /** The screen's refresh interval in ms, learnt from the gaps between animation frames (90 Hz: 11.1). */
+  private frameMs = 1000 / 60;
   private dockLayer!: Phaser.GameObjects.Graphics;
   /** The dock bays as a picture, drawn again from dockLayer whenever the bays change (see bake.ts). */
   private dockBake!: BakedLayer;
@@ -1600,6 +1604,9 @@ export class GameScene extends Phaser.Scene {
 
   update(_t: number, dtMs: number) {
     const dt = Math.min(dtMs, 50) / 1000;
+    // The last gap between two screen frames (not between game frames): what the display runs at.
+    const raw = (this.game.loop as unknown as { rawDelta: number }).rawDelta;
+    if (raw > 4 && raw < 40) this.frameMs += (raw - this.frameMs) * 0.1;
     if (this.idleSince < 0) this.idleSince = this.time.now;
     this.beltOffset = (this.beltOffset + (dt * 70) / this.beltLen) % 1;
     for (const [uid, slot] of this.slotOfBag) {
@@ -1668,14 +1675,21 @@ export class GameScene extends Phaser.Scene {
     this.setFps(busy ? 60 : 30);
   }
 
+  /**
+   * Game frames come on whole screen frames: every k-th one, k the most that still gives about `fps`
+   * (60 Hz: 1 then 2 for 30; 120 Hz: 2 then 4; 90 Hz: every frame, 90, then every third, 30: a 60 cap
+   * there would give an uneven 45 or a juddering 60). Phaser's limiter forgets what is left over
+   * after each step, so the limit sits half a screen frame under k frames: early or late frames
+   * (jitter) still step on the k-th one.
+   */
   private setFps(fps: number) {
-    if (fps === this.fpsNow) return;
+    const k = Math.max(1, Math.floor(1000 / fps / this.frameMs + 0.1));
+    if (fps === this.fpsNow && k === this.stepFrames) return;
     this.fpsNow = fps;
+    this.stepFrames = k;
     const loop = this.game.loop as unknown as { fpsLimit: number; _limitRate: number };
     loop.fpsLimit = fps;
-    // A millisecond under the nominal frame time: screen frames arrive with a little jitter, and an
-    // exact limit would skip every frame that comes in a hair early (60 would stutter down to 30).
-    loop._limitRate = 1000 / fps - 1;
+    loop._limitRate = (k - 0.5) * this.frameMs;
   }
 }
 
