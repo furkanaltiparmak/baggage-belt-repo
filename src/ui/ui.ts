@@ -331,6 +331,32 @@ export function showHome() {
     if (go === 'chal') showChallenge();
   };
   setTimeout(homePopups, 350);
+  replayCues();
+}
+
+/**
+ * The menus' attention cues (the daily gift's bob, the boarding flight's blink, the next postcard
+ * piece) play a few times when a screen opens and again every CUE_EVERY ms (style.css gives each its
+ * count): an endless CSS animation would keep the phone drawing the menu every frame. A round is
+ * skipped while a pop-up is open or the app is away; the timer ends when a level starts.
+ */
+const CUES = '.round.bob svg, .dep-row.now .st, .pcp.next';
+const CUE_EVERY = 20_000;
+let cueTimer = 0;
+function replayCues() {
+  clearTimeout(cueTimer);
+  cueTimer = window.setTimeout(() => {
+    const scr = $('#screen');
+    if (scr.hidden) return;
+    if (!openModals.length && !document.hidden) {
+      scr.querySelectorAll<HTMLElement | SVGElement>(CUES).forEach((el) => {
+        el.style.animation = 'none';
+        void el.getBoundingClientRect();
+        el.style.animation = '';
+      });
+    }
+    replayCues();
+  }, CUE_EVERY);
 }
 
 /** "3 days left", "5 h left", "12 min left". */
@@ -554,6 +580,7 @@ function showCards(pop = -1) {
     const c = el.closest('[data-card]') as HTMLElement | null;
     if (c) showCard(Number(c.dataset.card));
   };
+  replayCues();
 }
 
 function buildPiece() {

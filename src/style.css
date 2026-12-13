@@ -156,7 +156,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .dep-row .st { text-align: center; color: var(--muted); font-size: 1em; letter-spacing: .08em; padding: calc(3 * var(--p)) 0; border-radius: calc(4 * var(--p)); }
 .dep-row.now { background: #1A1E10; }
 .dep-row.now .to { color: var(--sign); }
-.dep-row.now .st { background: var(--sign); color: var(--ink); animation: blinkSt 2.4s steps(1) infinite; }
+.dep-row.now .st { background: var(--sign); color: var(--ink); animation: blinkSt 2.4s steps(1) 2; }
 @keyframes blinkSt { 85% { background: transparent; color: var(--sign); } }
 .tg { flex: none; font-style: normal; font-size: .55em; letter-spacing: .08em; background: var(--red); color: #fff; border-radius: calc(3 * var(--p)); padding: calc(1 * var(--p)) calc(5 * var(--p)); }
 .tg.gold { background: var(--sign); color: var(--ink); }
@@ -189,7 +189,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .postcard .pcp.ghost { opacity: .22; }
 .postcard .pcp.ghost *, .postcard .pcp.next * { fill: none !important; stroke: #fff; stroke-width: .8; stroke-dasharray: 2.5 2.5; }
 .postcard .pcp.next * { stroke: var(--sign); stroke-width: 1.1; }
-.postcard .pcp.next { animation: pcNext 1.4s ease-in-out infinite; }
+.postcard .pcp.next { animation: pcNext 1.4s ease-in-out 3; }
 @keyframes pcNext { 50% { opacity: .45; } }
 .postcard .pcp.pop { animation: pcPop .7s var(--out) both; transform-origin: 50% 70%; transform-box: fill-box; }
 @keyframes pcPop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
@@ -723,7 +723,9 @@ svg { width: 1em; height: 1em; flex: none; }
 @keyframes ticketIn { 0% { opacity: 0; transform: perspective(400px) rotateY(90deg); } 70% { opacity: 1; transform: perspective(400px) rotateY(-10deg); } 100% { opacity: 1; transform: none; } }
 .btn.pulse { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(1.04); } }
-.round.bob svg { animation: bob 1.6s ease-in-out infinite; }
+.round.bob svg { animation: bob 1.6s ease-in-out 3; }
+/* The menu cues above play a few rounds and are replayed every few seconds (ui.ts replayCues); under a pop-up they wait. */
+.modal-open #screen .round.bob svg, .modal-open #screen .dep-row.now .st, .modal-open #screen .pcp.next { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
