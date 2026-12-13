@@ -137,7 +137,7 @@ export async function showRewarded(): Promise<boolean> {
       if (done) return;
       done = true;
       handles.forEach((h) => void h.then((x) => x.remove()));
-      setMuted(false);
+      setMuted(false, 'ad');
       rewardedReady = false;
       setTimeout(() => void prepareRewarded(), RELOAD_AFTER_MS);
       if (got) {
@@ -149,7 +149,7 @@ export async function showRewarded(): Promise<boolean> {
     handles.push(AdMob.addListener(RewardAdPluginEvents.Rewarded, () => (got = true)));
     handles.push(AdMob.addListener(RewardAdPluginEvents.Dismissed, finish));
     handles.push(AdMob.addListener(RewardAdPluginEvents.FailedToShow, finish));
-    setMuted(true);
+    setMuted(true, 'ad');
     AdMob.showRewardVideoAd()
       .then(() => (got = true))
       .catch(finish);
@@ -180,14 +180,14 @@ export async function maybeInterstitial(level: number): Promise<void> {
         if (done) return;
         done = true;
         handles.forEach((h) => void h.then((x) => x.remove()));
-        setMuted(false);
+        setMuted(false, 'ad');
         interstitialReady = false;
         if (!save.noAds) setTimeout(() => void prepareInterstitial(), RELOAD_AFTER_MS);
         resolve();
       };
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, finish));
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, finish));
-      setMuted(true);
+      setMuted(true, 'ad');
       AdMob.showInterstitial().catch(finish);
     });
   }
@@ -203,7 +203,7 @@ function mockAd(rewarded: boolean): Promise<boolean> {
     el.className = 'mock-ad';
     el.innerHTML = `<div class="mock-ad-box"><b>${rewarded ? 'Rewarded' : 'Interstitial'} test ad</b><span>Browser preview stand-in</span><button>Close</button></div>`;
     document.body.appendChild(el);
-    setMuted(true);
+    setMuted(true, 'ad');
     const btn = el.querySelector('button')!;
     btn.disabled = true;
     let n = 2;
@@ -218,7 +218,7 @@ function mockAd(rewarded: boolean): Promise<boolean> {
     }, 700);
     btn.onclick = () => {
       el.remove();
-      setMuted(false);
+      setMuted(false, 'ad');
       if (rewarded) {
         save.stats.ads++;
         commit();

@@ -77,7 +77,7 @@ async function boot() {
       if (!onBack()) void App.minimizeApp();
     });
     App.addListener('appStateChange', ({ isActive }) => {
-      setMuted(!isActive);
+      setMuted(!isActive, 'background');
       if (isActive) {
         sessionStart();
         // Only a level needs the loop; menus keep it asleep (ui.ts leaveGame).
@@ -95,7 +95,7 @@ async function boot() {
     });
   } else {
     document.addEventListener('visibilitychange', () => {
-      setMuted(document.hidden);
+      setMuted(document.hidden, 'background');
       if (!document.hidden) sessionStart();
       if (document.hidden) {
         sessionEnd();

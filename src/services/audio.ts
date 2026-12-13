@@ -3,7 +3,9 @@ import { save } from './save.ts';
 /** All sounds are synthesised with Web Audio: no audio files, no licensing questions. */
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = false;
+/** Why sound is held off right now: an ad on screen, the app in the background. Each ends on its own. */
+export type MuteReason = 'ad' | 'background';
+const muteReasons = new Set<MuteReason>();
 
 export function unlockAudio() {
   if (!ctx) {
@@ -46,7 +48,7 @@ function resumeSoon(tries = 4) {
  * Nothing to play: muted on purpose (an ad, the background) or sound turned off in the settings.
  * Then the audio context is suspended, so the audio hardware can sleep instead of playing silence.
  */
-const quiet = () => muted || !save.sound;
+const quiet = () => muteReasons.size > 0 || !save.sound;
 
 /** After the sound / music switches change: suspend or resume, start or stop the music. */
 export function refreshAudio() {
@@ -59,11 +61,14 @@ export function refreshAudio() {
 }
 
 /**
- * Muted while an ad plays or the app is in the background. The music's note timer stops too (it woke
- * the phone about 11 times a second for nothing) and starts again, on the beat it left, after.
+ * Muted while an ad plays or the app is in the background. The two are kept apart: coming back from
+ * the background during an ad does not bring the sound back before the ad ends, nor the other way
+ * round; sound returns once neither holds. The music's note timer stops too (it woke the phone about
+ * 11 times a second for nothing) and starts again after.
  */
-export function setMuted(m: boolean) {
-  muted = m;
+export function setMuted(m: boolean, why: MuteReason) {
+  if (m) muteReasons.add(why);
+  else muteReasons.delete(why);
   if (!ctx) return;
   if (quiet()) {
     if (retry) clearTimeout(retry);
@@ -73,7 +78,7 @@ export function setMuted(m: boolean) {
 }
 
 function ready() {
-  return ctx && master && save.sound && !muted;
+  return ctx && master && !quiet();
 }
 
 function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.3, delay = 0, slideTo?: number) {
