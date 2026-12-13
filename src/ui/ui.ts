@@ -1617,7 +1617,9 @@ export function onBack(): boolean {
     if (top.closable) top.close();
     return true;
   }
-  if (inLevel()) {
+  // `current`, not inLevel(): a won board frozen under its win screen is still the level on screen
+  // (e.g. Devam closed the screen but the next level could not load); leaving asks, as from play.
+  if (current) {
     if (craneActive) setCrane(false);
     else confirmQuit();
     return true;
