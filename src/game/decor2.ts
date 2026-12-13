@@ -3,6 +3,7 @@
 // blocks a tap. Things that hang or stand at the docks are drawn in the bays' background, under
 // the carts that park there (dockDecor). Layouts are symmetric; motion is slow and light.
 import Phaser from 'phaser';
+import { bake } from './bake.ts';
 import type { DecorGeo } from './decor.ts';
 import { DECOR_ART2 } from './decorArt2.ts';
 import type { ThemeId } from './themes.ts';
@@ -129,6 +130,7 @@ export function decorBelow2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     const g = s.add.graphics().setDepth(0);
     g.lineStyle(1, 0x2a3150, 1);
     for (let x = 0; x < W; x += 26) g.strokeRect(x, roadY - 20, 26, 40);
+    bake(s, g);
   }
 }
 
@@ -173,6 +175,7 @@ export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
         }
       }
       g.strokePath();
+      bake(s, g);
     };
     flagRow(gr.y - 6);
     [[24, gr.y + gr.h * 0.3], [W - 24, gr.y + gr.h * 0.6], [W / 2 + 120, by]].forEach(([x, y], k) => {
@@ -226,7 +229,7 @@ export function dockDecor(s: Phaser.Scene, theme: ThemeId, x: number, top: numbe
     g.lineTo(x + w - 10, top + h - 4).strokePath();
     const f = img(s, 'd2-fanous', cx, top + 10, 1.1, D).setOrigin(0.5, 0);
     sway(f, i);
-    out.push(g, f);
+    out.push(bake(s, g), f);
   } else if (theme === 'sakura') {
     const b = img(s, 'd2-blossom', cx, top + h * 0.42, 2.4, D).setAlpha(0.55);
     s.tweens.add({ targets: b, angle: 360, duration: 40000, repeat: -1 });

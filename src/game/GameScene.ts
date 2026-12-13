@@ -8,6 +8,7 @@ import { haptic } from '../services/haptics.ts';
 import {
   BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, type Seat,
 } from './textures.ts';
+import { bake, BakedLayer } from './bake.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
 import { decorAbove, decorBelow, makeDecorTextures, preloadDecor, tapEffect, Trail, type DecorGeo, type TapId, type TrailId } from './decor.ts';
@@ -130,7 +131,13 @@ export class GameScene extends Phaser.Scene {
   private dockOffer = { count: 0, lockedAt: 0 };
   /** Frame-rate cap now in force: 60 while something moves, 30 while the board just waits. */
   private fpsNow = 60;
+  /** Screen frames per game frame at the current rate (see setFps). */
+  private stepFrames = 1;
+  /** The screen's refresh interval in ms, learnt from the gaps between animation frames (90 Hz: 11.1). */
+  private frameMs = 1000 / 60;
   private dockLayer!: Phaser.GameObjects.Graphics;
+  /** The dock bays as a picture, drawn again from dockLayer whenever the bays change (see bake.ts). */
+  private dockBake!: BakedLayer;
   private dockLabels: Phaser.GameObjects.GameObject[] = [];
   private dockDecorObjs: Phaser.GameObjects.GameObject[] = [];
   private dockCart: (number | null)[] = [];
@@ -243,6 +250,7 @@ export class GameScene extends Phaser.Scene {
     decorBelow(this, this.themeId, this.decorGeo());
     this.drawBelt();
     this.dockLayer = this.add.graphics();
+    this.dockBake = new BakedLayer(this, this.dockLayer);
     this.drawDocks(false);
     this.danger = this.add.graphics().setDepth(2).setAlpha(0);
     this.drawGarage();
@@ -466,6 +474,7 @@ export class GameScene extends Phaser.Scene {
     this.beltPath(g);
     g.lineStyle(BELT_W - 16, this.pal.beltIn, 1);
     this.beltPath(g);
+    bake(this, g);
     this.slats = Array.from({ length: Math.round(this.beltLen / 30) }, () => this.add.image(0, 0, 'slat').setTint(this.pal.slat));
     const hoods = this.add.graphics().setDepth(7);
     for (const x of [BELT_X0, BELT_X1]) {
@@ -474,6 +483,7 @@ export class GameScene extends Phaser.Scene {
       hoods.fillStyle(0xffc72c, 1);
       for (let k = 0; k < 5; k++) hoods.fillRect(x - HOOD_W / 2 + 8 + k * 12, y + HOOD_H / 2 - 12, 7, 5);
     }
+    bake(this, hoods);
   }
 
 
@@ -589,6 +599,7 @@ export class GameScene extends Phaser.Scene {
         this.sparkle(p.x, p.y, [0xffc72c, 0xffffff], 14);
       }
     }
+    this.dockBake.refresh();
   }
 
 
@@ -620,6 +631,7 @@ export class GameScene extends Phaser.Scene {
       g.fillTriangle(p.x + cs * 0.38, p.y - cs * 0.3, p.x + cs * 0.48, p.y - cs * 0.12, p.x + cs * 0.28, p.y - cs * 0.14);
       g.fillTriangle(p.x - cs * 0.38, p.y + cs * 0.3, p.x - cs * 0.48, p.y + cs * 0.12, p.x - cs * 0.28, p.y + cs * 0.14);
     }
+    bake(this, g);
     (this.lvl.barriers ?? []).forEach((b, i) => this.barrierObjs.push(this.makeBarrier(b.x, b.y, b.color, i)));
     (this.lvl.gates ?? []).forEach((gt, i) => this.gateObjs.push(this.makeGate(gt.x, gt.y, !!this.sim.gateOpen[i])));
   }
@@ -640,6 +652,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(symFill(color), 1);
     symbol(g, color, 0, -cs * 0.12, cs * 0.11);
     const o = this.add.container(p.x, p.y, [g]).setDepth(1.5);
+    bake(this, g);
     o.setData('i', i);
     return o;
   }
@@ -660,7 +673,8 @@ export class GameScene extends Phaser.Scene {
     bar.setPosition(-cs * 0.35, 0).setAngle(open ? -80 : 0);
     const lamp = this.add.circle(-cs * 0.35, -cs * 0.34, cs * 0.07, open ? 0x2fb37a : 0xe5533c);
     const o = this.add.container(p.x, p.y, [base, bar, lamp]).setDepth(1.5);
-    o.setData({ bar, lamp });
+    bake(this, base);
+    o.setData({ bar: bake(this, bar), lamp });
     return o;
   }
 
@@ -668,7 +682,7 @@ export class GameScene extends Phaser.Scene {
   private setGate(i: number, open: boolean) {
     const o = this.gateObjs[i];
     if (!o) return;
-    const bar = o.getData('bar') as Phaser.GameObjects.Graphics;
+    const bar = o.getData('bar') as Phaser.GameObjects.Image;
     this.tweens.add({ targets: bar, angle: open ? -80 : 0, duration: 260, ease: 'Back.out' });
     (o.getData('lamp') as Phaser.GameObjects.Arc).setFillStyle(open ? 0x2fb37a : 0xe5533c);
     const g = this.lvl.gates?.[i];
@@ -739,7 +753,7 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(4, 0xffc72c, 0.9).strokeRoundedRect(x0, y0, w, h, 14);
       g.lineStyle(cs * 0.08, 0x5b6478, 1).lineBetween(a.x, a.y, b.x, b.y);
       c.setDepth(1);
-      c.setData('plate', g);
+      c.setData('plate', bake(this, g));
     }
     if (def.role === 2) c.setDepth(1);
   }
@@ -943,7 +957,7 @@ export class GameScene extends Phaser.Scene {
           this.tweens.killTweensOf(c);
           c.disableInteractive();
           (c.getData('lockUi') as Phaser.GameObjects.Container).setVisible(false);
-          (c.getData('plate') as Phaser.GameObjects.Graphics | undefined)?.destroy();
+          (c.getData('plate') as Phaser.GameObjects.GameObject | undefined)?.destroy();
           const def = this.lvl.carts[e.cartId];
           const target = this.dockPos(e.dock);
           const pts = e.crane ? [new Phaser.Math.Vector2(c.x, c.y), target] : this.exitPath(e.cartId, target);
@@ -1590,6 +1604,9 @@ export class GameScene extends Phaser.Scene {
 
   update(_t: number, dtMs: number) {
     const dt = Math.min(dtMs, 50) / 1000;
+    // The last gap between two screen frames (not between game frames): what the display runs at.
+    const raw = (this.game.loop as unknown as { rawDelta: number }).rawDelta;
+    if (raw > 4 && raw < 40) this.frameMs += (raw - this.frameMs) * 0.1;
     if (this.idleSince < 0) this.idleSince = this.time.now;
     this.beltOffset = (this.beltOffset + (dt * 70) / this.beltLen) % 1;
     for (const [uid, slot] of this.slotOfBag) {
@@ -1658,14 +1675,24 @@ export class GameScene extends Phaser.Scene {
     this.setFps(busy ? 60 : 30);
   }
 
+  /**
+   * Game frames come on whole screen frames: every k-th one, k the widest step that still gives at least `fps`
+   * at full speed, the least that keeps it at most `fps` when idle (60 Hz: 1 then 2 for 30; 120 Hz:
+   * 2 then 4; 90 Hz: every frame, 90, then every third, 30: a 60 cap there would give an uneven 45 or
+   * a juddering 60; 45 Hz: 45, then every second, 22.5). Phaser's limiter forgets what is left over
+   * after each step, so the limit sits half a screen frame under k frames: early or late frames
+   * (jitter) still step on the k-th one.
+   */
   private setFps(fps: number) {
-    if (fps === this.fpsNow) return;
+    // Full speed: at least `fps` (90 Hz plays at 90). The idle rate: at most `fps` (45 Hz idles at 22.5, not 45).
+    const r = 1000 / fps / this.frameMs;
+    const k = Math.max(1, fps >= 60 ? Math.floor(r + 0.1) : Math.ceil(r - 0.1));
+    if (fps === this.fpsNow && k === this.stepFrames) return;
     this.fpsNow = fps;
+    this.stepFrames = k;
     const loop = this.game.loop as unknown as { fpsLimit: number; _limitRate: number };
     loop.fpsLimit = fps;
-    // A millisecond under the nominal frame time: screen frames arrive with a little jitter, and an
-    // exact limit would skip every frame that comes in a hair early (60 would stutter down to 30).
-    loop._limitRate = 1000 / fps - 1;
+    loop._limitRate = (k - 0.5) * this.frameMs;
   }
 }
 

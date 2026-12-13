@@ -3,6 +3,7 @@
 // what the player reads: decorations sit on the ground, the road, the belt covers and the garage
 // frame; falling snow is faint and lets every tap through.
 import Phaser from 'phaser';
+import { bake } from './bake.ts';
 import type { ThemeId } from './themes.ts';
 import { ART_FOR, DECOR_ART } from './decorArt.ts';
 import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
@@ -187,6 +188,7 @@ export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     for (let y = 0; y <= H; y += 52) g.lineBetween(0, y, W, y);
     for (const [w, a] of [[16, 0.08], [8, 0.18]] as const) g.lineStyle(w, 0x37e0ff, a).lineBetween(0, roadY - 20, W, roadY - 20).lineBetween(0, roadY + 20, W, roadY + 20);
   }
+  bake(s, g);
 }
 
 /** Decorations above the garage: belt-cover caps, frame trims, lights, weather. Call after the carts. */
@@ -217,10 +219,11 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     }
   } else if (theme === 'sunrise') {
     for (let i = 0; i < 3; i++) {
-      const b = s.add.graphics().setDepth(30);
-      b.lineStyle(3, 0x24131f, 0.8).beginPath();
-      b.moveTo(-10, 0).lineTo(0, 6).lineTo(10, 0).strokePath();
-      b.setPosition(-40 - i * 34, geo.roadY - 70 + i * 14);
+      const bg = s.add.graphics().setDepth(30);
+      bg.lineStyle(3, 0x24131f, 0.8).beginPath();
+      bg.moveTo(-10, 0).lineTo(0, 6).lineTo(10, 0).strokePath();
+      bg.setPosition(-40 - i * 34, geo.roadY - 70 + i * 14);
+      const b = bake(s, bg);
       s.tweens.add({ targets: b, x: W + 60, duration: 16000, delay: i * 600, repeat: -1, repeatDelay: 7000 });
       s.tweens.add({ targets: b, scaleY: 0.5, duration: 260, yoyo: true, repeat: -1 });
     }
@@ -231,12 +234,15 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     const g = s.add.graphics().setDepth(1);
     for (let x = gr.x + 14; x < gr.x + gr.w - 8; x += 28) for (const y of [gr.y + 6, gr.y + gr.h - 6]) g.fillStyle(0xc8a165, 0.9).fillCircle(x, y, 3);
     for (let y = gr.y + 14; y < gr.y + gr.h - 8; y += 28) for (const x of [gr.x + 6, gr.x + gr.w - 6]) g.fillStyle(0xc8a165, 0.9).fillCircle(x, y, 3);
+    bake(s, g);
   } else if (theme === 'neon') {
-    const glow = s.add.graphics().setDepth(1);
-    for (const [w, a] of [[22, 0.06], [12, 0.14], [5, 0.5]] as const) glow.lineStyle(w, 0x37e0ff, a).strokeRoundedRect(gr.x - 2, gr.y - 2, gr.w + 4, gr.h + 4, 26);
+    const glowG = s.add.graphics().setDepth(1);
+    for (const [w, a] of [[22, 0.06], [12, 0.14], [5, 0.5]] as const) glowG.lineStyle(w, 0x37e0ff, a).strokeRoundedRect(gr.x - 2, gr.y - 2, gr.w + 4, gr.h + 4, 26);
+    const glow = bake(s, glowG);
     s.tweens.add({ targets: glow, alpha: 0.55, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const pink = s.add.graphics().setDepth(1);
     pink.lineStyle(10, 0xff4fd8, 0.12).strokeRoundedRect(geo.hoods[0] - 40, geo.beltTop - 40, geo.hoods[1] - geo.hoods[0] + 80, geo.beltEnd - geo.beltTop + 60, 40);
+    bake(s, pink);
     // A neon sign under the garage that flickers now and then.
     const sign = s.add.text(W / 2, gr.y + gr.h + 46, 'DEPARTURES', { fontFamily: '"Barlow Condensed", sans-serif', fontSize: '44px', fontStyle: '700', color: '#ffd6f6' })
       .setOrigin(0.5).setDepth(1).setStroke('#ff4fd8', 4).setShadow(0, 0, '#ff4fd8', 18, true, true);

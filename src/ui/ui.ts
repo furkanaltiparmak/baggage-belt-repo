@@ -5,7 +5,7 @@ import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/level
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
-import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded } from '../services/ads.ts';
+import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
 import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
@@ -58,8 +58,13 @@ let scene: GameScene | null = null;
 let current: LevelDef | null = null;
 /** The level is won and its board sits still under the win screen (see freezeBoard). */
 let boardFrozen = false;
-/** True from the moment a level starts (even before its scene has finished starting) until it is left or won. */
-export const inLevel = () => current !== null && !boardFrozen;
+/** A pop-up (fail card, quit, booster, shop …) is over the board: it waits, still, until the last one closes (see pauseBoard). */
+let boardPaused = false;
+/**
+ * True from the moment a level starts (even before its scene has finished starting) until it is left
+ * or won, except while a pop-up covers it: whenever the game loop should be running.
+ */
+export const inLevel = () => current !== null && !boardFrozen && !boardPaused;
 const freshAttempt = () => ({
   continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
   fails: 0, startedAt: Date.now(), ended: false,
@@ -247,6 +252,7 @@ function onTab(e: Event): boolean {
 /** Leave play: stop the scene and hide the game chrome. */
 function leaveGame() {
   boardFrozen = false;
+  boardPaused = false;
   scene = null;
   current = null;
   if (game.scene.isActive('game')) game.scene.stop('game');
@@ -325,6 +331,45 @@ export function showHome() {
     if (go === 'chal') showChallenge();
   };
   setTimeout(homePopups, 350);
+  replayCues();
+}
+
+/**
+ * The menus' attention cues (the daily gift's bob, the boarding flight's blink, the next postcard
+ * piece) play a few times when a screen opens and again every CUE_EVERY ms (style.css gives each its
+ * count): an endless CSS animation would keep the phone drawing the menu every frame. A round is
+ * skipped while a pop-up is open or the app is away; the timer ends when a level starts.
+ */
+const CUES = '.round.bob svg, .dep-row.now .st, .pcp.next';
+const CUE_EVERY = 20_000;
+let cueTimer = 0;
+function replayCues() {
+  clearTimeout(cueTimer);
+  cueTimer = window.setTimeout(() => {
+    const scr = $('#screen');
+    if (scr.hidden) return;
+    if (!openModals.length && !document.hidden) restartAnimations(scr.querySelectorAll(CUES));
+    replayCues();
+  }, CUE_EVERY);
+}
+
+/** Plays the elements' (finished) CSS animations from the start again. */
+function restartAnimations(els: Iterable<Element>) {
+  for (const el of els as Iterable<HTMLElement | SVGElement>) {
+    el.style.animation = 'none';
+    void el.getBoundingClientRect();
+    el.style.animation = '';
+  }
+}
+
+/** The same for a cue on the board under a pop-up (the fail card's red rings): again every CUE_EVERY ms while `alive()`. */
+function replayWhile(els: () => Iterable<Element>, alive: () => boolean) {
+  const tick = () => {
+    if (!alive()) return;
+    if (!document.hidden) restartAnimations(els());
+    setTimeout(tick, CUE_EVERY);
+  };
+  setTimeout(tick, CUE_EVERY);
 }
 
 /** "3 days left", "5 h left", "12 min left". */
@@ -548,6 +593,7 @@ function showCards(pop = -1) {
     const c = el.closest('[data-card]') as HTMLElement | null;
     if (c) showCard(Number(c.dataset.card));
   };
+  replayCues();
 }
 
 function buildPiece() {
@@ -737,6 +783,8 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     }
   }
   trackScreen('game');
+  // A challenge level counts as the player's own path level for ad pacing (as maybeInterstitial does).
+  warmAds(opts.chal ? save.level : n);
   current = level;
   chalPlay = opts.chal ?? null;
   tryTheme = opts.tryTheme ?? null;
@@ -817,6 +865,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   };
   $('#game').style.visibility = '';
   boardFrozen = false;
+  boardPaused = false;
   game.loop.wake();
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
@@ -824,7 +873,10 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal ? { finale: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
+  // The scene object is reused from level to level and its own events outlive a restart: drop the
+  // previous level's handlers first, or each one would run once more per level played.
   scene.events.removeAllListeners('lockedDock');
+  scene.events.removeAllListeners('unstick');
   scene.events.on('lockedDock', () => useBooster('dock'));
   scene.events.on('unstick', () => toast(t('unstick'), true));
   renderBoosters();
@@ -1370,18 +1422,38 @@ function fitTitle(el: HTMLElement) {
 
 /**
  * Under a full-screen win the board only shows through the dimmed backdrop. Its own confetti goes and,
- * once the backdrop has faded in, the game loop stops: the phone then draws the win screen alone
- * instead of redrawing the whole canvas under it every frame. startLevel wakes it, leaveGame keeps it asleep.
+ * one frame later, the game loop stops: the phone then draws the win screen alone instead of
+ * redrawing the whole canvas under it every frame. Unlike a pause, closing the screen does not wake
+ * it: startLevel does, leaveGame keeps it asleep.
  */
 function freezeBoard() {
   scene?.calm();
   boardFrozen = true;
-  // After one more frame has been drawn without the confetti, or it would stay frozen on the canvas.
-  setTimeout(() => {
-    game.events.once('postrender', () => {
-      if (boardFrozen) game.loop.sleep();
-    });
-  }, 260);
+  sleepBoardSoon();
+}
+
+/**
+ * Stop the game loop after one more frame, if the board should still be still then: that frame is
+ * what stays on the canvas (without the win confetti, say, which calm() has just removed).
+ */
+function sleepBoardSoon() {
+  game.events.once('postrender', () => {
+    if (current && !inLevel()) game.loop.sleep();
+  });
+}
+
+/** A pop-up opened over a level being played: the board waits under it instead of being redrawn. */
+function pauseBoard() {
+  if (!current || boardFrozen || boardPaused) return;
+  boardPaused = true;
+  sleepBoardSoon();
+}
+
+/** The last pop-up over the board closed: play goes on (a won board stays frozen). */
+function resumeBoard() {
+  if (!boardPaused) return;
+  boardPaused = false;
+  if (inLevel()) game.loop.wake();
 }
 
 /** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
@@ -1547,6 +1619,8 @@ function showFail() {
     </div>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
     <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
+  // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
+  replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
@@ -2022,10 +2096,12 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   let closed = false;
   const entry = { wrap, closable, close: () => close() };
   openModals.push(entry);
+  pauseBoard();
   const close = () => {
     if (closed) return;
     closed = true;
     openModals.splice(openModals.indexOf(entry), 1);
+    if (!openModals.length) resumeBoard();
     wrap.classList.remove('in');
     setTimeout(() => {
       wrap.remove();
@@ -2102,6 +2178,8 @@ function dragToClose(card: HTMLElement, close: () => void) {
 
 function closeModal() {
   openModals.length = 0;
+  // Only on the way to startLevel or leaveGame, which wake or stop the loop themselves.
+  boardPaused = false;
   $('#modal').innerHTML = '';
   // Closing every dialog at once skips their onClose: drop the fail card's marks on the board too.
   Guide.clear('fail');
