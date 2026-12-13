@@ -824,7 +824,10 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal ? { finale: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
+  // The scene object is reused from level to level and its own events outlive a restart: drop the
+  // previous level's handlers first, or each one would run once more per level played.
   scene.events.removeAllListeners('lockedDock');
+  scene.events.removeAllListeners('unstick');
   scene.events.on('lockedDock', () => useBooster('dock'));
   scene.events.on('unstick', () => toast(t('unstick'), true));
   renderBoosters();
