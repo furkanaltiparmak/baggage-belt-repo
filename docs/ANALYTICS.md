@@ -60,6 +60,8 @@ Olaylar cihazda sıraya alınır (en fazla 400). 30 saniyede bir, oyun arka plan
 - `GET /levels.json`: Yayındaki bölümler. Oyun her açılışta buraya bakar (`src/services/remoteLevels.ts`), yeni yayını cihazda saklar ve paketteki aynı numaralı bölümün yerine kullanır. İnternet yoksa en son indirdiği kopyayla, hiç kopya yoksa paketteki bölümlerle oynanır. Yalnızca veri indirilir, kod değil (App Store 2.5.2, `COMPLIANCE.md`).
 - `GET /health`: Railway'in sunucunun ayakta olup olmadığını kontrol ettiği adres.
 
+Veritabanı bağlantıları iki ayrı havuzda: oyunun uçları (`/e`, `/levels.json`, `/levels/N.json`, `/plan.json`, `/gifts*`) kendi küçük havuzunu kullanır (`PG_GAME_MAX`, varsayılan 4; sorgu sınırı 5 sn), panel sayfaları ve arka plan işleri ayrı havuzu (`PG_PANEL_MAX`, varsayılan 5; sorgu sınırı `PANEL_QUERY_MS`, varsayılan 30 sn). Böylece panelin ağır sayfaları (Genel bakış, Oyuncular) açıkken oyunun açılıştaki isteği beklemez. Süre sınırını aşan panel sayfası "Sorgu süre sınırını aştı" yazar. Sunucu açılırken günlüğe iki havuzun toplamını ve veritabanının `max_connections` değerini yazar. `levels.json` ile giden mağaza bilgisi 60 sn önbellekte tutulur; Mağaza sayfasında bir değişiklik kaydedilince hemen yenilenir.
+
 Gizlilik: Sunucu istemcinin IP adresini okumaz, kaydetmez, günlüğe yazmaz. 24 aydan eski olaylar her gün silinir.
 
 ### Kurulum

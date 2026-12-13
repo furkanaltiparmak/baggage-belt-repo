@@ -73,11 +73,20 @@ async function items(db) {
 const stateOf = (c, t = now()) => (t < c.starts ? 'zamanlandı' : t > c.ends ? 'bitti' : 'yayında');
 
 /** What the game gets: prices and the campaign running now (one at a time; the latest wins). */
+let cache = null;
+/**
+ * What the game gets in /levels.json: the catalog and the sale running now. Kept for a minute (it
+ * rides along on every launch), until the next sale starts or ends, and cleared by any change here.
+ */
 export async function shopForGame(db) {
-  const it = await items(db);
   const t = now();
+  if (cache && cache.until > t) return cache.value;
+  const it = await items(db);
   const c = (await db.query('SELECT * FROM shop_campaigns WHERE starts <= $1 AND ends > $1 ORDER BY id DESC LIMIT 1', [t])).rows[0];
-  return { items: it, sale: c ? { id: c.id, ends: Number(c.ends), banner: c.banner, prices: c.prices } : undefined };
+  const next = Number((await db.query('SELECT MIN(starts) AS s FROM shop_campaigns WHERE starts > $1', [t])).rows[0]?.s) || Infinity;
+  const value = { items: it, sale: c ? { id: c.id, ends: Number(c.ends), banner: c.banner, prices: c.prices } : undefined };
+  cache = { value, until: Math.min(t + 60, next, c ? Number(c.ends) : Infinity) };
+  return value;
 }
 
 export async function shopPage(db, url) {
@@ -135,6 +144,13 @@ export async function shopPage(db, url) {
 }
 
 export async function shopAction(db, path, f) {
+  const to = await shopChange(db, path, f);
+  // Any shop action may change what the game gets: the next /levels.json reads it again.
+  if (to) cache = null;
+  return to;
+}
+
+async function shopChange(db, path, f) {
   if (!path.startsWith('/shop/')) return null;
   const back = (m, c) => `/shop?${c ? `c=${c}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
   if (path === '/shop/items') {

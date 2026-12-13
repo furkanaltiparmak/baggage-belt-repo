@@ -36,12 +36,42 @@ const MAX_EVENTS = 50;
 const KEEP_SECONDS = 730 * 86400;
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 
-const db = new pg.Pool({
+// Two connection pools, so the panel can never hold up the game. The panel's heavy pages
+// (Genel bakış, Oyuncular) scan the whole events table and run several queries at once; with
+// one shared pool, a player launching the game then waited seconds for /levels.json and gave up.
+//   game:  the game's endpoints (/e, /levels.json, /levels/N.json, /plan.json, /gifts*): tiny
+//          queries, a short time limit, and a short wait for a free connection.
+//   panel: panel pages and actions, background jobs; queries stop after PANEL_QUERY_MS.
+// Total connections (PG_GAME_MAX + PG_PANEL_MAX, 4 + 5 by default) stay far below the
+// database's max_connections (100 on Railway's Postgres); the startup log shows both.
+const poolBase = {
   connectionString: process.env.DATABASE_URL,
-  max: Number(process.env.PG_POOL_MAX ?? 5),
   // Railway's internal network has no TLS; its public proxy does.
   ssl: /railway\.internal|localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? '') ? false : { rejectUnauthorized: false },
-});
+};
+const GAME_MAX = Number(process.env.PG_GAME_MAX ?? 4);
+const PANEL_MAX = Number(process.env.PG_PANEL_MAX ?? process.env.PG_POOL_MAX ?? 5);
+const PANEL_QUERY_MS = Number(process.env.PANEL_QUERY_MS ?? 30_000);
+const gameDb = new pg.Pool({ ...poolBase, max: GAME_MAX, statement_timeout: 5_000, connectionTimeoutMillis: 4_000, application_name: 'bb-game' });
+const db = new pg.Pool({ ...poolBase, max: PANEL_MAX, statement_timeout: PANEL_QUERY_MS, application_name: 'bb-panel' });
+for (const p of [gameDb, db]) p.on('error', (e) => console.error('idle connection failed:', e?.message ?? e));
+
+/** Runs SQL on the panel pool without its time limit: schema changes and the daily clean-up can be long. */
+async function untimed(sql, params) {
+  const c = await db.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL statement_timeout = 0');
+    const r = await c.query(sql, params);
+    await c.query('COMMIT');
+    return r;
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    c.release();
+  }
+}
 
 const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null);
 const str = (v, n = 16) => (typeof v === 'string' ? v.slice(0, n) : null);
@@ -94,7 +124,7 @@ async function ingest(req, res) {
     vals.push(...row);
   }
   if (cols.length) {
-    await db.query(`INSERT INTO events (name, ts, received, v, lang, os, inst, day, lv, tier, try, res, data, pid) VALUES ${cols.join(',')}`, vals);
+    await gameDb.query(`INSERT INTO events (name, ts, received, v, lang, os, inst, day, lv, tier, try, res, data, pid) VALUES ${cols.join(',')}`, vals);
   }
   send(res, 200, 'ok');
 }
@@ -167,17 +197,17 @@ const server = createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204, '');
     if (req.method === 'POST' && path === '/e') return await ingest(req, res);
     if (req.method === 'GET' && path === '/health') return send(res, 200, 'ok');
-    if (req.method === 'GET' && path === '/levels.json') return await levelsJson(db, url, res, req);
-    if (req.method === 'GET' && path === '/plan.json') return await planJson(db, res);
+    if (req.method === 'GET' && path === '/levels.json') return await levelsJson(gameDb, url, res, req);
+    if (req.method === 'GET' && path === '/plan.json') return await planJson(gameDb, res);
     // Gifts for one player (by the random ID the game shows in Settings), and the game's "taken" report.
-    if (req.method === 'GET' && path === '/gifts.json') return await giftsJson(db, url, res);
+    if (req.method === 'GET' && path === '/gifts.json') return await giftsJson(gameDb, url, res);
     if (req.method === 'POST' && path === '/gifts/claim') {
       const body = await readBody(req, res);
       if (body === null) return;
-      return await claimGifts(db, body, res);
+      return await claimGifts(gameDb, body, res);
     }
     const lc = req.method === 'GET' && /^\/levels\/(\d{1,3})\.json$/.exec(path);
-    if (lc) return await levelChunk(db, Number(lc[1]), res, req);
+    if (lc) return await levelChunk(gameDb, Number(lc[1]), res, req);
     if (req.method === 'GET' && (path === '/' || path === '/dash')) return loggedIn(req) ? redirect(res, '/overview') : html(res, 200, loginPage());
     if (req.method === 'POST' && path === '/login') return await login(req, res);
     if (req.method === 'POST' && path === '/logout') return redirect(res, '/', { 'Set-Cookie': `bb_s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure(req)}` });
@@ -211,7 +241,11 @@ const server = createServer(async (req, res) => {
   } catch (e) {
     // Log the error only: never the request (it would include the address).
     console.error('request failed:', e?.message ?? e);
-    if (!res.headersSent) send(res, 500, 'error');
+    if (res.headersSent) return;
+    // A query stopped by its time limit (57014), or no free game connection in time.
+    if (e?.code === '57014') return send(res, 503, 'Sorgu süre sınırını aştı. Sayfayı biraz sonra yeniden açmayı dene ya da sürüm veya platform seçerek daralt.');
+    if (/timeout exceeded when trying to connect/i.test(e?.message ?? '')) return send(res, 503, 'busy');
+    send(res, 500, 'error');
   }
 });
 
@@ -228,21 +262,16 @@ function servePlay(path, res) {
 
 async function prune() {
   try {
-    await db.query('DELETE FROM events WHERE received < $1', [Math.floor(Date.now() / 1000) - KEEP_SECONDS]);
+    await untimed('DELETE FROM events WHERE received < $1', [Math.floor(Date.now() / 1000) - KEEP_SECONDS]);
   } catch (e) {
     console.error('prune failed:', e?.message ?? e);
   }
 }
 
-await db.query(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
-await db.query(SCHEMA);
-await db.query(CITY_SCHEMA);
-await db.query(ADS_SCHEMA);
-await db.query(BOTS_SCHEMA);
-await db.query(NOTICES_SCHEMA);
-await db.query(SHOP_SCHEMA);
-await db.query(CHALLENGE_SCHEMA);
-await db.query(GIFTS_SCHEMA);
+for (const sql of [readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'), SCHEMA, CITY_SCHEMA, ADS_SCHEMA, BOTS_SCHEMA, NOTICES_SCHEMA, SHOP_SCHEMA, CHALLENGE_SCHEMA, GIFTS_SCHEMA]) await untimed(sql);
+const maxConn = Number((await db.query('SHOW max_connections')).rows[0].max_connections);
+console.log(`database connections: game ${GAME_MAX} + panel ${PANEL_MAX} of max_connections ${maxConn}`);
+if (GAME_MAX + PANEL_MAX > maxConn - 10) console.error('warning: the two pools may use up the database connections');
 await prune();
 setInterval(prune, 24 * 3600 * 1000).unref();
 const port = Number(process.env.PORT ?? 8080);
