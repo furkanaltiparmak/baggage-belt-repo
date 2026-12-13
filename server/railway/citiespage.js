@@ -5,7 +5,7 @@
 import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
 import { CITY_POOL } from './citypool.js';
-import { bandFor, MULT_MAX, MULT_MIN, PRESETS, TIER_KEYS, TIER_NAMES } from './difficulty.js';
+import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
 import { esc, page, table } from './ui.js';
@@ -232,8 +232,8 @@ const groupEditable = (c, gi, open, rb) => {
   return !!rb && a >= rb[0] && b <= rb[1];
 };
 
-const multOptions = (one) => [...new Set([...PRESETS, one])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('');
-const botOptions = (id) => BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+const multOptions = (one, bot) => [...new Set([...presetsFor(bot), one])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('');
+const botOptions = (id) => /* judge list */ BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 const preview = (multOf) => TIER_KEYS.map((t) => {
   const [lo, hi] = bandFor(t, multOf(t));
   return `<span data-t="${t}">${TIER_NAMES[t]} <b>%${Math.round(lo * 100)}–${Math.round(hi * 100)}</b></span>`;
@@ -246,8 +246,8 @@ function groupRow(c, gi, g, editable, busy) {
   return `<div class="grow" data-g="${gi}">
     <div class="ghead"><b>Bölüm ${a}–${b}</b></div>
     <div class="gctl">
-      <label>Hakem bot<select name="bot_${gi}">${botOptions(g.bot)}</select></label>
-      <label>Çarpan<select name="mult_${gi}">${multOptions(one)}</select></label>
+      <label>Hakem bot<select name="bot_${gi}" data-bot-for="mult_${gi}">${botOptions(g.bot)}</select></label>
+      <label>Çarpan<select name="mult_${gi}">${multOptions(one, g.bot)}</select></label>
       <button name="do" value="gen_${gi}" class="gen" ${busy ? 'disabled' : ''} data-gen="${a}-${b}">Yalnız bu 10'u üret</button>
     </div>
     <details ${uniform(g) ? '' : 'open'}><summary class="small">Her zorluk türüne ayrı çarpan</summary>
@@ -310,7 +310,7 @@ document.querySelectorAll('.grow[data-g]').forEach(function(row){var gi=row.data
   row.querySelectorAll('input[type=number]').forEach(function(i){i.addEventListener('input',upd)});});
 document.querySelectorAll('[data-all]').forEach(function(all){var f=all.closest('form'),bot=all.querySelector('[name=all_bot]'),mult=all.querySelector('[name=all_mult]'),split=f.querySelector('details[data-split]'),flag=f.querySelector('input[name=split]');
   function upd(){K.forEach(function(t){var e=all.querySelector('[data-t='+t+'] b');if(e)e.textContent=band(t,parseFloat(mult.value)||1)})}
-  function push(){f.querySelectorAll('.grow[data-g]').forEach(function(row){var gi=row.dataset.g;f.querySelector('[name=bot_'+gi+']').value=bot.value;f.querySelector('[name=mult_'+gi+']').value=mult.value;
+  function push(){f.querySelectorAll('.grow[data-g]').forEach(function(row){var gi=row.dataset.g;var gb=f.querySelector('[name=bot_'+gi+']'),gm=f.querySelector('[name=mult_'+gi+']');gb.value=bot.value;if(window.bbFitMult)window.bbFitMult(gb,gm);gm.value=mult.value;
     K.forEach(function(t){f.querySelector('[name=m_'+gi+'_'+t+']').value=mult.value});var d=row.querySelector('details');d.open=false;row.querySelector('input[name=detail_'+gi+']').value='0';row.upd()});upd()}
   bot.addEventListener('change',push);mult.addEventListener('change',push);
   if(split)split.addEventListener('toggle',function(){flag.value=split.open?'1':'0';all.classList.toggle('off',split.open);if(!split.open)push()});
@@ -334,7 +334,7 @@ if(fl){var F=function(k){return fl.querySelector('[data-f='+k+']')},rows=[].slic
     try{sessionStorage.setItem(KEY,JSON.stringify({q:F('q').value,state:st,bot:bot,mult:mu}))}catch(e){}}
   fl.addEventListener('input',run);fl.addEventListener('change',run);run();}
 document.querySelectorAll('[data-showbots]').forEach(function(c){c.addEventListener('change',function(){document.querySelector('.lvtable').classList.toggle('showbots',c.checked)})});
-})();</script>`;
+})();</script>${MULT_FIT_SCRIPT}`;
 
 function nameForm(c) {
   const parts = (c.names ?? '').split('|');
@@ -459,7 +459,7 @@ function newCityPage(ctx, url) {
         <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(names[i + 2] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
         <div class="nctl"><label>Türkçe<input name="tr" value="${esc(names[0] ?? '')}" maxlength="40" required></label><label>İngilizce<input name="en" value="${esc(names[1] ?? '')}" maxlength="40" required></label></div></div>
       <div class="setrow" data-all><div><b>Zorluk</b><span>Bütün şehir için. Varsayılan: bir önceki şehrin ayarı. Sonradan şehir sayfasında her 10 bölüme ayrı ayar verebilirsin.</span></div>
-        <div class="nctl"><label>Hakem bot<select name="all_bot">${botOptions(g.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one)}</select></label>
+        <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
       <div class="setfoot"><span class="muted small">${busy ? 'Şu an başka bir üretim sürüyor: şehri şimdi oluşturup üretimi o bitince başlatabilirsin.' : 'Bakış 3 ile 20 bölüm yaklaşık 20–30 dakika sürer.'}</span>
         <button name="do" value="save">Sadece oluştur</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''}>Oluştur ve üret</button></div>
@@ -501,7 +501,7 @@ function cityPage(db, ctx, c, url) {
   const stepMake = anyEditable ? `<form method="post" action="/cities/save" class="panel setcard cityform">
       <input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="confirm" value="">
       <div class="setrow${split ? ' off' : ''}" data-all><div><b>Zorluk</b><span>Bütün şehir için hakem bot ve çarpan. Çarpan 1'den küçükse bölümler kolaylaşır, büyükse zorlaşır.</span></div>
-        <div class="nctl"><label>Hakem bot<select name="all_bot">${botOptions(g0.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one)}</select></label>
+        <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g0.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g0.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
       <details data-split ${split ? 'open' : ''}><summary class="small">Her 10 bölüme ayrı ayar ver</summary>
         <input type="hidden" name="split" value="${split ? '1' : '0'}">

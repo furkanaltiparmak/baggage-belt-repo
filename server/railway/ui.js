@@ -17,6 +17,7 @@ export const NAV_GROUPS = [
     ['/bots', 'Botlar', 'M12 2v3M8 9h.01M16 9h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 14h6'],
     ['/releases', 'Yayınlar', 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7'],
     ['/groups', 'Şehirler', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
+    ['/difficulty', 'Zorluk haritası', 'M3 17l5-6 4 4 4-7 5 9M3 21h18'],
     ['/cards', 'Kartpostallar', 'M3 5h18v14H3zM13 9h5M13 12h5M6 9h4v5H6z'],
     ['/challenge', 'Meydan okuma', 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z'],
     ['/gifts', 'Hediye gönder', 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9c-1.5-3.5-5.5-3.5-5-1 .3 1.3 2.5 1 5 1zm0 0c1.5-3.5 5.5-3.5 5-1-.3 1.3-2.5 1-5 1z'],
@@ -233,6 +234,34 @@ table.ref tr.home td:first-child{font-weight:700}
 .cityform details[data-split]>summary{cursor:pointer;color:var(--soft);font-weight:600}
 .cityform details[data-split] .groups{margin:12px 0 4px}
 .setrow.off{opacity:.4;pointer-events:none}
+.dchart{position:relative;overflow-x:auto;padding-bottom:4px}
+.dchart svg{display:block}
+.dgrid{stroke:var(--line);stroke-width:1}
+.dax{fill:var(--muted);font-size:11px;text-anchor:end}
+.dhit{fill:transparent}
+.dbar .dfill{fill:var(--blue)}
+.dbar.est .dfill{fill:rgba(108,180,255,.12);stroke:var(--blue);stroke-width:1.5;stroke-dasharray:3 2}
+.dbar:hover .dfill{filter:brightness(1.2)}
+.dbar.warn .dfill{stroke:var(--red);stroke-width:2;stroke-dasharray:none}
+.dnone{fill:transparent;stroke:var(--line2);stroke-dasharray:2 3}
+.dwarn{fill:var(--red);color:var(--red);font-weight:800;font-size:14px;text-anchor:middle}
+.dcity{stroke:var(--line2);stroke-width:2}
+.dcname{fill:var(--text);font-size:12px;font-weight:700;text-anchor:middle}
+.dcnum{fill:var(--muted);font-size:11px;text-anchor:middle}
+.dtip{position:absolute;max-width:260px;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--text);pointer-events:none;z-index:5}
+.dlegend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--soft);margin:10px 0 0}
+.dlegend .lg{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.dlegend .lg.m{background:var(--blue)}
+.dlegend .lg.e{background:rgba(108,180,255,.12);border:1.5px dashed var(--blue)}
+.dwarns{margin:0;padding-left:18px;display:grid;gap:6px}
+.dchips{display:flex;flex-wrap:wrap;gap:6px}
+.dchip{font-size:12px;border:1px solid var(--line2);border-radius:6px;padding:2px 8px;white-space:nowrap;color:var(--soft);background:rgba(108,180,255,calc(var(--s,0)*.045))}
+.dchip b{color:var(--text)}
+.dchip.est{border-style:dashed}
+.dchip.warn{border-color:var(--red)}
+${Array.from({length:10},(_,i)=>`.dchip.s${i+1}{--s:${i+1}}`).join('')}
+.dscale td,.dscale th{text-align:center}
+.dscale td.off{opacity:.35}
 .autoopen{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px}
 .autoopen p{max-width:820px}
 .cfilter{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}

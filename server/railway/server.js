@@ -26,6 +26,7 @@ import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepag
 import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
 import { alertsJson, autoOpen } from './alerts.js';
+import { difficultyPage } from './difficultypage.js';
 import { loginPage } from './ui.js';
 import pg from 'pg';
 
@@ -154,7 +155,7 @@ async function login(req, res) {
   redirect(res, '/overview', { 'Set-Cookie': `bb_s=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_SECONDS}${secure(req)}` });
 }
 
-const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage };
+const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/difficulty': difficultyPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage };
 
 // ---------------------------------------------------------------- server
 

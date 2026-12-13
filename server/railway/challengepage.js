@@ -5,7 +5,7 @@
 // reports "chal" events ({cid, k, act: "start" | "win" | "done", clean}).
 import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
-import { bandFor, MULT_MAX, MULT_MIN, PRESETS, TIER_KEYS, TIER_NAMES } from './difficulty.js';
+import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { LANG_TR, LANGS, work } from './editor.js';
 import { esc, page } from './ui.js';
 
@@ -105,8 +105,8 @@ function form(c) {
       <div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div></div>
     <div class="setrow"><div><b>Paket</b><span>Bölüm sayısı, hakem bot ve çarpan (şehirlerdeki gibi). Paket başlayınca bölümler kilitlenir.</span></div>
       <div class="nctl"><label>Bölüm<input name="len" value="${c?.len ?? 10}" inputmode="numeric" style="width:80px" ${dis}></label>
-        <label>Hakem bot<select name="bot" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
-        <label>Çarpan<select name="mult" ${dis}>${[...new Set([...PRESETS, one])].sort((a, b) => a - b).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}</option>`).join('')}</select></label></div></div>
+        <label>Hakem bot<select name="bot" data-bot-for="mult" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+        <label>Çarpan<select name="mult" data-plain ${dis}>${[...new Set([...presetsFor(c?.bot ?? 'b3'), one])].sort((a, b) => a - b).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}</option>`).join('')}</select></label></div></div>
     <div class="setrow"><div><b>Ödül</b><span>Her bölüm normal ödülünü verir; jokersiz ve reklamsız geçilen bölüm 2 katını. Paketin hepsini bitirene ek bonus.</span></div>
       <div class="unit"><input name="bonus" value="${c?.bonus ?? 500}" inputmode="numeric"><em>jeton bonus</em></div></div>
     <div class="setrow"><div><b>Açılış bölümü</b><span>Kart, ana yolda bu bölüme gelmiş oyunculara görünür (21: ilk şehri bitirenler; 1: herkes). Paket yayındayken de değiştirilebilir; oyunlara en geç 1 dakikada ulaşır.</span></div>
@@ -158,7 +158,7 @@ export async function challengePage(db, url) {
     ${form(edit)}
     ${detail}
     <h2>Paketler</h2>${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Paket</th><th>Durum</th><th>Tarih</th><th>Bölüm</th><th>Hakem</th><th>Bonus</th><th>Açılış</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Henüz paket yok.</p>'}`;
-  return page('/challenge', 'Meydan okuma', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/challenge', 'Meydan okuma', body + MULT_FIT_SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
 }
 
 export async function challengeAction(db, path, f) {
