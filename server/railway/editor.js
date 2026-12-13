@@ -431,18 +431,21 @@ export async function action(db, path, form) {
   if (path === '/groups/open') {
     // A new release with the same levels and a new open limit: live at the players' next launch.
     const open = num(form.get('open'), 1, MAX_LEVEL);
+    // From a city's page ("Oyunculara aç"): go back to that page.
+    const ci = num(form.get('c'), 0, 100000);
+    const to = (m) => `/groups?${ci !== undefined ? `c=${ci}&` : ''}msg=${encodeURIComponent(m)}`;
     if (open === undefined) return '/groups';
     const a = await active(db);
     if (open === a.open) return '/groups';
-    if (open < a.open) return `/groups?msg=${encodeURIComponent(`Açık bölüm sınırı yalnızca artabilir (şu an ${a.open}). Açılmış bölümleri oynayanlar var; kapatılamaz.`)}`;
+    if (open < a.open) return to(`Açık bölüm sınırı yalnızca artabilir (şu an ${a.open}). Açılmış bölümleri oynayanlar var; kapatılamaz.`);
     // A prepared city must be published first, or players would get the old layouts (and keep them).
     const pending = (await db.query('SELECT MIN(lv) AS m FROM level_drafts WHERE lv > $1 AND lv <= $2', [a.open, open])).rows[0].m;
-    if (pending) return `/groups?msg=${encodeURIComponent(`${pending}. bölümün yayınlanmamış taslağı var. Önce "Yayınlar"dan yayınla, sonra aç; yoksa oyuncular eski hâlini alır.`)}`;
+    if (pending) return to(`${pending}. bölümün yayınlanmamış taslağı var. Önce "Yayınlar"dan yayınla, sonra aç; yoksa oyuncular eski hâlini alır.`);
     // Past the app's own 100, every level must be made and published from the panel, inside the city plan.
     const planEnd = (await loadPlan(db)).at(-1).end;
-    if (open > planEnd) return `/groups?msg=${encodeURIComponent(`Şehir planı ${planEnd}. bölümde bitiyor. Önce "Yeni şehir ekle".`)}`;
+    if (open > planEnd) return to(`Şehir planı ${planEnd}. bölümde bitiyor. Önce Şehirler sayfasında "+ Yeni şehir".`);
     for (let n = Math.max(a.open, BUNDLED) + 1; n <= open; n++) {
-      if (!a.levels[String(n)]) return `/groups?msg=${encodeURIComponent(`${n}. bölüm henüz yayınlanmadı. Önce şehri üretip "Yayınlar"dan yayınla, sonra aç.`)}`;
+      if (!a.levels[String(n)]) return to(`${n}. bölüm henüz yayınlanmadı. Önce şehri üretip "Yayınlar"dan yayınla, sonra aç.`);
     }
     const note = form.get('note') || `${open}. bölüme kadar açıldı`;
     const client = await db.connect();
@@ -452,7 +455,7 @@ export async function action(db, path, form) {
       const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), note, JSON.stringify(a.levels), open, a.cards, JSON.stringify(a.names), JSON.stringify(a.cities)]);
       await client.query('COMMIT');
       cache = null;
-      return `/groups?msg=${encodeURIComponent(`Yayın v${v.rows[0].version}: oyunda ${open}. bölüme kadar açık. Oyuncular bir sonraki açılışta görür.`)}`;
+      return to(`Yayın v${v.rows[0].version}: oyunda ${open}. bölüme kadar açık. Oyuncular bir sonraki açılışta görür.`);
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;

@@ -230,6 +230,25 @@ table.ref tr.home td:first-child{font-weight:700}
 .gprev b{color:var(--yellow)}
 .bots3{font-variant-numeric:tabular-nums;color:var(--soft)}
 @media (max-width:900px){.gctl label{flex:1 1 140px;min-width:0}.gctl .gen{margin-left:0;flex:1 1 100%}}
+.cityform details[data-split]{padding:14px 20px;border-top:1px solid var(--line)}
+.cityform details[data-split]>summary{cursor:pointer;color:var(--soft);font-weight:600}
+.cityform details[data-split] .groups{margin:12px 0 4px}
+.setrow.off{opacity:.4;pointer-events:none}
+.stepno{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--yellow);color:var(--yellow-ink);font-size:14px;margin-right:10px;vertical-align:2px}
+.nextbox{display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,199,44,.45);background:rgba(255,199,44,.08);border-radius:var(--r-sm);padding:12px 14px;margin:6px 0 4px}
+.nextbox b{font-size:15px}
+.csteps{display:inline-flex;gap:10px;flex-wrap:wrap;vertical-align:middle}
+.cstep{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.cstep i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2);display:inline-block}
+.cstep.half i{border-color:var(--yellow);background:linear-gradient(90deg,var(--yellow) 50%,transparent 50%)}
+.cstep.half{color:var(--soft)}
+.cstep.on i{border-color:var(--green);background:var(--green)}
+.cstep.on{color:var(--text)}
+.nextcell{display:flex;align-items:center;gap:10px}
+.nexttext{white-space:normal;display:inline-block;min-width:150px;max-width:220px}
+.nextcell .btn,.nextcell button{min-height:34px;padding:6px 12px;white-space:nowrap}
+.lvtable th:nth-child(5),.lvtable td:nth-child(5),.lvtable th:nth-child(6),.lvtable td:nth-child(6){display:none}
+.lvtable.showbots th:nth-child(5),.lvtable.showbots td:nth-child(5),.lvtable.showbots th:nth-child(6),.lvtable.showbots td:nth-child(6){display:table-cell}
 
 .botline{display:flex;gap:6px 14px;flex-wrap:wrap;margin:10px 0 0;font-size:13px;color:var(--muted)}
 .botline b{color:var(--text)}
