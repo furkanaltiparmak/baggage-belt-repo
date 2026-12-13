@@ -148,6 +148,7 @@ export class GameScene extends Phaser.Scene {
   private gx0 = 0;
   private gy0 = 0;
   private crane = false;
+  private confettiFx?: Phaser.GameObjects.Particles.ParticleEmitter;
   private idleSince = 0;
   private hintTween: Phaser.Tweens.Tween | null = null;
   private hintCart = -1;
@@ -1393,7 +1394,7 @@ export class GameScene extends Phaser.Scene {
   private celebrate() {
     sfx.win();
     haptic.success();
-    const emitter = this.add.particles(0, 0, 'confetti', {
+    const emitter = this.confettiFx = this.add.particles(0, 0, 'confetti', {
       x: { min: 0, max: W },
       y: -20,
       lifespan: 2600,
@@ -1409,6 +1410,12 @@ export class GameScene extends Phaser.Scene {
     });
     emitter.setDepth(60);
     this.time.delayedCall(650, () => this.hooks.onWin());
+  }
+
+  /** The win screen is up over the board: its confetti goes (the screen has its own) before the loop sleeps. */
+  calm() {
+    this.confettiFx?.destroy();
+    this.confettiFx = undefined;
   }
 
   // ---------- Hints ----------

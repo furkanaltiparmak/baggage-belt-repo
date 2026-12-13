@@ -56,8 +56,10 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let game: Phaser.Game;
 let scene: GameScene | null = null;
 let current: LevelDef | null = null;
-/** True from the moment a level starts (even before its scene has finished starting) until it is left. */
-export const inLevel = () => current !== null;
+/** The level is won and its board sits still under the win screen (see freezeBoard). */
+let boardFrozen = false;
+/** True from the moment a level starts (even before its scene has finished starting) until it is left or won. */
+export const inLevel = () => current !== null && !boardFrozen;
 const freshAttempt = () => ({
   continues: 0, adContinues: 0, coinContinues: 0, iapContinues: 0, coinsEarned: 0, boosters: 0,
   fails: 0, startedAt: Date.now(), ended: false,
@@ -244,6 +246,7 @@ function onTab(e: Event): boolean {
 
 /** Leave play: stop the scene and hide the game chrome. */
 function leaveGame() {
+  boardFrozen = false;
   scene = null;
   current = null;
   if (game.scene.isActive('game')) game.scene.stop('game');
@@ -813,6 +816,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     },
   };
   $('#game').style.visibility = '';
+  boardFrozen = false;
   game.loop.wake();
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
@@ -1145,6 +1149,7 @@ async function onWin() {
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
   celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  freezeBoard();
   maybeAskReview(lvl.id, stars, won.first);
   const counter = $('[data-count]', m.el);
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
@@ -1253,6 +1258,7 @@ async function onChalWin() {
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
   celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  freezeBoard();
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
     setTimeout(() => {
@@ -1362,6 +1368,22 @@ function fitTitle(el: HTMLElement) {
   void document.fonts?.ready.then(() => el.isConnected && fit());
 }
 
+/**
+ * Under a full-screen win the board only shows through the dimmed backdrop. Its own confetti goes and,
+ * once the backdrop has faded in, the game loop stops: the phone then draws the win screen alone
+ * instead of redrawing the whole canvas under it every frame. startLevel wakes it, leaveGame keeps it asleep.
+ */
+function freezeBoard() {
+  scene?.calm();
+  boardFrozen = true;
+  // After one more frame has been drawn without the confetti, or it would stay frozen on the canvas.
+  setTimeout(() => {
+    game.events.once('postrender', () => {
+      if (boardFrozen) game.loop.sleep();
+    });
+  }, 260);
+}
+
 /** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
 function celebrate(box: HTMLElement) {
   const kind = winInUse();
@@ -1377,6 +1399,12 @@ function celebrate(box: HTMLElement) {
     c.innerHTML = '<b></b>';
     box.appendChild(c);
   }
+  clearAfter(box, 7300);
+}
+
+/** Pieces that have fallen (or risen) out of sight would otherwise keep swaying, unseen, until the screen closes. */
+function clearAfter(box: HTMLElement, ms: number) {
+  setTimeout(() => box.replaceChildren(), ms);
 }
 
 /** Confetti that falls the whole height of the screen, fluttering, behind the win panel. */
@@ -1392,6 +1420,7 @@ function confetti(box: HTMLElement) {
     c.innerHTML = '<b></b>';
     box.appendChild(c);
   }
+  clearAfter(box, 5800);
 }
 
 /**

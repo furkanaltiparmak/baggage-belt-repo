@@ -498,6 +498,8 @@ svg { width: 1em; height: 1em; flex: none; }
    luggage tag, green strip), and only real confirmations stay centred.
    ===================================================================== */
 .modal-open .tip, .modal-open .coach { visibility: hidden; }
+/* Theme decorations on the booster buttons (aurora's blurred, moving glow repaints every frame) wait under a modal. */
+.modal-open #boosters .booster::before, .modal-open #boosters .booster::after { animation-play-state: paused; }
 .mcard.nox h2 { margin-left: 0; margin-right: 0; }
 .mcard.confirm { max-width: calc(322 * var(--p)); margin: 0 auto; padding-bottom: calc(8 * var(--p)); }
 .mcard.confirm .btn { margin-top: calc(4 * var(--p)); }
@@ -598,7 +600,8 @@ svg { width: 1em; height: 1em; flex: none; }
   70% { transform: translate(calc(var(--sx) * -.6), calc(var(--fall) * .7)) rotate(calc(var(--r) * .7)); }
   100% { opacity: 1; transform: translate(calc(var(--sx) * .3), var(--fall)) rotate(var(--r)); }
 }
-@keyframes flutter { to { transform: rotateX(72deg) rotateY(28deg) scaleX(.8); } }
+/* The same look as rotateX(72deg) rotateY(28deg) scaleX(.8) without perspective, but flat: no 3D layers to composite. */
+@keyframes flutter { to { transform: scale(.7, .31); } }
 
 /* finished postcard: the card, then a postmark stamped on it */
 .pcm .hero { gap: calc(14 * var(--p)); }
