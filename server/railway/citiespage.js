@@ -4,7 +4,7 @@
 // (1.1 and later) can draw cities from it. Levels open by number, as before.
 import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
-import { SPECS } from './postcard/specs.ts';
+import { CITY_POOL } from './citypool.js';
 import { bandFor, MULT_MAX, MULT_MIN, PRESETS, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
@@ -21,6 +21,16 @@ CREATE TABLE IF NOT EXISTS city_plan (
 );
 ALTER TABLE level_releases ADD COLUMN IF NOT EXISTS cities JSONB;
 -- Levels waiting to be generated (Şehirler page): kept in the database so a restart resumes them.
+-- Cities opened by the automatic opening (Uyarılar shows the last days).
+CREATE TABLE IF NOT EXISTS auto_open_log (
+  id SERIAL PRIMARY KEY,
+  ts BIGINT NOT NULL,
+  city TEXT NOT NULL,
+  lo INTEGER NOT NULL,
+  hi INTEGER NOT NULL,
+  version INTEGER,
+  reason TEXT
+);
 CREATE TABLE IF NOT EXISTS gen_queue (
   lv INTEGER PRIMARY KEY,
   label TEXT NOT NULL,
@@ -102,15 +112,18 @@ export function pointsFactorSql(plan) {
   return parts.length ? `(CASE ${parts.join(' ')} ELSE 1 END)` : '1';
 }
 
-/** A free city name: the first postcard city not used yet, or a second round ("Kapadokya 2"). */
+/**
+ * A free city name: the next one in CITY_POOL (most famous first, at most two in a row from one
+ * country; see scripts/build-city-pool.mjs) that the plan does not use yet, or a second round
+ * ("Londra 2") once every name is used.
+ */
 function autoName(plan) {
-  const used = new Set([...CITIES, ...plan.map((c) => c.names ?? '')].map((s) => String(s).split('|')[0].replace(/ \d+$/, '')));
-  const pool = SPECS.map((s) => s.n).filter((n) => !/ \d+$/.test(n.split('|')[0]));
-  const fill = (n) => n.split('|').map((x, i, all) => x || all[1]);
-  const free = pool.find((n) => !used.has(n.split('|')[0]));
-  if (free) return fill(free).join('|');
+  const base = (x) => String(x ?? '').split('|')[0].replace(/ \d+$/, '').toLocaleLowerCase('tr-TR');
+  const used = new Set(plan.map((c) => base(c.names ?? c.name)));
+  const free = CITY_POOL.find((n) => !used.has(base(n)));
+  if (free) return free;
   const k = plan.length;
-  return fill(pool[k % pool.length]).map((x) => `${x} ${Math.floor(k / pool.length) + 2}`).join('|');
+  return CITY_POOL[k % CITY_POOL.length].split('|').map((x) => `${x} ${Math.floor(k / CITY_POOL.length) + 2}`).join('|');
 }
 
 // ---------------------------------------------------------------- background generation
@@ -257,6 +270,16 @@ function statusTag(s, len, generating) {
   return '<span class="tag red">üretilmedi</span>';
 }
 
+/** Status as a filter key (same order of checks as statusTag). */
+function stateKey(s, len, generating) {
+  if (generating) return 'gen';
+  if (s.openN === len) return 'open';
+  if (s.dr) return 'draft';
+  if (s.pub === len) return 'pub';
+  if (s.pub || s.openN) return 'partial';
+  return 'none';
+}
+
 /** Steps of a city as small dots: produced, published, open (each done, partly done or not yet). */
 function stepper(s, len) {
   const made = Math.min(len, s.pub + s.dr);
@@ -298,6 +321,18 @@ document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit
   if(msg){var c=f.querySelector('input[name=confirm]');if(c)c.value='1'}
   if(f.dataset.once!==undefined||b&&b.dataset.gen!==undefined||b&&b.value==='gen'){f.dataset.sent='1';setTimeout(function(){f.querySelectorAll('button').forEach(function(x){x.disabled=true})},0)}
 })});
+var fl=document.querySelector('[data-cfilter]');
+if(fl){var F=function(k){return fl.querySelector('[data-f='+k+']')},rows=[].slice.call(document.querySelectorAll('table.clist tbody tr[data-name]')),none=document.querySelector('table.clist tr.noresult'),cnt=fl.querySelector('[data-fcount]');
+  var KEY='bbCityFilter';try{var sv=JSON.parse(sessionStorage.getItem(KEY)||'{}');['q','state','bot','mult'].forEach(function(k){if(sv[k])F(k).value=sv[k]})}catch(e){}
+  function run(){var q=F('q').value.trim().toLocaleLowerCase('tr-TR'),st=F('state').value,bot=F('bot').value,mu=F('mult').value,num=/^[0-9]+$/.test(q)?Number(q):null,shown=0;
+    rows.forEach(function(r){var ok=true;
+      if(num!==null)ok=num>=+r.dataset.start&&num<=+r.dataset.end;else if(q)ok=r.dataset.name.indexOf(q)>=0;
+      if(ok&&st)ok=r.dataset.state===st;if(ok&&bot)ok=r.dataset.bot.split(' ').indexOf(bot)>=0;if(ok&&mu)ok=r.dataset.mult.split(' ').indexOf(mu)>=0;
+      r.hidden=!ok;if(ok)shown++;
+      var j=r.querySelector('.lvjump');if(num!==null&&ok){j.hidden=false;j.href='/editor?lv='+num;j.textContent='Bölüm '+num+' →'}else j.hidden=true});
+    none.hidden=shown>0;cnt.textContent=shown===rows.length?rows.length+' şehir':rows.length+' şehirden '+shown+' tanesi';
+    try{sessionStorage.setItem(KEY,JSON.stringify({q:F('q').value,state:st,bot:bot,mult:mu}))}catch(e){}}
+  fl.addEventListener('input',run);fl.addEventListener('change',run);run();}
 document.querySelectorAll('[data-showbots]').forEach(function(c){c.addEventListener('change',function(){document.querySelector('.lvtable').classList.toggle('showbots',c.checked)})});
 })();</script>`;
 
@@ -309,11 +344,13 @@ function nameForm(c) {
 /** Everything a page needs about the cities: plan, release, drafts, players, queue. */
 async function loadAll(db) {
   const [a, plan, rb] = await Promise.all([active(db), loadPlan(db), rebuildRange(db)]);
-  const [drafts, reach, meta, j] = await Promise.all([
+  const [drafts, reach, meta, j, auto, lastAuto] = await Promise.all([
     db.query('SELECT lv, info, note FROM level_drafts'),
     db.query(`SELECT lv, COUNT(DISTINCT pid) AS players FROM events WHERE name = 'level_start' AND lv IS NOT NULL GROUP BY lv`),
     db.query('SELECT lv, bot, bots FROM level_meta'),
     queueState(db),
+    db.query("SELECT value FROM app_settings WHERE key = 'autoopen'"),
+    db.query('SELECT * FROM auto_open_log ORDER BY ts DESC LIMIT 1'),
   ]);
   const draft = new Map(drafts.rows.map((r) => [r.lv, r]));
   const players = new Map(reach.rows.map((r) => [r.lv, Number(r.players)]));
@@ -328,7 +365,7 @@ async function loadAll(db) {
     return { openN, dr, pub };
   };
   const jobIn = (c) => !!j && (j.pending || j.running) && j.lo >= c.start && j.lo <= c.end;
-  return { a, plan, rb, draft, players, published, status, j, jobIn, metaOf: new Map(meta.rows.map((r) => [r.lv, r])) };
+  return { a, plan, rb, draft, players, published, status, j, jobIn, metaOf: new Map(meta.rows.map((r) => [r.lv, r])), autoOn: auto.rows[0]?.value?.on === true, lastAuto: lastAuto.rows[0] ?? null };
 }
 
 /**
@@ -372,14 +409,28 @@ function listPage(ctx, url) {
       <a class="btn primary" href="/groups?new=1">+ Yeni şehir</a></div>
     ${j ? progressBox(j, jc ? `<a href="/groups?c=${jc.idx}">Şehre git</a>` : '') : ''}
     ${pubCities && JSON.stringify(pubCities) !== JSON.stringify(planSnapshot(plan)) ? '<p class="flash">Şehir planında yayınlanmamış değişiklik var (isim ya da uzunluk). Yayınlar sayfasından yayınlayınca oyuna gider. <a href="/releases">Yayınlar</a></p>' : ''}
-    ${table(rows, [
-      ['name', 'Şehir', (v, r) => `<span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(v)}</b></a>`],
-      ['start', 'Bölümler', (v, r) => `${v}–${r.end} <span class="muted small">(${r.len})</span>`],
-      ['groups', 'Zorluk', (v) => { const u = v.every((g) => sameGroup(g, v[0])); return u ? `<span class="tag">${esc(groupLabel(v[0]))}</span>` : v.map((g) => `<span class="tag">${esc(groupLabel(g))}</span>`).join(' '); }],
-      ['s', 'Durum', (v, r) => statusTag(v, r.len, ctx.jobIn(r))],
-      ['reached', 'Ulaşan'],
-      ['next', 'Sıradaki adım', (v) => v.html ? `<div class="nextcell">${v.html}</div>` : `<span class="muted small nexttext">${v.key === 'open' ? '–' : esc(v.text)}</span>`],
-    ])}
+    <div class="panel autoopen"><div><b>Otomatik açma</b> ${ctx.autoOn ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}
+        <p class="muted small" style="margin:4px 0 0">${ctx.autoOn ? 'Açık' : 'Açılırsa'}: en ileri oyuncunun önünde yalnızca bir açık şehir kaldığında, yayınlanmış ama kapalı sıradaki şehir kendiliğinden oyunculara açılır ve Uyarılar'a yazılır. Kapalıyken yalnızca uyarı verilir. Henüz yayınlanmamış şehir hiçbir zaman açılmaz.${ctx.lastAuto ? ` Son otomatik açma: ${esc(ctx.lastAuto.city)} (${ctx.lastAuto.lo}–${ctx.lastAuto.hi}), ${new Date(Number(ctx.lastAuto.ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : ''}</p></div>
+      <form method="post" action="/cities/autoopen" class="inline"><input type="hidden" name="on" value="${ctx.autoOn ? '0' : '1'}"><button class="${ctx.autoOn ? '' : 'primary'}" ${ctx.autoOn ? '' : 'data-confirm="Otomatik açma açılsın mı? Koşul sağlanınca yayınlanmış sıradaki şehir sen onaylamadan oyunculara açılır; açılan bölümler bir daha kapanmaz."'}>${ctx.autoOn ? 'Kapat' : 'Aç'}</button></form></div>
+    <div class="panel cfilter" data-cfilter>
+      <label style="flex:2 1 220px">Ara<input type="search" data-f="q" placeholder="Şehir adı ya da bölüm numarası (ör. Paris, 145)" autocomplete="off"></label>
+      <label>Durum<select data-f="state"><option value="">Hepsi</option><option value="open">Açık</option><option value="draft">Taslak bekliyor</option><option value="pub">Yayında, kapalı</option><option value="partial">Kısmen hazır</option><option value="none">Üretilmedi</option><option value="gen">Üretiliyor</option></select></label>
+      <label>Hakem bot<select data-f="bot"><option value="">Hepsi</option>${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>
+      <label>Çarpan<select data-f="mult"><option value="">Hepsi</option><option value="eq">×1 (normal)</option><option value="lt">1'den küçük (kolay)</option><option value="gt">1'den büyük (zor)</option></select></label>
+      <span class="muted small" data-fcount></span>
+    </div>
+    <div class="scroll"><table class="clist"><thead><tr><th>Şehir</th><th>Bölümler</th><th>Zorluk</th><th>Durum</th><th>Ulaşan</th><th>Sıradaki adım</th></tr></thead><tbody>${rows.map((r) => {
+      const gen = ctx.jobIn(r);
+      const mults = new Set(r.groups.flatMap((g) => TIER_KEYS.map((t) => { const m = g.mult?.[t] ?? 1; return m === 1 ? 'eq' : m < 1 ? 'lt' : 'gt'; })));
+      const u = r.groups.every((g) => sameGroup(g, r.groups[0]));
+      return `<tr data-name="${esc([r.name, ...(r.names ?? '').split('|')].join(' ').toLocaleLowerCase('tr-TR'))}" data-start="${r.start}" data-end="${r.end}" data-state="${stateKey(r.s, r.len, gen)}" data-bot="${[...new Set(r.groups.map((g) => g.bot))].join(' ')}" data-mult="${[...mults].join(' ')}">
+        <td><span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(r.name)}</b></a> <a class="tag yellow lvjump" hidden></a></td>
+        <td>${r.start}–${r.end} <span class="muted small">(${r.len})</span></td>
+        <td>${u ? `<span class="tag">${esc(groupLabel(r.groups[0]))}</span>` : r.groups.map((g) => `<span class="tag">${esc(groupLabel(g))}</span>`).join(' ')}</td>
+        <td>${statusTag(r.s, r.len, gen)}</td>
+        <td>${r.reached}</td>
+        <td>${r.next.html ? `<div class="nextcell">${r.next.html}</div>` : `<span class="muted small nexttext">${r.next.key === 'open' ? '–' : esc(r.next.text)}</span>`}</td></tr>`;
+    }).join('')}<tr class="noresult" hidden><td colspan="6" class="muted">Filtreye uyan şehir yok.</td></tr></tbody></table></div>
     <div class="cards" style="margin-top:16px">${[['Oyunculara açık son bölüm', a.open], ['Plandaki son bölüm', last.end], ['Şu anki yayın', a.v ? `v${a.v}` : 'yok']].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
     <details class="panel"><summary><b>Gelişmiş</b><span class="muted small">açık bölüm sınırını elle değiştirmek, açık bölümleri yeniden üretme izni</span></summary>
       <form method="post" action="/groups/open" class="row" data-once><label>Açık bölüm sınırı (yalnızca artar)<input type="number" name="open" min="${a.open + 1}" max="${last.end}" value="${a.open}"></label><label style="flex:1">Not<input name="note" placeholder="ör. Paris açıldı"></label><button class="primary" data-confirm="Açık bölüm sınırı değişecek. Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Uygula</button></form>
@@ -482,10 +533,10 @@ function cityPage(db, ctx, c, url) {
         ['n', 'Bölüm', (v, r) => `<a href="/editor?lv=${v}">${v}</a>${r.finale ? ' <span class="tag yellow">büyük kalkış</span>' : ''}`],
         ['tier', 'Tür', (v) => esc(TIER_NAMES[v] ?? v)],
         ['open', 'Durum', (v, r) => lvState(r)],
-        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botById(v.info.bot ?? 'b0').name)} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${Math.round((v.info.band?.[0] ?? 0) * 100)}–${Math.round((v.info.band?.[1] ?? 0) * 100)})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
+        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botById(v.info.bot ?? 'b0').name)} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
         ['d', 'Taslak: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
         ['m', 'Yayındaki: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
-        ['n', '', (v, r) => `<a class="btn" href="/play/play.html?lv=${v}&src=live">▶</a>${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
+        ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Yayındaki hali">▶</a>` : '<button class="btn" disabled title="Henüz yayında bir düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
       ])}</div></details>
     ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `<form method="post" action="/cities/remove" style="margin-top:18px" onsubmit="return confirm('Bu şehir plandan silinecek. Emin misin?')"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil</button></form>` : ''}`;
   return page('/groups', c.name, body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
@@ -544,6 +595,11 @@ export async function citiesAction(db, path, form) {
     if (await busyNow()) return back(`${parts[0]} eklendi ama başka bir üretim sürdüğü için üretim başlamadı. O bitince "Kaydet ve üret".`, nidx);
     await startLevels(db, `${parts[0]} ${last.end + 1}–${last.end + len}`, Array.from({ length: len }, (_, k) => last.end + 1 + k));
     return back('', nidx);
+  }
+  if (path === '/cities/autoopen') {
+    const on = form.get('on') === '1';
+    await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('autoopen', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ on }), now()]);
+    return back(on ? 'Otomatik açma açıldı. Koşul sağlanınca sıradaki yayınlanmış şehir kendiliğinden açılır.' : 'Otomatik açma kapatıldı. Yalnızca uyarı verilecek.', null);
   }
   if (path === '/cities/rebuild') {
     const from = num(form.get('from'), 2, a.open), to = num(form.get('to'), 2, a.open);

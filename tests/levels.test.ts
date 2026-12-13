@@ -121,7 +121,7 @@ for (let L = 1; L <= N; L++) {
 // With a crane rescue, a stalled garage (locks) always gets going again.
 {
   const shipped = readShipped();
-  const upto = process.env.FULL ? shipped.length : 300;
+  const upto = process.env.FULL ? shipped.length : Math.min(300, shipped.length);
   let stalls = 0;
   for (let n = 1; n <= upto; n++) {
     const lvl = unpack(n, shipped[n - 1]);

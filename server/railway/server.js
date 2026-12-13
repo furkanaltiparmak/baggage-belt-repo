@@ -25,6 +25,7 @@ import { shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
 import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepage.js';
 import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
+import { alertsJson, autoOpen } from './alerts.js';
 import { loginPage } from './ui.js';
 import pg from 'pg';
 
@@ -184,6 +185,7 @@ const server = createServer(async (req, res) => {
     // Play-test page (built by `npm run build:play`): panel only, nothing is saved or sent.
     if (req.method === 'GET' && path === '/play/level.json') return await playLevel(db, url, res);
     if (req.method === 'GET' && path === '/cities/progress') return await citiesProgress(db, res);
+    if (req.method === 'GET' && path === '/alerts') return await alertsJson(db, res);
     if (req.method === 'GET' && path.startsWith('/play/')) return servePlay(path, res);
     if (req.method === 'POST') {
       const body = await readBody(req, res);
@@ -234,3 +236,7 @@ const port = Number(process.env.PORT ?? 8080);
 server.listen(port, () => console.log(`listening on ${port}`));
 // Levels left in the generation queue by a restart (a deploy) carry on by themselves.
 void runQueue(db);
+// Automatic opening of the next city (Şehirler page setting; does nothing while it is off).
+const autoTick = () => autoOpen(db).catch((e) => console.error('auto open failed:', e?.message ?? e));
+setTimeout(autoTick, 30_000).unref();
+setInterval(autoTick, 5 * 60 * 1000).unref();

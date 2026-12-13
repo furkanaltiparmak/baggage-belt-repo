@@ -3,7 +3,7 @@
 // result does not depend on how the work is split.
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-const total = Number(process.argv[2] ?? 2000);
+const total = Number(process.argv[2] ?? 100);
 const files = Math.ceil(total / 100);
 const queue = Array.from({ length: files }, (_, i) => i);
 const workers = Math.max(1, availableParallelism() - 1);

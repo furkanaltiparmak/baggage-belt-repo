@@ -14,7 +14,6 @@ export const NAV_GROUPS = [
     ['/economy', 'Ekonomi', 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
   ]],
   ['İçerik', [
-    ['/editor', 'Bölüm düzenleyici', 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4'],
     ['/bots', 'Botlar', 'M12 2v3M8 9h.01M16 9h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 14h6'],
     ['/releases', 'Yayınlar', 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7'],
     ['/groups', 'Şehirler', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
@@ -234,6 +233,13 @@ table.ref tr.home td:first-child{font-weight:700}
 .cityform details[data-split]>summary{cursor:pointer;color:var(--soft);font-weight:600}
 .cityform details[data-split] .groups{margin:12px 0 4px}
 .setrow.off{opacity:.4;pointer-events:none}
+.autoopen{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 12px}
+.autoopen p{max-width:820px}
+.cfilter{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}
+.cfilter label{flex:1 1 150px;min-width:0}
+.cfilter [data-fcount]{flex:0 0 auto;padding-bottom:12px}
+.lvjump{margin-left:6px;text-decoration:none}
+.lvjump[hidden],table.clist tr[hidden]{display:none}
 .stepno{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--yellow);color:var(--yellow-ink);font-size:14px;margin-right:10px;vertical-align:2px}
 .nextbox{display:flex;flex-direction:column;gap:2px;border:1px solid rgba(255,199,44,.45);background:rgba(255,199,44,.08);border-radius:var(--r-sm);padding:12px 14px;margin:6px 0 4px}
 .nextbox b{font-size:15px}
@@ -353,6 +359,27 @@ table.ref tr.home td:first-child{font-weight:700}
   .adstrip{grid-template-columns:repeat(8,1fr)}
   .inline-label{flex-wrap:wrap}
 }
+.bell{position:fixed;top:18px;right:22px;z-index:40;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--raised);border:1px solid var(--line2);color:var(--text)}
+.bell svg{width:20px;height:20px}
+.bell .badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--line2);color:var(--text);font-size:12px;font-weight:700;line-height:20px;text-align:center}
+.bell .badge.yellow{background:var(--yellow);color:var(--yellow-ink)}
+.bell .badge.red{background:var(--red);color:#1A0B08}
+.bell .badge[hidden]{display:none}
+.dscrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.dscrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);z-index:61;background:var(--surface);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .22s ease;display:flex;flex-direction:column;outline:none}
+.drawer.on{transform:none}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.dhead b{font-size:18px}
+.dlist{overflow:auto;padding:14px 16px;display:grid;gap:10px;align-content:start}
+.ditem{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--raised);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.ditem.red{border-color:rgba(255,115,96,.5)}
+.ditem.yellow{border-color:rgba(255,199,44,.45)}
+.ditem.done{border-color:rgba(67,214,147,.45)}
+.ditem p{margin:0;color:var(--soft);font-size:14px;line-height:1.45}
+.ditem .btn{min-height:36px;padding:6px 12px;margin-top:4px}
+main .top{padding-right:56px}
+@media (max-width:900px){.bell{top:max(8px,env(safe-area-inset-top));right:10px;width:40px;height:40px;min-height:40px}.mtop{padding-right:58px}main .top{padding-right:0}}
 @media (max-width:380px){.cards{gap:8px}.card b{font-size:23px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
@@ -361,12 +388,25 @@ const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const SUITCASE = 'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M4 7h16v12H4zM9 11v4M15 11v4';
 const MENU = 'M4 6h16M4 12h16M4 18h16';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
+const BELL = 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0';
 const brand = (tag = 'a') => `<${tag} class="brand" ${tag === 'a' ? 'href="/overview"' : ''}><i class="mark">${icon(SUITCASE)}</i>BAGGAGE <span>BELT</span></${tag}>`;
 
 // Small helpers: Escape closes the phone menu; the players' filters start open on wide screens.
 const SCRIPT = `<script>
 addEventListener('keydown',function(e){if(e.key==='Escape'){var n=document.getElementById('nav');if(n)n.checked=false}});
 if(matchMedia('(min-width:901px)').matches)document.querySelectorAll('details[data-wide-open]').forEach(function(d){d.open=true});
+(function(){var b=document.getElementById('bell'),d=document.getElementById('drawer'),s=document.getElementById('dscrim'),list=document.getElementById('dlist'),badge=b&&b.querySelector('.badge');if(!b)return;
+  var L={red:'Acil',yellow:'Yakında',done:'Yapıldı',info:'Bilgi'};
+  function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function open(v){d.classList.toggle('on',v);s.classList.toggle('on',v);b.setAttribute('aria-expanded',v?'true':'false');if(v)d.focus()}
+  b.addEventListener('click',function(){open(!d.classList.contains('on'))});s.addEventListener('click',function(){open(false)});
+  d.querySelector('[data-close]').addEventListener('click',function(){open(false)});
+  addEventListener('keydown',function(e){if(e.key==='Escape')open(false)});
+  fetch('/alerts',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){var it=j.items||[];
+    var n=it.filter(function(x){return x.level==='red'||x.level==='yellow'}).length;badge.textContent=n||it.length;badge.hidden=!it.length;badge.className='badge'+(it.some(function(x){return x.level==='red'})?' red':n?' yellow':'');
+    list.innerHTML=it.length?it.map(function(x){return '<div class="ditem '+x.level+'"><span class="tag '+(x.level==='info'?'':x.level==='done'?'green':x.level)+'">'+L[x.level]+'</span><b>'+esc(x.title)+'</b><p>'+esc(x.text)+'</p>'+(x.href?'<a class="btn" href="'+esc(x.href)+'">'+esc(x.link||'Git')+' →</a>':'')+'</div>'}).join(''):'<p class="muted">Şu an dikkat edilecek bir şey yok.</p>';
+  }).catch(function(){list.innerHTML='<p class="muted">Uyarılar yüklenemedi.</p>'});
+})();
 </script>`;
 
 export function page(path, title, body, { flash = '' } = {}) {
@@ -385,6 +425,9 @@ export function page(path, title, body, { flash = '' } = {}) {
 <label for="nav" class="scrim" aria-hidden="true"></label>
 <nav class="side" aria-label="Menü">${brand()}${groups}
 <div class="foot"><form method="post" action="/logout"><button>Çıkış yap</button></form></div></nav>
+<button type="button" id="bell" class="bell" aria-label="Uyarılar" aria-expanded="false" aria-controls="drawer">${icon(BELL)}<span class="badge" hidden></span></button>
+<div id="dscrim" class="dscrim"></div>
+<aside id="drawer" class="drawer" tabindex="-1" aria-label="Uyarılar"><div class="dhead"><b>Uyarılar</b><button type="button" class="iconbtn" data-close aria-label="Kapat">${icon(CLOSE)}</button></div><div id="dlist" class="dlist"><p class="muted">Yükleniyor…</p></div></aside>
 <main>${flash ? `<div class="flash" role="status">${esc(flash)}</div>` : ''}${body}</main>
 <nav class="tabs" aria-label="Kısayollar">${tabs}<label for="nav">${icon(MENU)}Menü</label></nav>
 </div>${SCRIPT}</body></html>`;

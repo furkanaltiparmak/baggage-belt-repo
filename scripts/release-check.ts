@@ -25,7 +25,8 @@ if (/CONTACT_EMAIL/.test(read('docs/privacy.html'))) issues.push('docs/privacy.h
 if (/DEVELOPMENT_TEAM = ""|DEVELOPMENT_TEAM = ;/.test(read('ios/App/App.xcodeproj/project.pbxproj')) || !/DEVELOPMENT_TEAM/.test(read('ios/App/App.xcodeproj/project.pbxproj')))
   issues.push('Xcode: Signing & Capabilities → Team seçilmedi');
 const levels = existsSync(new URL('src/levels/', root)) ? readdirSync(new URL('src/levels/', root)).filter((f) => /^chunk-\d+\.json$/.test(f)).length : 0;
-if (levels < 20) issues.push(`src/levels: ${levels * 100} bölüm var, 2000 bekleniyor (npm run levels)`);
+// The app ships levels 1–100 (chunk-000); later levels are made in the panel and published.
+if (levels < 1) issues.push('src/levels/chunk-000.json yok (oyunun ilk 100 bölümü)');
 
 if (issues.length) {
   console.log('Yayından önce tamamlanacaklar:\n' + issues.map((i) => ' • ' + i).join('\n'));

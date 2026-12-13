@@ -248,12 +248,8 @@ function infoBlock(i) {
 export async function editor(db, url) {
   const n = Number(url.searchParams.get('lv'));
   const msg = url.searchParams.get('msg') ?? '';
-  const pick = `<form method="get" class="row"><label>Bölüm numarası<input type="number" name="lv" min="1" max="${MAX_LEVEL}" value="${n || ''}" required></label><button class="primary">Aç</button></form>`;
-  const batch = `<h2>Toplu yeni bölüm</h2><div class="panel"><p class="muted small" style="margin-top:0">Pakette 2000 bölüm var; sonrası oyunda kendiliğinden üretiliyor. Buradan herhangi bir aralığı yeniden üretip taslağa koyabilirsin (bir seferde en fazla 10).</p>
-    <form method="post" action="/editor/batch" class="row"><label>İlk bölüm<input type="number" name="from" min="1" max="${MAX_LEVEL}" required></label><label>Adet<input type="number" name="count" min="1" max="10" value="5"></label>
-    <label>Zorluk<select name="tier"><option value="">Bölümün sırasına göre</option>${TIERS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
-    <button class="primary">Üret ve taslağa ekle</button></form></div>`;
-  if (!n || n < 1 || n > MAX_LEVEL) return page('/editor', 'Bölüm düzenleyici', `<h1>Bölüm düzenleyici</h1><p class="muted">Bir bölüm aç, düzenle, taslağa koy; "Yayınlar" sayfasından yayınla.</p>${pick}${batch}`, { flash: msg });
+  // Levels are found from the Şehirler page (filters, then a city's level table).
+  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, { flash: msg });
 
   const a = await active(db);
   const draftRow = (await db.query('SELECT * FROM level_drafts WHERE lv = $1', [n])).rows[0];
@@ -261,6 +257,8 @@ export async function editor(db, url) {
   const place = placeOf(plan, n);
   const meta = (await db.query('SELECT bot, bots FROM level_meta WHERE lv = $1', [n])).rows[0];
   const livePacked = a.levels[String(n)] ?? null;
+  // Past the app's own 100 a level exists only once it is made in the panel and published.
+  const none = n > BUNDLED && !livePacked;
   const [live, real] = await Promise.all([
     work('inspect', { n, packed: livePacked }),
     db.query(`SELECT COALESCE((data->>'lvv')::int, 0) AS lvv,
@@ -284,9 +282,12 @@ export async function editor(db, url) {
   const rbr = await rebuildRange(db);
   const locked = n <= a.open && !(rbr && n >= rbr[0] && n <= rbr[1]);
   const em = locked ? `<label style="flex:1 1 100%">Acil düzeltme sebebi (en az ${EMERGENCY_MIN} harf)<input name="emergency" minlength="${EMERGENCY_MIN}" maxlength="200" required placeholder="ör. bölüm açılınca oyun donuyor"></label>` : '';
-  const body = `<div class="top"><div><h1>Bölüm ${n} · ${esc(place?.city.name ?? cityName(Math.floor((n - 1) / PER_CITY)))}</h1><p class="muted" style="margin:0">${n <= a.open ? '<span class="tag green">Oyunculara açık</span>' : `<span class="tag">Kapalı: <a href="/groups?c=${place?.city.idx ?? 0}#detay">Şehirler</a> sayfasından açılır</span>`} Paketteki zorluk: ${esc(TIER_TR[tierFor(n)])}. ${livePacked ? `<span class="tag yellow">Yayında: v${a.v}</span>` : '<span class="tag">Paketteki hali</span>'} ${draftRow ? '<span class="tag green">Taslak var</span>' : ''}</p></div>${pick}</div>
-    <div class="row" style="margin-bottom:16px"><a class="btn primary" href="/play/play.html?lv=${n}&src=live">▶ Oyna${livePacked ? ' (yayındaki)' : ''}</a>${draft ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=draft">▶ Taslağı oyna</a>` : ''}<span class="muted small">Sadece test: hiçbir şey kaydedilmez ya da gönderilmez, jokerler sınırsız.</span></div>
-    <div class="grid2">${col('Oyundaki hali', live, '', meta?.bots, meta?.bot)}${draft ? col('Taslak', draft, `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form> <a class="btn" href="/releases">Yayınlara git</a><p></p>`, draft.bots, draft.bot) : draftRow ? `<div class="panel"><h2 style="margin-top:0">Taslak</h2><p>Bu bölüm bir sonraki yayında <b>paketteki haline döner</b>.</p><form method="post" action="/editor/discard"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form></div>` : ''}</div>
+  // Way back to the city, and the levels on either side.
+  const back = place ? `<p style="margin:0 0 6px"><a href="/groups?c=${place.city.idx}">← ${esc(place.city.name)}</a></p>` : '<p style="margin:0 0 6px"><a href="/groups">← Şehirler</a></p>';
+  const nav = `<div class="row">${n > 1 ? `<a class="btn" href="/editor?lv=${n - 1}">‹ ${n - 1}</a>` : ''}${n < MAX_LEVEL ? `<a class="btn" href="/editor?lv=${n + 1}">${n + 1} ›</a>` : ''}</div>`;
+  const body = `<div class="top"><div><h1>Bölüm ${n} · ${esc(place?.city.name ?? cityName(Math.floor((n - 1) / PER_CITY)))}</h1><p class="muted" style="margin:0">${n <= a.open ? '<span class="tag green">Oyunculara açık</span>' : `<span class="tag">Kapalı: şehir sayfasından açılır</span>`} Paketteki zorluk: ${esc(TIER_TR[tierFor(n)])}. ${livePacked ? `<span class="tag yellow">Yayında: v${a.v}</span>` : none ? '<span class="tag red">Henüz yayınlanmadı</span>' : '<span class="tag">Paketteki hali</span>'} ${draftRow ? '<span class="tag green">Taslak var</span>' : ''}</p></div>${nav}</div>
+    <div class="row" style="margin-bottom:16px">${none ? '<button class="btn" disabled title="Bu bölümün henüz yayında bir düzeni yok">▶ Oyna</button>' : `<a class="btn primary" href="/play/play.html?lv=${n}&src=live">▶ Oyna${livePacked ? ' (yayındaki)' : ''}</a>`}${draft ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=draft">▶ Taslağı oyna</a>` : ''}<span class="muted small">Sadece test: hiçbir şey kaydedilmez ya da gönderilmez, jokerler sınırsız.</span></div>
+    <div class="grid2">${none ? `<div class="panel"><h2 style="margin-top:0">Oyundaki hali</h2><p class="muted" style="margin:0">Bu bölüm henüz yayınlanmadı; oyuncular için bir düzeni yok. ${draft ? 'Yandaki taslağı Yayınlar\'dan yayınla.' : 'Aşağıdan "Yeni düzen üret" ile ya da Şehirler sayfasından üret.'}</p></div>` : col('Oyundaki hali', live, '', meta?.bots, meta?.bot)}${draft ? col('Taslak', draft, `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form> <a class="btn" href="/releases">Yayınlara git</a><p></p>`, draft.bots, draft.bot) : draftRow ? `<div class="panel"><h2 style="margin-top:0">Taslak</h2><p>Bu bölüm bir sonraki yayında <b>paketteki haline döner</b>.</p><form method="post" action="/editor/discard"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form></div>` : ''}</div>
     <h2>Gerçek oyuncular</h2>${table(real.rows, [['lvv', 'Hangi hali', (v) => (Number(v) ? `yayın v${esc(v)}` : 'paket')], ['attempts', 'Deneme'], ['win_first', 'İlk deneme kazanma %'], ['quit_pct', 'Bırakma %'], ['fails', 'Kayıp']])}
     ${locked ? `<h2>Değiştirme</h2><div class="panel"><p style="margin-top:0"><span class="tag green">Kilitli</span> Bu bölüm oyunculara açık; oynayanların gördüğü bölüm değişmesin diye düzenlenemez.</p><details><summary class="bad">Acil düzeltme (yalnızca bozuk bir bölüm için)</summary><p class="muted small">Bölüm oyunu bozuyorsa ya da geçilemiyorsa kullan. Sebep zorunlu ve yayın notuna yazılır. Oyuncular yeni hali bir sonraki açılışta alır.</p>` : ''}
     <h2>Yeni düzen üret</h2><div class="panel"><form method="post" action="/editor/generate" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
@@ -295,12 +296,12 @@ export async function editor(db, url) {
       <div class="row"><label>Zorluk${tierSel}</label><label>Hakem bot${botSel}</label><label style="flex:2">Not<input name="note" placeholder="ör. oyuncular takılıyor"></label></div>
       <div><span class="muted small">Mekanikler (hiçbiri seçilmezse bölümün sırasına göre seçilir)</span><div class="checks">${mechChecks}</div></div>
       <div><button class="primary">Üret ve taslağa koy</button> <span class="muted small">Bakış 0 ile birkaç saniye, Bakış 3 ve Hesap 10 ile yarım-bir dakika sürer; sayfa bu sırada bekler.</span></div></form></div>
-    <h2>Aynı düzende küçük ayar</h2><div class="panel"><form method="post" action="/editor/tweak" class="row"><input type="hidden" name="lv" value="${n}">${em}
+    ${none && !draft ? '' : `<h2>Aynı düzende küçük ayar</h2><div class="panel"><form method="post" action="/editor/tweak" class="row"><input type="hidden" name="lv" value="${n}">${em}
       <label>Rampa<input type="number" name="docks" min="1" max="6" value="${(draft ?? live).docks}"></label><label>Bant yeri<input type="number" name="belt" min="4" max="18" value="${(draft ?? live).belt}"></label>
-      <button class="primary">Uygula ve taslağa koy</button><span class="muted small">${draft ? 'Taslağın üzerinde' : 'Oyundaki halin üzerinde'} yapılır.</span></form></div>
-    ${livePacked ? `<h2>Yayından kaldır</h2><div class="panel"><form method="post" action="/editor/unpublish" class="row"><input type="hidden" name="lv" value="${n}">${em}<button class="danger">Paketteki haline döndür (taslak)</button></form></div>` : ''}
+      <button class="primary">Uygula ve taslağa koy</button><span class="muted small">${draft ? 'Taslağın üzerinde' : 'Oyundaki halin üzerinde'} yapılır.</span></form></div>`}
+    ${livePacked && n <= BUNDLED ? `<h2>Yayından kaldır</h2><div class="panel"><form method="post" action="/editor/unpublish" class="row"><input type="hidden" name="lv" value="${n}">${em}<button class="danger">Paketteki haline döndür (taslak)</button></form></div>` : ''}
     ${locked ? '</details></div>' : ''}`;
-  return page('/editor', `Bölüm ${n}`, body, { flash: msg });
+  return page('/groups', `Bölüm ${n}`, `${back}${body}`, { flash: msg });
 }
 
 export async function saveDraft(db, n, result, note) {
@@ -326,6 +327,41 @@ export const num = (v, lo, hi) => {
 };
 
 /** POST actions of the editor and the releases page. Returns where to go next. */
+/**
+ * Opens levels up to `open` to players: a new release with the same levels and the new limit,
+ * live at the players' next launch. Used by "Oyunculara aç", the Gelişmiş box and the automatic
+ * opening (citiespage.js autoOpen). Returns {ok, msg, v} or {ok: false, msg}.
+ */
+export async function openLevels(db, open, note = '') {
+  const a = await active(db);
+  if (open === a.open) return { ok: false, same: true, msg: '' };
+  if (open < a.open) return { ok: false, msg: `Açık bölüm sınırı yalnızca artabilir (şu an ${a.open}). Açılmış bölümleri oynayanlar var; kapatılamaz.` };
+  // A prepared city must be published first, or players would get the old layouts (and keep them).
+  const pending = (await db.query('SELECT MIN(lv) AS m FROM level_drafts WHERE lv > $1 AND lv <= $2', [a.open, open])).rows[0].m;
+  if (pending) return { ok: false, msg: `${pending}. bölümün yayınlanmamış taslağı var. Önce "Yayınlar"dan yayınla, sonra aç; yoksa oyuncular eski hâlini alır.` };
+  // Past the app's own 100, every level must be made and published from the panel, inside the city plan.
+  const planEnd = (await loadPlan(db)).at(-1).end;
+  if (open > planEnd) return { ok: false, msg: `Şehir planı ${planEnd}. bölümde bitiyor. Önce Şehirler sayfasında "+ Yeni şehir".` };
+  for (let n = Math.max(a.open, BUNDLED) + 1; n <= open; n++) {
+    if (!a.levels[String(n)]) return { ok: false, msg: `${n}. bölüm henüz yayınlanmadı. Önce şehri üretip "Yayınlar"dan yayınla, sonra aç.` };
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('UPDATE level_releases SET active = false WHERE active');
+    const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), note || `${open}. bölüme kadar açıldı`, JSON.stringify(a.levels), open, a.cards, JSON.stringify(a.names), JSON.stringify(a.cities)]);
+    await client.query('COMMIT');
+    cache = null;
+    const ver = v.rows[0].version;
+    return { ok: true, v: ver, msg: `Yayın v${ver}: oyunda ${open}. bölüme kadar açık. Oyuncular bir sonraki açılışta görür.` };
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
 export async function action(db, path, form) {
   const n = num(form.get('lv'), 1, MAX_LEVEL);
   const back = (lv, msg) => `/editor?lv=${lv}&msg=${encodeURIComponent(msg)}`;
@@ -352,6 +388,7 @@ export async function action(db, path, form) {
   if (path === '/editor/tweak' && n) {
     const a = await active(db);
     const d = (await db.query('SELECT packed FROM level_drafts WHERE lv = $1', [n])).rows[0];
+    if (!d?.packed && !a.levels[String(n)] && n > BUNDLED) return back(n, 'Bu bölümün henüz düzeni yok; önce üret.');
     const base = d?.packed ?? a.levels[String(n)] ?? (await work('inspect', { n })).packed;
     const r = await work('tweak', { n, packed: base, docks: num(form.get('docks'), 1, 6), belt: num(form.get('belt'), 4, 18) });
     if (!r.solvable) return back(n, 'Bu ayarla bölüm çözülemiyor, taslağa konmadı.');
@@ -362,29 +399,10 @@ export async function action(db, path, form) {
     await db.query('DELETE FROM level_drafts WHERE lv = $1', [n]);
     return form.get('to') === 'releases' ? '/releases?msg=Taslak%20silindi.' : back(n, 'Taslak silindi.');
   }
+  if (path === '/editor/unpublish' && n > BUNDLED) return back(n, '100. bölümden sonrasının paketteki hali yok; yayından kaldırılamaz.');
   if (path === '/editor/unpublish' && n) {
     await saveDraft(db, n, null, noteOf('paketteki haline dön'));
     return back(n, 'Bir sonraki yayında bu bölüm paketteki haline döner.');
-  }
-  if (path === '/editor/batch') {
-    const from = num(form.get('from'), 1, MAX_LEVEL);
-    const count = num(form.get('count'), 1, 10) ?? 5;
-    if (!from) return '/editor?msg=İlk%20bölüm%20numarası%20gerekli.';
-    const tier = TIERS.some(([v]) => v === form.get('tier')) ? form.get('tier') : undefined;
-    const { open } = await active(db);
-    const rb = await rebuildRange(db);
-    const inRb = (x) => rb && x >= rb[0] && x <= rb[1];
-    if (from + count - 1 <= open && !inRb(from) && !inRb(from + count - 1)) return `/editor?msg=${encodeURIComponent(`Bu bölümlerin hepsi oyunculara açık (${open}. bölüme kadar). Açık bölümler değiştirilemez.`)}`;
-    let ok = 0;
-    for (let k = 0; k < count && from + k <= MAX_LEVEL; k++) {
-      if (from + k <= open && !inRb(from + k)) continue;
-      const r = await work('generate', { n: from + k, salt: 1 + Math.floor(Math.random() * 1e6), tier });
-      if (r.solvable) {
-        await saveDraft(db, from + k, r, 'toplu üretim');
-        ok++;
-      }
-    }
-    return `/releases?msg=${encodeURIComponent(`${ok} bölüm taslağa kondu.`)}`;
   }
   if (path === '/releases/publish') {
     const rb = await rebuildRange(db);
@@ -429,39 +447,13 @@ export async function action(db, path, form) {
     }
   }
   if (path === '/groups/open') {
-    // A new release with the same levels and a new open limit: live at the players' next launch.
-    const open = num(form.get('open'), 1, MAX_LEVEL);
     // From a city's page ("Oyunculara aç"): go back to that page.
     const ci = num(form.get('c'), 0, 100000);
-    const to = (m) => `/groups?${ci !== undefined ? `c=${ci}&` : ''}msg=${encodeURIComponent(m)}`;
+    const open = num(form.get('open'), 1, MAX_LEVEL);
     if (open === undefined) return '/groups';
-    const a = await active(db);
-    if (open === a.open) return '/groups';
-    if (open < a.open) return to(`Açık bölüm sınırı yalnızca artabilir (şu an ${a.open}). Açılmış bölümleri oynayanlar var; kapatılamaz.`);
-    // A prepared city must be published first, or players would get the old layouts (and keep them).
-    const pending = (await db.query('SELECT MIN(lv) AS m FROM level_drafts WHERE lv > $1 AND lv <= $2', [a.open, open])).rows[0].m;
-    if (pending) return to(`${pending}. bölümün yayınlanmamış taslağı var. Önce "Yayınlar"dan yayınla, sonra aç; yoksa oyuncular eski hâlini alır.`);
-    // Past the app's own 100, every level must be made and published from the panel, inside the city plan.
-    const planEnd = (await loadPlan(db)).at(-1).end;
-    if (open > planEnd) return to(`Şehir planı ${planEnd}. bölümde bitiyor. Önce Şehirler sayfasında "+ Yeni şehir".`);
-    for (let n = Math.max(a.open, BUNDLED) + 1; n <= open; n++) {
-      if (!a.levels[String(n)]) return to(`${n}. bölüm henüz yayınlanmadı. Önce şehri üretip "Yayınlar"dan yayınla, sonra aç.`);
-    }
-    const note = form.get('note') || `${open}. bölüme kadar açıldı`;
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('UPDATE level_releases SET active = false WHERE active');
-      const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), note, JSON.stringify(a.levels), open, a.cards, JSON.stringify(a.names), JSON.stringify(a.cities)]);
-      await client.query('COMMIT');
-      cache = null;
-      return to(`Yayın v${v.rows[0].version}: oyunda ${open}. bölüme kadar açık. Oyuncular bir sonraki açılışta görür.`);
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release();
-    }
+    const r = await openLevels(db, open, form.get('note') || '');
+    if (r.same) return ci !== undefined ? `/groups?c=${ci}` : '/groups';
+    return `/groups?${ci !== undefined ? `c=${ci}&` : ''}msg=${encodeURIComponent(r.msg)}`;
   }
   if (path === '/cards/open') {
     const cards = num(form.get('cards'), 1, 100000);

@@ -1,0 +1,148 @@
+// Builds the order in which the panel names new cities (server/railway/citypool.js) and a readable
+// copy (docs/city-pool.md):
+//   node scripts/build-city-pool.mjs
+//
+// The pool is every city the game has a postcard for: the 40 drawn by hand (names from the game's
+// languages) and the base names in src/ui/postcard/specs.ts ("İstanbul 2" style second cards are
+// left out). Each has a country and a fame score (0–100, our own estimate, below). The order:
+// the most famous city still free comes next, but never a third city in a row from one country.
+// The cities already in the plan (İstanbul … Kapadokya) stay where they are; the panel skips any
+// name the plan already uses.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const LANGS = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+/** Already in the plan, in this order: they come first and are not moved. */
+const FIXED = ['İstanbul', 'Paris', 'Tokyo', 'New York', 'Rio', 'Ankara', 'Kapadokya'];
+/** At most this many cities in a row from one country. */
+const MAX_RUN = 2;
+
+// Turkish name → [country (ISO), fame 0–100].
+const META = {
+  // the 40 drawn by hand
+  'İstanbul': ['TR', 98], 'Paris': ['FR', 100], 'Tokyo': ['JP', 97], 'New York': ['US', 99], 'Rio': ['BR', 90],
+  'Kahire': ['EG', 88], 'Sidney': ['AU', 90], 'Reykjavik': ['IS', 72], 'Dubai': ['AE', 93], 'Roma': ['IT', 96],
+  'Seul': ['KR', 85], 'Lima': ['PE', 68], 'Londra': ['GB', 99], 'Berlin': ['DE', 88], 'Madrid': ['ES', 86],
+  'Amsterdam': ['NL', 88], 'Bangkok': ['TH', 88], 'Singapur': ['SG', 87], 'Mumbai': ['IN', 80], 'Pekin': ['CN', 88],
+  'Toronto': ['CA', 80], 'Meksiko': ['MX', 80], 'Buenos Aires': ['AR', 80], 'Cape Town': ['ZA', 78], 'Nairobi': ['KE', 66],
+  'Marakeş': ['MA', 78], 'Atina': ['GR', 86], 'Viyana': ['AT', 85], 'Prag': ['CZ', 86], 'Stockholm': ['SE', 78],
+  'Los Angeles': ['US', 92], 'San Francisco': ['US', 87], 'Miami': ['US', 84], 'Vancouver': ['CA', 76], 'Hanoi': ['VN', 72],
+  'Doha': ['QA', 74], 'Antalya': ['TR', 78], 'İzmir': ['TR', 70], 'Bali': ['ID', 85], 'Barselona': ['ES', 92],
+  // Türkiye
+  'Ankara': ['TR', 80], 'Kapadokya': ['TR', 85], 'Bursa': ['TR', 62], 'Trabzon': ['TR', 60], 'Konya': ['TR', 60],
+  'Mardin': ['TR', 62], 'Pamukkale': ['TR', 76], 'Efes': ['TR', 75], 'Bodrum': ['TR', 70], 'Fethiye': ['TR', 64],
+  'Çanakkale': ['TR', 64], 'Edirne': ['TR', 58], 'Safranbolu': ['TR', 56], 'Gaziantep': ['TR', 62], 'Şanlıurfa': ['TR', 58],
+  'Van': ['TR', 54], 'Erzurum': ['TR', 54], 'Rize': ['TR', 52], 'Eskişehir': ['TR', 56], 'Kaş': ['TR', 58],
+  'Alanya': ['TR', 66], 'Amasra': ['TR', 50], 'Sinop': ['TR', 50], 'Nemrut': ['TR', 58], 'Bozcaada': ['TR', 54],
+  'Kars': ['TR', 54], 'Ordu': ['TR', 48], 'Ayvalık': ['TR', 54], 'Hatay': ['TR', 56], 'Kayseri': ['TR', 54],
+  'Diyarbakır': ['TR', 54], 'Uzungöl': ['TR', 54], 'Ölüdeniz': ['TR', 62], 'Side': ['TR', 58], 'Göbeklitepe': ['TR', 66],
+  'Ahlat': ['TR', 46], 'Şirince': ['TR', 52], 'Kuşadası': ['TR', 60], 'Abant': ['TR', 48], 'Marmaris': ['TR', 62],
+  'Uludağ': ['TR', 58],
+  // Avrupa
+  'Venedik': ['IT', 92], 'Moskova': ['RU', 86], 'St. Petersburg': ['RU', 82], 'Budapeşte': ['HU', 80], 'Krakov': ['PL', 70],
+  'Salzburg': ['AT', 72], 'Münih': ['DE', 80], 'Köln': ['DE', 70], 'Brüksel': ['BE', 78], 'Brugge': ['BE', 68],
+  'Lizbon': ['PT', 82], 'Porto': ['PT', 74], 'Sevilla': ['ES', 75], 'Granada': ['ES', 72], 'Floransa': ['IT', 85],
+  'Pisa': ['IT', 80], 'Milano': ['IT', 84], 'Napoli': ['IT', 76], 'Santorini': ['GR', 86], 'Dubrovnik': ['HR', 77],
+  'Mostar': ['BA', 60], 'Kotor': ['ME', 62], 'Edinburgh': ['GB', 78], 'Dublin': ['IE', 78], 'Oslo': ['NO', 72],
+  'Bergen': ['NO', 62], 'Kopenhag': ['DK', 78], 'Helsinki': ['FI', 70], 'Tallinn': ['EE', 64], 'Zürih': ['CH', 76],
+  'Cenevre': ['CH', 74], 'Zermatt': ['CH', 66], 'Monako': ['MC', 80], 'Marsilya': ['FR', 70], 'Bilbao': ['ES', 64],
+  'Valensiya': ['ES', 70], 'Malta': ['MT', 72], 'Sofya': ['BG', 60], 'Bükreş': ['RO', 62], 'Belgrad': ['RS', 62],
+  'Varşova': ['PL', 68], 'Riga': ['LV', 62], 'Lucerne': ['CH', 66], 'Hallstatt': ['AT', 70], 'Neuschwanstein': ['DE', 74],
+  'Strazburg': ['FR', 66], 'Mont-Saint-Michel': ['FR', 72], 'Verona': ['IT', 70], 'Siena': ['IT', 66], 'Cinque Terre': ['IT', 72],
+  'Sicilya': ['IT', 72], 'Mikonos': ['GR', 74], 'Meteora': ['GR', 64], 'Lofoten': ['NO', 60], 'Rovaniemi': ['FI', 66],
+  'Cebelitarık': ['GI', 62], 'Ljubljana': ['SI', 58], 'Bratislava': ['SK', 58], 'Vilnius': ['LT', 58], 'Tromso': ['NO', 60],
+  // Asya ve Orta Doğu
+  'Kyoto': ['JP', 85], 'Osaka': ['JP', 78], 'Nara': ['JP', 64], 'Hiroşima': ['JP', 74], 'Sapporo': ['JP', 64],
+  'Şanghay': ['CN', 85], 'Hong Kong': ['HK', 89], 'Taipei': ['TW', 74], 'Çin Seddi': ['CN', 90], 'Şian': ['CN', 66],
+  'Guilin': ['CN', 62], 'Lhasa': ['CN', 64], 'Katmandu': ['NP', 70], 'Delhi': ['IN', 76], 'Agra': ['IN', 82],
+  'Jaipur': ['IN', 68], 'Varanasi': ['IN', 66], 'Kolombo': ['LK', 60], 'Yangon': ['MM', 58], 'Chiang Mai': ['TH', 66],
+  'Puket': ['TH', 76], 'Siem Reap': ['KH', 72], 'Ha Long': ['VN', 72], 'Ho Chi Minh': ['VN', 68], 'Kuala Lumpur': ['MY', 77],
+  'Cakarta': ['ID', 64], 'Yogyakarta': ['ID', 58], 'Manila': ['PH', 66], 'Busan': ['KR', 66], 'Jeju': ['KR', 62],
+  'Ulan Batur': ['MN', 56], 'Semerkant': ['UZ', 66], 'Buhara': ['UZ', 58], 'Almatı': ['KZ', 58], 'Bakü': ['AZ', 64],
+  'Tiflis': ['GE', 64], 'Erivan': ['AM', 58], 'İsfahan': ['IR', 64], 'Maskat': ['OM', 60], 'Abu Dabi': ['AE', 76],
+  'Petra': ['JO', 84], 'Kuveyt': ['KW', 60], 'Maldivler': ['MV', 82], 'Butan': ['BT', 62], 'Goa': ['IN', 68],
+  'Kerala': ['IN', 62], 'Udaipur': ['IN', 60], 'Hoi An': ['VN', 64], 'Luang Prabang': ['LA', 56], 'Fuji': ['JP', 82],
+  'Okinawa': ['JP', 64], 'Hampi': ['IN', 52],
+  // Afrika
+  'Fes': ['MA', 64], 'Şefşavan': ['MA', 62], 'Tunus': ['TN', 62], 'Kazablanka': ['MA', 70], 'Luksor': ['EG', 74],
+  'Zanzibar': ['TZ', 68], 'Kilimanjaro': ['TZ', 78], 'Serengeti': ['TZ', 72], 'Dakar': ['SN', 58], 'Timbuktu': ['ML', 62],
+  'Madagaskar': ['MG', 68], 'Namib': ['NA', 58], 'Essaouira': ['MA', 56], 'Asuan': ['EG', 62], 'Lalibela': ['ET', 50],
+  'Mauritius': ['MU', 66], 'Seyşeller': ['SC', 66],
+  // Amerika
+  'Washington': ['US', 84], 'Şikago': ['US', 82], 'Boston': ['US', 76], 'Seattle': ['US', 74], 'St. Louis': ['US', 60],
+  'New Orleans': ['US', 74], 'Las Vegas': ['US', 88], 'Büyük Kanyon': ['US', 85], 'Honolulu': ['US', 78], 'Montreal': ['CA', 74],
+  'Quebec': ['CA', 68], 'Havana': ['CU', 79], 'Cancun': ['MX', 78], 'Chichén Itzá': ['MX', 72], 'Oaxaca': ['MX', 58],
+  'Kartagena': ['CO', 66], 'Bogota': ['CO', 64], 'Cusco': ['PE', 68], 'Machu Picchu': ['PE', 87], 'Quito': ['EC', 60],
+  'La Paz': ['BO', 60], 'Uyuni': ['BO', 66], 'Valparaiso': ['CL', 58], 'Santiago': ['CL', 66], 'Patagonya': ['AR', 72],
+  'Ushuaia': ['AR', 62], 'Paskalya Adası': ['CL', 74], 'Montevideo': ['UY', 60], 'Salvador': ['BR', 62], 'Brasilia': ['BR', 60],
+  'Banff': ['CA', 66], 'Alaska': ['US', 72], 'Yellowstone': ['US', 74], 'Antigua': ['GT', 56], 'Tikal': ['GT', 60],
+  'Galapagos': ['EC', 75], 'Bariloche': ['AR', 56],
+  // Okyanusya
+  'Melbourne': ['AU', 78], 'Uluru': ['AU', 66], 'Auckland': ['NZ', 70], 'Queenstown': ['NZ', 64], 'Fiji': ['FJ', 70],
+  'Bora Bora': ['PF', 80],
+};
+
+// 40 hand-drawn names in every language, from the game's own translations.
+const hand = {};
+for (const l of LANGS) {
+  const src = readFileSync(new URL(`src/ui/locales/${l}.ts`, root), 'utf8');
+  hand[l] = JSON.parse(src.match(/export const cities = (\[[^\]]*\])/)[1]);
+}
+const pool = hand.tr.map((tr, i) => LANGS.map((l) => hand[l][i]).join('|'));
+const specs = readFileSync(new URL('src/ui/postcard/specs.ts', root), 'utf8');
+for (const m of specs.matchAll(/c\('([^']+)'/g)) {
+  const parts = m[1].split('|');
+  if (/ \d+$/.test(parts[0])) continue;
+  pool.push(parts.map((x) => x || parts[1]).join('|'));
+}
+
+const entries = pool.map((n, i) => {
+  const tr = n.split('|')[0];
+  const meta = META[tr];
+  if (!meta) throw new Error(`ülke/puan yok: ${tr}`);
+  return { n, tr, country: meta[0], fame: meta[1], i };
+});
+const seen = new Set();
+for (const e of entries) {
+  if (seen.has(e.tr)) throw new Error(`iki kez: ${e.tr}`);
+  seen.add(e.tr);
+}
+for (const k of Object.keys(META)) if (!seen.has(k)) throw new Error(`listede yok: ${k}`);
+
+// Fixed start, then the most famous free city that does not make a third in a row from a country.
+const order = FIXED.map((tr) => entries.find((e) => e.tr === tr));
+const rest = entries.filter((e) => !FIXED.includes(e.tr)).sort((a, b) => b.fame - a.fame || a.i - b.i);
+while (rest.length) {
+  const tail = order.slice(-MAX_RUN);
+  const blocked = tail.length === MAX_RUN && tail.every((e) => e.country === tail[0].country) ? tail[0].country : null;
+  // A country with too many cities left for the others to keep apart (Türkiye has many small
+  // ones) goes in whenever it may, so the end of the list does not become one country in a row.
+  const left = {};
+  for (const e of rest) left[e.country] = (left[e.country] ?? 0) + 1;
+  const [big, bigN] = Object.entries(left).sort((x, y) => y[1] - x[1])[0];
+  const must = bigN > MAX_RUN * (rest.length - bigN) && big !== blocked;
+  let k = must ? rest.findIndex((e) => e.country === big) : rest.findIndex((e) => e.country !== blocked);
+  if (k < 0) k = 0; // only one country left: nothing else to put between
+  order.push(rest.splice(k, 1)[0]);
+}
+
+writeFileSync(new URL('server/railway/citypool.js', root), `// Generated by scripts/build-city-pool.mjs: do not edit by hand (change the script and run it).
+// The order in which the panel names new cities: "tr|en|de|es|fr|it|pt|ru|ja|ko|zh".
+// Most famous first, never more than ${MAX_RUN} in a row from one country; the first ${FIXED.length} are the cities already made.
+export const CITY_POOL = ${JSON.stringify(order.map((e) => e.n), null, 1).replace(/\n /g, '\n  ')};
+`);
+const rows = order.map((e, k) => `| ${k + 1} | ${e.tr} | ${e.n.split('|')[1]} | ${e.country} | ${e.fame} |${k < FIXED.length ? ' yapıldı |' : ' |'}`);
+writeFileSync(new URL('docs/city-pool.md', root), `# Yeni şehir adlarının sırası
+
+Panelde "+ Yeni şehir" bu sıradaki ilk boş adı önerir (planda kullanılan adlar atlanır). Kural: en ünlü
+boş şehir gelir, ama aynı ülkeden art arda en fazla ${MAX_RUN} şehir olur. Ünlülük puanı (0–100) bizim
+tahminimiz. Listeyi değiştirmek için \`scripts/build-city-pool.mjs\` düzenlenip çalıştırılır.
+
+Toplam: **${order.length} şehir** (${FIXED.length} tanesi yapıldı, ${order.length - FIXED.length} tanesi sırada).
+
+| # | Şehir | İngilizce | Ülke | Ünlülük | |
+|---|---|---|---|---|---|
+${rows.join('\n')}
+`);
+const countries = new Set(order.map((e) => e.country));
+console.log(`${order.length} şehir, ${countries.size} ülke. İlk 20 yeni: ${order.slice(FIXED.length, FIXED.length + 20).map((e) => `${e.tr} (${e.country})`).join(', ')}`);
