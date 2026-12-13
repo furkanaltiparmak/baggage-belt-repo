@@ -348,15 +348,28 @@ function replayCues() {
   cueTimer = window.setTimeout(() => {
     const scr = $('#screen');
     if (scr.hidden) return;
-    if (!openModals.length && !document.hidden) {
-      scr.querySelectorAll<HTMLElement | SVGElement>(CUES).forEach((el) => {
-        el.style.animation = 'none';
-        void el.getBoundingClientRect();
-        el.style.animation = '';
-      });
-    }
+    if (!openModals.length && !document.hidden) restartAnimations(scr.querySelectorAll(CUES));
     replayCues();
   }, CUE_EVERY);
+}
+
+/** Plays the elements' (finished) CSS animations from the start again. */
+function restartAnimations(els: Iterable<Element>) {
+  for (const el of els as Iterable<HTMLElement | SVGElement>) {
+    el.style.animation = 'none';
+    void el.getBoundingClientRect();
+    el.style.animation = '';
+  }
+}
+
+/** The same for a cue on the board under a pop-up (the fail card's red rings): again every CUE_EVERY ms while `alive()`. */
+function replayWhile(els: () => Iterable<Element>, alive: () => boolean) {
+  const tick = () => {
+    if (!alive()) return;
+    if (!document.hidden) restartAnimations(els());
+    setTimeout(tick, CUE_EVERY);
+  };
+  setTimeout(tick, CUE_EVERY);
 }
 
 /** "3 days left", "5 h left", "12 min left". */
@@ -1606,6 +1619,8 @@ function showFail() {
     </div>
     ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
     <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
+  // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
+  replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;

@@ -444,7 +444,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .spot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ring { position: absolute; border: calc(3 * var(--p)) solid var(--sign); border-radius: calc(12 * var(--p)); pointer-events: none; z-index: 16; animation: ring 1.4s ease-in-out infinite; }
 .ring.circle { border-radius: 50%; }
-.ring.red { border-color: var(--red); }
+.ring.red { border-color: var(--red); animation-iteration-count: 4; } /* fail card: replayed now and then (ui.ts replayWhile) */
 @keyframes ring { 50% { transform: scale(1.06); } }
 .chip { position: absolute; z-index: 17; background: var(--sign); color: var(--ink); border-radius: calc(4 * var(--p)); padding: calc(1 * var(--p)) calc(7 * var(--p)); font-family: var(--cond); font-weight: 700; font-size: .9em; letter-spacing: .1em; text-transform: uppercase; pointer-events: none; }
 .chip.big { font-size: 1.35em; padding: calc(5 * var(--p)) calc(12 * var(--p)); border-radius: calc(8 * var(--p)); letter-spacing: .04em; }
