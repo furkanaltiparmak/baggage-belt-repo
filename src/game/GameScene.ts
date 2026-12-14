@@ -150,6 +150,7 @@ export class GameScene extends Phaser.Scene {
   private lastSpawnAt = 0;
   private maxEnd = 0;
   private stampUp = false;
+  private comboLabel: Phaser.GameObjects.Text | null = null;
   private lastDepartStart = 0;
   private movers: Mover[] = [];
   private cs = 90;
@@ -220,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.lastSpawnAt = 0;
     this.maxEnd = 0;
     this.stampUp = false;
+    this.comboLabel = null;
     this.crane = false;
     this.tapped = false;
     this.ended = false;
@@ -1271,15 +1273,37 @@ export class GameScene extends Phaser.Scene {
   }
 
 
+  /**
+   * "COMBO ×n" rises from the docks. With a departure stamp up (same place) it shows just above the
+   * stamp and rises less, so both stay readable; a stamp that comes while it is up lifts it there.
+   */
   private comboPopup(n: number) {
+    const above = this.stampUp;
     const label = this.add
-      .text(390, this.lay.dockY - 30, t('combo', { n }), { fontFamily: FONT, fontSize: `${48 + Math.min(n, 6) * 4}px`, color: '#FFC72C', fontStyle: '700', stroke: '#111318', strokeThickness: 10 })
+      .text(390, above ? this.comboAboveY() : this.lay.dockY - 30, t('combo', { n }), { fontFamily: FONT, fontSize: `${48 + Math.min(n, 6) * 4}px`, color: '#FFC72C', fontStyle: '700', stroke: '#111318', strokeThickness: 10 })
       .setOrigin(0.5)
       .setDepth(70)
       .setScale(0.4);
     this.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.out' });
-    this.tweens.add({ targets: label, y: label.y - 60, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
+    this.tweens.add({ targets: label, y: label.y - (above ? 30 : 60), alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
+    this.comboLabel = label;
+    label.once(Phaser.GameObjects.Events.DESTROY, () => this.comboLabel === label && (this.comboLabel = null));
     sfx.combo(n);
+  }
+
+  /** Where a combo shows while a departure stamp is up: its middle just over the stamp's top edge. */
+  private comboAboveY() {
+    return this.lay.dockY - 84;
+  }
+
+  /** A stamp came while a combo is up: the combo moves above it, then fades as usual. */
+  private liftCombo() {
+    const label = this.comboLabel;
+    if (!label?.active) return;
+    this.tweens.killTweensOf(label);
+    const y = this.comboAboveY();
+    this.tweens.add({ targets: label, y, scale: 1, duration: 160, ease: 'Quad.out' });
+    this.tweens.add({ targets: label, y: y - 30, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
   }
 
 
@@ -1393,6 +1417,7 @@ export class GameScene extends Phaser.Scene {
     if (this.stampUp) return;
     this.stampUp = true;
     this.time.delayedCall(1450, () => (this.stampUp = false));
+    this.liftCombo();
     // A departures-board stamp: yellow sign, dark condensed letters, the flight's code (as on the
     // board) and a tick. It is the only notice a flight gets during play; the sign fits the code.
     const label = this.add.text(0, 2, `${this.flightCode(index)} ✓`, { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
