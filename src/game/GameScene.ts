@@ -1677,10 +1677,12 @@ export class GameScene extends Phaser.Scene {
   /**
    * Battery: while the player is only thinking (no touch for a moment, nothing driving, no one-off
    * animation playing) the belt is all that moves, and 30 frames a second look the same. Any touch,
-   * cart or animation brings back 60 on the next frame. Looping pulses do not count as busy.
+   * cart or animation brings back 60 on the next frame. Looping background motion (belt, decor,
+   * blinking lights) does not count as busy; the pointing hand and the hint pulse, which the player
+   * is meant to watch, do.
    */
   private pace() {
-    const busy = this.movers.length > 0 || this.time.now - this.idleSince < 2500 || this.crane
+    const busy = this.movers.length > 0 || this.time.now - this.idleSince < 2500 || this.crane || !!this.hand || !!this.hintTween
       || this.tweens.getTweens().some((tw) => tw.isPlaying() && !(tw as Phaser.Tweens.Tween).isInfinite);
     this.setFps(busy ? 60 : 30);
   }
