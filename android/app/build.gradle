@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Release signing (Play upload key). The key and its password never enter the repository: they are
+// read from a local properties file outside it, by default ~/Keys/bagaj-bandi/upload.properties
+// (another place: environment variable BB_SIGNING_PROPERTIES). Its keys: storeFile, storePassword,
+// keyAlias, keyPassword. Without the file a release build is left unsigned (Play refuses it).
+def signingProps = new Properties()
+def signingFile = file(System.getenv('BB_SIGNING_PROPERTIES') ?: "${System.getProperty('user.home')}/Keys/bagaj-bandi/upload.properties")
+if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
+def canSign = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].every { signingProps.getProperty(it) }
+
 android {
     namespace = "com.sixfin.bagajbandi"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +16,9 @@ android {
         applicationId "com.sixfin.bagajbandi"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // Same version as iOS. versionCode goes up by one with every upload to Play (first upload: 1).
         versionCode 1
-        versionName "1.0"
+        versionName "1.2.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +26,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (canSign) {
+                storeFile file(signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (canSign) signingConfig signingConfigs.release
+            else logger.warn("Release signing: ${signingFile} not found or incomplete, the release build is unsigned.")
             // R8 shrinks the Java/Kotlin code (AdMob, Play Billing, Capacitor) and drops unused
             // resources: about 17.5 MB of dex down to 5.4 MB. Keep rules: proguard-rules.pro and the
             // libraries' own. Keep app/build/outputs/mapping/release/mapping.txt with every upload.

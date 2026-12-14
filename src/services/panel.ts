@@ -1,9 +1,8 @@
-import { IS_ANDROID } from '../config.ts';
+import { APP_VERSION_FULL, IS_ANDROID } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
 import { LANG } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
 
-declare const __APP_VERSION__: string;
 
 /**
  * Reads the settings the panel sends with /levels.json (services/remoteLevels.ts `liveSettings`):
@@ -13,7 +12,7 @@ declare const __APP_VERSION__: string;
  */
 
 /** This app's version without the build number ("1.1.0"). */
-export const APP_VERSION = __APP_VERSION__.split('-')[0];
+export const APP_VERSION = APP_VERSION_FULL.split('-')[0];
 
 /** Compares dotted versions: negative when a < b. */
 export function cmpVersion(a: string, b: string): number {

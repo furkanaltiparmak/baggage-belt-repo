@@ -52,10 +52,14 @@ captures/
 # Comment next line if keeping position of elements in Navigation Editor is relevant for you
 .idea/navEditor.xml
 
-# Keystore files
-# Uncomment the following lines if you do not want to check your keystore files in.
-#*.jks
-#*.keystore
+# Keystore files and signing settings: never in git (the upload key lives in ~/Keys, see app/build.gradle)
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+upload.properties
+signing.properties
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild

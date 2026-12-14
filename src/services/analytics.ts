@@ -1,9 +1,8 @@
 import { Preferences } from '@capacitor/preferences';
-import { ANALYTICS_URL, IS_DEV, PLATFORM } from '../config.ts';
+import { ANALYTICS_URL, APP_VERSION_FULL, IS_DEV, PLATFORM } from '../config.ts';
 import { LANG } from '../ui/i18n.ts';
 import { save } from './save.ts';
 
-declare const __APP_VERSION__: string;
 
 /**
  * Anonymous gameplay statistics, used to find levels that are too hard or too easy.
@@ -82,7 +81,7 @@ export function track(e: EventName, props: Record<string, unknown> = {}) {
   const ev: GameEvent = {
     e,
     ts: Math.floor(Date.now() / 1000),
-    v: __APP_VERSION__,
+    v: APP_VERSION_FULL,
     lang: LANG,
     os: PLATFORM,
     inst: save.installDay,
