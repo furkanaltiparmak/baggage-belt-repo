@@ -28,10 +28,55 @@ let interstitialLoading: Promise<void> | null = null;
 let privacyOptionsRequired = false;
 /** The level being played when initAds finished later than the level started (see warmAds). */
 let warmFor: number | null = null;
-/** A shown ad's replacement is loaded a few seconds after it closes, not while the game is coming back. */
+/** A shown ad's replacement is loaded a few seconds after it closes (and at a quiet moment, see whenQuiet). */
 const RELOAD_AFTER_MS = 4000;
 /** Interstitials start loading this many levels before the first one may show (the panel's "from"). */
 const INTERSTITIAL_LEAD = 2;
+
+/**
+ * Loading an ad starts the SDK's own web content processes, which on a phone takes most of the CPU
+ * for a moment. Loads therefore wait for a quiet moment: never while a level is opening (its first
+ * seconds and until the player's first tap), and run as soon as that is over or the player is back
+ * on the menus. A load the player is waiting for (showRewarded) does not wait.
+ */
+/** How long a level's opening keeps ad loads away (the board, the hard-level tag, the first tip). */
+const LEVEL_OPEN_QUIET_MS = 3000;
+let heldUntil = 0;
+let heldForTap = false;
+let quietTimer: ReturnType<typeof setTimeout> | null = null;
+const waiting = new Set<() => unknown>();
+
+function whenQuiet(load: () => unknown) {
+  waiting.add(load);
+  flushQuiet();
+}
+
+function flushQuiet() {
+  if (quietTimer) clearTimeout(quietTimer);
+  quietTimer = null;
+  if (heldForTap || !waiting.size) return;
+  const wait = heldUntil - Date.now();
+  if (wait > 0) {
+    quietTimer = setTimeout(flushQuiet, wait);
+    return;
+  }
+  const loads = [...waiting];
+  waiting.clear();
+  for (const load of loads) load();
+}
+
+/** A level is opening: hold ad loads for its first seconds and until the player's first tap. */
+export function adsHoldForLevel() {
+  heldUntil = Date.now() + LEVEL_OPEN_QUIET_MS;
+  heldForTap = true;
+  flushQuiet();
+}
+
+/** The player has tapped (or left the level): held loads go once the opening seconds are over. */
+export function adsRelease() {
+  heldForTap = false;
+  flushQuiet();
+}
 
 export async function initAds() {
   if (!IS_NATIVE || started) return;
@@ -78,9 +123,9 @@ export function warmAds(level: number) {
     return;
   }
   warmFor = null;
-  if (!rewardedReady) void prepareRewarded();
+  whenQuiet(() => !rewardedReady && prepareRewarded());
   const rules = adRules();
-  if (!save.noAds && rules.on && level >= rules.from - INTERSTITIAL_LEAD && !interstitialReady) void prepareInterstitial();
+  if (!save.noAds && rules.on && level >= rules.from - INTERSTITIAL_LEAD) whenQuiet(() => !interstitialReady && !save.noAds && prepareInterstitial());
 }
 
 export function needsPrivacyOptions() {
@@ -139,7 +184,7 @@ export async function showRewarded(): Promise<boolean> {
       handles.forEach((h) => void h.then((x) => x.remove()));
       setMuted(false, 'ad');
       rewardedReady = false;
-      setTimeout(() => void prepareRewarded(), RELOAD_AFTER_MS);
+      setTimeout(() => whenQuiet(() => !rewardedReady && prepareRewarded()), RELOAD_AFTER_MS);
       if (got) {
         save.stats.ads++;
         commit();
@@ -172,7 +217,7 @@ export async function maybeInterstitial(level: number): Promise<void> {
   if (!IS_NATIVE) {
     await mockAd(false);
   } else {
-    if (!interstitialReady) return void prepareInterstitial();
+    if (!interstitialReady) return void whenQuiet(() => !interstitialReady && prepareInterstitial());
     await new Promise<void>((resolve) => {
       let done = false;
       const handles: Promise<{ remove: () => Promise<void> }>[] = [];
@@ -182,7 +227,7 @@ export async function maybeInterstitial(level: number): Promise<void> {
         handles.forEach((h) => void h.then((x) => x.remove()));
         setMuted(false, 'ad');
         interstitialReady = false;
-        if (!save.noAds) setTimeout(() => void prepareInterstitial(), RELOAD_AFTER_MS);
+        if (!save.noAds) setTimeout(() => whenQuiet(() => !interstitialReady && !save.noAds && prepareInterstitial()), RELOAD_AFTER_MS);
         resolve();
       };
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, finish));

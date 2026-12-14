@@ -5,7 +5,7 @@ import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/level
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
-import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
+import { adsHoldForLevel, adsRelease, maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
 import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
@@ -251,6 +251,7 @@ function onTab(e: Event): boolean {
 
 /** Leave play: stop the scene and hide the game chrome. */
 function leaveGame() {
+  adsRelease();
   boardFrozen = false;
   boardPaused = false;
   scene = null;
@@ -784,10 +785,10 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   }
   trackScreen('game');
   // A challenge level counts as the player's own path level for ad pacing (as maybeInterstitial does).
-  // Ads load a little after the level has opened: loading one starts the ad SDK's own web view,
-  // which on a phone can hold the opening (and the hard-level tag) for a moment.
-  const adLevel = opts.chal ? save.level : n;
-  setTimeout(() => current === level && warmAds(adLevel), 4000);
+  // Ads load once the level has opened and the player has tapped (see adsHoldForLevel): loading one
+  // starts the ad SDK's own web views, which on a phone held the opening for a moment.
+  adsHoldForLevel();
+  warmAds(opts.chal ? save.level : n);
   current = level;
   chalPlay = opts.chal ?? null;
   tryTheme = opts.tryTheme ?? null;
@@ -846,7 +847,10 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     toast: (m) => toast(t(m), true),
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
-    onFirstTap: () => coach.tapped(),
+    onFirstTap: () => {
+      coach.tapped();
+      adsRelease();
+    },
     // Tapping a cart means the player is playing again: the open tip bubble closes.
     onCartTap: () => tips.dismiss(),
     // The first time a barrier lifts, a lock opens, a colour is revealed, fog clears, gates switch
