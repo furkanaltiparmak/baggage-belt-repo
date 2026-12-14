@@ -1052,7 +1052,8 @@ export class GameScene extends Phaser.Scene {
             const to = headingOf(this.sim.dirs[id] as Dir);
             this.at(now + 160, () => {
               this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => c.setRotation(to) });
-              this.opened('spin', this.cartBox(id));
+              // Not if the player has just sent it off: it would point at a cart in flight.
+              if (!this.dockCart.includes(id)) this.opened('spin', this.cartBox(id));
               for (const k of ['q', 'lockUi']) {
                 const o = c.getData(k) as Phaser.GameObjects.Container;
                 this.tweens.add({ targets: o, rotation: -to, duration: 300 });
@@ -1166,18 +1167,19 @@ export class GameScene extends Phaser.Scene {
     if (!c) return;
     const def = this.lvl.carts[id];
     const kind = def.fog ? 'fog' : 'reveal';
-    const d = this.sim.inGarage[id] ? -1 : this.sim.docks.findIndex((x, i) => i < this.sim.dockCount && x?.cartId === id);
+    // Where the cart is on screen decides where the tip points, not the rules, which run ahead (a
+    // crane-lifted cart may already have filled and left its dock in them).
+    const d = this.dockCart.indexOf(id);
     if (d < 0) {
-      // Revealed where it stands: the tip points at its cell.
-      this.time.delayedCall(350, () => this.opened(kind, this.cartBox(id), id));
-    } else {
-      // Revealed as a crane lifts it: the tip waits until it has landed on its dock and points there.
-      // It always shows: a cart leaves its dock at the earliest ~500 ms after landing (its bags board
-      // first), and then takes the tip with it (tips.departed). The checks are only a safety net; a
-      // level left meanwhile drops the timer with the scene's clock.
-      this.at(Math.max(this.time.now + 350, this.dockReadyAt[d] + 150), () => {
-        if (!this.ended && this.dockCart[d] === id) this.opened(kind, this.dockBox(d), id);
+      // Revealed where it stands: the tip points at its cell. Should the player send it off in the
+      // meantime, it waits for its dock instead (never the cell it left, never a cart in flight).
+      this.time.delayedCall(350, () => {
+        const d2 = this.dockCart.indexOf(id);
+        if (d2 < 0) this.opened(kind, this.cartBox(id), id);
+        else this.openedOnDock(kind, id, d2);
       });
+    } else {
+      this.openedOnDock(kind, id, d);
     }
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
@@ -1588,6 +1590,18 @@ export class GameScene extends Phaser.Scene {
   private cellBox(x: number, y: number): Box {
     const p = this.cellPos(x, y);
     return { x: p.x - this.cs / 2, y: p.y - this.cs / 2, w: this.cs, h: this.cs };
+  }
+
+  /**
+   * A tip about a cart that left the garage: once it has landed on its dock, pointing at that dock.
+   * It always shows: a cart leaves its dock at the earliest ~500 ms after landing (its bags board
+   * first), and then takes the tip with it (tips.departed). The check is only a safety net; a level
+   * left meanwhile drops the timer with the scene's clock.
+   */
+  private openedOnDock(kind: OpenKind, id: number, d: number) {
+    this.at(Math.max(this.time.now + 350, this.dockReadyAt[d] + 150), () => {
+      if (!this.ended && this.dockCart[d] === id) this.opened(kind, this.dockBox(d), id);
+    });
   }
 
   /** `cartId`: the cart the tip is about, when it is about one (its tip goes when that cart leaves). */
