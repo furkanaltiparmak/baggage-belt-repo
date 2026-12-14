@@ -1058,6 +1058,9 @@ function useBooster(id: BoosterId, src: BoosterSrc = 'stock') {
   const fromHelp = attempt.help[id] > 0;
   if (!fromHelp && save.boosters[id] <= 0) return buyBooster(id);
   if (fromHelp) src = 'help';
+  // Using a booster means the player is playing again, as a cart tap does: the open tip bubble
+  // closes (the +1 dock tip would otherwise keep pointing where the + bay was).
+  tips.dismiss();
   if (id === 'crane') {
     craneSrc = src;
     return setCrane(true);

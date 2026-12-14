@@ -1157,7 +1157,9 @@ export class GameScene extends Phaser.Scene {
     const c = this.carts.get(id);
     if (!c) return;
     const def = this.lvl.carts[id];
-    this.time.delayedCall(350, () => this.opened(def.fog ? 'fog' : 'reveal', this.cartBox(id)));
+    // Point at where the cart is when the tip shows: its cell, or the dock a crane is lifting it to
+    // (its position mid-lift would leave the tip pointing at empty air).
+    this.time.delayedCall(350, () => this.opened(def.fog ? 'fog' : 'reveal', this.sim.inGarage[id] ? this.cartBox(id) : this.dockBoxOf(id)));
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
@@ -1469,6 +1471,12 @@ export class GameScene extends Phaser.Scene {
       return { x: Math.min(a.x, b.x) - cs / 2, y: Math.min(a.y, b.y) - cs / 2, w: Math.abs(a.x - b.x) + cs, h: Math.abs(a.y - b.y) + cs };
     }
     return { x: c.x - cs / 2, y: c.y - cs / 2, w: cs, h: cs };
+  }
+
+  /** The dock a cart that left the garage stands on (null once it has gone). */
+  private dockBoxOf(id: number): Box | null {
+    const d = this.sim.docks.findIndex((x, i) => i < this.sim.dockCount && x?.cartId === id);
+    return d < 0 ? null : this.dockBox(d);
   }
 
   dockBox(d: number): Box {
