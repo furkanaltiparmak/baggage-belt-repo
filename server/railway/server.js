@@ -7,7 +7,7 @@
 //
 // Environment: DATABASE_URL (from Railway's PostgreSQL), DASH_PASSWORD, PORT (set by Railway).
 // Privacy: no ids are received and the client IP address is never read, logged or stored.
-// Events older than 24 months are deleted, as the privacy policy says.
+// Events and gifts older than 24 months are deleted, as the privacy policy says.
 
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, statSync } from 'node:fs';
@@ -260,11 +260,18 @@ function servePlay(path, res) {
   res.end(readFileSync(file));
 }
 
+/** Daily: events and gifts (by the day they were sent) older than 24 months are deleted. */
 async function prune() {
+  const before = Math.floor(Date.now() / 1000) - KEEP_SECONDS;
   try {
-    await untimed('DELETE FROM events WHERE received < $1', [Math.floor(Date.now() / 1000) - KEEP_SECONDS]);
+    await untimed('DELETE FROM events WHERE received < $1', [before]);
   } catch (e) {
     console.error('prune failed:', e?.message ?? e);
+  }
+  try {
+    await untimed('DELETE FROM gifts WHERE created < $1', [before]);
+  } catch (e) {
+    console.error('gift prune failed:', e?.message ?? e);
   }
 }
 

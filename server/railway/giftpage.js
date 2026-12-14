@@ -87,7 +87,7 @@ export async function giftPage(db, url) {
       <td>${g.claimed ? `<span class="tag green">alındı</span> <span class="muted small">${esc(fmt(g.claimed))}</span>` : '<span class="tag yellow">bekliyor</span>'}</td>
       <td>${g.claimed ? '' : `<form method="post" action="/gifts/cancel" onsubmit="return confirm('Bu hediye iptal edilsin mi? Oyuncu almadıysa hiç görmez.')"><input type="hidden" name="id" value="${g.id}"><button class="link">İptal et</button></form>`}</td>
     </tr>`).join('');
-  const body = `<div class="top"><div><h1>Hediye gönder</h1><p class="muted" style="margin:0">Bir oyuncuya jeton ve güçlendirici gönder. Oyuncu oyunu bir sonraki açışında görür (1.1 ve sonrası).</p></div></div>
+  const body = `<div class="top"><div><h1>Hediye gönder</h1><p class="muted" style="margin:0">Bir oyuncuya jeton ve güçlendirici gönder. Oyuncu oyunu bir sonraki açışında görür (1.1 ve sonrası). Hediye kayıtları gönderildikten 24 ay sonra kendiliğinden silinir.</p></div></div>
     <div class="settings-grid">
       <form method="post" action="/gifts/send" class="panel setcard">
         <div class="card-h"><h2>Yeni hediye</h2><span class="muted small">Her hediye bir kez alınır</span></div>
