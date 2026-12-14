@@ -71,7 +71,8 @@ export function planName(c: number, lang: string): string | null {
 
 /**
  * IATA city codes of the cities in the app's own list (locales' `cities`, the same order), for the
- * flight codes on the board ("IST 342"). Metropolitan city codes where a city has one (PAR, not CDG).
+ * flight codes on the board ("IST 342") when the panel has sent none. Metropolitan city codes where a
+ * city has one (PAR, not CDG), as the panel's list (İzmir: its airport, ADB).
  */
 const CITY_CODES: [string, string][] = [
   ['Istanbul', 'IST'], ['Paris', 'PAR'], ['Tokyo', 'TYO'], ['New York', 'NYC'], ['Rio', 'RIO'], ['Cairo', 'CAI'],
@@ -80,7 +81,7 @@ const CITY_CODES: [string, string][] = [
   ['Mumbai', 'BOM'], ['Beijing', 'BJS'], ['Toronto', 'YTO'], ['Mexico City', 'MEX'], ['Buenos Aires', 'BUE'], ['Cape Town', 'CPT'],
   ['Nairobi', 'NBO'], ['Marrakesh', 'RAK'], ['Athens', 'ATH'], ['Vienna', 'VIE'], ['Prague', 'PRG'], ['Stockholm', 'STO'],
   ['Los Angeles', 'LAX'], ['San Francisco', 'SFO'], ['Miami', 'MIA'], ['Vancouver', 'YVR'], ['Hanoi', 'HAN'], ['Doha', 'DOH'],
-  ['Antalya', 'AYT'], ['Izmir', 'IZM'], ['Bali', 'DPS'], ['Barcelona', 'BCN'],
+  ['Antalya', 'AYT'], ['Izmir', 'ADB'], ['Bali', 'DPS'], ['Barcelona', 'BCN'],
 ];
 /** Plain capital letters: "İzmir" and "Izmir" are the same city, "Reykjavík" is "REYKJAVIK". */
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').trim();

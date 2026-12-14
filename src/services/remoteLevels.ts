@@ -11,6 +11,8 @@ import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
  */
 interface Release {
   v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string>; cities?: [number, string | null][];
+  /** The cities' three-letter codes from the panel, in the plan's order (null: that one was not valid). */
+  codes?: (string | null)[];
   /** 2 once a 1.1 app has read a full answer (with the city plan); a copy kept by 1.0 has none. */
   fmt?: number;
 }
@@ -77,8 +79,15 @@ function use(data: unknown): boolean {
   // City lengths and names (1.1): a broken list keeps the 20-level cities rather than the whole set failing.
   if (!setCityPlan(r.cities)) setCityPlan(null);
   const cities = cityPlanRaw();
-  release = { v: r.v, id: typeof r.id === 'string' ? r.id : String(r.v), levels, open, cards, names, ...(cities.length ? { cities } : {}), fmt: fmtOf(r) };
+  const codes = codesOf(r.codes, cities.length);
+  release = { v: r.v, id: typeof r.id === 'string' ? r.id : String(r.v), levels, open, cards, names, ...(cities.length ? { cities } : {}), ...(codes ? { codes } : {}), fmt: fmtOf(r) };
   return true;
+}
+
+/** The panel's city codes, one per city of the plan: a list of another length is not used at all. */
+function codesOf(v: unknown, cities: number): (string | null)[] | null {
+  if (!Array.isArray(v) || !cities || v.length !== cities) return null;
+  return v.map((c) => (typeof c === 'string' && /^[A-Z]{3}$/.test(c) ? c : null));
 }
 
 /** Loads the copy kept on the device, then (in the background) asks the server for a newer one. */
@@ -150,8 +159,16 @@ async function refresh() {
     const data = await res.json();
     if (data && useAds(data.ads)) await Preferences.set({ key: ADS_KEY, value: JSON.stringify(ads) });
     if (data && typeof data === 'object') await useLive(data);
-    // The server answers {"v", "id", "ads"} alone when the copy on the device is already current.
-    if (data && data.id === release.id && !data.levels) return;
+    // The server answers {"v", "id", "ads", "codes", …} alone when the copy on the device is already
+    // current: the city codes may still be new (codes set after the set was published).
+    if (data && data.id === release.id && !data.levels) {
+      const codes = codesOf(data.codes, release.cities?.length ?? 0);
+      if (codes && JSON.stringify(codes) !== JSON.stringify(release.codes ?? null)) {
+        release.codes = codes;
+        await Preferences.set({ key: KEY, value: JSON.stringify(release) });
+      }
+      return;
+    }
     if (use(data)) {
       release.fmt = 2;
       await Preferences.set({ key: KEY, value: JSON.stringify(release) });
@@ -242,6 +259,11 @@ export function cityNameFor(g: number, lang: string): string | null {
   if (!s) return null;
   const parts = s.split('|');
   return parts[ORDER.indexOf(lang)] || parts[1] || parts[0] || null;
+}
+
+/** The code the panel gave city `g` (0-based), or null (no plan, no codes, or not a valid one). */
+export function cityCodeFor(g: number): string | null {
+  return release.codes?.[g] ?? null;
 }
 
 /** A published level for this number, if there is one. */
