@@ -832,7 +832,6 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   const hooks: SceneHooks = {
     onWin: () => void onWin(),
     onFail: () => showFail(),
-    onFlight: (i, total) => i < total - 1 && banner(t('flightGone', { code: scene!.flightCode(i) })),
     onProgress: () => {},
     onBoard: (info) => renderFlight(info),
     onCraneDone: () => {

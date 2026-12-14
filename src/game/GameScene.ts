@@ -68,7 +68,6 @@ export interface BoardInfo {
 export interface SceneHooks {
   onWin: () => void;
   onFail: () => void;
-  onFlight: (index: number, total: number) => void;
   onProgress: (left: number, total: number) => void;
   onCraneDone: () => void;
   toast: (msg: 'blocked' | 'docksFull' | 'needTwo' | 'lastDock') => void;
@@ -1385,13 +1384,13 @@ export class GameScene extends Phaser.Scene {
   private flightGone(index: number) {
     sfx.plane();
     this.updateBoard();
-    this.hooks.onFlight(index, this.lvl.flights.length);
     // One stamp at a time: a flight that leaves while the last stamp is still up only updates the panel.
     if (this.stampUp) return;
     this.stampUp = true;
     this.time.delayedCall(1450, () => (this.stampUp = false));
-    // A departures-board stamp: yellow sign, dark condensed letters.
-    const label = this.add.text(0, 2, t('departed').toLocaleUpperCase(), { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
+    // A departures-board stamp: yellow sign, dark condensed letters, the flight's code (as on the
+    // board) and a tick. It is the only notice a flight gets during play; the sign fits the code.
+    const label = this.add.text(0, 2, `${this.flightCode(index)} ✓`, { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
     const bw = label.width + 56, bh = 84;
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.35).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 12);
