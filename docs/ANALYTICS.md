@@ -121,3 +121,9 @@ GROUP BY help;
 ## Açık bölüm sınırı ve şehirler
 
 2000 bölümün hepsi uygulamanın içinde. Oyuncular yalnızca **açık sınıra** kadar oynayabilir; varsayılan 80 (ilk 4 şehir, `OPEN_DEFAULT` hem oyunda hem sunucuda). Panelin **Şehirler** sayfasından bir şehri ya da bir kısmını açınca yeni bir yayın oluşur, `levels.json` içindeki `open` değeri değişir, oyuncular bir sonraki açılışta yeni bölümleri görür. Sınırın ötesi oyunda "Yeni şehirler yakında" olarak görünür. Sınır düşürülürse, o bölümlere zaten ulaşmış oyuncular onları oynamaya devam eder.
+
+### Şehirlerin uçuş kodu
+
+Bölümdeki uçuş tablosunda ("IST 342") kalkış şehrinin 3 harfli kodu görünür. `levels.json` şehir planının yanında `codes` alanını gönderir: `cities` ile aynı sırada, her şehir için bir kod (`"cities": [[20, null], …, [30, "Kapadokya|Cappadocia|…"]]`, `"codes": ["IST", …, "NAV"]`). Kod, cihaz yayını zaten indirmişken gelen kısa yanıtta (`have=` güncel) da gider. Eski uygulamalar bilmedikleri bu alanı yok sayar; `cities` biçimi değişmedi. `plan.json` her şehirde `code` alanını taşır.
+
+Kodun kaynağı: şehrin Şehirler sayfasında elle girilen kodu (`city_plan.code`), yoksa şehir havuzundaki IATA kodu (`server/railway/citypool.js` içindeki `CITY_CODES`, liste `docs/city-pool.md`), o da yoksa yedek kural: İngilizce adın ilk 3 harfi, aksanlar atılır, yalnızca A–Z, büyük harf (`cityCodeFallback`; "Edirne" → `EDI`). Oyun, sunucudan kod gelmezse aynı yedek kuralı kullanır. Yayınlanan kodlar `level_releases.codes` sütununda saklanır; bu sütun boş olan eski yayınlarda kodlar yayının şehir adlarından aynı kurala göre çıkarılır. Kod değişikliği, isim değişikliği gibi Yayınlar'dan yayınlanınca oyuna gider.

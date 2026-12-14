@@ -82,6 +82,78 @@ const META = {
   'Bora Bora': ['PF', 80],
 };
 
+// Turkish name → 3-letter IATA code shown on the level's flight board ("IST 342"). The city code
+// when the city has one (LON, PAR, NYC …), else its main airport. Marks: "~" the nearest airport
+// of a place with none of its own (a landmark, a region, a small town), "?" not sure, '' none
+// known: then the game and the panel both use the fallback (cityCodeFallback in citypool.js).
+const CODES = {
+  // the 40 drawn by hand
+  'İstanbul': 'IST', 'Paris': 'PAR', 'Tokyo': 'TYO', 'New York': 'NYC', 'Rio': 'RIO',
+  'Kahire': 'CAI', 'Sidney': 'SYD', 'Reykjavik': 'REK', 'Dubai': 'DXB', 'Roma': 'ROM',
+  'Seul': 'SEL', 'Lima': 'LIM', 'Londra': 'LON', 'Berlin': 'BER', 'Madrid': 'MAD',
+  'Amsterdam': 'AMS', 'Bangkok': 'BKK', 'Singapur': 'SIN', 'Mumbai': 'BOM', 'Pekin': 'BJS',
+  'Toronto': 'YTO', 'Meksiko': 'MEX', 'Buenos Aires': 'BUE', 'Cape Town': 'CPT', 'Nairobi': 'NBO',
+  'Marakeş': 'RAK', 'Atina': 'ATH', 'Viyana': 'VIE', 'Prag': 'PRG', 'Stockholm': 'STO',
+  'Los Angeles': 'LAX', 'San Francisco': 'SFO', 'Miami': 'MIA', 'Vancouver': 'YVR', 'Hanoi': 'HAN',
+  'Doha': 'DOH', 'Antalya': 'AYT', 'İzmir': 'ADB', 'Bali': 'DPS', 'Barselona': 'BCN',
+  // Türkiye
+  'Ankara': 'ESB', 'Kapadokya': '~NAV', 'Bursa': 'YEI', 'Trabzon': 'TZX', 'Konya': 'KYA',
+  'Mardin': 'MQM', 'Pamukkale': '~DNZ', 'Efes': '~ADB', 'Bodrum': 'BJV', 'Fethiye': '~DLM',
+  'Çanakkale': 'CKZ', 'Edirne': '', 'Safranbolu': '', 'Gaziantep': 'GZT', 'Şanlıurfa': 'GNY',
+  'Van': 'VAN', 'Erzurum': 'ERZ', 'Rize': 'RZV?', 'Eskişehir': 'AOE', 'Kaş': '',
+  'Alanya': 'GZP', 'Amasra': '', 'Sinop': 'NOP', 'Nemrut': '~ADF', 'Bozcaada': '',
+  'Kars': 'KSY', 'Ordu': 'OGU', 'Ayvalık': '~EDO?', 'Hatay': 'HTY', 'Kayseri': 'ASR',
+  'Diyarbakır': 'DIY', 'Uzungöl': '~TZX', 'Ölüdeniz': '~DLM', 'Side': '~AYT', 'Göbeklitepe': '~GNY',
+  'Ahlat': '', 'Şirince': '~ADB', 'Kuşadası': '~ADB', 'Abant': '', 'Marmaris': '~DLM',
+  'Uludağ': '',
+  // Avrupa
+  'Venedik': 'VCE', 'Moskova': 'MOW', 'St. Petersburg': 'LED', 'Budapeşte': 'BUD', 'Krakov': 'KRK',
+  'Salzburg': 'SZG', 'Münih': 'MUC', 'Köln': 'CGN', 'Brüksel': 'BRU', 'Brugge': '',
+  'Lizbon': 'LIS', 'Porto': 'OPO', 'Sevilla': 'SVQ', 'Granada': 'GRX', 'Floransa': 'FLR',
+  'Pisa': 'PSA', 'Milano': 'MIL', 'Napoli': 'NAP', 'Santorini': 'JTR', 'Dubrovnik': 'DBV',
+  'Mostar': 'OMO?', 'Kotor': '~TIV', 'Edinburgh': 'EDI', 'Dublin': 'DUB', 'Oslo': 'OSL',
+  'Bergen': 'BGO', 'Kopenhag': 'CPH', 'Helsinki': 'HEL', 'Tallinn': 'TLL', 'Zürih': 'ZRH',
+  'Cenevre': 'GVA', 'Zermatt': '', 'Monako': 'MCM?', 'Marsilya': 'MRS', 'Bilbao': 'BIO',
+  'Valensiya': 'VLC', 'Malta': 'MLA', 'Sofya': 'SOF', 'Bükreş': 'BUH', 'Belgrad': 'BEG',
+  'Varşova': 'WAW', 'Riga': 'RIX', 'Lucerne': '', 'Hallstatt': '', 'Neuschwanstein': '',
+  'Strazburg': 'SXB', 'Mont-Saint-Michel': '', 'Verona': 'VRN', 'Siena': '', 'Cinque Terre': '',
+  'Sicilya': '~CTA?', 'Mikonos': 'JMK', 'Meteora': '', 'Lofoten': '', 'Rovaniemi': 'RVN',
+  'Cebelitarık': 'GIB', 'Ljubljana': 'LJU', 'Bratislava': 'BTS', 'Vilnius': 'VNO', 'Tromso': 'TOS',
+  // Asya ve Orta Doğu
+  'Kyoto': 'UKY?', 'Osaka': 'OSA', 'Nara': '', 'Hiroşima': 'HIJ', 'Sapporo': 'SPK',
+  'Şanghay': 'SHA', 'Hong Kong': 'HKG', 'Taipei': 'TPE', 'Çin Seddi': '~BJS', 'Şian': 'XIY',
+  'Guilin': 'KWL', 'Lhasa': 'LXA', 'Katmandu': 'KTM', 'Delhi': 'DEL', 'Agra': 'AGR',
+  'Jaipur': 'JAI', 'Varanasi': 'VNS', 'Kolombo': 'CMB', 'Yangon': 'RGN', 'Chiang Mai': 'CNX',
+  'Puket': 'HKT', 'Siem Reap': 'SAI?', 'Ha Long': '~VDO?', 'Ho Chi Minh': 'SGN', 'Kuala Lumpur': 'KUL',
+  'Cakarta': 'JKT', 'Yogyakarta': 'JOG?', 'Manila': 'MNL', 'Busan': 'PUS', 'Jeju': 'CJU',
+  'Ulan Batur': 'ULN?', 'Semerkant': 'SKD', 'Buhara': 'BHK', 'Almatı': 'ALA', 'Bakü': 'BAK',
+  'Tiflis': 'TBS', 'Erivan': 'EVN', 'İsfahan': 'IFN', 'Maskat': 'MCT', 'Abu Dabi': 'AUH',
+  'Petra': '', 'Kuveyt': 'KWI', 'Maldivler': '~MLE', 'Butan': '~PBH', 'Goa': 'GOI',
+  'Kerala': '~COK', 'Udaipur': 'UDR', 'Hoi An': '~DAD', 'Luang Prabang': 'LPQ', 'Fuji': '',
+  'Okinawa': 'OKA', 'Hampi': '',
+  // Afrika
+  'Fes': 'FEZ', 'Şefşavan': '', 'Tunus': 'TUN', 'Kazablanka': 'CAS', 'Luksor': 'LXR',
+  'Zanzibar': 'ZNZ', 'Kilimanjaro': 'JRO', 'Serengeti': '', 'Dakar': 'DKR', 'Timbuktu': 'TOM?',
+  'Madagaskar': '~TNR', 'Namib': '', 'Essaouira': 'ESU', 'Asuan': 'ASW', 'Lalibela': 'LLI?',
+  'Mauritius': 'MRU', 'Seyşeller': 'SEZ',
+  // Amerika
+  'Washington': 'WAS', 'Şikago': 'CHI', 'Boston': 'BOS', 'Seattle': 'SEA', 'St. Louis': 'STL',
+  'New Orleans': 'MSY', 'Las Vegas': 'LAS', 'Büyük Kanyon': 'GCN', 'Honolulu': 'HNL', 'Montreal': 'YMQ',
+  'Quebec': 'YQB', 'Havana': 'HAV', 'Cancun': 'CUN', 'Chichén Itzá': '', 'Oaxaca': 'OAX',
+  'Kartagena': 'CTG', 'Bogota': 'BOG', 'Cusco': 'CUZ', 'Machu Picchu': '~CUZ', 'Quito': 'UIO',
+  'La Paz': 'LPB', 'Uyuni': 'UYU', 'Valparaiso': '', 'Santiago': 'SCL', 'Patagonya': '',
+  'Ushuaia': 'USH', 'Paskalya Adası': 'IPC', 'Montevideo': 'MVD', 'Salvador': 'SSA', 'Brasilia': 'BSB',
+  'Banff': '~YYC', 'Alaska': '~ANC', 'Yellowstone': '', 'Antigua': '', 'Tikal': '~FRS?',
+  'Galapagos': 'GPS', 'Bariloche': 'BRC',
+  // Okyanusya
+  'Melbourne': 'MEL', 'Uluru': 'AYQ', 'Auckland': 'AKL', 'Queenstown': 'ZQN', 'Fiji': '~NAN',
+  'Bora Bora': 'BOB',
+};
+/** {code, near, unsure} from a CODES entry; code '' when none is known. */
+const parseCode = (raw = '') => ({ code: raw.replace(/[~?]/g, ''), near: raw.startsWith('~'), unsure: raw.endsWith('?') });
+/** Same rule as cityCodeFallback in the generated file (and the game): first 3 letters of the English name. */
+const fallback = (en) => (en.normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase() + 'XXX').slice(0, 3);
+
 // 40 hand-drawn names in every language, from the game's own translations.
 const hand = {};
 for (const l of LANGS) {
@@ -108,6 +180,12 @@ for (const e of entries) {
   seen.add(e.tr);
 }
 for (const k of Object.keys(META)) if (!seen.has(k)) throw new Error(`listede yok: ${k}`);
+for (const e of entries) {
+  if (!(e.tr in CODES)) throw new Error(`kod satırı yok: ${e.tr}`);
+  Object.assign(e, parseCode(CODES[e.tr]));
+  if (e.code && !/^[A-Z]{3}$/.test(e.code)) throw new Error(`kod 3 büyük harf değil: ${e.tr} ${e.code}`);
+}
+for (const k of Object.keys(CODES)) if (!seen.has(k)) throw new Error(`kodu var ama listede yok: ${k}`);
 
 // Fixed start, then the most famous free city that does not make a third in a row from a country.
 const order = FIXED.map((tr) => entries.find((e) => e.tr === tr));
@@ -130,8 +208,20 @@ writeFileSync(new URL('server/railway/citypool.js', root), `// Generated by scri
 // The order in which the panel names new cities: "tr|en|de|es|fr|it|pt|ru|ja|ko|zh".
 // Most famous first, never more than ${MAX_RUN} in a row from one country; the first ${FIXED.length} are the cities already made.
 export const CITY_POOL = ${JSON.stringify(order.map((e) => e.n), null, 1).replace(/\n /g, '\n  ')};
+
+// Flight-board code per Turkish name (IATA: the city code, else the main or nearest airport; see
+// docs/city-pool.md for which are nearby airports or not sure). Missing: use cityCodeFallback.
+export const CITY_CODES = ${JSON.stringify(Object.fromEntries(order.filter((e) => e.code).map((e) => [e.tr, e.code])), null, 1).replace(/\n /g, '\n  ')};
+
+/**
+ * Code for a city with no known IATA code: the first 3 letters (A–Z, accents dropped) of its English
+ * name, upper case ("Edirne" → "EDI"); the game uses the same rule when the server sends no code.
+ */
+export const cityCodeFallback = (en) => (String(en ?? '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase() + 'XXX').slice(0, 3);
 `);
-const rows = order.map((e, k) => `| ${k + 1} | ${e.tr} | ${e.n.split('|')[1]} | ${e.country} | ${e.fame} |${k < FIXED.length ? ' yapıldı |' : ' |'}`);
+const codeCell = (e) => (e.code ? `${e.code}${e.near ? ' (yakın)' : ''}${e.unsure ? ' **?**' : ''}` : `— (yedek ${fallback(e.n.split('|')[1])})`);
+const rows = order.map((e, k) => `| ${k + 1} | ${e.tr} | ${e.n.split('|')[1]} | ${codeCell(e)} | ${e.country} | ${e.fame} |${k < FIXED.length ? ' yapıldı |' : ' |'}`);
+const nCode = order.filter((e) => e.code).length, nNear = order.filter((e) => e.code && e.near).length, nUnsure = order.filter((e) => e.unsure).length;
 writeFileSync(new URL('docs/city-pool.md', root), `# Yeni şehir adlarının sırası
 
 Panelde "+ Yeni şehir" bu sıradaki ilk boş adı önerir (planda kullanılan adlar atlanır). Kural: en ünlü
@@ -140,9 +230,15 @@ tahminimiz. Listeyi değiştirmek için \`scripts/build-city-pool.mjs\` düzenle
 
 Toplam: **${order.length} şehir** (${FIXED.length} tanesi yapıldı, ${order.length - FIXED.length} tanesi sırada).
 
-| # | Şehir | İngilizce | Ülke | Ünlülük | |
-|---|---|---|---|---|---|
+**Kod** bölümdeki uçuş tablosunda görünür ("IST 342"): 3 harfli IATA kodu, şehrin kendi kodu varsa o
+(LON, PAR, NYC…), yoksa ana havalimanı. "(yakın)": kendi havalimanı olmayan yer için en yakın
+havalimanı. **?**: emin değiliz, kontrol edilmeli. Kodu olmayan şehirde yedek kural: İngilizce adın ilk 3
+harfi (A–Z, büyük harf). Panelde şehir sayfasından elle düzeltilebilir.
+Kodlu ${nCode} şehir (${nNear} tanesi yakın havalimanı, ${nUnsure} tanesi emin değil), yedek kodlu ${order.length - nCode} şehir.
+
+| # | Şehir | İngilizce | Kod | Ülke | Ünlülük | |
+|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 `);
 const countries = new Set(order.map((e) => e.country));
-console.log(`${order.length} şehir, ${countries.size} ülke. İlk 20 yeni: ${order.slice(FIXED.length, FIXED.length + 20).map((e) => `${e.tr} (${e.country})`).join(', ')}`);
+console.log(`${order.length} şehir, ${countries.size} ülke; kod: ${nCode} gerçek (${nNear} yakın, ${nUnsure} emin değil), ${order.length - nCode} yedek. İlk 20 yeni: ${order.slice(FIXED.length, FIXED.length + 20).map((e) => `${e.tr} (${e.country})`).join(', ')}`);

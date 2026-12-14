@@ -4,7 +4,7 @@
 // (1.1 and later) can draw cities from it. Levels open by number, as before.
 import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
-import { CITY_POOL } from './citypool.js';
+import { CITY_CODES, CITY_POOL, cityCodeFallback } from './citypool.js';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS city_plan (
   updated BIGINT NOT NULL
 );
 ALTER TABLE level_releases ADD COLUMN IF NOT EXISTS cities JSONB;
+-- Flight-board code per city ("IST 342"): 3 capital letters; null: from the city pool by name.
+ALTER TABLE city_plan ADD COLUMN IF NOT EXISTS code TEXT;
+-- The codes a release sends, one per city of its plan ("cities"); null in older releases.
+ALTER TABLE level_releases ADD COLUMN IF NOT EXISTS codes JSONB;
 -- Levels waiting to be generated (Şehirler page): kept in the database so a restart resumes them.
 -- Cities opened by the automatic opening (Uyarılar shows the last days).
 CREATE TABLE IF NOT EXISTS auto_open_log (
@@ -55,17 +59,20 @@ export async function rebuildRange(db) {
 
 /** The plan with start and end levels worked out. Missing shipped cities are filled in. */
 export async function loadPlan(db) {
-  let rows = (await db.query('SELECT idx, len, names, groups, points FROM city_plan ORDER BY idx')).rows;
+  let rows = (await db.query('SELECT idx, len, names, groups, points, code FROM city_plan ORDER BY idx')).rows;
   if (rows.length < SHIPPED_CITIES) {
     for (let i = rows.length; i < SHIPPED_CITIES; i++) {
       await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated) VALUES ($1, 20, NULL, $2, false, $3) ON CONFLICT (idx) DO NOTHING', [i, JSON.stringify([defGroup(), defGroup()]), now()]);
     }
-    rows = (await db.query('SELECT idx, len, names, groups, points FROM city_plan ORDER BY idx')).rows;
+    rows = (await db.query('SELECT idx, len, names, groups, points, code FROM city_plan ORDER BY idx')).rows;
   }
   let start = 1;
   return rows.map((r) => {
     const c = { idx: r.idx, len: r.len, names: r.names, groups: r.groups, points: r.points, start, end: start + r.len - 1 };
     c.name = (r.names ?? '').split('|')[0] || CITIES[r.idx % 40] || `Şehir ${r.idx + 1}`;
+    // Set by hand on the city's page, or the pool's code for its name.
+    c.codeSet = r.code ?? null;
+    c.code = r.code ?? codeFor(r.names, r.idx);
     start += r.len;
     return c;
   });
@@ -88,6 +95,33 @@ export function targetOf(plan, n, tier = tierFor(n)) {
 
 /** What a release stores: [[len, names|null], …]. */
 export const planSnapshot = (plan) => plan.map((c) => [c.len, c.names ?? null]);
+
+// ---------------------------------------------------------------- flight-board codes
+
+export const CODE_RE = /^[A-Z]{3}$/;
+/** English name of a pool city by its Turkish name (for the fallback code). */
+const poolEn = (tr) => CITY_POOL.find((n) => n.split('|')[0] === tr)?.split('|')[1];
+/**
+ * The code of a city from its names ("tr|en|…", or null for the game's built-in name of city idx):
+ * the pool's IATA code for its Turkish name ("Londra 2" counts as Londra), else the first three
+ * letters of its English name (cityCodeFallback, the same rule as the game).
+ */
+export function codeFor(names, idx) {
+  const parts = String(names ?? '').split('|');
+  const tr = (parts[0] || CITIES[idx % 40] || '').replace(/ \d+$/, '');
+  return CITY_CODES[tr] ?? cityCodeFallback((parts[1] || poolEn(tr) || tr).replace(/ \d+$/, ''));
+}
+/** What a release stores in `codes` and the game gets: one code per city, in plan order. */
+export const planCodes = (plan) => plan.map((c) => c.code);
+/** The codes a release sends: its own list, or (older releases) worked out from its city names. */
+export const releaseCodes = (a) => (a.cities ? (Array.isArray(a.codes) && a.codes.length === a.cities.length ? a.codes : a.cities.map(([, names], i) => codeFor(names, i))) : null);
+/** Has the plan changed since the release (names, lengths or codes)? */
+export const planUnpublished = (a, plan) => !!a.cities && (JSON.stringify(a.cities) !== JSON.stringify(planSnapshot(plan)) || JSON.stringify(releaseCodes(a)) !== JSON.stringify(planCodes(plan)));
+/** A code typed on the panel: 3 letters A–Z (lower case accepted), '' for automatic, null when not valid. */
+const cleanCode = (v) => {
+  const x = String(v ?? '').trim().toUpperCase();
+  return x === '' ? '' : CODE_RE.test(x) ? x : null;
+};
 
 /** City names keyed by group of 20 levels, for the 1.0 app (it counts cities as 20 levels each). */
 export function legacyNames(plan) {
@@ -336,6 +370,12 @@ if(fl){var F=function(k){return fl.querySelector('[data-f='+k+']')},rows=[].slic
 document.querySelectorAll('[data-showbots]').forEach(function(c){c.addEventListener('change',function(){document.querySelector('.lvtable').classList.toggle('showbots',c.checked)})});
 })();</script>${MULT_FIT_SCRIPT}`;
 
+function codeForm(c) {
+  return `<form method="post" action="/cities/code" class="row" style="align-items:flex-end"><input type="hidden" name="c" value="${c.idx}">
+    <label>Uçuş kodu<input name="code" value="${esc(c.codeSet ?? '')}" placeholder="${esc(codeFor(c.names, c.idx))}" maxlength="3" size="5" pattern="[A-Za-z]{3}" autocomplete="off" style="text-transform:uppercase"></label>
+    <button>Kodu kaydet</button><span class="muted small">Boş bırakılırsa addan otomatik: <b>${esc(codeFor(c.names, c.idx))}</b>.</span></form>`;
+}
+
 function nameForm(c) {
   const parts = (c.names ?? '').split('|');
   return `<form method="post" action="/cities/name" class="row"><input type="hidden" name="c" value="${c.idx}">${LANGS.map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(parts[i] ?? '')}" maxlength="40" ${i < 2 ? 'required' : ''}></label>`).join('')}<button class="primary">İsmi kaydet</button></form>`;
@@ -408,7 +448,7 @@ function listPage(ctx, url) {
   const body = `<div class="top"><div><h1>Şehirler</h1><p class="muted" style="margin:0">Her şehir üç adımdan geçer: <b>üret</b> → <b>yayınla</b> (Yayınlar sayfası) → <b>oyunculara aç</b>. Her satırın sonunda sıradaki adımın düğmesi var.</p></div>
       <a class="btn primary" href="/groups?new=1">+ Yeni şehir</a></div>
     ${j ? progressBox(j, jc ? `<a href="/groups?c=${jc.idx}">Şehre git</a>` : '') : ''}
-    ${pubCities && JSON.stringify(pubCities) !== JSON.stringify(planSnapshot(plan)) ? '<p class="flash">Şehir planında yayınlanmamış değişiklik var (isim ya da uzunluk). Yayınlar sayfasından yayınlayınca oyuna gider. <a href="/releases">Yayınlar</a></p>' : ''}
+    ${pubCities && planUnpublished(a, plan) ? '<p class="flash">Şehir planında yayınlanmamış değişiklik var (isim, uzunluk ya da uçuş kodu). Yayınlar sayfasından yayınlayınca oyuna gider. <a href="/releases">Yayınlar</a></p>' : ''}
     <div class="panel autoopen"><div><b>Otomatik açma</b> ${ctx.autoOn ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}
         <p class="muted small" style="margin:4px 0 0">${ctx.autoOn ? 'Açık' : 'Açılırsa'}: en ileri oyuncunun önünde yalnızca bir açık şehir kaldığında, yayınlanmış ama kapalı sıradaki şehir kendiliğinden oyunculara açılır ve Uyarılar'a yazılır. Kapalıyken yalnızca uyarı verilir. Henüz yayınlanmamış şehir hiçbir zaman açılmaz.${ctx.lastAuto ? ` Son otomatik açma: ${esc(ctx.lastAuto.city)} (${ctx.lastAuto.lo}–${ctx.lastAuto.hi}), ${new Date(Number(ctx.lastAuto.ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : ''}</p></div>
       <form method="post" action="/cities/autoopen" class="inline"><input type="hidden" name="on" value="${ctx.autoOn ? '0' : '1'}"><button class="${ctx.autoOn ? '' : 'primary'}" ${ctx.autoOn ? '' : 'data-confirm="Otomatik açma açılsın mı? Koşul sağlanınca yayınlanmış sıradaki şehir sen onaylamadan oyunculara açılır; açılan bölümler bir daha kapanmaz."'}>${ctx.autoOn ? 'Kapat' : 'Aç'}</button></form></div>
@@ -424,7 +464,7 @@ function listPage(ctx, url) {
       const mults = new Set(r.groups.flatMap((g) => TIER_KEYS.map((t) => { const m = g.mult?.[t] ?? 1; return m === 1 ? 'eq' : m < 1 ? 'lt' : 'gt'; })));
       const u = r.groups.every((g) => sameGroup(g, r.groups[0]));
       return `<tr data-name="${esc([r.name, ...(r.names ?? '').split('|')].join(' ').toLocaleLowerCase('tr-TR'))}" data-start="${r.start}" data-end="${r.end}" data-state="${stateKey(r.s, r.len, gen)}" data-bot="${[...new Set(r.groups.map((g) => g.bot))].join(' ')}" data-mult="${[...mults].join(' ')}">
-        <td><span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(r.name)}</b></a> <a class="tag yellow lvjump" hidden></a></td>
+        <td><span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(r.name)}</b></a> <span class="tag" title="Uçuş kodu">${esc(r.code)}</span> <a class="tag yellow lvjump" hidden></a></td>
         <td>${r.start}–${r.end} <span class="muted small">(${r.len})</span></td>
         <td>${u ? `<span class="tag">${esc(groupLabel(r.groups[0]))}</span>` : r.groups.map((g) => `<span class="tag">${esc(groupLabel(g))}</span>`).join(' ')}</td>
         <td>${statusTag(r.s, r.len, gen)}</td>
@@ -457,7 +497,9 @@ function newCityPage(ctx, url) {
         <div class="nctl"><label>Bölüm sayısı<select name="len">${LENGTHS.map((l) => `<option value="${l}" ${l === 20 ? 'selected' : ''}>${l} bölüm (${last.end + 1}–${last.end + l})</option>`).join('')}</select></label></div></div>
       <div class="setrow"><div><b>Adı</b><span>Kartpostal şehirlerinden boş olan önerildi; değiştirebilirsin.</span>
         <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(names[i + 2] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
-        <div class="nctl"><label>Türkçe<input name="tr" value="${esc(names[0] ?? '')}" maxlength="40" required></label><label>İngilizce<input name="en" value="${esc(names[1] ?? '')}" maxlength="40" required></label></div></div>
+        <div class="nctl"><label>Türkçe<input name="tr" value="${esc(names[0] ?? '')}" maxlength="40" required></label><label>İngilizce<input name="en" value="${esc(names[1] ?? '')}" maxlength="40" required></label>
+          <label>Uçuş kodu<input name="code" value="${esc(codeFor(names.join('|'), plan.length))}" maxlength="3" size="5" pattern="[A-Za-z]{3}" autocomplete="off" style="text-transform:uppercase" title="3 harf: şehrin IATA kodu (bölümdeki uçuş tablosunda görünür)"></label>
+          <input type="hidden" name="code_auto" value="${esc(codeFor(names.join('|'), plan.length))}"></div></div>
       <div class="setrow" data-all><div><b>Zorluk</b><span>Bütün şehir için. Varsayılan: bir önceki şehrin ayarı. Sonradan şehir sayfasında her 10 bölüme ayrı ayar verebilirsin.</span></div>
         <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
@@ -526,7 +568,8 @@ function cityPage(db, ctx, c, url) {
     <h2><span class="stepno">1</span>Üret</h2>${stepMake}
     <h2><span class="stepno">2</span>Yayınla</h2>${stepPublish}
     <h2><span class="stepno">3</span>Oyunculara aç</h2>${stepOpen}
-    <details class="panel"><summary><b>Şehrin adı</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}</details>
+    <details class="panel"><summary><b>Şehrin adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}
+      <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: şehrin kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
       <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (B0 · B3 · H10)</label>
       <div class="lvtable">${table(lvRows, [
@@ -590,7 +633,11 @@ export async function citiesAction(db, path, form) {
     const parts = LANGS.map((l, i) => String(form.get(l) ?? '').replace(/[|<>]/g, '').trim().slice(0, 40) || (form.has(l) ? '' : auto[i] ?? ''));
     if (!parts[0]) parts[0] = auto[0];
     if (!parts[1]) parts[1] = auto[1];
-    await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated) VALUES ($1, $2, $3, $4, false, $5)', [nidx, len, parts.join('|'), JSON.stringify(groups), now()]);
+    // The code shown was the pool's for the suggested name: left as it was, it follows the name typed.
+    const typed = cleanCode(form.get('code'));
+    if (typed === null) return `/groups?new=1&msg=${encodeURIComponent('Uçuş kodu 3 harf olmalı (A–Z). Şehir eklenmedi.')}`;
+    const code = !typed || typed === String(form.get('code_auto') ?? '') ? codeFor(parts.join('|'), nidx) : typed;
+    await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated, code) VALUES ($1, $2, $3, $4, false, $5, $6)', [nidx, len, parts.join('|'), JSON.stringify(groups), now(), code]);
     if (form.get('do') !== 'gen') return back(`${parts[0]} eklendi: bölüm ${last.end + 1}–${last.end + len}. Hazır olunca "Kaydet ve üret".`, nidx);
     if (await busyNow()) return back(`${parts[0]} eklendi ama başka bir üretim sürdüğü için üretim başlamadı. O bitince "Kaydet ve üret".`, nidx);
     await startLevels(db, `${parts[0]} ${last.end + 1}–${last.end + len}`, Array.from({ length: len }, (_, k) => last.end + 1 + k));
@@ -634,6 +681,12 @@ export async function citiesAction(db, path, form) {
   if (!c) return '/groups';
   const openN = Math.max(0, a.open - c.start + 1);
 
+  if (path === '/cities/code') {
+    const code = cleanCode(form.get('code'));
+    if (code === null) return back('Uçuş kodu 3 harf olmalı (A–Z). Kaydedilmedi.');
+    await db.query('UPDATE city_plan SET code = $1, updated = $2 WHERE idx = $3', [code || null, now(), c.idx]);
+    return back(`Uçuş kodu ${code || `otomatik (${codeFor(c.names, c.idx)})`}. Yayınlar sayfasından yayınlayınca oyunda görünür.`);
+  }
   if (path === '/cities/name') {
     const parts = LANGS.map((l) => String(form.get(l) ?? '').replace(/[|<>]/g, '').trim().slice(0, 40));
     if (!parts[0] || !parts[1]) return back('Türkçe ve İngilizce isim gerekli.');

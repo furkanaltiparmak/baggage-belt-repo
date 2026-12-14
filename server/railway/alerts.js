@@ -6,7 +6,7 @@
 //   - the challenge: ending with nothing after it, or a coming pack whose levels are not made
 //   - city plan changes (names, lengths) not published yet
 import { active, openLevels } from './editor.js';
-import { loadPlan, planSnapshot, queueState } from './citiespage.js';
+import { loadPlan, planUnpublished, queueState } from './citiespage.js';
 
 const now = () => Math.floor(Date.now() / 1000);
 const RANK = { red: 0, yellow: 1, done: 2, info: 3 };
@@ -123,8 +123,8 @@ export async function alerts(db) {
   if (drafts && !(q && q.running)) {
     items.push({ level: 'info', title: 'Yayınlanmayı bekleyen taslaklar', text: `${plural(drafts, 'bölüm')} taslakta. Yayınlanmadıkça oyunculara gitmez ve şehir açılamaz.`, href: '/releases', link: 'Yayınlar' });
   }
-  if (a.cities && JSON.stringify(a.cities) !== JSON.stringify(planSnapshot(plan))) {
-    items.push({ level: 'info', title: 'Şehir planında yayınlanmamış değişiklik', text: 'Bir şehrin adı ya da uzunluğu değişti; yayınlanınca oyuna gider.', href: '/releases', link: 'Yayınlar' });
+  if (planUnpublished(a, plan)) {
+    items.push({ level: 'info', title: 'Şehir planında yayınlanmamış değişiklik', text: 'Bir şehrin adı, uzunluğu ya da uçuş kodu değişti; yayınlanınca oyuna gider.', href: '/releases', link: 'Yayınlar' });
   }
 
   // ---- challenge

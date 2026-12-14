@@ -19,7 +19,7 @@ import { notifyForGame } from './notifypage.js';
 import { shopForGame } from './shoppage.js';
 import { challengeForGame, challengeLevel } from './challengepage.js';
 import { saveMeta } from './botspage.js';
-import { cityJob, legacyNames, loadPlan, placeOf, planSnapshot, rebuildRange, targetOf } from './citiespage.js';
+import { cityJob, legacyNames, loadPlan, placeOf, planCodes, planSnapshot, planUnpublished, rebuildRange, releaseCodes, targetOf } from './citiespage.js';
 import { BOTS, botById } from './core/bots.ts';
 
 const MECHS = [['diag', 'Çapraz'], ['barrier', 'Bariyer'], ['long', 'Uzun araç'], ['train', 'Tren'], ['spin', 'Döner tabla'], ['fog', 'Sis'], ['gate', 'Kapı']];
@@ -93,9 +93,9 @@ let cache = null;
 /** The published set the game downloads: {v, levels}; v = 0 when nothing is published. */
 export async function active(db) {
   if (cache) return cache;
-  const r = await db.query('SELECT version, created, levels, open, cards, names, cities FROM level_releases WHERE active ORDER BY version DESC LIMIT 1');
+  const r = await db.query('SELECT version, created, levels, open, cards, names, cities, codes FROM level_releases WHERE active ORDER BY version DESC LIMIT 1');
   const row = r.rows[0];
-  cache = row ? { v: row.version, levels: row.levels, open: row.open ?? OPEN_DEFAULT, cards: row.cards ?? CARDS_DEFAULT, names: row.names ?? {}, cities: row.cities ?? null } : { v: 0, levels: {}, open: OPEN_DEFAULT, cards: CARDS_DEFAULT, names: {}, cities: null };
+  cache = row ? { v: row.version, levels: row.levels, open: row.open ?? OPEN_DEFAULT, cards: row.cards ?? CARDS_DEFAULT, names: row.names ?? {}, cities: row.cities ?? null, codes: row.codes ?? null } : { v: 0, levels: {}, open: OPEN_DEFAULT, cards: CARDS_DEFAULT, names: {}, cities: null, codes: null };
   // Release id: version plus publish time, so a copy kept on a device is never taken as current
   // by mistake (for example after the database was rebuilt and numbering started again).
   cache.id = row ? `${row.version}-${row.created}` : '0';
@@ -131,9 +131,10 @@ export async function levelsJson(db, url, res, req) {
   const shop = await shopForGame(db);
   const challenge = await challengeForGame(db);
   const help = await helpForGame(db);
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, ads, update, notice, notify, shop, challenge, help }), 60);
+  // City codes ride along too (a few bytes): devices that already hold the release get them without a new one.
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, ads, update, notice, notify, shop, challenge, help, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */
@@ -337,7 +338,7 @@ export async function planJson(db, res) {
   const [a, plan] = await Promise.all([active(db), loadPlan(db)]);
   const published = Object.keys(a.levels).map(Number).filter((n) => n > BUNDLED).sort((x, y) => x - y);
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify({ v: a.v, open: a.open, published, plan: plan.map((c) => ({ idx: c.idx, name: c.name, start: c.start, end: c.end, len: c.len, groups: c.groups })) }));
+  res.end(JSON.stringify({ v: a.v, open: a.open, published, plan: plan.map((c) => ({ idx: c.idx, name: c.name, code: c.code, start: c.start, end: c.end, len: c.len, groups: c.groups })) }));
 }
 
 /** Largest drafts file the Yayınlar page takes (server.js reads this much for /releases/import). */
@@ -365,7 +366,7 @@ export async function openLevels(db, open, note = '') {
   try {
     await client.query('BEGIN');
     await client.query('UPDATE level_releases SET active = false WHERE active');
-    const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), note || `${open}. bölüme kadar açıldı`, JSON.stringify(a.levels), open, a.cards, JSON.stringify(a.names), JSON.stringify(a.cities)]);
+    const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities, codes) VALUES ($1, $2, $3, true, $4, $5, $6, $7, $8) RETURNING version', [now(), note || `${open}. bölüme kadar açıldı`, JSON.stringify(a.levels), open, a.cards, JSON.stringify(a.names), JSON.stringify(a.cities), JSON.stringify(a.codes)]);
     await client.query('COMMIT');
     cache = null;
     const ver = v.rows[0].version;
@@ -457,8 +458,7 @@ export async function action(db, path, form) {
     const withRebuild = form.get('rebuild') === '1';
     const drafts = (await db.query('SELECT lv, packed, info FROM level_drafts')).rows.filter((d) => withRebuild || !isRebuild(d.lv));
     const nameDrafts = (await db.query('SELECT g, names FROM name_drafts')).rows;
-    const planNow = JSON.stringify(planSnapshot(await loadPlan(db)));
-    if (!drafts.length && !nameDrafts.length && planNow === JSON.stringify((await active(db)).cities)) return '/releases?msg=Yayınlanacak%20taslak%20yok.';
+    if (!drafts.length && !nameDrafts.length && !planUnpublished(await active(db), await loadPlan(db))) return '/releases?msg=Yayınlanacak%20taslak%20yok.';
     const { open } = await active(db);
     const blocked = (await db.query("SELECT lv FROM level_drafts WHERE lv <= $1 AND COALESCE(note, '') NOT LIKE 'ACİL: %' ORDER BY lv", [open])).rows.map((r) => r.lv).filter((lv) => !isRebuild(lv));
     if (blocked.length) return `/releases?msg=${encodeURIComponent(`Yayınlanmadı: ${blocked.join(', ')}. bölüm oyunculara açık ve taslağı acil düzeltme değil. Bu taslakları sil ya da bölüm sayfasından acil düzeltme olarak yeniden yap.`)}`;
@@ -477,7 +477,7 @@ export async function action(db, path, form) {
       await client.query('BEGIN');
       await client.query('UPDATE level_releases SET active = false WHERE active');
       const cur = await active(db);
-      const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), form.get('note') || null, JSON.stringify(levels), cur.open, cur.cards, JSON.stringify(names), JSON.stringify(cities)]);
+      const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities, codes) VALUES ($1, $2, $3, true, $4, $5, $6, $7, $8) RETURNING version', [now(), form.get('note') || null, JSON.stringify(levels), cur.open, cur.cards, JSON.stringify(names), JSON.stringify(cities), JSON.stringify(planCodes(plan))]);
       await saveMeta(client, drafts, v.rows[0].version);
       await client.query('DELETE FROM level_drafts WHERE lv = ANY($1::int[])', [drafts.map((d) => d.lv)]);
       await client.query('DELETE FROM name_drafts');
@@ -510,7 +510,7 @@ export async function action(db, path, form) {
     try {
       await client.query('BEGIN');
       await client.query('UPDATE level_releases SET active = false WHERE active');
-      const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities) VALUES ($1, $2, $3, true, $4, $5, $6, $7) RETURNING version', [now(), note, JSON.stringify(a.levels), a.open, cards, JSON.stringify(a.names), JSON.stringify(a.cities)]);
+      const v = await client.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities, codes) VALUES ($1, $2, $3, true, $4, $5, $6, $7, $8) RETURNING version', [now(), note, JSON.stringify(a.levels), a.open, cards, JSON.stringify(a.names), JSON.stringify(a.cities), JSON.stringify(a.codes)]);
       await client.query('COMMIT');
       cache = null;
       return `/cards?p=${Math.floor((cards - 1) / 30)}&msg=${encodeURIComponent(`Yayın v${v.rows[0].version}: ${cards} kartpostal açık. Oyuncular bir sonraki açılışta görür.`)}`;
