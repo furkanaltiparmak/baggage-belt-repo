@@ -717,11 +717,13 @@ export class GameScene extends Phaser.Scene {
     // Filled seats: the bag's colour fills the slot it sat down in.
     const seats = this.seatsOf(id).map((s) => this.add.image(s.x, s.y, 'slot').setDisplaySize(s.w - 2, s.h - 2).setTint(COLORS[def.color]).setVisible(false));
     const parts: Phaser.GameObjects.GameObject[] = [beam, body, ...seats];
-    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)]);
+    // The "?" badge and the padlock are drawn only on carts that have them: each text is a canvas and
+    // a texture of its own, and making two for every cart was the largest part of a level's opening.
+    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, hidden ? [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)] : []);
     q.setVisible(hidden);
     parts.push(q);
-    const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
-    const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock').setScale(1.2), lockText]);
+    const lockText = def.lock > 0 ? this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5) : null;
+    const lockUi = this.add.container(0, 0, lockText ? [this.add.image(0, 0, 'padlock').setScale(1.2), lockText] : []);
     lockUi.setVisible(def.lock > 0);
     lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
@@ -1704,3 +1706,19 @@ export class GameScene extends Phaser.Scene {
   }
 }
 
+/**
+ * Does the first level's one-off work ahead of time, on the home screen: the cart, bag and effect
+ * textures. Made as the first level opened, they held that opening (and the hard-level tag swinging
+ * in) for a moment on slower phones.
+ */
+export class WarmScene extends Phaser.Scene {
+  constructor() {
+    super('warm');
+  }
+
+  create() {
+    if (!this.textures.exists('bag-0')) makeTextures(this);
+    makeDecorTextures(this);
+    this.scene.stop();
+  }
+}

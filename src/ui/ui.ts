@@ -784,7 +784,10 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   }
   trackScreen('game');
   // A challenge level counts as the player's own path level for ad pacing (as maybeInterstitial does).
-  warmAds(opts.chal ? save.level : n);
+  // Ads load a little after the level has opened: loading one starts the ad SDK's own web view,
+  // which on a phone can hold the opening (and the hard-level tag) for a moment.
+  const adLevel = opts.chal ? save.level : n;
+  setTimeout(() => current === level && warmAds(adLevel), 4000);
   current = level;
   chalPlay = opts.chal ?? null;
   tryTheme = opts.tryTheme ?? null;

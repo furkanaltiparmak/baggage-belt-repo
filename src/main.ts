@@ -8,7 +8,7 @@ import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import Phaser from 'phaser';
 import { IS_ANDROID, IS_NATIVE } from './config.ts';
-import { GameScene, H, W } from './game/GameScene.ts';
+import { GameScene, H, W, WarmScene } from './game/GameScene.ts';
 import { initAds } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
@@ -53,6 +53,11 @@ async function boot() {
   game.events.once('ready', () => {
     game.scene.add('game', GameScene, false);
     initUi(game);
+    // The first level's textures are made while the home screen sits idle, not as that level opens.
+    game.scene.add('warm', WarmScene, false);
+    setTimeout(() => {
+      if (!inLevel() && !game.textures.exists('bag-0')) game.scene.start('warm');
+    }, 1200);
     // Phaser starts its loop right after 'ready', so the first home screen's leaveGame() came too
     // early to stop it: put it to sleep on the first frame unless a level is already running.
     // Ask the UI, not the scene manager: a level started right after launch is still "starting"
