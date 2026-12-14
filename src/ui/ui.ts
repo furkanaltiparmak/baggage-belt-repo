@@ -5,7 +5,7 @@ import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/level
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
-import { maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
+import { adsHoldForLevel, adsRelease, maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
 import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
@@ -251,6 +251,7 @@ function onTab(e: Event): boolean {
 
 /** Leave play: stop the scene and hide the game chrome. */
 function leaveGame() {
+  adsRelease();
   boardFrozen = false;
   boardPaused = false;
   scene = null;
@@ -784,6 +785,9 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   }
   trackScreen('game');
   // A challenge level counts as the player's own path level for ad pacing (as maybeInterstitial does).
+  // Ads load once the level has opened and the player has tapped (see adsHoldForLevel): loading one
+  // starts the ad SDK's own web views, which on a phone held the opening for a moment.
+  adsHoldForLevel();
   warmAds(opts.chal ? save.level : n);
   current = level;
   chalPlay = opts.chal ?? null;
@@ -828,7 +832,6 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   const hooks: SceneHooks = {
     onWin: () => void onWin(),
     onFail: () => showFail(),
-    onFlight: (i, total) => i < total - 1 && banner(t('flightGone', { code: scene!.flightCode(i) })),
     onProgress: () => {},
     onBoard: (info) => renderFlight(info),
     onCraneDone: () => {
@@ -843,21 +846,24 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     toast: (m) => toast(t(m), true),
     onLocked: (left) => toast(t('locked', { n: left }), true),
     onCombo: () => {},
-    onFirstTap: () => coach.tapped(),
+    onFirstTap: () => {
+      coach.tapped();
+      adsRelease();
+    },
     // Tapping a cart means the player is playing again: the open tip bubble closes.
     onCartTap: () => tips.dismiss(),
     // The first time a barrier lifts, a lock opens, a colour is revealed, fog clears, gates switch
     // or a turntable turns: say what just happened, on the spot, once.
-    onOpen: (kind, box) => {
+    onOpen: (kind, box, cartId) => {
       const feature: Feature = kind === 'reveal' ? 'hidden' : kind;
       if (current?.id !== n || !introHere.has(feature)) return;
       if (openShown.has(kind)) return;
       openShown.add(kind);
       const T = { barrier: ['openBarrier', 'openBarrierDesc'], lock: ['openLock', 'openLockDesc'], reveal: ['openReveal', 'openRevealDesc'], fog: ['openFog', 'openFogDesc'], gate: ['openGate', 'openGateDesc'], spin: ['openSpin', 'openSpinDesc'] } as const;
-      tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`);
+      tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`, cartId);
     },
-    onTutorial: (what) => {
-      if (what === 'depart') tips.departed();
+    onTutorial: (what, cartId) => {
+      if (what === 'depart') tips.departed(cartId);
       if (n !== 1) return;
       if (what === 'board') coach.step(2);
       else coach.step(3);
@@ -1058,6 +1064,9 @@ function useBooster(id: BoosterId, src: BoosterSrc = 'stock') {
   const fromHelp = attempt.help[id] > 0;
   if (!fromHelp && save.boosters[id] <= 0) return buyBooster(id);
   if (fromHelp) src = 'help';
+  // Using a booster means the player is playing again, as a cart tap does: the open tip bubble
+  // closes (the +1 dock tip would otherwise keep pointing where the + bay was).
+  tips.dismiss();
   if (id === 'crane') {
     craneSrc = src;
     return setCrane(true);
@@ -1693,7 +1702,9 @@ export function onBack(): boolean {
   }
   // `current`, not inLevel(): a won board frozen under its win screen is still the level on screen
   // (e.g. Devam closed the screen but the next level could not load); leaving asks, as from play.
+  // In play: a pop-up first (above), then an open tip bubble, then the crane, then the quit question.
   if (current) {
+    if (tips.back()) return true;
     if (craneActive) setCrane(false);
     else confirmQuit();
     return true;
@@ -2315,13 +2326,21 @@ const coach = (() => {
  * keeps running; a tip closes when tapped or when the next cart leaves the garage.
  */
 const tips = (() => {
-  interface Tip { box: () => Box | null; title: string; desc: string; key: string }
+  /** `cart`: the cart the tip points at, if any; when it drives off, the tip goes with it. */
+  interface Tip { box: () => Box | null; title: string; desc: string; key: string; cart?: number }
   let queue: Tip[] = [];
   let shownAt = 0;
   let open = false;
   let openKey = '';
+  let openCart: number | undefined;
   const report = (how: 'tap' | 'auto' | 'cart') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
   const strip = (s: string) => s.replace(/^[^:：]{1,24}[:：]\s*/, '');
+  /** The player closed the bubble (its ×, or Android's back): read; the next waiting tip follows. */
+  const closeByPlayer = () => {
+    report('tap');
+    openKey = '';
+    setTimeout(next, 250);
+  };
   const next = () => {
     open = false;
     Guide.clear('tip');
@@ -2331,13 +2350,10 @@ const tips = (() => {
       if (!b) continue;
       const g = new Guide('tip');
       g.ring(grow(b, 6));
-      g.tip(b, strip(tp.title), tp.desc, () => {
-        report('tap');
-        openKey = '';
-        setTimeout(next, 250);
-      }, t('newTag'));
+      g.tip(b, strip(tp.title), tp.desc, closeByPlayer, t('newTag'));
       open = true;
       openKey = tp.key;
+      openCart = tp.cart;
       shownAt = Date.now();
       return;
     }
@@ -2347,8 +2363,8 @@ const tips = (() => {
       queue.push({ box, title, desc, key });
     },
     /** Explain something that just happened on the board, right away (ahead of any waiting tip). */
-    now(box: () => Box | null, title: string, desc: string, key: string) {
-      queue.unshift({ box, title, desc, key });
+    now(box: () => Box | null, title: string, desc: string, key: string, cart?: number) {
+      queue.unshift({ box, title, desc, key, cart });
       if (open) report('auto');
       openKey = '';
       next();
@@ -2365,9 +2381,20 @@ const tips = (() => {
       Guide.clear('tip');
       setTimeout(next, 250);
     },
-    /** A cart left the garage: a tip that has been read for a while makes way. */
-    departed() {
-      if (open && Date.now() - shownAt > 3500) {
+    /** Android's back with a bubble open: closes it as its × does. false when none is open. */
+    back(): boolean {
+      if (!open) return false;
+      open = false;
+      Guide.clear('tip');
+      closeByPlayer();
+      return true;
+    },
+    /**
+     * A cart drove off its dock: a tip about that cart goes at once (it would point at an empty
+     * dock); any other tip that has been read for a while makes way.
+     */
+    departed(cart?: number) {
+      if (open && ((cart !== undefined && cart === openCart) || Date.now() - shownAt > 3500)) {
         report('auto');
         openKey = '';
         next();

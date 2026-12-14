@@ -110,7 +110,6 @@ function start() {
   const hooks: SceneHooks = {
     onWin: () => result(true),
     onFail: () => result(false),
-    onFlight: () => {},
     onProgress: (left) => {
       const el = document.querySelector('[data-left]');
       if (el) el.textContent = `${left} araç`;

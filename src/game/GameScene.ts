@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Sim } from '../core/sim.ts';
 import { hint } from '../core/solver.ts';
 import { HIDDEN_NEXT } from '../core/features.ts';
+import { cityCode, cityOf } from '../core/cities.ts';
+import { cityCodeFor, cityNameFor } from '../services/remoteLevels.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
@@ -68,7 +70,6 @@ export interface BoardInfo {
 export interface SceneHooks {
   onWin: () => void;
   onFail: () => void;
-  onFlight: (index: number, total: number) => void;
   onProgress: (left: number, total: number) => void;
   onCraneDone: () => void;
   toast: (msg: 'blocked' | 'docksFull' | 'needTwo' | 'lastDock') => void;
@@ -78,9 +79,9 @@ export interface SceneHooks {
   onLocked: (left: number) => void;
   onCombo: (n: number) => void;
   /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
-  onTutorial?: (what: 'board' | 'depart') => void;
+  onTutorial?: (what: 'board' | 'depart', cartId?: number) => void;
   /** Something on the board changed for the first time in this level (the UI explains it once ever). */
-  onOpen?: (kind: OpenKind, box: Box) => void;
+  onOpen?: (kind: OpenKind, box: Box, cartId?: number) => void;
   onBoard?: (info: BoardInfo) => void;
 }
 
@@ -149,6 +150,7 @@ export class GameScene extends Phaser.Scene {
   private lastSpawnAt = 0;
   private maxEnd = 0;
   private stampUp = false;
+  private comboLabel: Phaser.GameObjects.Text | null = null;
   private lastDepartStart = 0;
   private movers: Mover[] = [];
   private cs = 90;
@@ -219,6 +221,7 @@ export class GameScene extends Phaser.Scene {
     this.lastSpawnAt = 0;
     this.maxEnd = 0;
     this.stampUp = false;
+    this.comboLabel = null;
     this.crane = false;
     this.tapped = false;
     this.ended = false;
@@ -499,8 +502,11 @@ export class GameScene extends Phaser.Scene {
     return DESTINATIONS[(this.lvl.id * 3 + i * 7) % DESTINATIONS.length];
   }
 
+  /** "IST 342": the code of the city the level departs from (its city on the path), then the flight number. */
   flightCode(i: number) {
-    return `BB ${(this.lvl.id * 37 + i * 11) % 900 + 100}`;
+    const c = cityOf(this.lvl.id);
+    // The panel's code first; without one, the app's own (core/cities.ts).
+    return `${cityCodeFor(c) ?? cityCode(c, cityNameFor(c, 'en'))} ${(this.lvl.id * 37 + i * 11) % 900 + 100}`;
   }
 
   private updateBoard() {
@@ -717,11 +723,13 @@ export class GameScene extends Phaser.Scene {
     // Filled seats: the bag's colour fills the slot it sat down in.
     const seats = this.seatsOf(id).map((s) => this.add.image(s.x, s.y, 'slot').setDisplaySize(s.w - 2, s.h - 2).setTint(COLORS[def.color]).setVisible(false));
     const parts: Phaser.GameObjects.GameObject[] = [beam, body, ...seats];
-    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)]);
+    // The "?" badge and the padlock are drawn only on carts that have them: each text is a canvas and
+    // a texture of its own, and making two for every cart was the largest part of a level's opening.
+    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, hidden ? [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)] : []);
     q.setVisible(hidden);
     parts.push(q);
-    const lockText = this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
-    const lockUi = this.add.container(0, 0, [this.add.image(0, 0, 'padlock').setScale(1.2), lockText]);
+    const lockText = def.lock > 0 ? this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5) : null;
+    const lockUi = this.add.container(0, 0, lockText ? [this.add.image(0, 0, 'padlock').setScale(1.2), lockText] : []);
     lockUi.setVisible(def.lock > 0);
     lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
@@ -1016,7 +1024,7 @@ export class GameScene extends Phaser.Scene {
           this.bump(start + 600);
           this.at(start, () => {
             this.departCart(e.cartId, e.dock);
-            this.hooks.onTutorial?.('depart');
+            this.hooks.onTutorial?.('depart', e.cartId);
           });
           break;
         }
@@ -1044,7 +1052,8 @@ export class GameScene extends Phaser.Scene {
             const to = headingOf(this.sim.dirs[id] as Dir);
             this.at(now + 160, () => {
               this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => c.setRotation(to) });
-              this.opened('spin', this.cartBox(id));
+              // Not if the player has just sent it off: it would point at a cart in flight.
+              if (!this.dockCart.includes(id)) this.opened('spin', this.cartBox(id));
               for (const k of ['q', 'lockUi']) {
                 const o = c.getData(k) as Phaser.GameObjects.Container;
                 this.tweens.add({ targets: o, rotation: -to, duration: 300 });
@@ -1157,7 +1166,21 @@ export class GameScene extends Phaser.Scene {
     const c = this.carts.get(id);
     if (!c) return;
     const def = this.lvl.carts[id];
-    this.time.delayedCall(350, () => this.opened(def.fog ? 'fog' : 'reveal', this.cartBox(id)));
+    const kind = def.fog ? 'fog' : 'reveal';
+    // Where the cart is on screen decides where the tip points, not the rules, which run ahead (a
+    // crane-lifted cart may already have filled and left its dock in them).
+    const d = this.dockCart.indexOf(id);
+    if (d < 0) {
+      // Revealed where it stands: the tip points at its cell. Should the player send it off in the
+      // meantime, it waits for its dock instead (never the cell it left, never a cart in flight).
+      this.time.delayedCall(350, () => {
+        const d2 = this.dockCart.indexOf(id);
+        if (d2 < 0) this.opened(kind, this.cartBox(id), id);
+        else this.openedOnDock(kind, id, d2);
+      });
+    } else {
+      this.openedOnDock(kind, id, d);
+    }
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
@@ -1263,15 +1286,37 @@ export class GameScene extends Phaser.Scene {
   }
 
 
+  /**
+   * "COMBO ×n" rises from the docks. With a departure stamp up (same place) it shows just above the
+   * stamp and rises less, so both stay readable; a stamp that comes while it is up lifts it there.
+   */
   private comboPopup(n: number) {
+    const above = this.stampUp;
     const label = this.add
-      .text(390, this.lay.dockY - 30, t('combo', { n }), { fontFamily: FONT, fontSize: `${48 + Math.min(n, 6) * 4}px`, color: '#FFC72C', fontStyle: '700', stroke: '#111318', strokeThickness: 10 })
+      .text(390, above ? this.comboAboveY() : this.lay.dockY - 30, t('combo', { n }), { fontFamily: FONT, fontSize: `${48 + Math.min(n, 6) * 4}px`, color: '#FFC72C', fontStyle: '700', stroke: '#111318', strokeThickness: 10 })
       .setOrigin(0.5)
       .setDepth(70)
       .setScale(0.4);
     this.tweens.add({ targets: label, scale: 1, duration: 220, ease: 'Back.out' });
-    this.tweens.add({ targets: label, y: label.y - 60, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
+    this.tweens.add({ targets: label, y: label.y - (above ? 30 : 60), alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
+    this.comboLabel = label;
+    label.once(Phaser.GameObjects.Events.DESTROY, () => this.comboLabel === label && (this.comboLabel = null));
     sfx.combo(n);
+  }
+
+  /** Where a combo shows while a departure stamp is up: its middle just over the stamp's top edge. */
+  private comboAboveY() {
+    return this.lay.dockY - 84;
+  }
+
+  /** A stamp came while a combo is up: the combo moves above it, then fades as usual. */
+  private liftCombo() {
+    const label = this.comboLabel;
+    if (!label?.active) return;
+    this.tweens.killTweensOf(label);
+    const y = this.comboAboveY();
+    this.tweens.add({ targets: label, y, scale: 1, duration: 160, ease: 'Quad.out' });
+    this.tweens.add({ targets: label, y: y - 30, alpha: 0, delay: 500, duration: 450, onComplete: () => label.destroy() });
   }
 
 
@@ -1381,13 +1426,14 @@ export class GameScene extends Phaser.Scene {
   private flightGone(index: number) {
     sfx.plane();
     this.updateBoard();
-    this.hooks.onFlight(index, this.lvl.flights.length);
     // One stamp at a time: a flight that leaves while the last stamp is still up only updates the panel.
     if (this.stampUp) return;
     this.stampUp = true;
     this.time.delayedCall(1450, () => (this.stampUp = false));
-    // A departures-board stamp: yellow sign, dark condensed letters.
-    const label = this.add.text(0, 2, t('departed').toLocaleUpperCase(), { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
+    this.liftCombo();
+    // A departures-board stamp: yellow sign, dark condensed letters, the flight's code (as on the
+    // board) and a tick. It is the only notice a flight gets during play; the sign fits the code.
+    const label = this.add.text(0, 2, `${this.flightCode(index)} ✓`, { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
     const bw = label.width + 56, bh = 84;
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.35).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 12);
@@ -1546,8 +1592,21 @@ export class GameScene extends Phaser.Scene {
     return { x: p.x - this.cs / 2, y: p.y - this.cs / 2, w: this.cs, h: this.cs };
   }
 
-  private opened(kind: OpenKind, box: Box | null) {
-    if (box) this.hooks.onOpen?.(kind, box);
+  /**
+   * A tip about a cart that left the garage: once it has landed on its dock, pointing at that dock.
+   * It always shows: a cart leaves its dock at the earliest ~500 ms after landing (its bags board
+   * first), and then takes the tip with it (tips.departed). The check is only a safety net; a level
+   * left meanwhile drops the timer with the scene's clock.
+   */
+  private openedOnDock(kind: OpenKind, id: number, d: number) {
+    this.at(Math.max(this.time.now + 350, this.dockReadyAt[d] + 150), () => {
+      if (!this.ended && this.dockCart[d] === id) this.opened(kind, this.dockBox(d), id);
+    });
+  }
+
+  /** `cartId`: the cart the tip is about, when it is about one (its tip goes when that cart leaves). */
+  private opened(kind: OpenKind, box: Box | null, cartId?: number) {
+    if (box) this.hooks.onOpen?.(kind, box, cartId);
   }
 
   featureBox(kind: 'gate' | 'barrier' | 'spin' | 'lock' | 'hidden' | 'fog' | 'long' | 'train' | 'mini' | 'van' | 'diag' | 'cart'): Box | null {
@@ -1667,10 +1726,12 @@ export class GameScene extends Phaser.Scene {
   /**
    * Battery: while the player is only thinking (no touch for a moment, nothing driving, no one-off
    * animation playing) the belt is all that moves, and 30 frames a second look the same. Any touch,
-   * cart or animation brings back 60 on the next frame. Looping pulses do not count as busy.
+   * cart or animation brings back 60 on the next frame. Looping background motion (belt, decor,
+   * blinking lights) does not count as busy; the pointing hand and the hint pulse, which the player
+   * is meant to watch, do.
    */
   private pace() {
-    const busy = this.movers.length > 0 || this.time.now - this.idleSince < 2500 || this.crane
+    const busy = this.movers.length > 0 || this.time.now - this.idleSince < 2500 || this.crane || !!this.hand || !!this.hintTween
       || this.tweens.getTweens().some((tw) => tw.isPlaying() && !(tw as Phaser.Tweens.Tween).isInfinite);
     this.setFps(busy ? 60 : 30);
   }
@@ -1696,3 +1757,19 @@ export class GameScene extends Phaser.Scene {
   }
 }
 
+/**
+ * Does the first level's one-off work ahead of time, on the home screen: the cart, bag and effect
+ * textures. Made as the first level opened, they held that opening (and the hard-level tag swinging
+ * in) for a moment on slower phones.
+ */
+export class WarmScene extends Phaser.Scene {
+  constructor() {
+    super('warm');
+  }
+
+  create() {
+    if (!this.textures.exists('bag-0')) makeTextures(this);
+    makeDecorTextures(this);
+    this.scene.stop();
+  }
+}
