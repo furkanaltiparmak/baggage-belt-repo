@@ -854,16 +854,16 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     onCartTap: () => tips.dismiss(),
     // The first time a barrier lifts, a lock opens, a colour is revealed, fog clears, gates switch
     // or a turntable turns: say what just happened, on the spot, once.
-    onOpen: (kind, box) => {
+    onOpen: (kind, box, cartId) => {
       const feature: Feature = kind === 'reveal' ? 'hidden' : kind;
       if (current?.id !== n || !introHere.has(feature)) return;
       if (openShown.has(kind)) return;
       openShown.add(kind);
       const T = { barrier: ['openBarrier', 'openBarrierDesc'], lock: ['openLock', 'openLockDesc'], reveal: ['openReveal', 'openRevealDesc'], fog: ['openFog', 'openFogDesc'], gate: ['openGate', 'openGateDesc'], spin: ['openSpin', 'openSpinDesc'] } as const;
-      tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`);
+      tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`, cartId);
     },
-    onTutorial: (what) => {
-      if (what === 'depart') tips.departed();
+    onTutorial: (what, cartId) => {
+      if (what === 'depart') tips.departed(cartId);
       if (n !== 1) return;
       if (what === 'board') coach.step(2);
       else coach.step(3);
@@ -2326,11 +2326,13 @@ const coach = (() => {
  * keeps running; a tip closes when tapped or when the next cart leaves the garage.
  */
 const tips = (() => {
-  interface Tip { box: () => Box | null; title: string; desc: string; key: string }
+  /** `cart`: the cart the tip points at, if any; when it drives off, the tip goes with it. */
+  interface Tip { box: () => Box | null; title: string; desc: string; key: string; cart?: number }
   let queue: Tip[] = [];
   let shownAt = 0;
   let open = false;
   let openKey = '';
+  let openCart: number | undefined;
   const report = (how: 'tap' | 'auto' | 'cart') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
   const strip = (s: string) => s.replace(/^[^:：]{1,24}[:：]\s*/, '');
   /** The player closed the bubble (its ×, or Android's back): read; the next waiting tip follows. */
@@ -2351,6 +2353,7 @@ const tips = (() => {
       g.tip(b, strip(tp.title), tp.desc, closeByPlayer, t('newTag'));
       open = true;
       openKey = tp.key;
+      openCart = tp.cart;
       shownAt = Date.now();
       return;
     }
@@ -2360,8 +2363,8 @@ const tips = (() => {
       queue.push({ box, title, desc, key });
     },
     /** Explain something that just happened on the board, right away (ahead of any waiting tip). */
-    now(box: () => Box | null, title: string, desc: string, key: string) {
-      queue.unshift({ box, title, desc, key });
+    now(box: () => Box | null, title: string, desc: string, key: string, cart?: number) {
+      queue.unshift({ box, title, desc, key, cart });
       if (open) report('auto');
       openKey = '';
       next();
@@ -2386,9 +2389,12 @@ const tips = (() => {
       closeByPlayer();
       return true;
     },
-    /** A cart left the garage: a tip that has been read for a while makes way. */
-    departed() {
-      if (open && Date.now() - shownAt > 3500) {
+    /**
+     * A cart drove off its dock: a tip about that cart goes at once (it would point at an empty
+     * dock); any other tip that has been read for a while makes way.
+     */
+    departed(cart?: number) {
+      if (open && ((cart !== undefined && cart === openCart) || Date.now() - shownAt > 3500)) {
         report('auto');
         openKey = '';
         next();

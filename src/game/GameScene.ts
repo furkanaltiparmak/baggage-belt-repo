@@ -79,9 +79,9 @@ export interface SceneHooks {
   onLocked: (left: number) => void;
   onCombo: (n: number) => void;
   /** Tutorial cues, at the moment the player sees them: the first bag boards, the first cart departs. */
-  onTutorial?: (what: 'board' | 'depart') => void;
+  onTutorial?: (what: 'board' | 'depart', cartId?: number) => void;
   /** Something on the board changed for the first time in this level (the UI explains it once ever). */
-  onOpen?: (kind: OpenKind, box: Box) => void;
+  onOpen?: (kind: OpenKind, box: Box, cartId?: number) => void;
   onBoard?: (info: BoardInfo) => void;
 }
 
@@ -1024,7 +1024,7 @@ export class GameScene extends Phaser.Scene {
           this.bump(start + 600);
           this.at(start, () => {
             this.departCart(e.cartId, e.dock);
-            this.hooks.onTutorial?.('depart');
+            this.hooks.onTutorial?.('depart', e.cartId);
           });
           break;
         }
@@ -1165,9 +1165,18 @@ export class GameScene extends Phaser.Scene {
     const c = this.carts.get(id);
     if (!c) return;
     const def = this.lvl.carts[id];
-    // Point at where the cart is when the tip shows: its cell, or the dock a crane is lifting it to
-    // (its position mid-lift would leave the tip pointing at empty air).
-    this.time.delayedCall(350, () => this.opened(def.fog ? 'fog' : 'reveal', this.sim.inGarage[id] ? this.cartBox(id) : this.dockBoxOf(id)));
+    const kind = def.fog ? 'fog' : 'reveal';
+    const d = this.sim.inGarage[id] ? -1 : this.sim.docks.findIndex((x, i) => i < this.sim.dockCount && x?.cartId === id);
+    if (d < 0) {
+      // Revealed where it stands: the tip points at its cell.
+      this.time.delayedCall(350, () => this.opened(kind, this.cartBox(id), id));
+    } else {
+      // Revealed as a crane lifts it: the tip waits until it has landed on its dock and points there;
+      // none if the level ended or the cart already left that dock in the meantime.
+      this.at(Math.max(this.time.now + 350, this.dockReadyAt[d] + 150), () => {
+        if (!this.ended && this.dockCart[d] === id) this.opened(kind, this.dockBox(d), id);
+      });
+    }
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
     const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
@@ -1504,12 +1513,6 @@ export class GameScene extends Phaser.Scene {
     return { x: c.x - cs / 2, y: c.y - cs / 2, w: cs, h: cs };
   }
 
-  /** The dock a cart that left the garage stands on (null once it has gone). */
-  private dockBoxOf(id: number): Box | null {
-    const d = this.sim.docks.findIndex((x, i) => i < this.sim.dockCount && x?.cartId === id);
-    return d < 0 ? null : this.dockBox(d);
-  }
-
   dockBox(d: number): Box {
     const p = this.dockPos(d);
     const w = this.dockW();
@@ -1585,8 +1588,9 @@ export class GameScene extends Phaser.Scene {
     return { x: p.x - this.cs / 2, y: p.y - this.cs / 2, w: this.cs, h: this.cs };
   }
 
-  private opened(kind: OpenKind, box: Box | null) {
-    if (box) this.hooks.onOpen?.(kind, box);
+  /** `cartId`: the cart the tip is about, when it is about one (its tip goes when that cart leaves). */
+  private opened(kind: OpenKind, box: Box | null, cartId?: number) {
+    if (box) this.hooks.onOpen?.(kind, box, cartId);
   }
 
   featureBox(kind: 'gate' | 'barrier' | 'spin' | 'lock' | 'hidden' | 'fog' | 'long' | 'train' | 'mini' | 'van' | 'diag' | 'cart'): Box | null {
