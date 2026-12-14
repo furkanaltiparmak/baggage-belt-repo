@@ -68,3 +68,36 @@ export function planName(c: number, lang: string): string | null {
   const parts = s.split('|');
   return parts[ORDER.indexOf(lang)] || parts[1] || parts[0] || null;
 }
+
+/**
+ * IATA city codes of the cities in the app's own list (locales' `cities`, the same order), for the
+ * flight codes on the board ("IST 342"). Metropolitan city codes where a city has one (PAR, not CDG).
+ */
+const CITY_CODES: [string, string][] = [
+  ['Istanbul', 'IST'], ['Paris', 'PAR'], ['Tokyo', 'TYO'], ['New York', 'NYC'], ['Rio', 'RIO'], ['Cairo', 'CAI'],
+  ['Sydney', 'SYD'], ['Reykjavik', 'REK'], ['Dubai', 'DXB'], ['Rome', 'ROM'], ['Seoul', 'SEL'], ['Lima', 'LIM'],
+  ['London', 'LON'], ['Berlin', 'BER'], ['Madrid', 'MAD'], ['Amsterdam', 'AMS'], ['Bangkok', 'BKK'], ['Singapore', 'SIN'],
+  ['Mumbai', 'BOM'], ['Beijing', 'BJS'], ['Toronto', 'YTO'], ['Mexico City', 'MEX'], ['Buenos Aires', 'BUE'], ['Cape Town', 'CPT'],
+  ['Nairobi', 'NBO'], ['Marrakesh', 'RAK'], ['Athens', 'ATH'], ['Vienna', 'VIE'], ['Prague', 'PRG'], ['Stockholm', 'STO'],
+  ['Los Angeles', 'LAX'], ['San Francisco', 'SFO'], ['Miami', 'MIA'], ['Vancouver', 'YVR'], ['Hanoi', 'HAN'], ['Doha', 'DOH'],
+  ['Antalya', 'AYT'], ['Izmir', 'IZM'], ['Bali', 'DPS'], ['Barcelona', 'BCN'],
+];
+/** Plain capital letters: "İzmir" and "Izmir" are the same city, "Reykjavík" is "REYKJAVIK". */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').trim();
+const BY_NAME = new Map(CITY_CODES.map(([name, code]) => [plain(name), code]));
+
+/**
+ * The three-letter code of city c, for its flight codes. `enName` is the English name the panel gave
+ * it, if any: a city of the app's list has its IATA code, another one the first three letters of its
+ * name. Without a name, the app's list in order (as the city names on screen); "BB" when nothing fits.
+ */
+export function cityCode(c: number, enName: string | null): string {
+  if (enName) {
+    const p = plain(enName);
+    const known = BY_NAME.get(p);
+    if (known) return known;
+    const letters = p.replace(/ /g, '');
+    return letters.length >= 3 ? letters.slice(0, 3) : 'BB';
+  }
+  return CITY_CODES[c % CITY_CODES.length]?.[1] ?? 'BB';
+}

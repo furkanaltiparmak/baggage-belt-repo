@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Sim } from '../core/sim.ts';
 import { hint } from '../core/solver.ts';
 import { HIDDEN_NEXT } from '../core/features.ts';
+import { cityCode, cityOf } from '../core/cities.ts';
+import { cityNameFor } from '../services/remoteLevels.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
@@ -498,8 +500,10 @@ export class GameScene extends Phaser.Scene {
     return DESTINATIONS[(this.lvl.id * 3 + i * 7) % DESTINATIONS.length];
   }
 
+  /** "IST 342": the code of the city the level departs from (its city on the path), then the flight number. */
   flightCode(i: number) {
-    return `BB ${(this.lvl.id * 37 + i * 11) % 900 + 100}`;
+    const c = cityOf(this.lvl.id);
+    return `${cityCode(c, cityNameFor(c, 'en'))} ${(this.lvl.id * 37 + i * 11) % 900 + 100}`;
   }
 
   private updateBoard() {
