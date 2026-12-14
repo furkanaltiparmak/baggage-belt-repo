@@ -1702,7 +1702,9 @@ export function onBack(): boolean {
   }
   // `current`, not inLevel(): a won board frozen under its win screen is still the level on screen
   // (e.g. Devam closed the screen but the next level could not load); leaving asks, as from play.
+  // In play: a pop-up first (above), then an open tip bubble, then the crane, then the quit question.
   if (current) {
+    if (tips.back()) return true;
     if (craneActive) setCrane(false);
     else confirmQuit();
     return true;
@@ -2331,6 +2333,12 @@ const tips = (() => {
   let openKey = '';
   const report = (how: 'tap' | 'auto' | 'cart') => openKey && track('tip', { k: openKey, how, sec: Math.round((Date.now() - shownAt) / 1000), lv: current?.id ?? 0 });
   const strip = (s: string) => s.replace(/^[^:：]{1,24}[:：]\s*/, '');
+  /** The player closed the bubble (its ×, or Android's back): read; the next waiting tip follows. */
+  const closeByPlayer = () => {
+    report('tap');
+    openKey = '';
+    setTimeout(next, 250);
+  };
   const next = () => {
     open = false;
     Guide.clear('tip');
@@ -2340,11 +2348,7 @@ const tips = (() => {
       if (!b) continue;
       const g = new Guide('tip');
       g.ring(grow(b, 6));
-      g.tip(b, strip(tp.title), tp.desc, () => {
-        report('tap');
-        openKey = '';
-        setTimeout(next, 250);
-      }, t('newTag'));
+      g.tip(b, strip(tp.title), tp.desc, closeByPlayer, t('newTag'));
       open = true;
       openKey = tp.key;
       shownAt = Date.now();
@@ -2373,6 +2377,14 @@ const tips = (() => {
       open = false;
       Guide.clear('tip');
       setTimeout(next, 250);
+    },
+    /** Android's back with a bubble open: closes it as its × does. false when none is open. */
+    back(): boolean {
+      if (!open) return false;
+      open = false;
+      Guide.clear('tip');
+      closeByPlayer();
+      return true;
     },
     /** A cart left the garage: a tip that has been read for a while makes way. */
     departed() {
