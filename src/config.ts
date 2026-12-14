@@ -11,6 +11,19 @@ export const PLATFORM = Capacitor.getPlatform() as 'ios' | 'android' | 'web';
 export const IS_ANDROID = PLATFORM === 'android';
 export const IS_DEV = import.meta.env.DEV;
 
+declare const __APP_VERSION__: string;
+declare const __APP_BUILDS__: { ios: number | null; android: number | null };
+/**
+ * The version the game reports (statistics, settings screen): "1.2.0-b14" on iOS (its build number),
+ * "1.2.0-b3" on Android (its versionCode), "1.2.0" in the browser. The panel compares only the
+ * x.y.z part (panel.ts / server cmpVersion), so the build suffix never changes an update rule.
+ */
+// (typeof: scripts and tests run this file under Node, where vite has defined nothing.)
+const baseVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
+const builds = typeof __APP_BUILDS__ === 'object' && __APP_BUILDS__ ? __APP_BUILDS__ : { ios: null, android: null };
+const appBuild = PLATFORM === 'ios' ? builds.ios : PLATFORM === 'android' ? builds.android : null;
+export const APP_VERSION_FULL = appBuild ? `${baseVersion}-b${appBuild}` : baseVersion;
+
 // Real ad unit ids come from .env.production (see .env.example). Without them, and in every
 // development build, Google's public test units are used, so a real ad is never served by mistake.
 // Google's test units differ per platform; so do the real ones (one AdMob app each for iOS and Android).

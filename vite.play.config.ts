@@ -4,7 +4,7 @@ import { defineConfig } from 'vite';
 // Built into the server folder and served behind the panel login at /play/.
 export default defineConfig({
   base: '/play/',
-  define: { __APP_VERSION__: JSON.stringify('panel-test') },
+  define: { __APP_VERSION__: JSON.stringify('panel-test'), __APP_BUILDS__: JSON.stringify({ ios: null, android: null }) },
   build: {
     target: 'es2020',
     outDir: 'server/railway/play',

@@ -1,6 +1,6 @@
 import { Browser } from '@capacitor/browser';
 import type Phaser from 'phaser';
-import { ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, SUPPORT_URL } from '../config.ts';
+import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, SUPPORT_URL } from '../config.ts';
 import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
@@ -48,7 +48,6 @@ import { bagIcon, icon } from './icons.ts';
 import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
-declare const __APP_VERSION__: string;
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -1962,7 +1961,7 @@ function showSettings() {
       <span class="pidline"><code>${esc(save.pid)}</code><button class="chipbtn" data-a="copyId">${t('copy')}</button></span></div>
     <div class="links"><button class="link" data-a="restore">${t('restore')}</button>${needsPrivacyOptions() ? `<button class="link" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}</div>
     <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button><button class="link danger" data-a="reset">${t('resetProgress')}</button></div>
-    <small class="ver">${t('version', { v: __APP_VERSION__ })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
+    <small class="ver">${t('version', { v: APP_VERSION_FULL })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
   m.el.addEventListener('change', (e) => {
     const inp = e.target as HTMLInputElement;
     if (inp.dataset.lang !== undefined) {
