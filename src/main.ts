@@ -9,7 +9,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import Phaser from 'phaser';
 import { IS_ANDROID, IS_NATIVE } from './config.ts';
 import { GameScene, H, W, WarmScene } from './game/GameScene.ts';
-import { initAds } from './services/ads.ts';
+import { initAds, retryAdsConsent } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
@@ -89,6 +89,8 @@ async function boot() {
         if (inLevel()) game.loop.wake();
         // A gift sent from the panel while the game was in the background.
         void checkGifts();
+        // Ads consent that could not be asked at launch (no network, etc.).
+        retryAdsConsent();
       } else {
         sessionEnd();
         game.loop.sleep();

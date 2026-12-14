@@ -81,33 +81,86 @@ export function adsRelease() {
 export async function initAds() {
   if (!IS_NATIVE || started) return;
   started = true;
+  await consentAndStart();
+}
+
+/** The SDK has been started (AdMob.initialize, once per session). */
+let sdkStarted = false;
+/** The last consent request failed: try again when the game comes back to the foreground. */
+let consentRetry = false;
+let consentRun: Promise<void> | null = null;
+
+/**
+ * Order: consent information, the consent form if one is required, the iOS tracking prompt, and only
+ * then the ads SDK, if consent lets ads be requested at all.
+ *
+ * When the consent request fails (no network, or an AdMob account without a consent message), the
+ * consent state from the last successful request is used, as Google recommends (UMP's own
+ * canRequestAds would say the same; the plugin does not report it on an error, so it is kept in
+ * the save). Never asked successfully: no ads until a later attempt succeeds.
+ */
+function consentAndStart(): Promise<void> {
+  consentRun ??= (async () => {
+    let can = await updateConsent();
+    consentRetry = can === null;
+    if (can === null) can = save.adConsent === true;
+    try {
+      // App Tracking Transparency is an iOS prompt; Android has nothing like it. It comes after the
+      // consent form, so it waits while the consent state is still unknown (it is asked on a retry).
+      if (!IS_ANDROID && (can || !consentRetry)) {
+        const att = await AdMob.trackingAuthorizationStatus();
+        if (att.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
+      }
+      if (can && !sdkStarted) {
+        await AdMob.initialize({
+          initializeForTesting: ADS.testing,
+          maxAdContentRating: MaxAdContentRating.Teen,
+          tagForChildDirectedTreatment: false,
+        });
+        sdkStarted = true;
+      }
+    } catch (e) {
+      console.warn('ads init failed', e);
+    }
+    canRequest = sdkStarted && can;
+    if (canRequest && warmFor !== null) warmAds(warmFor);
+  })().finally(() => {
+    consentRun = null;
+  });
+  return consentRun;
+}
+
+/**
+ * Asks UMP for the consent information and shows the consent form when one is required. Returns
+ * whether ads may be requested, or null when the request failed. A successful answer is saved.
+ */
+async function updateConsent(): Promise<boolean | null> {
+  let info;
   try {
-    // Order: consent information, the consent form if one is required, the iOS tracking prompt, and
-    // only then the ads SDK, if consent lets ads be requested at all.
-    const consent = await AdMob.requestConsentInfo();
-    let info = consent;
-    if (consent.isConsentFormAvailable && consent.status === AdmobConsentStatus.REQUIRED) {
-      info = await AdMob.showConsentForm();
-    }
-    privacyOptionsRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
-    // App Tracking Transparency is an iOS prompt; Android has nothing like it.
-    if (!IS_ANDROID) {
-      const att = await AdMob.trackingAuthorizationStatus();
-      if (att.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
-    }
-    if (info.canRequestAds) {
-      await AdMob.initialize({
-        initializeForTesting: ADS.testing,
-        maxAdContentRating: MaxAdContentRating.Teen,
-        tagForChildDirectedTreatment: false,
-      });
-      canRequest = true;
-    }
+    info = await AdMob.requestConsentInfo();
   } catch (e) {
-    console.warn('ads init failed', e);
-    canRequest = false;
+    console.warn('consent info failed', e);
+    return null;
   }
-  if (canRequest && warmFor !== null) warmAds(warmFor);
+  if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) {
+    try {
+      info = await AdMob.showConsentForm();
+    } catch (e) {
+      // The form did not show: the state stays as the request reported it (ads not allowed while consent is required).
+      console.warn('consent form failed', e);
+    }
+  }
+  privacyOptionsRequired = String(info.privacyOptionsRequirementStatus) === 'REQUIRED';
+  if (save.adConsent !== info.canRequestAds) {
+    save.adConsent = info.canRequestAds;
+    commit();
+  }
+  return info.canRequestAds;
+}
+
+/** The game is back in the foreground: if the last consent request failed, try it (and the SDK) again. */
+export function retryAdsConsent() {
+  if (IS_NATIVE && started && consentRetry) void consentAndStart();
 }
 
 /**
@@ -138,7 +191,11 @@ export async function showPrivacyOptions() {
     await AdMob.showPrivacyOptionsForm();
   } catch (e) {
     console.warn(e);
+    return;
   }
+  // The player may have changed their choice: keep the saved state (and what is requested) in step.
+  const can = await updateConsent();
+  if (can !== null) canRequest = sdkStarted && can;
 }
 
 /** Loads a rewarded ad; a call while one is already loading waits for that load instead of starting another. */
