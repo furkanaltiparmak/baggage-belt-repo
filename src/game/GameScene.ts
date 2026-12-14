@@ -1171,8 +1171,10 @@ export class GameScene extends Phaser.Scene {
       // Revealed where it stands: the tip points at its cell.
       this.time.delayedCall(350, () => this.opened(kind, this.cartBox(id), id));
     } else {
-      // Revealed as a crane lifts it: the tip waits until it has landed on its dock and points there;
-      // none if the level ended or the cart already left that dock in the meantime.
+      // Revealed as a crane lifts it: the tip waits until it has landed on its dock and points there.
+      // It always shows: a cart leaves its dock at the earliest ~500 ms after landing (its bags board
+      // first), and then takes the tip with it (tips.departed). The checks are only a safety net; a
+      // level left meanwhile drops the timer with the scene's clock.
       this.at(Math.max(this.time.now + 350, this.dockReadyAt[d] + 150), () => {
         if (!this.ended && this.dockCart[d] === id) this.opened(kind, this.dockBox(d), id);
       });
