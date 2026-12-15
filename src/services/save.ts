@@ -61,6 +61,12 @@ export interface SaveData {
   notify: 'ask' | 'on' | 'off';
   /** Panel gifts already taken on this device (ids; services/gifts.ts), so none is given twice. */
   giftsTaken: number[];
+  /**
+   * Ads consent (UMP canRequestAds) from the last successful consent request, null before the first.
+   * Used when a later request fails (services/ads.ts). Kept when progress is reset: it is the
+   * player's choice about ads, not progress, and UMP keeps it on the device too.
+   */
+  adConsent: boolean | null;
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -105,6 +111,7 @@ function fresh(): SaveData {
     chal: null,
     notify: 'ask',
     giftsTaken: [],
+    adConsent: null,
   };
 }
 
@@ -157,7 +164,9 @@ export function onSave(f: () => void) {
   return () => listeners.delete(f);
 }
 export async function resetSave() {
+  const adConsent = save.adConsent;
   save = fresh();
+  save.adConsent = adConsent;
   await flush();
   listeners.forEach((f) => f());
 }
