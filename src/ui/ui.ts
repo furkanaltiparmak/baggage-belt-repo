@@ -2163,6 +2163,7 @@ export function onBack(): boolean {
   const top = openModals.at(-1);
   if (top) {
     if (top.closable) top.close();
+    else top.back?.();
     return true;
   }
   // `current`, not inLevel(): a won board frozen under its win screen is still the level on screen
@@ -2662,7 +2663,7 @@ function showRescue() {
 function askNotify() {
   if ($('#modal').childElementCount || scene) return;
   const m = modal(`<div class="bicon big">${icon.gift}</div><h2>${esc(t('notifyTitle'))}</h2><p>${esc(t('notifyDesc'))}</p>
-    <button class="btn green" data-a="yes">${esc(t('notifyYes'))}</button><button class="link" data-a="no">${esc(t('notifyNo'))}</button>`, false, undefined, '', { x: false, cls: 'confirm' });
+    <button class="btn green" data-a="yes">${esc(t('notifyYes'))}</button><button class="link" data-a="no">${esc(t('notifyNo'))}</button>`, false, undefined, '', { x: false, cls: 'confirm', back: 'no' });
   m.on('yes', async () => {
     m.close();
     const r = await askPermission('daily');
@@ -2694,9 +2695,10 @@ type ModalKind = '' | 'top' | 'bottom' | 'sheet' | 'moment' | 'pop';
  * leaves out the close button (the backdrop still closes a closable one).
  */
 /** The pop-ups on screen, newest last: the Android back button closes the top one. */
-const openModals: { wrap: HTMLElement; closable: boolean; close: () => void }[] = [];
+const openModals: { wrap: HTMLElement; closable: boolean; close: () => void; back?: () => void }[] = [];
 
-function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean } = {}): ModalHandle {
+/** `opts.back`: on a pop-up that cannot simply close, Android's back button presses this button (its data-a). */
+function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean; back?: string } = {}): ModalHandle {
   const root = $('#modal');
   const wrap = document.createElement('div');
   const edge = kind === 'top' || kind === 'bottom';
@@ -2709,7 +2711,13 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   requestAnimationFrame(() => wrap.classList.add('in'));
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
-  const entry = { wrap, closable, close: () => close() };
+  const entry = {
+    wrap, closable, close: () => close(),
+    back: opts.back ? () => {
+      const b = wrap.querySelector<HTMLButtonElement>(`[data-a="${opts.back}"]`);
+      if (b && !b.disabled) handlers.get(opts.back!)?.(b);
+    } : undefined,
+  };
   openModals.push(entry);
   pauseBoard();
   const close = () => {

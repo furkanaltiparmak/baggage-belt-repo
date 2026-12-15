@@ -34,7 +34,7 @@ Her sürümün iki ayrı yapısı var. Web kodu aynı, ayarları farklı:
 | Ayar dosyası | `.env.staging` (repoda, gizli bilgi yok) | `.env.production` (repoda yok, `.env.example` ile aynı biçimde) |
 | Panel | test paneli `analytics-staging-…up.railway.app/e` | canlı panel `analytics-production-…up.railway.app/e` |
 | Reklamlar | Google'ın resmî test birimleri, `isTesting` açık | gerçek AdMob birimleri |
-| Görünüm | sol alt köşede küçük kırmızı "TEST" etiketi, Ayarlar'da "Sürüm 1.2.0 · TEST" | iz yok |
+| Görünüm | ekranın en sol alt kenarında, düğmelerin altındaki boş şeritte ince kırmızı "TEST" yazısı; Ayarlar'daki sürüm satırı "Sürüm 1.2.0-b15 · TEST" biçiminde (b sonrası o yapının build numarası) | iz yok |
 | Nereye | TestFlight, Play dahili / kapalı test | App Store, Play üretim |
 
 Yanlış yapıyı zorlaştıran üç kilit var:
@@ -48,8 +48,6 @@ Yanlış yapıyı zorlaştıran üç kilit var:
   ```
 
 **AdMob uygulama kimliği** (iOS'ta `Info.plist` `GADApplicationIdentifier`, `scripts/ios-setup.py` → `GAD_APP_ID`; Android'de `strings.xml` → `admob_app_id`) iki yapıda da gerçek kimlik olarak kalabilir. Gerçek uygulama kimliğinin altında Google test birimleri kullanmak Google'ın önerdiği güvenli yoldur. Native projede test ve canlı için ayrı bir ayar gerekmez, fark yalnızca web yapısındadır.
-
-> **Uyarı:** Android'in `strings.xml` dosyasında hâlâ Google'ın test uygulama kimliği var. Canlı Android yapısından önce gerçek kimlikle değiştirilmesi gerekir.
 
 ### iOS
 

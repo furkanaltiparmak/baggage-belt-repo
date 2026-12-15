@@ -21,20 +21,26 @@ import { initNotify, reschedule } from './services/notify.ts';
 import { checkGifts } from './services/gifts.ts';
 
 /**
- * Test builds (npm run build:test) only: a small fixed "TEST" label in the bottom-left corner, so a
- * TestFlight or Play-test copy is never mistaken for the store one. It takes no taps and never moves.
+ * Test builds (npm run build:test) only: a thin fixed "TEST" at the screen's very bottom-left edge,
+ * so a TestFlight or Play-test copy is never mistaken for the store one. It sits in the strip under
+ * the lowest buttons (booster buttons, tab bar, sheets' buttons keep about 15 px or more free above
+ * the edge; on short wide phones the game is narrower than the screen and the label is beside it),
+ * 11 px tall from 1 px up, beside the home indicator, so it covers no button on any screen. It takes
+ * no taps and never moves.
  * import.meta.env.MODE is a literal in the bundle, so a live build holds none of this.
  */
+const TEST_BADGE_CSS =
+  'position:fixed;left:calc(4px + env(safe-area-inset-left,0px));bottom:1px;z-index:2147483647;' +
+  'pointer-events:none;user-select:none;height:11px;padding:0 4px;border-radius:3px;background:rgba(229,83,60,.8);color:#fff;' +
+  'font:700 9px/11px "Barlow Condensed",sans-serif;letter-spacing:.1em;';
+
 function testBadge() {
   if (import.meta.env.MODE !== 'staging' || import.meta.env.DEV) return;
   const b = document.createElement('div');
   b.id = 'test-build-badge';
   b.textContent = 'TEST';
   b.setAttribute('aria-hidden', 'true');
-  b.style.cssText =
-    'position:fixed;left:calc(6px + env(safe-area-inset-left,0px));bottom:calc(3px + env(safe-area-inset-bottom,0px) * .35);z-index:2147483647;' +
-    'pointer-events:none;user-select:none;padding:1px 5px;border-radius:4px;background:rgba(229,83,60,.85);color:#fff;' +
-    'font:700 10px/1.3 "Barlow Condensed",sans-serif;letter-spacing:.08em;';
+  b.style.cssText = TEST_BADGE_CSS;
   document.body.appendChild(b);
 }
 
