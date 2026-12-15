@@ -115,10 +115,10 @@ export async function notifyPage(db, url) {
         <div class="setrow notifrow"><div><b>Günlük hediye hazır</b><span>O gün oyunu açmadıysa, seçilen saatte günde bir kez.</span>${textTable('daily', n.daily.texts)}</div>
           <div class="nctl">${seg('daily_on', n.daily.on)}<label>Saat<select name="daily_hour">${hours(n.daily.hour)}</select></label></div></div>
         <div class="setrow notifrow"><div><b>Seni özledik</b><span>Oyunu şu kadar gündür açmayana, her biri için bir kez; sonra durur.</span>${textTable('missed', n.missed.texts)}</div>
-          <div class="nctl">${seg('missed_on', n.missed.on)}<label>Günler<input name="missed_days" value="${esc(n.missed.days.join(', '))}" placeholder="3, 7" style="width:100px"></label><label>Saat<select name="missed_hour">${hours(n.missed.hour)}</select></label></div></div>
+          <div class="nctl">${seg('missed_on', n.missed.on)}<label>Günler<input name="missed_days" value="${esc(n.missed.days.join(', '))}" placeholder="3, 7" pattern="\\s*\\d{1,2}(\\s*[,\\s]\\s*\\d{1,2}){0,2}\\s*" title="1–30 arası en çok 3 gün, virgülle" required style="width:100px"></label><label>Saat<select name="missed_hour">${hours(n.missed.hour)}</select></label></div></div>
         <div class="setrow notifrow"><div><b>Günün bulmacası hazır <span class="tag">1.2</span></b><span>Günlük hediye bildiriminin metni, oyuncunun bulmacası açıksa (aynı saat, aynı açma/kapama). Bulmaca açılmamış oyuncu yukarıdaki metni alır.</span>${textTable('puzzle', n.puzzle.texts)}</div></div>
         <div class="setrow notifrow"><div><b>Seri hatırlatması <span class="tag">1.2</span></b><span>Akşam, serisi en az bu kadar gün olan ve o gün bölüm kazanmamış oyuncuya bir kez. Metinde {n} seri günü sayısıdır.</span>${textTable('streak', n.streak.texts)}</div>
-          <div class="nctl">${seg('streak_on', n.streak.on)}<label>En az seri<input type="number" name="streak_min" value="${n.streak.min}" min="${STREAK_MIN[0]}" max="${STREAK_MIN[1]}" style="width:80px"></label><label>Saat<select name="streak_hour">${hours(n.streak.hour)}</select></label></div></div>
+          <div class="nctl">${seg('streak_on', n.streak.on)}<label>En az seri<input type="number" name="streak_min" value="${n.streak.min}" min="${STREAK_MIN[0]}" max="${STREAK_MIN[1]}" step="1" required style="width:80px"></label><label>Saat<select name="streak_hour">${hours(n.streak.hour)}</select></label></div></div>
         <div class="setfoot"><span class="muted small">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz kaydedilmedi; varsayılanlar gösteriliyor.'}</span><button class="primary">Kaydet</button></div>
       </form>
       <div class="side-stack">
@@ -142,7 +142,17 @@ export async function notifyPage(db, url) {
 export async function notifyAction(db, path, f) {
   if (path !== '/notify/save') return null;
   const texts = (k) => Object.fromEntries(LANGS.map((l) => [l, String(f.get(`${k}_${l}`) ?? '').trim()]));
-  const days = String(f.get('missed_days') ?? '').split(/[,\s]+/).map(Number).filter((x) => Number.isInteger(x) && x >= 1 && x <= 30);
+  const dayParts = String(f.get('missed_days') ?? '').split(/[,\s]+/).filter(Boolean);
+  const days = dayParts.map(Number).filter((x) => Number.isInteger(x) && x >= 1 && x <= 30);
+  const bad = [];
+  if (!dayParts.length || days.length !== dayParts.length || days.length > 3) bad.push(['missed_days', '"Seni özledik" günleri 1–30 arası, en çok 3 gün olmalı']);
+  const minS = String(f.get('streak_min') ?? '').trim();
+  if (!/^\d{1,2}$/.test(minS) || Number(minS) < STREAK_MIN[0] || Number(minS) > STREAK_MIN[1]) bad.push(['streak_min', `Seri hatırlatmasında "En az seri" ${STREAK_MIN[0]}–${STREAK_MIN[1]} arası olmalı`]);
+  for (const [k, l] of [['daily_hour', 'Günlük hediye saati'], ['missed_hour', '"Seni özledik" saati'], ['streak_hour', 'Seri hatırlatması saati']]) {
+    const h = Number(f.get(k));
+    if (!Number.isInteger(h) || h < 6 || h > 22) bad.push([k, `${l} 06:00–22:00 arası olmalı`]);
+  }
+  if (bad.length) return `/notify?bad=${bad.map((b) => b[0]).join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${bad.map((b) => b[1]).join('; ')}.`)}`;
   const value = clean({
     on: f.get('on') === '1',
     daily: { on: f.get('daily_on') !== '0', hour: Number(f.get('daily_hour')), texts: texts('daily') },

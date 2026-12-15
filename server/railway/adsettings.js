@@ -88,7 +88,7 @@ export async function adsPage(db, url) {
   const helpWhen = h.updated ? new Date(h.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const when = a.updated ? new Date(a.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const num = (k, title, hint, unit) => `<div class="setrow"><div><b>${title}</b><span>${hint}</span></div>
-    <div class="unit"><input name="${k}" value="${a[k]}" inputmode="numeric" pattern="\\d*" required data-k="${k}" aria-label="${title}"><em>${unit}</em></div></div>`;
+    <div class="unit"><input type="number" name="${k}" value="${a[k]}" inputmode="numeric" min="${AD_LIMITS[k][0]}" max="${AD_LIMITS[k][1]}" step="1" required data-k="${k}" aria-label="${title}"><em>${unit}</em></div></div>`;
   const summary = a.on
     ? `<b>${a.from}.</b> bölümden itibaren, her <b>${a.every}</b> galibiyette bir, iki reklam arasında en az <b>${human(a.gap)}</b>.`
     : 'Geçiş reklamı <b>kapalı</b>. Oyuncular yalnızca kendi seçtikleri ödüllü reklamları görür.';
@@ -110,7 +110,7 @@ export async function adsPage(db, url) {
         <div class="setrow"><div><b>Durum</b><span>Kapalıyken yardım paketi hiç çıkmaz.</span></div>
           <div class="seg" role="radiogroup" aria-label="Yardım paketi"><label><input type="radio" name="on" value="1" ${h.on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="on" value="0" ${h.on ? '' : 'checked'}><span>Kapalı</span></label></div></div>
         <div class="setrow"><div><b>Kaçıncı denemede</b><span>Aynı bölüme üst üste kaçıncı başlayışta çıksın (${HELP_LIMITS.run[0]}–${HELP_LIMITS.run[1]}).</span></div>
-          <div class="unit"><input name="run" value="${h.run}" inputmode="numeric" pattern="\\d*" required aria-label="Kaçıncı denemede"><em>deneme</em></div></div>
+          <div class="unit"><input type="number" name="run" value="${h.run}" inputmode="numeric" min="${HELP_LIMITS.run[0]}" max="${HELP_LIMITS.run[1]}" step="1" required aria-label="Kaçıncı denemede"><em>deneme</em></div></div>
         <div class="setfoot"><span class="muted small">${helpWhen ? `Son değişiklik: ${esc(helpWhen)}` : `Henüz değiştirilmedi; oyunun kendi ayarı (${HELP_DEFAULTS.run}) geçerli.`}</span><button class="primary">Kaydet</button></div>
       </form>
       </div>
@@ -143,7 +143,7 @@ export async function adsAction(db, path, form) {
   if (path === '/ads/help') {
     const s = String(form.get('run') ?? '').trim();
     const [lo, hi] = HELP_LIMITS.run;
-    if (!/^\d{1,3}$/.test(s) || Number(s) < lo || Number(s) > hi) return `/ads?msg=${encodeURIComponent(`Yardım paketi: deneme sayısı ${lo}–${hi} arası olmalı; kaydedilmedi.`)}`;
+    if (!/^\d{1,3}$/.test(s) || Number(s) < lo || Number(s) > hi) return `/ads?bad=run&msg=${encodeURIComponent(`Yardım paketi kaydedilmedi: "Kaçıncı denemede" ${lo}–${hi} arası olmalı.`)}`;
     await db.query(
       "INSERT INTO app_settings (key, value, updated) VALUES ('help', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
       [JSON.stringify({ on: form.get('on') !== '0', run: Number(s) }), Math.floor(Date.now() / 1000)],
@@ -158,8 +158,11 @@ export async function adsAction(db, path, form) {
     return /^\d{1,5}$/.test(s) && Number(s) >= lo && Number(s) <= hi ? Number(s) : undefined;
   };
   const rules = { on: form.get('on') !== '0', from: num('from'), every: num('every'), gap: num('gap') };
-  if (rules.from === undefined || rules.every === undefined || rules.gap === undefined) {
-    return `/ads?msg=${encodeURIComponent('Değerlerden biri aralığın dışında; kaydedilmedi.')}`;
+  const names = { from: 'İlk reklam bölümü', every: 'Kaç galibiyette bir', gap: 'En az aralık' };
+  const bad = Object.keys(names).filter((k) => rules[k] === undefined);
+  if (bad.length) {
+    const what = bad.map((k) => `"${names[k]}" ${AD_LIMITS[k][0]}–${AD_LIMITS[k][1]} arası olmalı`).join(', ');
+    return `/ads?bad=${bad.join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${what}.`)}`;
   }
   await db.query(
     "INSERT INTO app_settings (key, value, updated) VALUES ('ads', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
