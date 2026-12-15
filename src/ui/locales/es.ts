@@ -234,6 +234,8 @@ export const strings: Dict = {
   notifyNo: "Ahora no",
   notifications: "Notificaciones",
   notifyDenied: "Las notificaciones están desactivadas en los ajustes del teléfono.",
+  notifyPuzzle: "¡Tu regalo está listo y el puzle del día te espera!",
+  notifyStreak: "¡No pierdas tu racha de {n} días! Gana un nivel hoy.",
   shopCoins: "Monedas",
   shopThemes: "Temas",
   shopTrails: "Efectos",

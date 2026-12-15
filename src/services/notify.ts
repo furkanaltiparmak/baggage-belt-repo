@@ -1,19 +1,18 @@
 import { registerPlugin } from '@capacitor/core';
 import { IS_NATIVE } from '../config.ts';
 import { track } from './analytics.ts';
+import { buildPlan, type Note } from '../core/notifyPlan.ts';
 import { dailyAvailable } from './economy.ts';
+import { settings12 } from './live12.ts';
 import { notifyRules } from './panel.ts';
 import { commit, save } from './save.ts';
 
 /**
- * Local notifications (version 1.1): "your daily gift is ready" and "we miss you", with texts and
- * hours set in the panel ("Bildirimler"). The phone shows them itself; nothing is sent from a
- * server. They are worked out again each time the game opens or goes to the background:
- *
- * - daily gift: at the panel's hour, on each of the next days before the first "miss you" day
- *   (today too, when the gift is still waiting and the hour has not come yet);
- * - miss you: once on each of the panel's days (3 and 7 by default) after the last time the game
- *   was open, then nothing more until the game is opened again.
+ * Local notifications, with texts and hours set in the panel ("Bildirimler"): the daily gift (or,
+ * once the player's daily puzzle is open, the puzzle's text in its place), "we miss you" and (1.2.0)
+ * the evening streak reminder. The phone shows them itself; nothing is sent from a server. What is
+ * set when is core/notifyPlan.ts; it is worked out again each time the game opens or goes to the
+ * background, a daily gift is taken and a win first counts for the day's streak.
  *
  * Permission is asked the first time the player takes a daily gift (and from settings); turning
  * notifications off in the panel removes every one already set.
@@ -41,28 +40,15 @@ export function initNotify() {
   void reschedule();
 }
 
-/** What the next days' notifications are, given today's state (exported for tests). */
-export function plan(nowMs: number): { id: string; at: number; body: string; kind: string }[] {
-  const rules = notifyRules();
-  if (!rules) return [];
-  const out: { id: string; at: number; body: string; kind: string }[] = [];
-  const at = (days: number, hour: number) => {
-    const d = new Date(nowMs);
-    d.setDate(d.getDate() + days);
-    d.setHours(hour, 0, 0, 0);
-    return d.getTime();
-  };
-  const missDays = rules.missed?.days ?? [];
-  if (rules.daily) {
-    const until = missDays.length ? missDays[0] : 3;
-    for (let day = 0; day < until; day++) {
-      if (day === 0 && !dailyAvailable()) continue;
-      const t = at(day, rules.daily.hour);
-      if (t > nowMs + 60_000) out.push({ id: `daily-${day}`, at: t, body: rules.daily.text, kind: 'daily' });
-    }
-  }
-  if (rules.missed) for (const day of missDays) out.push({ id: `missed-${day}`, at: at(day, rules.missed.hour), body: rules.missed.text, kind: 'missed' });
-  return out;
+/** What the next days' notifications are, given today's state (the rules: core/notifyPlan.ts). */
+export function plan(nowMs: number): Note[] {
+  const p = settings12().puzzle;
+  return buildPlan(notifyRules(), {
+    giftWaiting: dailyAvailable(),
+    puzzleOpen: p.on && save.level > p.from,
+    streak: save.streak,
+    streakOn: settings12().streakOn,
+  }, nowMs);
 }
 
 /** Sets the notifications again from scratch (or removes them all when they are off). */

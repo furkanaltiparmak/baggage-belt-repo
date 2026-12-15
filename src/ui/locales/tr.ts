@@ -233,6 +233,8 @@ export const strings = {
   notifyNo: "Şimdi değil",
   notifications: "Bildirimler",
   notifyDenied: "Bildirimler telefonun ayarlarında kapalı.",
+  notifyPuzzle: "Hediyen hazır, günün bulmacası da seni bekliyor!",
+  notifyStreak: "{n} günlük serin bitmesin! Bugün bir bölüm kazan.",
   shopCoins: "Jeton",
   shopThemes: "Temalar",
   shopTrails: "Efektler",

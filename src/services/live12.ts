@@ -14,6 +14,12 @@ export type TicketKind = 'coins' | 'crane' | 'sorter' | 'dock';
 export interface Ticket { kind: TicketKind; n: number }
 
 export interface Settings12 {
+  /**
+   * `streak.on`: off hides the streak everywhere (gift button's number, rescue, chest, the records'
+   * streak card, the evening reminder). It is still counted quietly, so switching it back on
+   * carries on from where it is. The daily ticket stays.
+   */
+  streakOn: boolean;
   /** Days 1…6 of the ticket strip (day 7 is the chest). */
   tickets: Ticket[];
   chestAd: boolean;
@@ -26,6 +32,7 @@ export interface Settings12 {
 }
 
 export const DEFAULTS: Settings12 = {
+  streakOn: true,
   tickets: [
     { kind: 'coins', n: 30 }, { kind: 'coins', n: 40 }, { kind: 'coins', n: 60 },
     { kind: 'crane', n: 1 }, { kind: 'coins', n: 80 }, { kind: 'sorter', n: 1 },
@@ -84,6 +91,7 @@ export function settings12(): Settings12 {
   const sv = ok(s.save) ? s.save : {};
   const D = DEFAULTS;
   const val: Settings12 = {
+    streakOn: bool(s.on, D.streakOn),
     tickets: tickets(s.tickets),
     chestAd: bool(s.chestAd, D.chestAd),
     chests: chests(s.chests),

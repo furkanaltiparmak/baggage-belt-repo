@@ -1,6 +1,7 @@
 import type { BoosterId } from './save.ts';
 import { commit, freshDp, save } from './save.ts';
 import { track } from './analytics.ts';
+import { reschedule } from './notify.ts';
 import { puzzleFor, settings12, type Puzzle, type Ticket } from './live12.ts';
 import {
   beats, breakStreak, isoDay, canRescue, chestFor, cycleDay, dayEnds, dayIso, dayNum, rescue, streakDay, streakNow, streakWeek, topRecord, winToday,
@@ -18,6 +19,9 @@ export const today = () => dayNum(Date.now());
 
 // ---------------------------------------------------------------- streak
 
+/** The panel's `streak.on`: when off, nothing of the streak shows (it is still counted quietly). */
+export const streakShown = () => settings12().streakOn;
+
 /** The streak as the home screen and the ticket sheet show it today. */
 export function streakInfo(day = today()) {
   const now = streakNow(save.streak, day);
@@ -28,7 +32,7 @@ export function streakInfo(day = today()) {
 /** The streak can be rescued today (one day missed and at least one way to pay switched on). */
 export function rescueOffered(day = today()): boolean {
   const r = settings12().rescue;
-  return canRescue(save.streak, day) && (r.coins || r.ad);
+  return streakShown() && canRescue(save.streak, day) && (r.coins || r.ad);
 }
 
 /**
@@ -61,7 +65,8 @@ export function declineRescue(): void {
 
 /**
  * A win today (level or puzzle) for the streak. Returns the streak day it made (0 when today had
- * already counted) and the streak record it beat, if any.
+ * already counted) and the streak record it beat, if any (none while the streak is hidden). The
+ * day's first win sets the notifications again: tonight's streak reminder is no longer needed.
  */
 export function streakWin(): { day: number; hits: RecordHit[] } {
   const before = save.streak.best;
@@ -71,7 +76,8 @@ export function streakWin(): { day: number; hits: RecordHit[] } {
   if (r.broke && was > 0) track('streak', { n: 0, act: 'break', was });
   track('streak', { n: save.streak.n, act: 'count' });
   commit();
-  return { day: save.streak.n, hits: bump('streak', before, save.streak.best) };
+  void reschedule();
+  return { day: save.streak.n, hits: streakShown() ? bump('streak', before, save.streak.best) : [] };
 }
 
 // ---------------------------------------------------------------- daily ticket and chest

@@ -1,6 +1,7 @@
 import { APP_VERSION_FULL, IS_ANDROID } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
-import { LANG } from '../ui/i18n.ts';
+import type { NotifyRules } from '../core/notifyPlan.ts';
+import { LANG, t } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
 
 
@@ -77,17 +78,30 @@ export function currentNotice(): Notice | null {
 
 // ---------------------------------------------------------------- notifications
 
-export interface NotifyRules { daily: { hour: number; text: string } | null; missed: { days: number[]; hour: number; text: string } | null }
+export type { NotifyRules };
 
-/** Local notification rules; null when the panel turned them off (or never sent any). */
+/**
+ * Local notification rules; null when the panel turned them off (or never sent any).
+ * `notify.puzzle.texts`: the daily gift's text on days the player's puzzle is open.
+ * `notify.streak {on, hour, min, texts}`: the evening streak reminder ({n}: days in the streak).
+ * Both fall back to the game's own texts (and 20:00, 2 days) when the panel leaves them out.
+ */
 export function notifyRules(): NotifyRules | null {
-  const n = liveSettings().notify as { on?: unknown; daily?: { hour?: unknown; texts?: unknown }; missed?: { days?: unknown; hour?: unknown; texts?: unknown } } | undefined;
+  type Part = { on?: unknown; hour?: unknown; min?: unknown; days?: unknown; texts?: unknown };
+  const n = liveSettings().notify as { on?: unknown; daily?: Part; missed?: Part; puzzle?: Part; streak?: Part } | undefined;
   if (!n || typeof n !== 'object' || n.on !== true) return null;
-  const hour = (h: unknown) => (Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 23 ? (h as number) : 19);
-  const daily = n.daily && typeof n.daily === 'object' && pick(n.daily.texts) ? { hour: hour(n.daily.hour), text: pick(n.daily.texts).slice(0, 160) } : null;
-  const days = Array.isArray(n.missed?.days) ? (n.missed!.days as unknown[]).filter((d): d is number => Number.isInteger(d) && (d as number) >= 1 && (d as number) <= 60).slice(0, 6) : [];
-  const missed = n.missed && typeof n.missed === 'object' && days.length && pick(n.missed.texts) ? { days: [...new Set(days)].sort((a, b) => a - b), hour: hour(n.missed.hour), text: pick(n.missed.texts).slice(0, 160) } : null;
-  return daily || missed ? { daily, missed } : null;
+  const obj = (v: unknown): v is Part => !!v && typeof v === 'object';
+  const hour = (h: unknown, d = 19) => (Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 23 ? (h as number) : d);
+  const daily = obj(n.daily) && pick(n.daily.texts)
+    ? { hour: hour(n.daily.hour), text: pick(n.daily.texts).slice(0, 160), puzzleText: pick(obj(n.puzzle) ? n.puzzle.texts : null, t('notifyPuzzle')).slice(0, 160) }
+    : null;
+  const days = obj(n.missed) && Array.isArray(n.missed.days) ? (n.missed.days as unknown[]).filter((d): d is number => Number.isInteger(d) && (d as number) >= 1 && (d as number) <= 60).slice(0, 6) : [];
+  const missed = obj(n.missed) && days.length && pick(n.missed.texts) ? { days: [...new Set(days)].sort((a, b) => a - b), hour: hour(n.missed.hour), text: pick(n.missed.texts).slice(0, 160) } : null;
+  const sk = obj(n.streak) ? n.streak : {};
+  const streak = sk.on === false
+    ? null
+    : { hour: hour(sk.hour, 20), min: Number.isInteger(sk.min) && (sk.min as number) >= 1 && (sk.min as number) <= 365 ? (sk.min as number) : 2, text: pick(sk.texts, t('notifyStreak')).slice(0, 160) };
+  return daily || missed || (obj(n.streak) && streak) ? { daily, missed, streak } : null;
 }
 
 // ---------------------------------------------------------------- shop (themes and trails)

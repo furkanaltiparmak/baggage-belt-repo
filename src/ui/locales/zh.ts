@@ -235,6 +235,8 @@ export const strings: Dict = {
   notifyNo: "暂不",
   notifications: "通知",
   notifyDenied: "手机设置中已关闭通知。",
+  notifyPuzzle: "礼物已备好，今日谜题也在等你！",
+  notifyStreak: "别让{n}天连胜中断！今天赢一关吧。",
   shopCoins: "金币",
   shopThemes: "主题",
   shopTrails: "特效",

@@ -234,6 +234,8 @@ export const strings: Dict = {
   notifyNo: "나중에",
   notifications: "알림",
   notifyDenied: "휴대폰 설정에서 알림이 꺼져 있어요.",
+  notifyPuzzle: "선물이 준비됐어요. 오늘의 퍼즐도 기다리고 있어요!",
+  notifyStreak: "{n}일 연속 기록을 지켜요! 오늘 레벨 하나를 이겨 보세요.",
   shopCoins: "코인",
   shopThemes: "테마",
   shopTrails: "효과",

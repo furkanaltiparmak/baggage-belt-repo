@@ -234,6 +234,8 @@ export const strings: Dict = {
   notifyNo: "今はしない",
   notifications: "通知",
   notifyDenied: "通知は端末の設定でオフになっています。",
+  notifyPuzzle: "ギフトの準備ができました。今日のパズルも待っています！",
+  notifyStreak: "{n}日連続の記録を止めないで！今日もレベルをクリアしよう。",
   shopCoins: "コイン",
   shopThemes: "テーマ",
   shopTrails: "エフェクト",

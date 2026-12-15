@@ -26,7 +26,7 @@ Hepsi hem tam cevapta hem `have=<id>` kısa cevabında gelir (`cities` ve `level
 | `ads` | `{on, from, every, gap}` | Geçiş reklamı sıklığı (1.0'da da var) |
 | `update` | `{min?, latest?, url}` | `min` altı: zorunlu güncelleme ekranı; `latest` altı: bir kez "yeni sürüm var" |
 | `notice` | `{id, title{dil}, body{dil}, button{dil}, url?, minV?, maxV?}` | Duyuru penceresi, her `id` bir kez; `notice` olayı (`act: show/tap`) |
-| `notify` | `{on:false}` ya da `{on:true, daily?{hour, texts{dil}}, missed?{days[], hour, texts{dil}}}` | Yerel bildirimler; izin ilk günlük hediyede; `notify` olayı (`k`, `act: perm/deny/open`) |
+| `notify` | `{on:false}` ya da `{on:true, daily?{hour, texts{dil}}, missed?{days[], hour, texts{dil}}, puzzle?{texts{dil}}, streak?{on, hour, min, texts{dil}}}` | Yerel bildirimler; izin ilk günlük hediyede; `notify` olayı (`k`, `act: perm/deny/open`). 1.2.0: `puzzle.texts` bulmacası açık oyuncuda günlük bildirimin metni olur (yeni bildirim değil). `streak` akşam seri hatırlatması (`kind: streak`, `{n}` seri günü; varsayılan açık, 20:00, en az 2 gün); o gün kazanılmışsa ya da seri kurtarma bekliyorsa gitmez; günlükle aynı saate düşerse yalnızca seri gider. Panel metin göndermezse oyunun kendi 11 dildeki metni kullanılır. Plan: `src/core/notifyPlan.ts` |
 | `shop` | `{items{id:{on,price}}, sale?{id, ends, banner{dil}, prices{id:fiyat}}}` | Tema (`theme:*`) ve iz (`trail:*`) satışı; 0 fiyat = ücretsiz al (kalıcı); `cosm` olayı (`act: buy/claim/use`) |
 | `challenge` | `{id, title{dil}, ends, bonus, base, levels[packed]}` | Meydan okuma kartı; bölüm `k` = `unpack(base + k, levels[k-1])`; yardımsız 2 kat ödül, paket bonusu; `chal` olayı (`cid, k, act: start/win/done, clean`) |
 

@@ -48,7 +48,7 @@ import { bagIcon, chestIcon, icon } from './icons.ts';
 import {
   asReward, chestClaimed, claimTicket, declineRescue, doubleChest, levelEnded, recordsOpen, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
   puzzleStart, puzzleToday, puzzleWin, recordsSeen, recordToShow, rescueOffered, rescueStreak, rewardOf, settleStreak, streakInfo,
-  streakWin, ticketAvailable, today,
+  streakShown, streakWin, ticketAvailable, today,
 } from '../services/daily12.ts';
 import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
@@ -307,7 +307,8 @@ export function showHome() {
   // A streak that can no longer be saved ends here (cheap: a few numbers), so the gift button shows 0.
   settleStreak();
   const daily = ticketAvailable();
-  const sk = streakInfo();
+  // The gift button's streak number (none while the panel has the streak switched off).
+  const sk = { n: streakShown() ? streakInfo().n : 0 };
   const total = save.levelStars.reduce((a, b) => a + b, 0);
   scr.innerHTML = `
     <div class="topbar">${recordsOpen()
@@ -1490,7 +1491,7 @@ async function onDpWin() {
     <div class="panel">
       <div class="tiles">${res.coins ? `<div class="tile">${icon.coin}<b data-count>+0</b></div>` : ''}<div class="tile">${icon.star}${stars}/3</div></div>
       ${recordRowHtml(hits)}
-      <div class="skline dash">${icon.stag}<span>${esc(t('dpCounted', { n: save.streak.n }))}</span></div>
+      ${streakShown() ? `<div class="skline dash">${icon.stag}<span>${esc(t('dpCounted', { n: save.streak.n }))}</span></div>` : ''}
       <div class="nextdp"><span><b>${esc(t('dpNext'))}</b>${hint}</span><span class="fl big" aria-hidden="true">${flaps(`${pad2(u.h)}:${pad2(u.m)}:${pad2(u.s)}`)}</span></div>
       <div class="btnrow"><button class="btn green" data-a="home">${esc(t('dpHome'))}</button><button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button></div>
     </div>`, false, undefined, 'moment', { cls: 'dpwin' });
@@ -1686,12 +1687,12 @@ function showRecords() {
     <div class="recs">
       <div class="rc top"><span class="big">${num(save.level)}</span><span><b>${esc(t('recLevel'))}</b><small>${icon.star}${esc(t('recStars', { y: num(stars), all: num(passed * 3), n: num(three) }))}</small></span></div>
       <span class="rsec">${esc(t('recInRow'))}</span>
-      ${card(t('recWins'), save.bestWinStreak, { now: save.winStreak, best: save.bestWinStreak, key: 'winStreak' })}
-      ${card(t('recStreak'), save.streak.best, { now: sk.n, best: save.streak.best, key: 'streak' })}
-      <span class="rsec">${esc(t('dpTitle'))}</span>
+      ${card(t('recWins'), save.bestWinStreak, { now: save.winStreak, best: save.bestWinStreak, key: 'winStreak', wide: !streakShown() })}
+      ${streakShown() ? card(t('recStreak'), save.streak.best, { now: sk.n, best: save.streak.best, key: 'streak' }) : ''}
+      ${settings12().puzzle.on ? `<span class="rsec">${esc(t('dpTitle'))}</span>
       ${card(t('recDpSolved'), save.dp.solved, { key: 'dpSolved' })}
       ${card(t('recDpFirst'), save.dp.firstTry, { key: 'dpFirstTry' })}
-      ${card(t('recDpMoves'), save.dp.bestMoves || '–', { sub: t('recDpMovesSub'), key: 'dpMoves', wide: true })}
+      ${card(t('recDpMoves'), save.dp.bestMoves || '–', { sub: t('recDpMovesSub'), key: 'dpMoves', wide: true })}` : ''}
       <span class="rsec">${esc(t('recTotals'))}</span>
       <div class="rc wide tot">${totalsHtml()}</div>
     </div>`;
