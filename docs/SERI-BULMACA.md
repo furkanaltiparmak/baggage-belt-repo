@@ -113,13 +113,15 @@ yukarıdaki örnekteki değerlerdir (panelin ilk değerleri).
 ## Olaylar (`POST /e`)
 
 Sunucu bu üç olayı artık kabul eder (eskiden bilinmeyen adlar atılıyordu). Ortak alanlar (`v`, `os`, `pid`…)
-her olaydaki gibi.
+her olaydaki gibi. Bu ortak adlar (`e`, `ts`, `v`, `lang`, `os`, `inst`, `day`, `lv`, `tier`, `try`, `res`, `pid`)
+sunucuda ayrı sütunlara gider; olaya özel alan olarak kullanılmaz (bu yüzden rekor değeri `val`, deneme sayısı `tries`).
+Evet/hayır alanları (`x2`, `clean`) `1` ya da `true` olarak gönderilebilir.
 
 | Olay | Alanlar |
 |---|---|
 | `streak` | `n` (seri günü, işlemden sonraki), `act`: `count` (bugün seriye sayıldı), `claim` (bilet ya da sandık alındı; `k`: `ticket` / `chest`, `x2`: 1 ise reklamla 2 katı), `save_ad`, `save_coin`, `break` (seri sıfırlandı; `was`: önceki `n`) |
 | `dp` | `id` (`YYYYMMDD`), `act`: `start` / `win` / `fail`. `win` ayrıca `clean` (1 = yardımsız), `tries` (kaçıncı deneme), `moves` (hamle), `stars` taşır. |
-| `record` | `k` (`winStreak`, `streak`, `dpSolved`, `dpFirstTry`, `dpMoves`), `v` (yeni değer) |
+| `record` | `k` (`winStreak`, `streak`, `dpSolved`, `dpFirstTry`, `dpMoves`), `val` (yeni değer) |
 
 Panel bunlardan takvimde günün "%x çözdü" oranını (o `id`'de `start` eden oyunculardan `win` edenlerin oranı),
-ve Genel bakış'ta seri ve bulmaca özet kartlarını çıkarır.
+ve Günün bulmacası sayfasında son 7 günün seri ve bulmaca özet kartlarını çıkarır.
