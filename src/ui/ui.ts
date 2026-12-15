@@ -2523,7 +2523,9 @@ function showDaily() {
   const can = ticketAvailable();
   const pos = sk.pos;
   const cyc = sk.cycle;
-  const chest = rewardOf(Math.ceil(pos / 7) * 7).chest!;
+  // Streak hidden by the panel: six tickets, no streak line, no chest.
+  const shown = streakShown();
+  const chest = shown ? rewardOf(Math.ceil(pos / 7) * 7).chest! : null;
   const cell = (d: number) => {
     const tk = settings12().tickets[d - 1];
     const done = d < cyc || (d === cyc && !can);
@@ -2531,15 +2533,15 @@ function showDaily() {
     return `<div class="tk ${cls}"><small>${esc(t('dailyDay', { n: d }))}</small>${TICKET_ICON[tk.kind]}<b>${esc(ticketText(tk.kind, tk.n))}</b>${done ? `<span class="ok">${icon.okc}</span>` : ''}</div>`;
   };
   const chestDone = cyc === 7 && !can;
-  const head = sk.n
+  const head = !shown ? '' : sk.n
     ? `<div class="sk"><span class="skn">${sk.n}</span><b>${esc(t('streakDays', { n: sk.n }))}</b></div>`
     : `<div class="sk none"><span class="skn">${icon.stag}</span><b>${esc(t('streakNone'))}</b></div>`;
   const today7 = rewardOf(pos);
   const label = today7.chest ? t('claimItem', { item: chestName(today7.chest) }) : today7.ticket!.kind === 'coins' ? t('claimCoins', { n: num(today7.ticket!.n) }) : t('claimItem', { item: ticketText(today7.ticket!.kind, today7.ticket!.n) });
   const m = modal(`<h2>${esc(t('daily'))}</h2>${head}
-    <div class="tks">${[1, 2, 3, 4, 5, 6].map(cell).join('')}
-      <div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div></div>
-    <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: cycleOf(pos + 1), what: rewardWords(pos + 1) }))}</p>
+    <div class="tks ${chest ? '' : 'six'}">${[1, 2, 3, 4, 5, 6].map(cell).join('')}
+      ${chest ? `<div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div>` : ''}</div>
+    <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: rewardOf(pos + 1).day, what: rewardWords(pos + 1) }))}</p>
     <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>`, true, undefined, 'sheet', { cls: 'daily12' });
   const after = () => {
     showHome();
@@ -2557,7 +2559,6 @@ function showDaily() {
     after();
   });
 }
-const cycleOf = (pos: number) => ((pos - 1) % 7) + 1;
 
 /**
  * The 7th day: the chest opens, full screen. Its tier grows with the streak's week (bronze, silver,

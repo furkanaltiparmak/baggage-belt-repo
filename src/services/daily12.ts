@@ -26,7 +26,7 @@ export const streakShown = () => settings12().streakOn;
 export function streakInfo(day = today()) {
   const now = streakNow(save.streak, day);
   const pos = streakDay(save.streak, day);
-  return { ...now, pos, cycle: cycleDay(pos), week: streakWeek(pos), best: save.streak.best };
+  return { ...now, pos, cycle: rewardOf(pos).day, week: streakWeek(pos), best: save.streak.best };
 }
 
 /** The streak can be rescued today (one day missed and at least one way to pay switched on). */
@@ -84,10 +84,18 @@ export function streakWin(): { day: number; hits: RecordHit[] } {
 
 export const ticketAvailable = () => save.dailyTaken !== today();
 
-/** What day `pos` of the streak gives: one of the six tickets, or (every 7th day) the chest of its week. */
+/**
+ * What day `pos` of the streak gives: one of the six tickets, or (every 7th day) the chest of its
+ * week. While the streak is hidden the strip has the six tickets only and turns every six days
+ * (a missed day still starts it again at the first ticket).
+ */
 export function rewardOf(pos: number): { day: number; ticket: Ticket | null; chest: ChestDef | null } {
-  const day = cycleDay(pos);
   const s = settings12();
+  if (!s.streakOn) {
+    const d = ((Math.max(1, pos) - 1) % 6) + 1;
+    return { day: d, ticket: s.tickets[d - 1], chest: null };
+  }
+  const day = cycleDay(pos);
   return day === 7 ? { day, ticket: null, chest: chestFor(streakWeek(pos), s.chests) } : { day, ticket: s.tickets[day - 1], chest: null };
 }
 
