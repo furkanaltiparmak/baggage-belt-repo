@@ -2429,7 +2429,7 @@ function showSettings() {
       <span class="pidline"><code>${esc(save.pid)}</code><button class="chipbtn" data-a="copyId">${t('copy')}</button></span></div>
     <div class="links"><button class="link" data-a="restore">${t('restore')}</button>${needsPrivacyOptions() ? `<button class="link" data-a="privacyOptions">${t('privacyOptions')}</button>` : ''}</div>
     <div class="links"><button class="link" data-a="privacy">${t('privacy')}</button><button class="link" data-a="support">${t('support')}</button><button class="link danger" data-a="reset">${t('resetProgress')}</button></div>
-    <small class="ver">${t('version', { v: APP_VERSION_FULL })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
+    <small class="ver">${t('version', { v: import.meta.env.MODE === 'staging' && !import.meta.env.DEV ? `${APP_VERSION_FULL} · TEST` : APP_VERSION_FULL })}</small>`, true, undefined, 'sheet', { cls: 'settings' });
   m.el.addEventListener('change', (e) => {
     const inp = e.target as HTMLInputElement;
     if (inp.dataset.lang !== undefined) {

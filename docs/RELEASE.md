@@ -8,17 +8,70 @@ npm run dev          # tarayıcıda http://localhost:5190 (sahte reklam ve satı
 npm test             # 60 bölümü üretir; gönderilen bölümlerin çözülebilirliğini ve zorluğunu denetler (FULL=1: 2000'inin hepsi)
 npm run levels       # src/levels/chunk-*.json içindeki 2000 bölümü paralel yeniden üretir (~bilgisayara göre 15–30 dk)
 npm run release-check # yayın öncesi yer tutucu kalan ayarları listeler
+npm run build:test   # test yapısı (TestFlight / Play test): test paneli + Google test reklamları
+npm run build:prod   # canlı yapı (mağaza): canlı panel + gerçek reklamlar
 ```
+
+`npm run build` bilerek çalışmaz, iki yapıdan birini seçmeni ister.
 
 iPhone simülatöründe çalıştırmak için:
 
 ```bash
-npm run build && npx cap sync ios && python3 scripts/ios-setup.py
+npm run build:test && npx cap sync ios && python3 scripts/ios-setup.py
 ```
 
 Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalıştır. Satın almaları yerelde denemek için: Xcode → Product → Scheme → Edit Scheme → Run → Options → **StoreKit Configuration: Products.storekit**.
 
 > `npx cap sync` veya `npx cap add ios` komutundan sonra `scripts/ios-setup.py` dosyasını her zaman yeniden çalıştır. Info.plist ayarları, gizlilik manifesti ve TR/EN metinler bu script'le geliyor.
+
+## Test build / canlı build
+
+Her sürümün iki ayrı yapısı var. Web kodu aynı, ayarları farklı:
+
+| | Test build | Canlı build |
+|---|---|---|
+| Komut | `npm run build:test` | `npm run build:prod` |
+| Ayar dosyası | `.env.staging` (repoda, gizli bilgi yok) | `.env.production` (repoda yok, `.env.example` ile aynı biçimde) |
+| Panel | test paneli `analytics-staging-…up.railway.app/e` | canlı panel `analytics-production-…up.railway.app/e` |
+| Reklamlar | Google'ın resmî test birimleri, `isTesting` açık | gerçek AdMob birimleri |
+| Görünüm | sol alt köşede küçük kırmızı "TEST" etiketi, Ayarlar'da "Sürüm 1.2.0 · TEST" | iz yok |
+| Nereye | TestFlight, Play dahili / kapalı test | App Store, Play üretim |
+
+Yanlış yapıyı zorlaştıran üç kilit var:
+
+- **`npm run build` çalışmaz.** İki komuttan birini seçmen gerekir.
+- **Yapı başlamadan ayar kontrolü.** `vite.config.ts` ayar dosyasını yapıdan önce denetler. Test yapısında dört reklam biriminin de Google test birimi, panel adresinin test panelinin `/e` adresi olması gerekir. Canlı yapıda dört gerçek reklam birimi gerekir ve test paneli adresi kabul edilmez. Uymayan ayarla yapı hiç başlamaz.
+- **Yapıdan sonra `dist/` taraması.** `scripts/release-check.ts --dist test|live` iki komutun sonunda kendiliğinden çalışır. Test yapısında canlı panel adresi ya da gerçek reklam kimliği, canlı yapıda test kimliği, staging adresi ya da TEST etiketi kalmışsa hata verir. Elle de çalıştırılabilir:
+
+  ```bash
+  node --experimental-strip-types scripts/release-check.ts --dist live
+  ```
+
+**AdMob uygulama kimliği** (iOS'ta `Info.plist` `GADApplicationIdentifier`, `scripts/ios-setup.py` → `GAD_APP_ID`; Android'de `strings.xml` → `admob_app_id`) iki yapıda da gerçek kimlik olarak kalabilir. Gerçek uygulama kimliğinin altında Google test birimleri kullanmak Google'ın önerdiği güvenli yoldur. Native projede test ve canlı için ayrı bir ayar gerekmez, fark yalnızca web yapısındadır.
+
+> **Uyarı:** Android'in `strings.xml` dosyasında hâlâ Google'ın test uygulama kimliği var. Canlı Android yapısından önce gerçek kimlikle değiştirilmesi gerekir.
+
+### iOS
+
+1. **Test:** `npm run build:test && npx cap sync ios && python3 scripts/ios-setup.py`. Ardından Xcode'da Archive al ve TestFlight'a yükle (kısayolu: `npm run ios:test`).
+2. **Canlı** (yalnızca kullanıcı onayından sonra): `npm run build:prod && npx cap sync ios && python3 scripts/ios-setup.py`. Ardından Archive al ve App Store Connect'e yükle. Bu yapı da önce TestFlight'a düşer. Kısa bir göz kontrolü yap: TEST etiketi olmamalı ve gerçek reklamlara **tıklanmamalı**. Sonra incelemeye gönder.
+
+### Android
+
+1. **Test:** `npm run build:test && npx cap sync android`. Ardından imzalı AAB yapısını al ve Play Console'da dahili ya da kapalı test kanalına yükle.
+2. **Canlı** (yalnızca kullanıcı onayından sonra): `npm run build:prod && npx cap sync android`. Ardından imzalı AAB yapısını al ve üretim kanalına yükle (gerekirse önce dahili test kanalı üzerinden yükselt).
+
+### Build numaralarının sırası
+
+Test ve canlı yapı ayrı ikili dosyalardır. Mağazalar bir test yapısını canlıya "çeviremez", bu yüzden canlı yapı her zaman kendi numarasını alır.
+
+- **Sürüm (1.2.0)** iki platformda ve iki yapıda aynıdır.
+- **Build numarası** iOS'ta `scripts/ios-setup.py` → `BUILD_NUMBER`, Android'de `android/app/build.gradle` → `versionCode`. Test ya da canlı fark etmeksizin her yüklemede bir artar ve iki yapı aynı sayaçtan pay alır. Aynı numara asla iki kez kullanılmaz.
+- **Canlı yapı her zaman o sürümün en yüksek numarasını alır.** Örnek: test yapıları b15, b16 ve b17 olarak yüklenir, onaydan sonra canlı yapı b18 olur. Böylece:
+  - App Store'a gönderilen yapı, TestFlight'taki son yapıdır.
+  - Play'de testçiler de en yüksek `versionCode` olan canlı yapıya geçer, test yapısında kalmaz.
+- **Canlıdan sonra yeni bir test gerekirse** numara yine artar (b19, test). Testçiler bu yapıyı alır, mağazadaki b18 olduğu gibi kalır.
+- **Panelde ayırt etme:** Oyunun bildirdiği sürüm `1.2.0-b18` biçimindedir, test yapıları da ayrıca test paneline yazar. Canlı panelde yalnızca mağaza yapıları görünür.
 
 ## İlk yayın: adım adım
 
@@ -35,14 +88,14 @@ Ardından `ios/App/App.xcodeproj` projesini Xcode'da aç ve ▶︎ ile çalışt
    | `…rescue` | Tüketilebilir | $2.99 |
    | `…noads` | Tüketilemez | $3.99 |
 6. **AdMob:** uygulamayı ve 2 reklam birimini oluştur, GDPR ve IDFA mesajlarını yayınla (bkz. `COMPLIANCE.md`).
-7. **`.env.production`** dosyasını `.env.example` dosyasından kopyalayıp doldur. AdMob uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına yaz.
+7. **`.env.production`** dosyasını `.env.example` dosyasından kopyalayıp doldur (yalnızca canlı yapı okur; test yapısı repodaki `.env.staging` dosyasını okur). AdMob uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına yaz.
 8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy.html`).
    - **Ölçüm sunucusu:** `server/railway` klasöründeki sunucuyu Railway'e kur ve adresini `VITE_ANALYTICS_URL` olarak `.env.production` dosyasına yaz (`docs/ANALYTICS.md`). Boş bırakırsan oyun hiçbir istatistik göndermez.
 9. **Sürüm numarası:** Xcode'da Version (ör. 1.0.0) ve her yüklemede bir artan Build.
 10. **Son kontrol:** `npm run release-check` hiçbir eksik göstermemeli.
-11. **Release build:**
+11. **Release build** (canlı yapı; test için yukarıdaki "Test build / canlı build" bölümüne bak):
     ```bash
-    npm run build && npx cap sync ios && python3 scripts/ios-setup.py
+    npm run build:prod && npx cap sync ios && python3 scripts/ios-setup.py
     ```
     Xcode'da cihaz olarak "Any iOS Device" seç, ardından Product → Archive → Distribute App → App Store Connect.
 12. **TestFlight:** önce kendin dene. Gerçek reklam birimleriyle kendi reklamına **tıklama**, AdMob hesabını kapatabilir. Test için cihazını AdMob'da test cihazı olarak ekle.
