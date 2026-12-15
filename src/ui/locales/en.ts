@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "no help",
   dpShareText: "Baggage Belt · Daily puzzle {d}",
   dpShareStats: "{n} moves · {s} stars",
-  dpShareNote: "Colours show the carts' order and don't give away the solution. The move order stays hidden.",
+  dpShareNote: "One square per try: red lost, yellow solved with help, green solved without. The solution stays hidden.",
+  dpTryN: "try {n}",
   dpAsText: "As text",
 };
 

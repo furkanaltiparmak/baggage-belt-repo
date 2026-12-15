@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "senza aiuti",
   dpShareText: "Baggage Belt · Puzzle del giorno {d}",
   dpShareStats: "{n} mosse · {s} stelle",
-  dpShareNote: "I colori sono l'ordine dei carrelli; non svelano la soluzione. L'ordine delle mosse resta nascosto.",
+  dpShareNote: "Un quadrato per tentativo: rosso perso, giallo risolto con aiuto, verde senza aiuto. La soluzione resta segreta.",
+  dpTryN: "tentativo {n}",
   dpAsText: "Come testo",
 };
 

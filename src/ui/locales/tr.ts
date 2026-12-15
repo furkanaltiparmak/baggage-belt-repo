@@ -398,7 +398,8 @@ export const strings = {
   dpNoHelp: "yardımsız",
   dpShareText: "Baggage Belt · Günün bulmacası {d}",
   dpShareStats: "{n} hamle · {s} yıldız",
-  dpShareNote: "Renkler araçların sırasıdır; çözümü ele vermez. Hamle sırası gizli kalır.",
+  dpShareNote: "Her kare bir deneme: kırmızı kaybedilen, sarı yardımla, yeşil yardımsız çözülen. Çözümü ele vermez.",
+  dpTryN: "{n}. denemede",
   dpAsText: "Metin olarak",
 };
 

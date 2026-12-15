@@ -28,6 +28,8 @@ const D = 20_437; // any day number
   eq('day hour shifts the start', dayNum(new Date(2026, 11, 16, 5).getTime(), 6), dayNum(noon));
   eq('day ends at next local midnight', dayEnds(dayNum(noon)), new Date(2026, 11, 16).getTime());
   eq('day ends at the panel hour', dayEnds(dayNum(noon), 6), new Date(2026, 11, 16, 6).getTime());
+  eq('day ends at the panel minute (at = 90)', dayEnds(dayNum(noon), 90 / 60), new Date(2026, 11, 16, 1, 30).getTime());
+  eq('puzzle day before the panel time is yesterday', dayNum(new Date(2026, 11, 16, 1, 0).getTime(), 90 / 60), dayNum(noon));
   // Daylight saving (March in Europe): still one day apart.
   eq('DST spring', dayNum(new Date(2026, 2, 30, 12).getTime()) - dayNum(new Date(2026, 2, 29, 12).getTime()), 1);
 }
@@ -116,6 +118,10 @@ const D = 20_437; // any day number
   eq('most important first', topRecord(hits, 3)?.k, 'winStreak');
   eq('skips one not announced', topRecord([{ k: 'winStreak', from: 1, to: 2 }, { k: 'streak', from: 5, to: 6 }], 3)?.k, 'streak');
   eq('none', topRecord([{ k: 'winStreak', from: 0, to: 1 }], 3), null);
+  // Contract v2: no threshold, only a first value of 0 is never "a new record".
+  eq('any real record announced (min 1)', topRecord([{ k: 'winStreak', from: 1, to: 2 }], 1)?.k, 'winStreak');
+  eq('first-ever value not announced', topRecord([{ k: 'streak', from: 0, to: 1 }], 1), null);
+  eq('first-try count never announced', topRecord([{ k: 'dpFirstTry', from: 3, to: 4 }], 1), null);
 }
 
 console.log(`streak: ${checks} checks, ${failures} failures`);

@@ -1,6 +1,7 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY, LEVELS_URL } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
+import { dph, loadDays, mergeDays } from './dpDays.ts';
 import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
 
 /**
@@ -107,6 +108,7 @@ export async function initRemoteLevels() {
   } catch {
     // A damaged copy: the built-in rules apply.
   }
+  await loadDays();
   try {
     const { value } = await Preferences.get({ key: LIVE_KEY });
     if (value) live = { ...live, ...JSON.parse(value) };
@@ -125,8 +127,8 @@ export async function initRemoteLevels() {
  */
 export interface Live {
   update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown;
-  /** 1.2.0: streak, ticket and chest numbers; daily puzzle settings; records; the daily puzzle itself (services/live12.ts). */
-  streak?: unknown; dp?: unknown; records?: unknown; daily?: unknown;
+  /** 1.2.0 (docs/SERI-BULMACA.md): ticket, chest and rescue numbers; daily puzzle settings (its days go to dpDays.ts); records. */
+  streak?: unknown; records?: unknown; daily?: unknown;
 }
 const LIVE_KEY = 'bagaj-bandi-live';
 let live: Live = {};
@@ -135,8 +137,10 @@ let liveChanged: (() => void) | null = null;
 async function useLive(data: Record<string, unknown>) {
   const next: Live = {
     update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help,
-    streak: data.streak, dp: data.dp, records: data.records, daily: data.daily,
+    streak: data.streak, records: data.records, daily: data.daily && typeof data.daily === 'object' ? { ...(data.daily as object), days: undefined } : data.daily,
   };
+  // The daily puzzles go to their own store (levels only for new or changed days, docs/SERI-BULMACA.md).
+  await mergeDays(data.daily);
   const same = JSON.stringify(next) === JSON.stringify(live);
   live = next;
   if (same) return;
@@ -160,7 +164,8 @@ async function refresh() {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
     const have = release.fmt === 2 ? release.id : '';
-    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}`, { signal: ctl.signal, cache: 'no-store' });
+    const held = dph();
+    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}${held ? `&dph=${held}` : ''}`, { signal: ctl.signal, cache: 'no-store' });
     clearTimeout(timer);
     if (!res.ok) return;
     const data = await res.json();

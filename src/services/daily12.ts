@@ -40,7 +40,7 @@ export function settleStreak(day = today()): void {
   if (save.streak.n <= 0 || now.missed === 0) return;
   if (now.missed === 1 && rescueOffered(day)) return;
   const lost = breakStreak(save.streak);
-  track('streak', { n: lost, act: 'break' });
+  track('streak', { n: 0, act: 'break', was: lost });
   commit();
 }
 
@@ -55,7 +55,7 @@ export function rescueStreak(how: 'coin' | 'ad'): boolean {
 /** "Start again": the rescue turned down. */
 export function declineRescue(): void {
   const lost = breakStreak(save.streak);
-  track('streak', { n: lost, act: 'break' });
+  track('streak', { n: 0, act: 'break', was: lost });
   commit();
 }
 
@@ -65,9 +65,10 @@ export function declineRescue(): void {
  */
 export function streakWin(): { day: number; hits: RecordHit[] } {
   const before = save.streak.best;
+  const was = save.streak.n;
   const r = winToday(save.streak, today());
   if (!r.counted) return { day: 0, hits: [] };
-  if (r.broke) track('streak', { n: 0, act: 'break' });
+  if (r.broke && was > 0) track('streak', { n: 0, act: 'break', was });
   track('streak', { n: save.streak.n, act: 'count' });
   commit();
   return { day: save.streak.n, hits: bump('streak', before, save.streak.best) };
@@ -99,25 +100,29 @@ export function claimTicket(): { pos: number; reward: Reward; chest: ChestDef | 
   const reward = chest ?? asReward(ticket!);
   give(reward, 1);
   save.dailyTaken = today();
-  track('streak', { n: save.streak.n, act: 'claim', day: cycleDay(pos), chest: chest?.tier ?? '' });
+  // A chest's claim is reported when its screen closes (with x2 if the ad doubled it).
+  if (!chest) track('streak', { n: save.streak.n, act: 'claim', k: 'ticket' });
   commit();
   return { pos, reward, chest };
 }
 
-/** The same reward once more (the "2 KATI AL" ad). */
-export function doubleTicket(reward: Reward) {
+/** The chest once more (its "2 KATI AL" ad; the ticket has no such button). */
+export function doubleChest(reward: Reward) {
   give(reward, 1);
   commit();
 }
 
+/** The chest screen closed. */
+export const chestClaimed = (x2: boolean) => track('streak', { n: save.streak.n, act: 'claim', k: 'chest', x2: x2 ? 1 : 0 });
+
 // ---------------------------------------------------------------- daily puzzle
 
-/** Local day of the puzzle: it changes at the panel's hour (midnight by default). */
-export const puzzleDay = () => dayNum(Date.now(), settings12().puzzle.hour);
+/** Local day of the puzzle: it changes at the panel's time (`at`, minutes after midnight; 00:00 by default). */
+export const puzzleDay = () => dayNum(Date.now(), settings12().puzzle.at / 60);
 /** When the next puzzle comes (ms). */
-export const nextPuzzleAt = () => dayEnds(puzzleDay(), settings12().puzzle.hour);
+export const nextPuzzleAt = () => dayEnds(puzzleDay(), settings12().puzzle.at / 60);
 
-/** Today's puzzle, when it is switched on, published and the player has passed its opening level. */
+/** Today's puzzle, when it is switched on, published and the player has won its opening level. */
 export function puzzleToday(): Puzzle | null {
   const s = settings12().puzzle;
   if (!s.on || save.level <= s.from) return null;
@@ -130,13 +135,14 @@ export function puzzleProgress(p: Puzzle) {
   return save.dp;
 }
 
-export const puzzleReward = (p: Puzzle) => p.reward ?? settings12().puzzle.reward;
+/** Coins for solving (×mult without help, rounded). */
+export const puzzleReward = (clean = false) => Math.round(settings12().puzzle.reward * (clean ? settings12().puzzle.mult : 1));
 
 export function puzzleStart(p: Puzzle) {
   const pr = puzzleProgress(p);
   pr.tries++;
   commit();
-  track('dp', { id: p.id, act: 'start', try: pr.tries });
+  track('dp', { id: p.id, act: 'start', tries: pr.tries });
 }
 
 /**
@@ -146,14 +152,16 @@ export function puzzleStart(p: Puzzle) {
 export function puzzleWin(p: Puzzle, stars: number, moves: number, sec: number) {
   const pr = puzzleProgress(p);
   const first = pr.stars === 0;
-  const s = settings12().puzzle;
   const clean = stars === 3;
-  const coins = first ? puzzleReward(p) * (clean ? s.mult : 1) : 0;
+  const coins = first ? puzzleReward(clean) : 0;
   const hits: RecordHit[] = [];
   if (first) {
     hits.push(...bump('dpSolved', pr.solved, pr.solved + 1));
     pr.solved++;
-    if (pr.tries <= 1) pr.firstTry++;
+    if (pr.tries <= 1) {
+      hits.push(...bump('dpFirstTry', pr.firstTry, pr.firstTry + 1));
+      pr.firstTry++;
+    }
     save.dpDays = [...save.dpDays.filter((d) => d !== isoDay(p.date)), isoDay(p.date)].slice(-14);
     pr.paid = true;
     save.coins += coins;
@@ -163,21 +171,27 @@ export function puzzleWin(p: Puzzle, stars: number, moves: number, sec: number) 
   hits.push(...bump('dpMoves', pr.bestMoves, moves));
   if (beats('dpMoves', pr.bestMoves, moves)) pr.bestMoves = moves;
   commit();
-  track('dp', { id: p.id, act: 'win', try: pr.tries, stars, moves, sec, coins });
+  track('dp', { id: p.id, act: 'win', clean: clean ? 1 : 0, tries: pr.tries, moves, stars, sec, coins });
   return { first, coins, clean, hits, tries: pr.tries };
 }
 
 export function puzzleFail(p: Puzzle) {
-  track('dp', { id: p.id, act: 'fail', try: puzzleProgress(p).tries });
+  track('dp', { id: p.id, act: 'fail', tries: puzzleProgress(p).tries });
 }
 
 // ---------------------------------------------------------------- records
 
-/** A record beaten: marks it new (star button dot, YENİ tag) and reports it. */
+/** The records screen and the win screen's "new record" are open once the panel's level is won. */
+export const recordsOpen = () => save.level > settings12().recordsFrom;
+
+/**
+ * A record beaten: reported, and (once records are open) marked new for the star button's dot and
+ * the YENİ tag. Before that the counters only run, quietly.
+ */
 function bump(k: RecordKey, before: number, after: number): RecordHit[] {
   if (!beats(k, before, after)) return [];
-  if (!save.recNew.includes(k)) save.recNew.push(k);
-  track('record', { k, v: after });
+  if (recordsOpen() && !save.recNew.includes(k)) save.recNew.push(k);
+  track('record', { k, val: after });
   return [{ k, from: before, to: after }];
 }
 
@@ -200,7 +214,7 @@ export function levelEnded(win: boolean, bags: number, cars: number): RecordHit[
 }
 
 /** The one record to show on a win screen, if any. */
-export const recordToShow = (hits: RecordHit[]) => topRecord(hits, settings12().recordMin);
+export const recordToShow = (hits: RecordHit[]) => (recordsOpen() ? topRecord(hits, 1) : null);
 
 /** The records screen was opened: nothing is new any more. */
 export function recordsSeen() {

@@ -44,9 +44,9 @@ import shopAutumn from './shop/autumn.jpg';
 import shopHalloween from './shop/halloween.jpg';
 import shopAurora from './shop/aurora.jpg';
 import shopSpace from './shop/space.jpg';
-import { BAG_COLORS, BAG_DARK, bagIcon, chestIcon, icon } from './icons.ts';
+import { bagIcon, chestIcon, icon } from './icons.ts';
 import {
-  asReward, claimTicket, declineRescue, doubleTicket, levelEnded, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
+  asReward, chestClaimed, claimTicket, declineRescue, doubleChest, levelEnded, recordsOpen, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
   puzzleStart, puzzleToday, puzzleWin, recordsSeen, recordToShow, rescueOffered, rescueStreak, rewardOf, settleStreak, streakInfo,
   streakWin, ticketAvailable, today,
 } from '../services/daily12.ts';
@@ -308,7 +308,9 @@ export function showHome() {
   const sk = streakInfo();
   const total = save.levelStars.reduce((a, b) => a + b, 0);
   scr.innerHTML = `
-    <div class="topbar"><button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${total}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button><div data-slot="coins"></div>
+    <div class="topbar">${recordsOpen()
+      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${total}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
+      : `<button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${total}</b></button>`}<div data-slot="coins"></div>
       <span class="sp"></span><button class="round gift12 ${daily ? 'bob' : ''} ${sk.n ? 'n' : ''}" data-go="daily" aria-label="${esc(sk.n ? t('streakA11y', { n: sk.n }) : t('daily'))}">${icon.gift}${sk.n ? `<b>${sk.n}</b>` : ''}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
     <div class="home-body">
       <div class="brand" aria-hidden="true">BAGGAGE <span>BELT</span></div>
@@ -844,8 +846,8 @@ function showLevels(focus = save.level) {
 async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryTheme?: ThemeId; dp?: Puzzle } = {}) {
   let level: LevelDef;
   if (opts.dp) {
-    // The daily puzzle: built from the panel's data, numbered out of the path's way.
-    n = 90_000 + (opts.dp.id % 10_000);
+    // The daily puzzle: the panel's level, with the level number the panel chose for that day.
+    n = opts.dp.n;
     level = unpack(n, opts.dp.level);
   } else if (opts.chal) {
     const { ch, k } = opts.chal;
@@ -1408,12 +1410,13 @@ function showPuzzle() {
     return `<span class="wd ${di === day ? 'now' : ''}"><small>${esc(wd)}</small>${solved ? icon.okc : '<i></i>'}</span>`;
   }).join('');
   const field = (k: string, v: string, cls = '') => `<span><small>${esc(k)}</small><b class="${cls}">${esc(v)}</b></span>`;
-  const m = modal(`<h2>${esc(t('dpTitle'))}</h2>
+  const name = p.title?.[LANG] ?? p.title?.en;
+  const m = modal(`<h2>${esc(t('dpTitle'))}</h2>${name ? `<p class="dpname">${esc(name)}</p>` : ''}
     <div class="bpass">
       <div class="bp-top"><span>${icon.cal}${esc(head)}</span><span>${esc(t('dpGate', { n: d.getDate() }))}</span></div>
       <div class="bp-body">
         <div class="bp-row">${field(t('dpDiff'), t(TIER_KEY[lv.tier]), hardish ? 'hot' : '')}${field(t('dpBags'), num(lv.queue.length))}${field(t('dpFor'), t('dpSame'))}</div>
-        <div class="bp-row two">${field(t('dpReward'), t('dpRewardN', { n: num(puzzleReward(p)) }))}${field(t('dpClean'), t('dpCleanX', { k: mult }))}</div>
+        <div class="bp-row two">${field(t('dpReward'), t('dpRewardN', { n: num(puzzleReward()) }))}${field(t('dpClean'), t('dpCleanX', { k: mult }))}</div>
       </div>
       <div class="bp-tear" aria-hidden="true"></div>
       <div class="bp-foot"><span>${esc(t('dpEveryone'))}</span><span>${icon.clock}${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
@@ -1498,36 +1501,44 @@ async function onDpWin() {
     await maybeInterstitial(save.level);
     showHome();
   });
-  m.on('share', () => showDpShare(p, stars, res.tries === 1 && res.first));
+  m.on('share', () => showDpShare(p, stars, res.tries));
 }
 
-/** Bag colours of the puzzle's carts, in the garage's order: the same for everyone, so they give nothing away. */
-function cartColors(p: Puzzle) {
-  return unpack(0, p.level).carts.map((c) => c.color % 8).slice(0, 24);
+/** The share card's squares: one per try, Wordle-like. Lost tries red, the solve green (no help) or yellow (with help). */
+type Sq = 'x' | 'h' | 'c';
+const SQ: Record<Sq, { emoji: string; c: string; d: string }> = {
+  x: { emoji: '🟥', c: '#E5533D', d: '#9E2E1E' },
+  h: { emoji: '🟨', c: '#FFC72C', d: '#B88A00' },
+  c: { emoji: '🟩', c: '#43D693', d: '#23885B' },
+};
+/** At most 14 squares (13 lost tries + the solve); the line under them gives the exact try. */
+function trySquares(tries: number, clean: boolean): Sq[] {
+  const lost = Math.min(Math.max(0, tries - 1), 13);
+  return [...Array<Sq>(lost).fill('x'), clean ? 'c' : 'h'];
 }
-const SQUARES = ['🟥', '🟦', '🟨', '🟩', '🟪', '🟧', '⬜', '⬛'];
 
 /**
- * The puzzle's share card: the game's name, the date, the stars, the carts' colours as squares and
- * the result. Drawn on a canvas only when the player shares it; the text goes with it (or alone).
+ * The puzzle's share card: the game's name, the date, the stars, the player's own tries as squares
+ * and the result (moves, which try, with or without help). Tells how the player did, never the
+ * solution. Drawn on a canvas only when the player shares it; the same squares go in the text.
  */
-function showDpShare(p: Puzzle, stars: number, firstTry: boolean) {
+function showDpShare(p: Puzzle, stars: number, tries: number) {
   const pr = puzzleProgress(p);
   const d = dateOf(p);
   const dm = d.toLocaleDateString(intlLang(), { day: '2-digit', month: '2-digit' });
-  const cols = cartColors(p);
   const clean = stars === 3;
-  const parts = [t('dpMoves', { n: pr.moves }), firstTry ? t('dpFirstTry') : '', clean ? t('dpNoHelp') : ''].filter(Boolean).join(' · ');
-  const rows: number[][] = [];
-  for (let i = 0; i < cols.length; i += 6) rows.push(cols.slice(i, i + 6));
-  const text = `${t('dpShareText', { d: dm })}\n${cols.map((c) => SQUARES[c]).join('')} ${t('dpShareStats', { n: pr.moves, s: stars })}`;
+  const sqs = trySquares(tries, clean);
+  const parts = [t('dpMoves', { n: pr.moves }), tries <= 1 ? t('dpFirstTry') : t('dpTryN', { n: tries }), clean ? t('dpNoHelp') : ''].filter(Boolean).join(' · ');
+  const rows: Sq[][] = [];
+  for (let i = 0; i < sqs.length; i += 7) rows.push(sqs.slice(i, i + 7));
+  const text = `${t('dpShareText', { d: dm })}\n${rows.map((r) => r.map((k) => SQ[k].emoji).join('')).join('\n')}\n${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${parts}`;
   const m = modal(`
     <div class="hero sharehero">
       <div class="scard">
         <div class="sbrand">BAGGAGE <span>BELT</span></div>
         <div class="stitle">${esc(t('dpShareHead', { d: dm }))}</div>
         <div class="sstars">${[0, 1, 2].map((i) => (i < stars ? icon.star : icon.starEmpty)).join('')}</div>
-        <div class="sgrid">${rows.map((r) => `<div>${r.map((c) => `<i style="--c:${BAG_COLORS[c]};--d:${BAG_DARK[c]}"></i>`).join('')}</div>`).join('')}</div>
+        <div class="sgrid">${rows.map((r) => `<div>${r.map((k) => `<i style="--c:${SQ[k].c};--d:${SQ[k].d}"></i>`).join('')}</div>`).join('')}</div>
         <div class="sline">${esc(parts)}</div>
       </div>
       <div class="stext"><small>${esc(t('dpAsText'))}</small><span>${esc(text)}</span></div>
@@ -1554,7 +1565,7 @@ function showDpShare(p: Puzzle, stars: number, firstTry: boolean) {
 }
 
 /** The share card as a PNG (drawn only now, when the player shares). */
-async function shareImage(dm: string, stars: number, rows: number[][], line: string): Promise<File | null> {
+async function shareImage(dm: string, stars: number, rows: Sq[][], line: string): Promise<File | null> {
   await document.fonts?.ready;
   const W = 720, pad = 48, sq = 64, gap = 12;
   const H = 300 + rows.length * (sq + gap) + 90;
@@ -1608,10 +1619,10 @@ async function shareImage(dm: string, stars: number, rows: number[][], line: str
     r.forEach((c, i) => {
       const x = W / 2 - w / 2 + i * (sq + gap), y = 280 + j * (sq + gap);
       rr(x, y, sq, sq, 12);
-      g.fillStyle = BAG_DARK[c];
+      g.fillStyle = SQ[c].d;
       g.fill();
       rr(x, y, sq, sq - 8, 12);
-      g.fillStyle = BAG_COLORS[c];
+      g.fillStyle = SQ[c].c;
       g.fill();
     });
   });
@@ -1655,7 +1666,7 @@ function showRecords() {
       ${card(t('recStreak'), save.streak.best, { now: sk.n, best: save.streak.best, key: 'streak' })}
       <span class="rsec">${esc(t('dpTitle'))}</span>
       ${card(t('recDpSolved'), save.dp.solved, { key: 'dpSolved' })}
-      ${card(t('recDpFirst'), save.dp.firstTry)}
+      ${card(t('recDpFirst'), save.dp.firstTry, { key: 'dpFirstTry' })}
       ${card(t('recDpMoves'), save.dp.bestMoves || '–', { sub: t('recDpMovesSub'), key: 'dpMoves', wide: true })}
       <span class="rsec">${esc(t('recTotals'))}</span>
       <div class="rc wide tot">${totalsHtml()}</div>
@@ -2500,13 +2511,11 @@ function showDaily() {
     : `<div class="sk none"><span class="skn">${icon.stag}</span><b>${esc(t('streakNone'))}</b></div>`;
   const today7 = rewardOf(pos);
   const label = today7.chest ? t('claimItem', { item: chestName(today7.chest) }) : today7.ticket!.kind === 'coins' ? t('claimCoins', { n: num(today7.ticket!.n) }) : t('claimItem', { item: ticketText(today7.ticket!.kind, today7.ticket!.n) });
-  const adOk = can && rewardedAvailable() && (today7.chest ? false : settings12().ticketAd);
   const m = modal(`<h2>${esc(t('daily'))}</h2>${head}
     <div class="tks">${[1, 2, 3, 4, 5, 6].map(cell).join('')}
       <div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div></div>
     <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: cycleOf(pos + 1), what: rewardWords(pos + 1) }))}</p>
-    <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>
-    ${adOk ? `<button class="btn light" data-a="double">${icon.ad}${esc(t('doubleShort'))}</button>` : ''}`, true, undefined, 'sheet', { cls: 'daily12' });
+    <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>`, true, undefined, 'sheet', { cls: 'daily12' });
   const after = () => {
     showHome();
     // The first daily gift is when the game offers to say when the next one is ready (once).
@@ -2522,24 +2531,6 @@ function showDaily() {
     if (got.chest) return showChest(got.pos, got.chest, after);
     after();
   });
-  m.on('double', async (btn) => {
-    btn.disabled = true;
-    const ok = await showRewarded();
-    track('ad_reward', { place: 'ticket', ok, lv: 0 });
-    if (!ok) {
-      btn.disabled = false;
-      return toast(t('adUnavailable'));
-    }
-    const got = claimTicket();
-    if (!got) return m.close();
-    doubleTicket(got.reward);
-    save.lastAdAt = Date.now();
-    commit();
-    sfx.coin();
-    haptic.success();
-    m.close();
-    after();
-  });
 }
 const cycleOf = (pos: number) => ((pos - 1) % 7) + 1;
 
@@ -2549,6 +2540,7 @@ const cycleOf = (pos: number) => ((pos - 1) % 7) + 1;
  */
 function showChest(pos: number, c: ChestDef, then: () => void) {
   const r: Reward = c;
+  let x2 = false;
   const tiles = [
     r.coins ? `<div class="tile wide">${icon.coin}+${num(r.coins)}</div>` : '',
     r.crane ? `<div class="tile">${icon.crane}${r.crane}</div>` : '',
@@ -2569,7 +2561,10 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
       <div class="skline">${icon.stag}<span><b>${esc(t('chestNext', { n: pos + 1 }))}</b>${top ? `<small>${esc(t('chestTop'))}</small>` : ''}</span></div>
       <button class="btn green" data-a="ok">${esc(t('collect'))}</button>
       ${adOk ? `<button class="btn light" data-a="double">${icon.ad}${esc(t('doubleShort'))}</button>` : ''}
-    </div>`, false, then, 'moment', { cls: 'chestm' });
+    </div>`, false, () => {
+    chestClaimed(x2);
+    then();
+  }, 'moment', { cls: 'chestm' });
   confetti(m.el.querySelector('.cfall') as HTMLElement);
   sfx.star(2);
   setTimeout(() => haptic.medium(), 600);
@@ -2582,7 +2577,8 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
       btn.disabled = false;
       return toast(t('adUnavailable'));
     }
-    doubleTicket(r);
+    doubleChest(r);
+    x2 = true;
     save.lastAdAt = Date.now();
     commit();
     sfx.coin();

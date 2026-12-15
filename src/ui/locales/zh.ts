@@ -400,7 +400,8 @@ export const strings: Dict = {
   dpNoHelp: "不用道具",
   dpShareText: "Baggage Belt · 每日谜题 {d}",
   dpShareStats: "{n}步 · {s}星",
-  dpShareNote: "颜色代表行李车的顺序，不会泄露解法。操作顺序保持隐藏。",
+  dpShareNote: "每格代表一次尝试：红色失败，黄色用道具通过，绿色不用道具通过。不会泄露解法。",
+  dpTryN: "第{n}次",
   dpAsText: "文字版",
 };
 

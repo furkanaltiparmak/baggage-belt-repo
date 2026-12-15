@@ -1085,3 +1085,4 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .stext { width: 100%; max-width: calc(330 * var(--p)); background: var(--panel); border-radius: calc(14 * var(--p)) calc(14 * var(--p)) calc(14 * var(--p)) calc(4 * var(--p)); padding: calc(10 * var(--p)) calc(12 * var(--p)); display: flex; flex-direction: column; gap: calc(4 * var(--p)); animation: riseIn .4s var(--out) .2s both; }
 .stext small { font-family: var(--cond); font-weight: 700; font-size: calc(12 * var(--p)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .stext span { white-space: pre-line; font-size: calc(14 * var(--p)); line-height: 1.4; word-break: break-all; }
+.dp12 .dpname { margin: calc(-8 * var(--p)) 0 0 !important; font-family: var(--cond); font-weight: 700; font-size: calc(18 * var(--p)) !important; color: var(--muted) !important; }

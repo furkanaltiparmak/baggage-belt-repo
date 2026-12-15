@@ -27,7 +27,7 @@ export function isoDay(iso: string): number {
 /** The moment (ms) the local day after `day` starts, at `hour` o'clock. */
 export function dayEnds(day: number, hour = 0): number {
   const d = new Date(day * 86_400_000);
-  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, hour).getTime();
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, Math.round(hour * 60)).getTime();
 }
 
 /** n: days in a row with a win; best: longest ever; last: the last day with a win (-1: never). */
@@ -114,7 +114,8 @@ export function chestFor(week: number, chests: ChestDef[]): ChestDef {
 
 /** Records the win screen can announce, most important first (design note §2, "Rekorlar"). */
 export const RECORD_ORDER = ['winStreak', 'streak', 'dpSolved', 'dpMoves'] as const;
-export type RecordKey = (typeof RECORD_ORDER)[number];
+/** dpFirstTry is a record too (records screen, events) but the win screen does not announce it. */
+export type RecordKey = (typeof RECORD_ORDER)[number] | 'dpFirstTry';
 export interface RecordHit { k: RecordKey; from: number; to: number }
 
 /**

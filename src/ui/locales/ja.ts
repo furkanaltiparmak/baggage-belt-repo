@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "ブースターなし",
   dpShareText: "Baggage Belt · 今日のパズル {d}",
   dpShareStats: "{n}手 · 星{s}",
-  dpShareNote: "色はカートの順番で、答えはわかりません。手順は非公開のままです。",
+  dpShareNote: "1マス=1回の挑戦：赤は失敗、黄はアイテム使用、緑はアイテムなしでクリア。解き方は分かりません。",
+  dpTryN: "{n}回目",
   dpAsText: "テキスト",
 };
 

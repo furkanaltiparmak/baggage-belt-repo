@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "ohne Hilfe",
   dpShareText: "Baggage Belt · Tagesrätsel {d}",
   dpShareStats: "{n} Züge · {s} Sterne",
-  dpShareNote: "Die Farben zeigen die Reihenfolge der Wagen und verraten die Lösung nicht. Die Zugfolge bleibt geheim.",
+  dpShareNote: "Ein Quadrat pro Versuch: rot verloren, gelb mit Hilfe, grün ohne Hilfe gelöst. Die Lösung bleibt geheim.",
+  dpTryN: "Versuch {n}",
   dpAsText: "Als Text",
 };
 

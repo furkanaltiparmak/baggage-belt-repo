@@ -1,16 +1,13 @@
-import type { Packed } from '../core/pack.ts';
 import type { ChestDef, ChestTier, Reward } from '../core/streak.ts';
+import { dayFor, type PuzzleDay } from './dpDays.ts';
 import { liveSettings } from './remoteLevels.ts';
 
 /**
  * Every number of the 1.2.0 features (daily streak and ticket, the 7th-day chest, the streak
- * rescue, the daily puzzle, records) read from the panel in this one place. Nothing about them is
- * fixed in the game: DEFAULTS below are the panel's own first values ("Seri ve bulmaca ayarları"),
- * used only while the panel's answer is missing or broken. Each field is checked on its own, so one
- * bad value falls back alone and never breaks the rest.
- *
- * NOTE: the field names follow the design note until the panel's data contract arrives
- * (gorev/seri-bulmaca-panel); only this file needs to change then.
+ * rescue, the daily puzzle, records) read from the panel in this one place, as docs/SERI-BULMACA.md
+ * defines them (`streak`, `daily`, `records` in /levels.json). Nothing about them is fixed in the
+ * game: DEFAULTS below are the panel's own first values, used only while the panel's answer is
+ * missing or broken. Each field is checked on its own, so one bad value falls back alone.
  */
 
 export type TicketKind = 'coins' | 'crane' | 'sorter' | 'dock';
@@ -19,13 +16,13 @@ export interface Ticket { kind: TicketKind; n: number }
 export interface Settings12 {
   /** Days 1…6 of the ticket strip (day 7 is the chest). */
   tickets: Ticket[];
-  ticketAd: boolean;
   chestAd: boolean;
   chests: ChestDef[];
   rescue: { price: number; coins: boolean; ad: boolean };
-  puzzle: { on: boolean; reward: number; mult: number; from: number; hour: number };
-  /** The win screen announces a record only once the old best had reached this. */
-  recordMin: number;
+  /** from: opens once this level is won; at: the new puzzle's local time, minutes after midnight; mult: ×reward without help. */
+  puzzle: { on: boolean; reward: number; mult: number; from: number; at: number };
+  /** The records screen and the "new record" row show once this level is won (the counters run from the start). */
+  recordsFrom: number;
 }
 
 export const DEFAULTS: Settings12 = {
@@ -33,7 +30,6 @@ export const DEFAULTS: Settings12 = {
     { kind: 'coins', n: 30 }, { kind: 'coins', n: 40 }, { kind: 'coins', n: 60 },
     { kind: 'crane', n: 1 }, { kind: 'coins', n: 80 }, { kind: 'sorter', n: 1 },
   ],
-  ticketAd: true,
   chestAd: true,
   chests: [
     { tier: 'bronze', from: 1, coins: 150, crane: 1, sorter: 0, dock: 0 },
@@ -41,8 +37,8 @@ export const DEFAULTS: Settings12 = {
     { tier: 'gold', from: 3, coins: 400, crane: 1, sorter: 1, dock: 1 },
   ],
   rescue: { price: 400, coins: true, ad: true },
-  puzzle: { on: true, reward: 200, mult: 2, from: 10, hour: 0 },
-  recordMin: 3,
+  puzzle: { on: true, reward: 200, mult: 2, from: 10, at: 0 },
+  recordsFrom: 21,
 };
 
 const int = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -53,55 +49,53 @@ const TIERS: ChestTier[] = ['bronze', 'silver', 'gold'];
 function tickets(v: unknown): Ticket[] {
   if (!Array.isArray(v) || v.length !== 6) return DEFAULTS.tickets;
   const out = v.map((x, i) => {
-    const o = x as { kind?: unknown; n?: unknown };
-    const kind = KINDS.includes(o?.kind as TicketKind) ? (o.kind as TicketKind) : null;
-    return kind && int(o.n, 1, kind === 'coins' ? 100_000 : 20) ? { kind, n: o.n } : DEFAULTS.tickets[i];
+    const o = x as { k?: unknown; n?: unknown };
+    const kind = KINDS.includes(o?.k as TicketKind) ? (o.k as TicketKind) : null;
+    return kind && int(o.n, 1, kind === 'coins' ? 100_000 : 99) ? { kind, n: o.n } : DEFAULTS.tickets[i];
   });
   return out as Ticket[];
 }
 
+/** Exactly three tiers in order (bronze, silver, gold), `from` (streak week) rising. */
 function chests(v: unknown): ChestDef[] {
-  if (!Array.isArray(v) || !v.length) return DEFAULTS.chests;
+  if (!Array.isArray(v) || v.length !== 3) return DEFAULTS.chests;
   const out: ChestDef[] = [];
-  for (const x of v.slice(0, 3)) {
-    const o = x as Partial<Record<keyof ChestDef, unknown>>;
-    if (!o || !TIERS.includes(o.tier as ChestTier) || !int(o.from, 1, 52)) continue;
+  for (let i = 0; i < 3; i++) {
+    const o = v[i] as Partial<Record<keyof ChestDef, unknown>>;
+    if (!o || typeof o !== 'object' || !int(o.from, 1, 520) || (i && (o.from as number) <= out[i - 1].from)) return DEFAULTS.chests;
     const r = (k: keyof Reward, hi: number) => (int(o[k], 0, hi) ? (o[k] as number) : 0);
-    out.push({ tier: o.tier as ChestTier, from: o.from as number, coins: r('coins', 100_000), crane: r('crane', 20), sorter: r('sorter', 20), dock: r('dock', 20) });
+    out.push({ tier: TIERS[i], from: o.from as number, coins: r('coins', 100_000), crane: r('crane', 99), sorter: r('sorter', 99), dock: r('dock', 99) });
   }
-  return out.length ? out : DEFAULTS.chests;
+  return out;
 }
+const CLEAN = [1, 1.5, 2, 2.5, 3];
 
-let memo: { src: unknown; val: Settings12 } | null = null;
+let memo: { src: unknown[]; val: Settings12 } | null = null;
 
 /** The 1.2.0 settings now in force (panel's, else the defaults). */
 export function settings12(): Settings12 {
   const live = liveSettings() as Record<string, unknown>;
-  const s = live.streak as Record<string, unknown> | undefined;
-  const p = live.dp as Record<string, unknown> | undefined;
-  const r = live.records as Record<string, unknown> | undefined;
-  const src = [s, p, r];
-  if (memo && memo.src instanceof Array && memo.src.every((x, i) => x === src[i])) return memo.val;
+  const src = [live.streak, live.daily, live.records];
+  if (memo && memo.src.every((x, i) => x === src[i])) return memo.val;
   const ok = (o: unknown): o is Record<string, unknown> => !!o && typeof o === 'object';
-  const rs = ok(s) && ok(s.rescue) ? (s.rescue as Record<string, unknown>) : {};
+  const s = ok(src[0]) ? src[0] : {};
+  const p = ok(src[1]) ? src[1] : {};
+  const r = ok(src[2]) ? src[2] : {};
+  const sv = ok(s.save) ? s.save : {};
+  const D = DEFAULTS;
   const val: Settings12 = {
-    tickets: ok(s) ? tickets(s.tickets) : DEFAULTS.tickets,
-    ticketAd: ok(s) ? bool(s.ticketAd, DEFAULTS.ticketAd) : DEFAULTS.ticketAd,
-    chestAd: ok(s) ? bool(s.chestAd, DEFAULTS.chestAd) : DEFAULTS.chestAd,
-    chests: ok(s) ? chests(s.chests) : DEFAULTS.chests,
-    rescue: {
-      price: int(rs.price, 0, 100_000) ? rs.price : DEFAULTS.rescue.price,
-      coins: bool(rs.coins, DEFAULTS.rescue.coins),
-      ad: bool(rs.ad, DEFAULTS.rescue.ad),
+    tickets: tickets(s.tickets),
+    chestAd: bool(s.chestAd, D.chestAd),
+    chests: chests(s.chests),
+    rescue: { price: int(sv.price, 0, 100_000) ? sv.price : D.rescue.price, coins: bool(sv.coin, D.rescue.coins), ad: bool(sv.ad, D.rescue.ad) },
+    puzzle: {
+      on: bool(p.on, D.puzzle.on),
+      reward: int(p.reward, 0, 100_000) ? p.reward : D.puzzle.reward,
+      mult: CLEAN.includes(p.clean as number) ? (p.clean as number) : D.puzzle.mult,
+      from: int(p.from, 0, 100_000) ? p.from : D.puzzle.from,
+      at: int(p.at, 0, 1439) ? p.at : D.puzzle.at,
     },
-    puzzle: ok(p) ? {
-      on: bool(p.on, DEFAULTS.puzzle.on),
-      reward: int(p.reward, 0, 100_000) ? p.reward : DEFAULTS.puzzle.reward,
-      mult: int(p.mult, 1, 10) ? p.mult : DEFAULTS.puzzle.mult,
-      from: int(p.from, 1, 10_000) ? p.from : DEFAULTS.puzzle.from,
-      hour: int(p.hour, 0, 23) ? p.hour : DEFAULTS.puzzle.hour,
-    } : DEFAULTS.puzzle,
-    recordMin: ok(r) && int(r.min, 0, 1000) ? r.min : DEFAULTS.recordMin,
+    recordsFrom: int(r.from, 0, 100_000) ? r.from : D.recordsFrom,
   };
   memo = { src, val };
   return val;
@@ -109,35 +103,8 @@ export function settings12(): Settings12 {
 
 // ---------------------------------------------------------------- daily puzzle data
 
-/** One day's puzzle as the panel publishes it in /levels.json (`daily`). */
-export interface Puzzle { id: number; date: string; level: Packed; reward: number | null }
+/** One day's puzzle (kept on the device by dpDays.ts); id is YYYYMMDD, n the level number to unpack it with. */
+export type Puzzle = PuzzleDay;
 
-/** Same check as remoteLevels' for published levels. */
-export function validPacked(p: unknown): p is Packed {
-  const q = p as Packed;
-  return !!q && typeof q === 'object' && typeof q.t === 'string' && /^[enhs]$/.test(q.t) && Number.isInteger(q.c) && Number.isInteger(q.r)
-    && q.c >= 2 && q.c <= 9 && q.r >= 2 && q.r <= 12 && Number.isInteger(q.b) && Number.isInteger(q.d) && q.d >= 1 && q.d <= 7
-    && Array.isArray(q.f) && Array.isArray(q.g) && q.g.length > 0 && q.g.every((c) => Array.isArray(c) && c.length >= 8)
-    && typeof q.q === 'string' && /^[0-7]+$/.test(q.q);
-}
-
-function puzzleOf(v: unknown): Puzzle | null {
-  const o = v as { id?: unknown; date?: unknown; level?: unknown; reward?: unknown };
-  if (!o || typeof o !== 'object' || !int(o.id, 1, 1e9) || typeof o.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.date)) return null;
-  if (!validPacked(o.level)) return null;
-  return { id: o.id as number, date: o.date, level: o.level, reward: int(o.reward, 0, 100_000) ? (o.reward as number) : null };
-}
-
-/**
- * The puzzle published for the calendar date `iso` (the player's local puzzle day). The panel may
- * send one day or a few (so a time zone ahead or behind the server still finds its own day).
- */
-export function puzzleFor(iso: string): Puzzle | null {
-  const d = (liveSettings() as Record<string, unknown>).daily;
-  const list = Array.isArray(d) ? d : d ? [d] : [];
-  for (const x of list.slice(0, 7)) {
-    const p = puzzleOf(x);
-    if (p && p.date === iso) return p;
-  }
-  return null;
-}
+/** The puzzle for the calendar date `iso` (the player's local puzzle day), if the panel has published it. */
+export const puzzleFor = (iso: string): Puzzle | null => dayFor(iso);

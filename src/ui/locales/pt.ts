@@ -400,7 +400,8 @@ export const strings: Dict = {
   dpNoHelp: "sem ajuda",
   dpShareText: "Baggage Belt · Enigma do dia {d}",
   dpShareStats: "{n} jogadas · {s} estrelas",
-  dpShareNote: "As cores são a ordem dos carrinhos; não revelam a solução. A ordem das jogadas fica oculta.",
+  dpShareNote: "Um quadrado por tentativa: vermelho perdida, amarelo com ajuda, verde sem ajuda. A solução fica escondida.",
+  dpTryN: "tentativa {n}",
   dpAsText: "Como texto",
 };
 

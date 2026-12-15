@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "sans aide",
   dpShareText: "Baggage Belt · Puzzle du jour {d}",
   dpShareStats: "{n} coups · {s} étoiles",
-  dpShareNote: "Les couleurs indiquent l’ordre des chariots sans dévoiler la solution. L’ordre des coups reste secret.",
+  dpShareNote: "Un carré par essai : rouge perdu, jaune réussi avec aide, vert sans aide. La solution reste secrète.",
+  dpTryN: "essai {n}",
   dpAsText: "En texte",
 };
 

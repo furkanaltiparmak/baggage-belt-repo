@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "도움 없이",
   dpShareText: "Baggage Belt · 오늘의 퍼즐 {d}",
   dpShareStats: "이동 {n}번 · 별 {s}개",
-  dpShareNote: "색은 카트 순서일 뿐 정답을 알려 주지 않아요. 이동 순서는 비공개예요.",
+  dpShareNote: "한 칸이 한 번의 시도: 빨강은 실패, 노랑은 도움으로, 초록은 도움 없이 성공. 풀이는 드러나지 않아요.",
+  dpTryN: "{n}번째 시도",
   dpAsText: "텍스트로",
 };
 

@@ -399,7 +399,8 @@ export const strings: Dict = {
   dpNoHelp: "sin ayuda",
   dpShareText: "Baggage Belt · Puzle del día {d}",
   dpShareStats: "{n} movimientos · {s} estrellas",
-  dpShareNote: "Los colores son el orden de los carros; no revelan la solución. El orden de los movimientos queda oculto.",
+  dpShareNote: "Un cuadrado por intento: rojo perdido, amarillo resuelto con ayuda, verde sin ayuda. La solución no se revela.",
+  dpTryN: "intento {n}",
   dpAsText: "Como texto",
 };
 
