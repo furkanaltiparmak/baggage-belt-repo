@@ -6,5 +6,5 @@
     <string name="custom_url_scheme">com.sixfin.bagajbandi</string>
     <string name="bb_channel_name">Reminders</string>
     <!-- Google test app id; replace with the AdMob Android app id (ca-app-pub-…~…) before release. -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_app_id" translatable="false">ca-app-pub-6763922761741429~2840439140</string>
 </resources>
