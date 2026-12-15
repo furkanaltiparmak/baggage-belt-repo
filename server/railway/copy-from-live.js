@@ -162,7 +162,13 @@ try {
       ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, starts = LEAST(challenges.starts, EXCLUDED.starts), ends = EXCLUDED.ends, len = EXCLUDED.len, bonus = EXCLUDED.bonus, from_level = EXCLUDED.from_level`,
     [ch.id, JSON.stringify(ch.title), nowT, ch.ends, ch.levels.length, ch.bonus, ch.from ?? 21]);
     await c.query('DELETE FROM challenge_levels WHERE cid = $1', [ch.id]);
-    for (const [k, p] of ch.levels.entries()) await c.query('INSERT INTO challenge_levels (cid, k, packed) VALUES ($1, $2, $3)', [ch.id, k + 1, JSON.stringify(p)]);
+    // The public endpoint has the layouts only, not how they were judged: info says so (no made-up win
+    // rate; the panel shows "bilinmiyor"). If a later source carries info, it is kept as it is.
+    const infos = Array.isArray(ch.info) ? ch.info : [];
+    for (const [k, p] of ch.levels.entries()) {
+      const info = infos[k] && typeof infos[k] === 'object' ? infos[k] : { copied: 'live', at: nowT };
+      await c.query('INSERT INTO challenge_levels (cid, k, packed, info) VALUES ($1, $2, $3, $4)', [ch.id, k + 1, JSON.stringify(p), JSON.stringify(info)]);
+    }
     await c.query("SELECT setval(pg_get_serial_sequence('challenges', 'id'), GREATEST((SELECT MAX(id) FROM challenges), 1))");
   }
   // The notice on show.

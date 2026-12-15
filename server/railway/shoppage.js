@@ -105,7 +105,7 @@ export async function shopPage(db, url) {
     const sale = live?.prices?.[c.id];
     return `<tr><td><b>${esc(c.name)}</b> <span class="muted small">${esc(c.kind)}</span>${c.off ? ' <span class="tag" title="Oyunun bir sonraki sürümüyle gelir; eski sürümler göstermez.">yeni set</span>' : ''}</td>
       <td>${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${it[c.id].on ? 'checked' : ''}>satışta</label>`}</td>
-      <td>${c.fixed ? '<span class="muted">ücretsiz</span>' : `<div class="unit"><input name="price_${c.id}" value="${it[c.id].price}" inputmode="numeric" style="width:90px"><em style="min-width:60px">jeton</em></div>`}</td>
+      <td>${c.fixed ? '<span class="muted">ücretsiz</span>' : `<div class="unit"><input type="number" name="price_${c.id}" value="${it[c.id].price}" inputmode="numeric" min="1" max="${MAX_PRICE}" step="1" required style="width:90px"><em style="min-width:60px">jeton</em></div>`}</td>
       <td>${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? '<span class="tag green">ücretsiz</span>' : `<s class="muted">${it[c.id].price}</s> <b>${sale}</b>`}</td>
       <td>${s.bought ?? 0}</td><td>${s.claimed ?? 0}</td><td>${s.used ?? 0}</td><td>${Number(s.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`;
   }).join('');
@@ -128,7 +128,7 @@ export async function shopPage(db, url) {
       <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="b_${l}" value="${esc(bn[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
       <div class="nctl"><label>Türkçe<input name="b_tr" value="${esc(bn.tr ?? '')}" required maxlength="40" placeholder="Kış kampanyası"></label><label>İngilizce<input name="b_en" value="${esc(bn.en ?? '')}" required maxlength="40" placeholder="Winter sale"></label></div></div>
     <div class="setrow notifrow"><div><b>Ürünler</b><span>Boş: kampanyada değil. 0: ücretsiz (alan kalıcı sahip olur). Başka bir sayı: indirimli fiyat; oyunda eski fiyat üstü çizili görünür.</span></div>
-      <div class="langgrid" style="flex:1;max-width:560px">${CATALOG.filter((c) => !c.fixed).map((c) => `<label>${esc(c.name)} <span class="muted">(${it[c.id].price})</span><input name="p_${c.id}" value="${pr[c.id] ?? ''}" inputmode="numeric" placeholder="–"></label>`).join('')}</div></div>
+      <div class="langgrid" style="flex:1;max-width:560px">${CATALOG.filter((c) => !c.fixed).map((c) => `<label>${esc(c.name)} <span class="muted">(${it[c.id].price})</span><input type="number" name="p_${c.id}" value="${pr[c.id] ?? ''}" inputmode="numeric" min="0" max="${MAX_PRICE}" step="1" placeholder="–"></label>`).join('')}</div></div>
     <div class="setfoot"><span class="muted small">Aynı anda tek kampanya geçerli olur; çakışırsa en son oluşturulan.</span><button class="primary">Kaydet</button></div>
   </form>`;
   const body = `<div class="top"><div><h1>Mağaza</h1><p class="muted" style="margin:0">Jetonla satılan temalar ve sürüş izleri: satış, fiyat ve kampanyalar. Oyunun 1.1.0 ve sonraki sürümleri.</p></div></div>
@@ -152,13 +152,13 @@ export async function shopAction(db, path, f) {
 
 async function shopChange(db, path, f) {
   if (!path.startsWith('/shop/')) return null;
-  const back = (m, c) => `/shop?${c ? `c=${c}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
+  const back = (m, c, bad) => `/shop?${c ? `c=${c}&` : ''}${bad ? `bad=${bad}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
   if (path === '/shop/items') {
     const out = {};
     for (const c of CATALOG) {
       if (c.fixed) continue;
       const p = Number(String(f.get(`price_${c.id}`) ?? '').trim());
-      if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`${c.name}: fiyat 1–${MAX_PRICE} arası tam sayı olmalı; kaydedilmedi.`);
+      if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`${c.name}: fiyat 1–${MAX_PRICE} arası tam sayı olmalı; kaydedilmedi.`, undefined, `price_${c.id}`);
       out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: p };
     }
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
@@ -180,11 +180,11 @@ async function shopChange(db, path, f) {
       const raw = String(f.get(`p_${c.id}`) ?? '').trim();
       if (raw === '') continue;
       const p = Number(raw);
-      if (!Number.isInteger(p) || p < 0 || p > MAX_PRICE) return back(`${c.name}: kampanya fiyatı 0 ya da pozitif tam sayı olmalı; kaydedilmedi.`, id ?? undefined);
+      if (!Number.isInteger(p) || p < 0 || p > MAX_PRICE) return back(`${c.name}: kampanya fiyatı 0 ya da pozitif tam sayı olmalı; kaydedilmedi.`, id ?? undefined, `p_${c.id}`);
       prices[c.id] = p;
     }
-    if (!name || !starts || !ends || ends <= starts) return back('Ad ve geçerli bir tarih aralığı gerekli; kaydedilmedi.', id ?? undefined);
-    if (!banner.tr || !banner.en) return back('Türkçe ve İngilizce bant yazısı gerekli; kaydedilmedi.', id ?? undefined);
+    if (!name || !starts || !ends || ends <= starts) return back('Ad ve geçerli bir tarih aralığı gerekli; kaydedilmedi.', id ?? undefined, !name ? 'name' : 'starts,ends');
+    if (!banner.tr || !banner.en) return back('Türkçe ve İngilizce bant yazısı gerekli; kaydedilmedi.', id ?? undefined, [!banner.tr && 'b_tr', !banner.en && 'b_en'].filter(Boolean).join(','));
     if (!Object.keys(prices).length) return back('Kampanyada en az bir ürün olmalı; kaydedilmedi.', id ?? undefined);
     const vals = [name, starts, ends, JSON.stringify(banner), JSON.stringify(prices)];
     let cid = id;

@@ -460,6 +460,19 @@ body.testenv .side{top:30px;height:calc(100vh - 30px)}body.testenv .mtop{top:30p
 const envStrip = () => (IS_TEST_ENV ? `<div class="envstrip" role="note">TEST ORTAMI · ${esc(ENV_NAME)} <small>Oyunculara gitmez. Canlı panel ayrı.</small></div>` : '');
 const testTitle = (t) => (IS_TEST_ENV ? `[TEST] ${t}` : t);
 
+// A save that is refused ("…kaydedilmedi…") redirects back with the stored values, which would lose what was
+// typed. Each post form's values are kept in sessionStorage on submit and put back after such a redirect;
+// fields named in ?bad= (comma separated input names) are marked. Nothing is kept after a successful save.
+const KEEP_SCRIPT = `<script>(function(){var K='bb-form',m=document.querySelector('main>.flash'),fail=m&&/kaydedilmedi/i.test(m.textContent);
+var saved;try{saved=JSON.parse(sessionStorage.getItem(K)||'null')}catch(e){}sessionStorage.removeItem(K);
+if(fail&&saved){var f=Array.prototype.find.call(document.querySelectorAll('form[method=post]'),function(x){return x.getAttribute('action')===saved.a});
+if(f){saved.v.forEach(function(p){var els=f.querySelectorAll('[name="'+p[0].replace(/"/g,'')+'"]');els.forEach(function(el){if(el.type==='radio'||el.type==='checkbox')el.checked=p[1].indexOf(el.value)>=0;else if(el.type!=='file'&&el.type!=='hidden')el.value=p[1][0]})});
+f.dispatchEvent(new Event('change',{bubbles:true}));
+(new URLSearchParams(location.search).get('bad')||'').split(',').filter(Boolean).forEach(function(n,i){var el=f.querySelector('[name="'+n.replace(/"/g,'')+'"]');if(!el)return;el.setAttribute('aria-invalid','true');el.classList.add('invalid');if(i===0){var d=el.closest('details');if(d)d.open=true;el.focus()}})}}
+document.addEventListener('submit',function(e){var f=e.target;if(!f.matches||!f.matches('form[method=post]')||f.getAttribute('action')==='/logout')return;var by={};new FormData(f).forEach(function(v,k){if(typeof v==='string')(by[k]=by[k]||[]).push(v)});
+try{sessionStorage.setItem(K,JSON.stringify({a:f.getAttribute('action'),v:Object.keys(by).map(function(k){return[k,by[k]]})}))}catch(x){}})})();</script>`;
+const KEEP_CSS = '<style>input.invalid,select.invalid{border-color:#ff6b6b!important;box-shadow:0 0 0 2px rgba(255,107,107,.25)}</style>';
+
 export function page(path, title, body, { flash = '' } = {}) {
   const groups = NAV_GROUPS.map(([g, items]) => `<div class="navg"><p>${esc(g)}</p>${items
     .map(([href, label, d]) => `<a href="${href}" class="${path === href ? 'on' : ''}"${path === href ? ' aria-current="page"' : ''}>${icon(d)}${esc(label)}</a>`).join('')}</div>`).join('');
@@ -481,7 +494,7 @@ export function page(path, title, body, { flash = '' } = {}) {
 <aside id="drawer" class="drawer" tabindex="-1" aria-label="Uyarılar"><div class="dhead"><b>Uyarılar</b><button type="button" class="iconbtn" data-close aria-label="Kapat">${icon(CLOSE)}</button></div><div id="dlist" class="dlist"><p class="muted">Yükleniyor…</p></div></aside>
 <main>${flash ? `<div class="flash" role="status">${esc(flash)}</div>` : ''}${body}</main>
 <nav class="tabs" aria-label="Kısayollar">${tabs}<label for="nav">${icon(MENU)}Menü</label></nav>
-</div>${SCRIPT}</body></html>`;
+</div>${SCRIPT}${KEEP_CSS}${KEEP_SCRIPT}</body></html>`;
 }
 
 export function loginPage(error = '') {
