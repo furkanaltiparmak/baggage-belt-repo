@@ -338,7 +338,8 @@ export function showHome() {
   requestAnimationFrame(() => {
     fitBoard(scr);
     fitText(scr, DP_ROW_TITLE);
-    fitText(scr, '.dep-row:not(.dp) .to > span:first-child, .dep-row .to .tg, .cc-text b', { wrap: false, min: 0.6 });
+    fitDepRows(scr);
+    fitText(scr, '.dep-row .st, .cc-text b', { wrap: false, min: 0.6 });
   });
   scr.onclick = (e) => {
     if (onTab(e)) return;
@@ -404,6 +405,33 @@ function untilNext() {
  * "ready", or (solved) a tick, its stars and the time to tomorrow's. No animation: the clock changes
  * once a minute.
  */
+/**
+ * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО") do not fit side by side: the tag gets
+ * smaller first, then the city, each down to 55 % (never cut, never "…"). Once when the home
+ * screen is drawn.
+ */
+function fitDepRows(scr: HTMLElement) {
+  const run = () => {
+    for (const to of scr.querySelectorAll<HTMLElement>('.dep-row:not(.dp) .to')) {
+      const city = to.querySelector<HTMLElement>(':scope > span');
+      const tag = to.querySelector<HTMLElement>(':scope > .tg');
+      for (const el of [city, tag]) if (el) el.style.fontSize = '';
+      const over = () => to.scrollWidth > to.clientWidth + 0.5 || (!!city && city.scrollWidth > city.clientWidth + 0.5);
+      for (const el of [tag, city]) {
+        if (!el || !over()) continue;
+        const full = parseFloat(getComputedStyle(el).fontSize);
+        let size = full;
+        while (over() && size > full * 0.55) {
+          size -= 0.5;
+          el.style.fontSize = `${size}px`;
+        }
+      }
+    }
+  };
+  run();
+  void document.fonts?.ready.then(() => scr.isConnected && run());
+}
+
 const DP_ROW_TITLE = '.dep-row.dp .to > span:first-child';
 function puzzleRowHtml() {
   const p = puzzleToday();
@@ -1532,6 +1560,7 @@ async function onDpWin() {
       <div class="nextdp"><span><b>${esc(t('dpNext'))}</b>${hint}</span><span class="fl big" aria-hidden="true">${flaps(`${pad2(u.h)}:${pad2(u.m)}:${pad2(u.s)}`)}</span></div>
       <div class="btnrow"><button class="btn green" data-a="home">${esc(t('dpHome'))}</button><button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button></div>
     </div>`, false, undefined, 'moment', { cls: 'dpwin' });
+  fitText(m.el, '.stamp b, .stamp small', { wrap: false });
   celebrate(m.el.querySelector('.cfall') as HTMLElement);
   freezeBoard();
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
@@ -1898,37 +1927,41 @@ function showChallenge() {
 /** Shrinks a screen title until it fits on its one line beside the coins (long words in some languages). */
 /**
  * "Shrink, never cut" (long translations): each element matching `sel` in `root` whose text is wider
- * than its box gets a smaller font, down to `min` of its own size; if it still does not fit, it
- * wraps onto more lines (`wrap`, the default) instead of ending in "…". Measured once when shown and
- * once more after the condensed font has loaded; nothing runs while the screen stays open.
+ * than its box gets a smaller font, down to `min` of its own size; if it still does not fit, it wraps
+ * onto more lines (`wrap`, the default) instead of ending in "…". Lines break only between words,
+ * never inside one ("Сортир/овщик"): a single word that is still too wide makes the font smaller
+ * again, down to `floor` of its size. Measured once when shown and once more after the condensed
+ * font has loaded; nothing runs while the screen stays open.
  */
-function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean } = {}) {
+function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number } = {}) {
   const els = [...root.querySelectorAll<HTMLElement>(sel)];
   if (!els.length) return;
+  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5;
+  const shrink = (el: HTMLElement, from: number, to: number) => {
+    let size = from;
+    el.style.fontSize = `${size}px`;
+    while (over(el) && size > to) {
+      size = Math.max(to, size - 0.5);
+      el.style.fontSize = `${size}px`;
+    }
+  };
   const fit = () => {
     for (const el of els) {
       if (!el.isConnected) continue;
       el.style.fontSize = '';
       el.classList.remove('fit2');
-      if (el.scrollWidth <= el.clientWidth + 0.5) continue;
+      if (!over(el)) continue;
       const full = parseFloat(getComputedStyle(el).fontSize);
       const min = full * (opts.min ?? 0.62);
-      let size = Math.max(min, Math.floor(((full * el.clientWidth) / el.scrollWidth) * 2) / 2);
-      el.style.fontSize = `${size}px`;
-      while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
-        size = Math.max(min, size - 0.5);
-        el.style.fontSize = `${size}px`;
-      }
-      if (el.scrollWidth > el.clientWidth + 0.5 && opts.wrap !== false) {
-        el.style.fontSize = '';
+      const floor = Math.min(min, full * (opts.floor ?? 0.45));
+      // One line, smaller (a first guess from the widths, then half a pixel at a time).
+      shrink(el, Math.max(min, Math.floor(((full * el.clientWidth) / el.scrollWidth) * 2) / 2), min);
+      if (!over(el)) continue;
+      if (opts.wrap !== false) {
+        // More lines, from the full size; a word wider than the box makes it smaller still.
         el.classList.add('fit2');
-        // Two lines at a size that fits each word.
-        let s2 = full;
-        while (el.scrollWidth > el.clientWidth + 0.5 && s2 > min) {
-          s2 = Math.max(min, s2 - 0.5);
-          el.style.fontSize = `${s2}px`;
-        }
-      }
+        shrink(el, full, floor);
+      } else shrink(el, min, floor);
     }
   };
   fit();

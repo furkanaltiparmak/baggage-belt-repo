@@ -45,6 +45,13 @@
   --sab: env(safe-area-inset-bottom, 0px);
   --top: max(var(--sat), calc(16 * var(--p)));
 }
+/* Barlow has no Cyrillic: in Russian the condensed titles would mix Barlow's Latin ("G16") with the
+   phone's own wide letters. One condensed face for both instead: Helvetica Neue Condensed Bold on
+   iOS (through the alias below), Roboto Condensed on Android (sans-serif-condensed). */
+@font-face { font-family: 'BB Ru Cond'; font-weight: 500 900; src: local('HelveticaNeue-CondensedBold'), local('Helvetica Neue Condensed Bold'); }
+/* Korean lines break between words, not between the syllables of one word. */
+html:lang(ko) { word-break: keep-all; }
+html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', system-ui, -apple-system, sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
@@ -94,7 +101,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .dot { position: absolute; top: calc(6 * var(--p)); right: calc(6 * var(--p)); width: calc(10 * var(--p)); height: calc(10 * var(--p)); border-radius: 50%; background: var(--red); box-shadow: 0 0 0 calc(2 * var(--p)) var(--panel-2); }
 .scr-title { margin: 0; font-family: var(--cond); font-weight: 700; font-size: 2.2em; letter-spacing: .04em; line-height: 1; text-transform: uppercase; }
 /* A long title ("Meydan okuma", "Herausforderung") stays on one line next to the coins: smaller, then cut. */
-.topbar .scr-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .scr-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
 .chal .scr-title { font-size: 1.7em; }
 
 /* ---------- buttons ---------- */
@@ -148,12 +155,12 @@ svg { width: 1em; height: 1em; flex: none; }
   padding: calc(10 * var(--p)) calc(12 * var(--p)); border-bottom: calc(1 * var(--p)) solid var(--panel); font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
 .dep-row.head { padding-top: calc(8 * var(--p)); padding-bottom: calc(6 * var(--p)); font-size: .8em; letter-spacing: .1em; color: var(--dim); border: 0; }
 .dep-row .no { color: var(--sign); font-size: 1.35em; }
-.dep-row .to { display: flex; align-items: center; gap: calc(6 * var(--p)); min-width: 0; font-size: 1.45em; letter-spacing: .05em; }
+.dep-row .to { display: flex; align-items: center; gap: calc(6 * var(--p)); min-width: 0; overflow: hidden; font-size: 1.45em; letter-spacing: .05em; }
 .dep-row .to span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The city name keeps its room; a long tag ("BIG DEPARTURE") is the one that gets cut. */
-.dep-row .to .tg { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nothing is cut: when city and tag do not fit, fitDepRows() makes the tag, then the city, smaller. */
+.dep-row .to .tg { flex: none; overflow: hidden; white-space: nowrap; }
 .dep-row .gate { color: var(--muted); font-size: 1.2em; }
-.dep-row .st { text-align: center; color: var(--muted); font-size: 1em; letter-spacing: .08em; padding: calc(3 * var(--p)) 0; border-radius: calc(4 * var(--p)); }
+.dep-row .st { text-align: center; color: var(--muted); font-size: 1em; letter-spacing: .08em; padding: calc(3 * var(--p)) calc(5 * var(--p)); border-radius: calc(4 * var(--p)); white-space: nowrap; overflow: hidden; }
 .dep-row.now { background: #1A1E10; }
 .dep-row.now .to { color: var(--sign); }
 .dep-row.now .st { background: var(--sign); color: var(--ink); animation: blinkSt 2.4s steps(1) 2; }
@@ -985,7 +992,7 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .bp-top span:first-child { display: flex; align-items: center; gap: calc(8 * var(--p)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bp-body { padding: calc(14 * var(--p)) calc(16 * var(--p)) calc(12 * var(--p)); display: flex; flex-direction: column; gap: calc(12 * var(--p)); }
 .bp-row { display: flex; gap: calc(10 * var(--p)); }
-.bp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
+.bp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); padding-right: calc(6 * var(--p)); }
 .bp-row small { margin: 0 !important; font-size: calc(11 * var(--p)) !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6A6455 !important; }
 .bp-row b { font-family: var(--cond); font-weight: 700; font-size: calc(22 * var(--p)); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp-row b.hot { color: #B23A26; text-transform: uppercase; }
@@ -1024,7 +1031,7 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .stamp > div { width: calc(170 * var(--p)); height: calc(170 * var(--p)); border-radius: 50%; border: calc(2 * var(--p)) dashed var(--sign); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--p)); color: var(--sign); text-align: center; padding: 0 calc(8 * var(--p)); }
 .stamp small { margin: 0 !important; color: var(--sign) !important; font-family: var(--cond); font-weight: 700; font-size: calc(15 * var(--p)) !important; letter-spacing: .14em; text-transform: uppercase; line-height: 1.1; }
 .stamp small:last-child { font-size: calc(18 * var(--p)) !important; letter-spacing: .1em; }
-.stamp b { font-family: var(--cond); font-weight: 700; font-size: calc(42 * var(--p)); letter-spacing: .04em; line-height: 1; text-transform: uppercase; max-width: 100%; overflow-wrap: anywhere; }
+.stamp b { font-family: var(--cond); font-weight: 700; font-size: calc(42 * var(--p)); letter-spacing: .04em; line-height: 1; text-transform: uppercase; max-width: 100%; }
 @keyframes stampIn { 0% { opacity: 0; transform: scale(2.4) rotate(-16deg); } 60% { opacity: 1; transform: scale(.88) rotate(-8deg); } 100% { opacity: 1; transform: scale(1) rotate(-8deg); } }
 .dpwin .hero p { color: var(--muted-2); font-size: calc(15 * var(--p)); text-align: center; }
 .nextdp { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--p)); background: var(--asphalt); border-radius: calc(12 * var(--p)); padding: calc(10 * var(--p)) calc(12 * var(--p)); }
@@ -1091,4 +1098,4 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .dp12 .dpname { margin: calc(-8 * var(--p)) 0 0 !important; font-family: var(--cond); font-weight: 700; font-size: calc(18 * var(--p)) !important; color: var(--muted) !important; }
 
 /* fitText(): text still too wide at its smallest size wraps instead of ending in "…" */
-.fit2 { white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.05; }
+.fit2 { white-space: normal !important; text-overflow: clip !important; overflow-wrap: normal !important; word-break: keep-all !important; hyphens: none !important; line-height: 1.05; }
