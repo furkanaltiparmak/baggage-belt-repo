@@ -97,5 +97,4 @@ export const ECONOMY = {
   interstitialFromLevel: 8,
   interstitialEveryWins: 2,
   interstitialMinGapMs: 120_000,
-  daily: [30, 40, 60, 'crane', 80, 'sorter', 150] as (number | 'crane' | 'sorter')[],
 };

@@ -123,13 +123,20 @@ export async function initRemoteLevels() {
  * announcement, local notification rules, shop prices, the weekly challenge and the help pack. Kept on the device
  * (the last answer wins), so they apply offline too. Each part is checked by the module that uses it.
  */
-export interface Live { update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown }
+export interface Live {
+  update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown;
+  /** 1.2.0: streak, ticket and chest numbers; daily puzzle settings; records; the daily puzzle itself (services/live12.ts). */
+  streak?: unknown; dp?: unknown; records?: unknown; daily?: unknown;
+}
 const LIVE_KEY = 'bagaj-bandi-live';
 let live: Live = {};
 let liveChanged: (() => void) | null = null;
 
 async function useLive(data: Record<string, unknown>) {
-  const next: Live = { update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help };
+  const next: Live = {
+    update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help,
+    streak: data.streak, dp: data.dp, records: data.records, daily: data.daily,
+  };
   const same = JSON.stringify(next) === JSON.stringify(live);
   live = next;
   if (same) return;
