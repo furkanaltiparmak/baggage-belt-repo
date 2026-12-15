@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 export const strings: Dict = {
   title: 'Baggage Belt',
@@ -368,7 +368,7 @@ export const strings: Dict = {
   dpNext: "Morgen neues Rätsel",
   dpNotify: "Erinnerung? In den Einstellungen",
   dpHome: "Startseite",
-  dpFail1: "Das Tagesrätsel bleibt bis Mitternacht offen.",
+  dpFail1: "Das Tagesrätsel bleibt bis {time} Uhr offen.",
   dpFail2: "Versuch es, so oft du willst; mit Hilfe gibt es nur weniger Sterne.",
   dpTry: "{n}. Versuch · gleiche Belohnung",
   dpAdDock: "Werbung ansehen: +1 Rampe",
@@ -408,3 +408,24 @@ export const strings: Dict = {
 
 export const cities = ["Istanbul", "Paris", "Tokio", "New York", "Rio", "Kairo", "Sydney", "Reykjavík", "Dubai", "Rom", "Seoul", "Lima", "London", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapur", "Mumbai", "Peking", "Toronto", "Mexiko-Stadt", "Buenos Aires", "Kapstadt", "Nairobi", "Marrakesch", "Athen", "Wien", "Prag", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "Izmir", "Bali", "Barcelona"];
 export const destinations = ["IZMIR", "ANTALYA", "LONDON", "BERLIN", "TOKIO", "ROM", "DUBAI", "PARIS", "AMSTERDAM", "BAKU", "KAIRO", "SEOUL", "NEW YORK", "MADRID", "ATHEN", "BODRUM", "TRABZON", "WIEN"];
+
+export const plurals: Plurals = {
+  streakDays: { one: "{n} Tag in Folge gewonnen" },
+  recHitStreak: { one: "{n} Tag in Folge gewonnen" },
+  recHitWins: { one: "{n} Sieg in Folge" },
+  daysLeft: { one: "Noch {n} Tag" },
+  giftWaiting: { one: "{n} Geschenk wartet auf dich" },
+  locked: { one: "Beim Zoll: noch {n} Wagen muss los" },
+  needStars: { one: "Sammle noch {n} Stern" },
+  newBest: { one: "Neuer Rekord! +{n} Stern" },
+  dpMoves: { one: "{n} Zug" },
+  replayNoReward: { one: "Du hast dieses Level schon mit {n} Stern geschafft. Belohnung gibt es nur für mehr Sterne." },
+  rescueDays: { one: "{n} Tag" },
+  rescueText: { one: "Gestern hast du kein Level gewonnen und kein Rätsel gelöst. Rette heute deine Serie von {n} Tag; morgen beginnt sie von vorn." },
+  notifyStreak: { one: "Verlier deine Serie von {n} Tag nicht! Gewinne heute ein Level." },
+  coinPack: { one: "{n} Münze" },
+  claimCoins: { one: "{n} Münze holen" },
+  dpRewardN: { one: "{n} Münze" },
+  airportDoneSub: { one: "Belohnung: {n} Münze. Nächste Postkarte freigeschaltet." },
+  dpShareStats: { one: "{n} Zug · {s} Sterne" },
+};

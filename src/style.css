@@ -276,6 +276,8 @@ svg { width: 1em; height: 1em; flex: none; }
 .flt .line { display: flex; justify-content: space-between; align-items: baseline; gap: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
 .flt .dest { color: var(--sign); font-size: 1.15em; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flt .left { flex: none; color: var(--muted); font-size: .9em; letter-spacing: .06em; white-space: nowrap; }
+.flt .left.short { display: inline-flex; align-items: center; gap: calc(3 * var(--p)); align-self: center; }
+.flt .left.short svg { font-size: 1.05em; }
 .flt .line2 { display: flex; align-items: center; gap: calc(6 * var(--p)); }
 .flt .line2 .fsegs { flex: 1; }
 .flt .nx { flex: none; display: inline-flex; align-items: center; gap: calc(1 * var(--p)); height: calc(4 * var(--p)); }
@@ -932,7 +934,7 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .tk.today > svg { color: var(--ink); }
 .tk .ok { position: absolute; top: calc(-8 * var(--p)); right: calc(-8 * var(--p)); display: flex; }
 .tk .ok svg { font-size: calc(22 * var(--p)); }
-.tk.chest { grid-column: span 2; flex-direction: row; gap: calc(12 * var(--p)); background: #2B2A1F; border: calc(2 * var(--p)) solid var(--tc); --tc: #D9A066; }
+.tk.chest { grid-column: span 2; flex-direction: row; gap: calc(12 * var(--p)); padding: 0 calc(10 * var(--p)); background: #2B2A1F; border: calc(2 * var(--p)) solid var(--tc); --tc: #D9A066; }
 .tk.chest.silver { --tc: #C9D0DC; }
 .tk.chest.gold { --tc: var(--sign); }
 .tk.chest > svg { font-size: calc(44 * var(--p)); }
@@ -985,7 +987,7 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .bp-row { display: flex; gap: calc(10 * var(--p)); }
 .bp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
 .bp-row small { margin: 0 !important; font-size: calc(11 * var(--p)) !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6A6455 !important; }
-.bp-row b { font-family: var(--cond); font-weight: 700; font-size: calc(22 * var(--p)); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bp-row b { font-family: var(--cond); font-weight: 700; font-size: calc(22 * var(--p)); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp-row b.hot { color: #B23A26; text-transform: uppercase; }
 .bp-tear { position: relative; border-top: calc(2 * var(--p)) dashed var(--paper-line); margin: 0 calc(14 * var(--p)); }
 .bp-tear::before, .bp-tear::after { content: ''; position: absolute; top: calc(-11 * var(--p)); width: calc(20 * var(--p)); height: calc(20 * var(--p)); border-radius: 50%; background: var(--panel); }
@@ -1087,3 +1089,6 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .stext small { font-family: var(--cond); font-weight: 700; font-size: calc(12 * var(--p)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .stext span { white-space: pre-line; font-size: calc(14 * var(--p)); line-height: 1.4; word-break: break-all; }
 .dp12 .dpname { margin: calc(-8 * var(--p)) 0 0 !important; font-family: var(--cond); font-weight: 700; font-size: calc(18 * var(--p)) !important; color: var(--muted) !important; }
+
+/* fitText(): text still too wide at its smallest size wraps instead of ending in "…" */
+.fit2 { white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.05; }

@@ -9,10 +9,11 @@ import * as pt from './locales/pt.ts';
 import * as ru from './locales/ru.ts';
 import * as tr from './locales/tr.ts';
 import * as zh from './locales/zh.ts';
-import type { Dict } from './locales/tr.ts';
+import type { Dict, Plurals } from './locales/tr.ts';
 
 interface Locale {
   strings: Dict;
+  plurals: Plurals;
   cities: string[];
   destinations: string[];
 }
@@ -39,6 +40,8 @@ export function deviceLang(): Lang {
 
 export let LANG: Lang = deviceLang();
 let dict: Dict = LOCALES[LANG].strings;
+let plurals: Plurals = LOCALES[LANG].plurals;
+let pluralRules = new Intl.PluralRules(LANG);
 export let CITIES: string[] = LOCALES[LANG].cities;
 export let DESTINATIONS: string[] = LOCALES[LANG].destinations;
 
@@ -48,14 +51,20 @@ export function setLang(choice: Lang | 'auto') {
   const l: Lang = forced && forced in LOCALES ? (forced as Lang) : choice === 'auto' ? deviceLang() : choice;
   LANG = l;
   dict = LOCALES[l].strings;
+  plurals = LOCALES[l].plurals;
+  pluralRules = new Intl.PluralRules(l);
   CITIES = LOCALES[l].cities;
   DESTINATIONS = LOCALES[l].destinations;
   document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
   document.title = dict.title;
 }
 
+/** A string, with its {vars} filled in; a numeric {n} picks the language's plural form ("1 day", "2 days"). */
 export function t(key: keyof Dict, vars?: Record<string, string | number>): string {
-  let s = dict[key];
+  const forms = plurals[key];
+  // {n} may come already formatted with digit grouping (num(): "1.500", "1 500").
+  const n = typeof vars?.n === 'number' ? vars.n : typeof vars?.n === 'string' && /^[\d\s.,\u00a0\u202f']+$/.test(vars.n) ? Number(vars.n.replace(/\D/g, '')) : NaN;
+  let s = (forms && Number.isFinite(n) && forms[pluralRules.select(n)]) || dict[key];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
   return s;
 }

@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 // Simplified Chinese.
 export const strings: Dict = {
@@ -369,7 +369,7 @@ export const strings: Dict = {
   dpNext: "明天有新谜题",
   dpNotify: "需要提醒？请到设置",
   dpHome: "主页",
-  dpFail1: "今日谜题开放到午夜。",
+  dpFail1: "今日谜题开放到{time}。",
   dpFail2: "想试几次都行；使用道具只会少拿星星。",
   dpTry: "第{n}次尝试 · 奖励不变",
   dpAdDock: "看广告：装货位+1",
@@ -409,3 +409,5 @@ export const strings: Dict = {
 
 export const cities = ["伊斯坦布尔", "巴黎", "东京", "纽约", "里约", "开罗", "悉尼", "雷克雅未克", "迪拜", "罗马", "首尔", "利马", "伦敦", "柏林", "马德里", "阿姆斯特丹", "曼谷", "新加坡", "孟买", "北京", "多伦多", "墨西哥城", "布宜诺斯艾利斯", "开普敦", "内罗毕", "马拉喀什", "雅典", "维也纳", "布拉格", "斯德哥尔摩", "洛杉矶", "旧金山", "迈阿密", "温哥华", "河内", "多哈", "安塔利亚", "伊兹密尔", "巴厘岛", "巴塞罗那"];
 export const destinations = ["伊兹密尔", "安塔利亚", "伦敦", "柏林", "东京", "罗马", "迪拜", "巴黎", "阿姆斯特丹", "巴库", "开罗", "首尔", "纽约", "马德里", "雅典", "博德鲁姆", "特拉布宗", "维也纳"];
+
+export const plurals: Plurals = {};
