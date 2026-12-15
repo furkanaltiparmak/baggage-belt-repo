@@ -281,7 +281,10 @@ async function summary(db) {
       COUNT(*) FILTER (WHERE name = 'streak' AND data->>'act' = 'break') AS breaks,
       COUNT(DISTINCT pid) FILTER (WHERE name = 'dp' AND data->>'act' = 'start') AS dp_start,
       COUNT(DISTINCT pid) FILTER (WHERE name = 'dp' AND data->>'act' = 'win') AS dp_win,
-      COUNT(*) FILTER (WHERE name = 'dp' AND data->>'act' = 'win' AND data->>'clean' IN ('1', 'true')) AS dp_clean,
+      -- A puzzle solved again counts once (per player and puzzle); coins are only paid on the first solve.
+      COUNT(DISTINCT pid::text || ':' || (data->>'id')) FILTER (WHERE name = 'dp' AND data->>'act' = 'win' AND data->>'clean' IN ('1', 'true')) AS dp_clean,
+      SUM((data->>'coins')::int) FILTER (WHERE name = 'dp' AND data->>'act' = 'win' AND data->>'coins' ~ '^[0-9]{1,7}$') AS dp_coins,
+      percentile_disc(0.5) WITHIN GROUP (ORDER BY (data->>'sec')::int) FILTER (WHERE name = 'dp' AND data->>'act' = 'win' AND data->>'sec' ~ '^[0-9]{1,6}$' AND data->>'coins' ~ '^[1-9]') AS dp_sec,
       COUNT(*) FILTER (WHERE name = 'record') AS records
     FROM events WHERE name IN ('streak', 'dp', 'record') AND ts > $1`, [now() - WEEK])).rows[0];
   const n = (k) => Number(r[k] ?? 0);
@@ -289,7 +292,8 @@ async function summary(db) {
   return `<h2>Son 7 gün</h2><div class="cards">${[
     ['Seriye sayılan oyuncu', n('counted')], ['En uzun seri', r.top ?? '–'], ['Alınan bilet / sandık', `${n('claims')} (${n('claims2')} reklamla 2 kat)`],
     ['Kurtarma: reklam / jeton', `${n('save_ad')} / ${n('save_coin')}`], ['Bozulan seri', n('breaks')],
-    ['Bulmacayı açan oyuncu', n('dp_start')], ['Çözen oyuncu', `${n('dp_win')} (${pctOf(n('dp_win'), n('dp_start'))})`], ['Yardımsız çözüm', n('dp_clean')], ['Yeni rekor', n('records')],
+    ['Bulmacayı açan oyuncu', n('dp_start')], ['Çözen oyuncu', `${n('dp_win')} (${pctOf(n('dp_win'), n('dp_start'))})`], ['Yardımsız çözüm', n('dp_clean')], ['Bulmacadan verilen jeton', n('dp_coins')],
+    ['İlk çözüm süresi (ortanca)', r.dp_sec == null ? '–' : `${Math.floor(r.dp_sec / 60)} dk ${r.dp_sec % 60} sn`], ['Yeni rekor', n('records')],
   ].map(([l, v]) => `<div class="card"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
 }
 
