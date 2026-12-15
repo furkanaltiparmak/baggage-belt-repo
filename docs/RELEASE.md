@@ -54,6 +54,28 @@ Yanlış yapıyı zorlaştıran üç kilit var:
 1. **Test:** `npm run build:test && npx cap sync ios && python3 scripts/ios-setup.py`. Ardından Xcode'da Archive al ve TestFlight'a yükle (kısayolu: `npm run ios:test`).
 2. **Canlı** (yalnızca kullanıcı onayından sonra): `npm run build:prod && npx cap sync ios && python3 scripts/ios-setup.py`. Ardından Archive al ve App Store Connect'e yükle. Bu yapı da önce TestFlight'a düşer. Kısa bir göz kontrolü yap: TEST etiketi olmamalı ve gerçek reklamlara **tıklanmamalı**. Sonra incelemeye gönder.
 
+#### Swift paket sürümleri sabit kalır
+
+`ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` dosyası, test edilmiş paket sürümlerini tutar. AdMob eklentisinin `webview-native-ui/engine` bağımlılığı **1.1.0**'da sabittir; build 15 ve QA testi bu sürümle yapıldı. Eklenti bu paketi yalnızca "1.0.10 ve üstü" diye ister. Bu yüzden Xcode paketleri yeniden çözerse daha yeni bir sürüm alabilir: build 16'nın ilk yapısında 1.2.1 gelmişti.
+
+- **Archive'ı komut satırından şu bayrakla al.** Xcode böylece yalnızca `Package.resolved` içindeki sürümleri kullanır. Dosyayla uyuşmayan bir durumda sürüm yükseltmez, hata verir:
+
+  ```bash
+  cd ios/App
+  xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+    -destination 'generic/platform=iOS' -onlyUsePackageVersionsFromResolvedFile \
+    -allowProvisioningUpdates \
+    -archivePath ~/Library/Developer/Xcode/Archives/<tarih>/"BaggageBelt 1.2.0 (<build>) TEST.xcarchive" archive
+  xcodebuild -exportArchive -archivePath <archive yolu> -exportPath <çıktı klasörü> \
+    -exportOptionsPlist <ExportOptions.plist: method app-store-connect, destination export> -allowProvisioningUpdates
+  ```
+
+  `-disableAutomaticPackageResolution` paket çözümünü tümden kapatır. Paketler daha önce indirilmemişse yapı başarısız olur. Yukarıdaki bayrak yeterlidir.
+- **Xcode arayüzünden Archive alırsan** önce File → Packages → **Resolve Package Versions** seç. Sakın "Update to Latest Package Versions" seçme.
+- **Yapıdan sonra** `git status` içinde `Package.resolved` değişmiş görünüyorsa sürüm kaymıştır. O yapıyı yükleme. Dosyayı `git checkout` ile geri al ve yapıyı bayrakla yeniden al.
+- **Bir paketi bilerek yükselteceksen** önce test et. Sonra güncellenen `Package.resolved` dosyasını ayrı bir `[iOS]` commit'iyle kaydet.
+- **`npx cap sync ios`**, git worktree içinde çalışınca `ios/App/CapApp-SPM/Package.swift` içindeki `node_modules` yollarını değiştirebilir. Bu fark commit'lenmez.
+
 ### Android
 
 1. **Test:** `npm run build:test && npx cap sync android`. Ardından imzalı AAB yapısını al ve Play Console'da dahili ya da kapalı test kanalına yükle.
