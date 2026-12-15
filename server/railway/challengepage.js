@@ -137,8 +137,8 @@ export async function challengePage(db, url) {
       const s = statOf(edit.id, k);
       const n = genLevel(k);
       return `<tr><td>${k}</td><td>${esc(TIER_NAMES[r?.info?.tier ?? tierFor(n)])}</td>
-        <td>${r ? `${esc(botById(r.info.bot).name)} <b class="${r.info.inBand === false ? 'bad' : 'good'}">%${Math.round(r.info.wr)}</b>` : '<span class="muted">üretilmedi</span>'}</td>
-        <td><span class="bots3">${r ? `${pct(r.info.bots?.b0)} · ${pct(r.info.bots?.b3)} · ${pct(r.info.bots?.h10)}` : '–'}</span></td>
+        <td>${!r ? '<span class="muted">üretilmedi</span>' : r.info?.bot ? `${esc(botById(r.info.bot).name)} <b class="${r.info.inBand === false ? 'bad' : 'good'}">${pct(r.info.wr)}</b>` : '<span class="muted" title="Üretim bilgisi yok (ör. canlıdan kopyalanmış bölüm)">bilinmiyor</span>'}</td>
+        <td><span class="bots3">${r?.info ? `${pct(r.info.bots?.b0)} · ${pct(r.info.bots?.b3)} · ${pct(r.info.bots?.h10)}` : '–'}</span></td>
         <td>${s.players ?? 0}</td><td>${s.winners ?? 0}</td><td>${s.clean ?? 0}</td>
         <td>${r ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=ch&c=${edit.id}">▶</a>` : ''}${r && !locked ? ` <form method="post" action="/challenge/regen" class="inline"><input type="hidden" name="id" value="${edit.id}"><input type="hidden" name="k" value="${k}"><button>Yeniden üret</button></form>` : ''}</td></tr>`;
     }).join('');
