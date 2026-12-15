@@ -27,7 +27,7 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, o
 | `shop` | Mağaza açılınca, bir ürüne dokunulunca | `open` / `buy`, ürün, sonuç (`ok`, `cancel`, `error`) |
 | `session` | Uygulama arka plana geçince | oturum süresi, oynanan ve kazanılan bölüm |
 | `share` | Kartpostal paylaşılınca | şehir |
-| `streak` (1.2) | Seri sayılınca, bilet ya da sandık alınınca, seri kurtarılınca ya da bozulunca | seri günü `n`, `act` (`count`, `claim`, `save_ad`, `save_coin`, `break`), `k` (`ticket`/`chest`), `x2`, `was` |
+| `streak` (1.2) | Seri sayılınca, bilet ya da sandık alınınca, seri kurtarılınca ya da bozulunca | seri günü `n`, `act` (`count`, `claim`, `save_ad`, `save_coin`, `break`), `k` (`ticket`/`chest`), `x2` (sandık reklamla 2 kat), `was` |
 | `dp` (1.2) | Günün bulmacası başlayınca, kazanılınca, kaybedilince | gün `id` (YYYYMMDD), `act` (`start`, `win`, `fail`); kazanınca `clean`, `tries`, `moves`, `stars` |
 | `record` (1.2) | Kişisel rekor kırılınca | rekor `k`, yeni değer `val` |
 

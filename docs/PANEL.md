@@ -12,8 +12,8 @@ Panel `server/railway` klasöründe. Güncelleme: `npm run build:play`, `node sc
 | Yayınlar | Taslakları yayınlama; yeniden yapılandırma taslakları ayrı bir kutuyla gider |
 | Mağaza | Tema ve sürüş izi fiyatları, satış, kampanyalar (indirim ya da ücretsiz al) |
 | Meydan okuma | Tarihli özel bölüm paketleri (1–30 bölüm), paket bonusu |
-| Günün bulmacası | Ay takvimi; gün başına zorluk, hakem bot, çarpan; toplu doldurma (aralık → SIRAYA EKLE, "dolu günlerin üzerine yaz"); boş günler için otomatik ayar (14 gün ileriye kendiliğinden dolar); önizleme ve yeniden üretme; arka planda üretim; yayındaki ve geçmiş günler kilitli; son 7 günün seri ve bulmaca özeti. Ayrıntı: `docs/SERI-BULMACA.md` |
-| Seri ve bulmaca (Ayarlar) | 6 günlük bilet ödülleri, bilet ve sandıkta reklamla 2 kat, bronz/gümüş/altın sandık ve başladığı hafta, seri kurtarma fiyatı (jeton ve reklam ayrı açılır), bulmaca açık/kapalı, ödül, yardımsız çarpanı, açıldığı bölüm, yeni bulmaca saati |
+| Günün bulmacası | Ay takvimi; gün başına zorluk, hakem bot, çarpan; üretim listesi (her satır bir gün: zorluk, bot, çarpan, bölüm no; sıradaki boş günlere yerleşir, en çok 120 satır); otomatik ayar (açık/kapalı; liste bitince boş günü 2 gün kala üretir; kapalıysa "liste X gün sonra bitiyor" uyarısı); önizleme ve yeniden üretme (yenisi hazır olana kadar eskisi gider); arka planda üretim; geçmiş günler kilitli, bugünü değiştirirken uyarı; son 7 günün seri ve bulmaca özeti. Ayrıntı: `docs/SERI-BULMACA.md` |
+| Seri ve bulmaca (Ayarlar) | 6 günlük bilet ödülleri, sandıkta reklamla 2 kat, bronz/gümüş/altın sandık ve başladığı hafta, seri kurtarma fiyatı (jeton ve reklam ayrı açılır), bulmaca açık/kapalı, ödül, yardımsız çarpanı, açıldığı bölüm, yeni bulmaca saati, rekorların açıldığı bölüm |
 | Reklam ayarları, Duyurular, Bildirimler, Sürüm kontrolü | Oyunun açılışta aldığı ayarlar |
 
 Kurallar: açık bölüm sınırı ve kartpostal sayısı yalnızca artar; açık bölümler değişmez (acil düzeltme ya da yeniden yapılandırma izni hariç).
@@ -31,7 +31,7 @@ Hepsi hem tam cevapta hem `have=<id>` kısa cevabında gelir (`cities` ve `level
 | `notify` | `{on:false}` ya da `{on:true, daily?{hour, texts{dil}}, missed?{days[], hour, texts{dil}}}` | Yerel bildirimler; izin ilk günlük hediyede; `notify` olayı (`k`, `act: perm/deny/open`) |
 | `shop` | `{items{id:{on,price}}, sale?{id, ends, banner{dil}, prices{id:fiyat}}}` | Tema (`theme:*`) ve iz (`trail:*`) satışı; 0 fiyat = ücretsiz al (kalıcı); `cosm` olayı (`act: buy/claim/use`) |
 | `challenge` | `{id, title{dil}, ends, bonus, base, levels[packed]}` | Meydan okuma kartı; bölüm `k` = `unpack(base + k, levels[k-1])`; yardımsız 2 kat ödül, paket bonusu; `chal` olayı (`cid, k, act: start/win/done, clean`) |
-| `streak`, `daily` (1.2) | Biçim ve kurallar `docs/SERI-BULMACA.md` içinde | Günlük seri, seri sandığı, seri kurtarma; günün bulmacası (bugün ve sonraki günler, isteğe bağlı `dpf` ile yalnızca eksik günler); `streak`, `dp`, `record` olayları |
+| `streak`, `daily`, `records` (1.2) | Biçim ve kurallar `docs/SERI-BULMACA.md` içinde | Günlük seri, seri sandığı, seri kurtarma; günün bulmacası (dün – 2 gün sonrası, her gün `rev` ile; `dph` ile yalnızca yeni ya da değişen günler); rekorların açıldığı bölüm; `streak`, `dp`, `record` olayları |
 
 Dillerde boş olan için İngilizce gösterilir.
 

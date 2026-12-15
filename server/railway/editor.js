@@ -132,12 +132,12 @@ export async function levelsJson(db, url, res, req) {
   const shop = await shopForGame(db);
   const challenge = await challengeForGame(db);
   const help = await helpForGame(db);
-  // Streak and daily puzzle (1.2): settings and the puzzles of the next days, in both answers.
-  const { streak, daily } = await dailyForGame(db, url);
+  // Streak, daily puzzle and records (1.2): settings and the puzzles of the window, in both answers.
+  const { streak, daily, records } = await dailyForGame(db, url);
   // City codes ride along too (a few bytes): devices that already hold the release get them without a new one.
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily }), 60);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */
