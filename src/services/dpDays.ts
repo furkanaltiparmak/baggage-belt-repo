@@ -13,6 +13,9 @@ export interface PuzzleDay { id: number; date: string; n: number; rev: number; l
 
 const KEY = 'bagaj-bandi-dp-days';
 let days: PuzzleDay[] = [];
+let daysChanged: (() => void) | null = null;
+/** Called when an answer brought a new or changed day (the home screen redraws only its puzzle row). */
+export const onDaysChange = (fn: () => void) => (daysChanged = fn);
 
 const int = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
@@ -73,7 +76,9 @@ export async function mergeDays(daily: unknown) {
   const kept = days.filter((d) => isoDay(d.date) >= old).sort((a, b) => a.id - b.id);
   if (kept.length !== days.length) changed = true;
   days = kept;
-  if (changed) await Preferences.set({ key: KEY, value: JSON.stringify(days) }).catch(() => {});
+  if (!changed) return;
+  await Preferences.set({ key: KEY, value: JSON.stringify(days) }).catch(() => {});
+  daysChanged?.();
 }
 
 /** `dph` for the next request: the days here as id.rev (at most 16, newest kept). */

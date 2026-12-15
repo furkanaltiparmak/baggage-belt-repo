@@ -51,6 +51,7 @@ import {
   streakWin, ticketAvailable, today,
 } from '../services/daily12.ts';
 import { settings12, type Puzzle } from '../services/live12.ts';
+import { onDaysChange } from '../services/dpDays.ts';
 import { dayIso, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
 import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
@@ -198,6 +199,7 @@ export function initUi(g: Phaser.Game) {
     if (scene || $('#modal').childElementCount) return;
     if ($('#screen').className === 'home') showHome();
   });
+  onDaysChange(refreshPuzzleRow);
   // Gifts from the panel: shown on the home screen (never during a level), after an update card.
   onGifts(() => {
     if (scene || $('#modal').childElementCount) return;
@@ -330,13 +332,7 @@ export function showHome() {
   bindPills(scr);
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
-  // The board shows as many flights as fit: no half-cut row at the bottom.
-  requestAnimationFrame(() => {
-    const dep = scr.querySelector('.dep');
-    if (!dep) return;
-    const bottom = dep.getBoundingClientRect().bottom - 2;
-    dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)').forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
-  });
+  requestAnimationFrame(() => fitBoard(scr));
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const go = ((e.target as HTMLElement).closest('[data-go]') as HTMLElement | null)?.dataset.go;
@@ -354,7 +350,35 @@ export function showHome() {
   puzzleClock();
 }
 
+/** The board shows as many flights as fit: no half-cut row at the bottom. */
+function fitBoard(scr: HTMLElement) {
+  const dep = scr.querySelector('.dep');
+  if (!dep) return;
+  const rows = dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)');
+  rows.forEach((r) => (r.hidden = false));
+  const bottom = dep.getBoundingClientRect().bottom - 2;
+  rows.forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
+}
+
 // ---------------------------------------------------------------- daily puzzle row (1.2.0)
+
+/**
+ * A puzzle day arrived (or changed) after the home screen was drawn, e.g. the first answer on the
+ * day a puzzle comes to the device: only its row is put in (or updated), the rest stays as it is.
+ */
+function refreshPuzzleRow() {
+  const scr = $('#screen');
+  if (scr.hidden || scr.className !== 'home') return;
+  const head = scr.querySelector('.dep .dep-row.head');
+  if (!head) return;
+  const html = puzzleRowHtml();
+  const old = scr.querySelector('.dep .dep-row.dp');
+  if (old && old.outerHTML === html) return;
+  old?.remove();
+  if (html) head.insertAdjacentHTML('afterend', html);
+  fitBoard(scr);
+  puzzleClock();
+}
 
 /** Split-flap digits ("09:42"): static tiles, no animation. */
 function flaps(text: string) {
