@@ -93,6 +93,8 @@ function codesOf(v: unknown, cities: number): (string | null)[] | null {
 
 /** Loads the copy kept on the device, then (in the background) asks the server for a newer one. */
 export async function initRemoteLevels() {
+  // The daily puzzles' store is read alongside the rest (its own key), not after it: no extra wait at start.
+  const days = loadDays();
   try {
     const { value } = await Preferences.get({ key: KEY });
     if (value) use(JSON.parse(value));
@@ -108,7 +110,7 @@ export async function initRemoteLevels() {
   } catch {
     // A damaged copy: the built-in rules apply.
   }
-  await loadDays();
+  await days;
   try {
     const { value } = await Preferences.get({ key: LIVE_KEY });
     if (value) live = { ...live, ...JSON.parse(value) };
