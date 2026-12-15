@@ -21,6 +21,7 @@ import { challengeForGame, challengeLevel } from './challengepage.js';
 import { saveMeta } from './botspage.js';
 import { cityJob, legacyNames, loadPlan, placeOf, planCodes, planSnapshot, planUnpublished, rebuildRange, releaseCodes, targetOf } from './citiespage.js';
 import { BOTS, botById } from './core/bots.ts';
+import { dailyForGame, dailyPacked } from './dailypage.js';
 
 const MECHS = [['diag', 'Çapraz'], ['barrier', 'Bariyer'], ['long', 'Uzun araç'], ['train', 'Tren'], ['spin', 'Döner tabla'], ['fog', 'Sis'], ['gate', 'Kapı']];
 const TIERS = [['easy', 'Kolay'], ['normal', 'Normal'], ['hard', 'Zor'], ['super', 'Çok zor']];
@@ -131,10 +132,12 @@ export async function levelsJson(db, url, res, req) {
   const shop = await shopForGame(db);
   const challenge = await challengeForGame(db);
   const help = await helpForGame(db);
+  // Streak, daily puzzle and records (1.2): settings and the puzzles of the window, in both answers.
+  const { streak, daily, records } = await dailyForGame(db, url);
   // City codes ride along too (a few bytes): devices that already hold the release get them without a new one.
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help }), 60);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */
@@ -185,7 +188,8 @@ export async function playLevel(db, url, res) {
   };
   if (!n) return out(400, { error: 'lv' });
   let packed = null;
-  if (src === 'ch') packed = await challengeLevel(db, Number(url.searchParams.get('c')) || 0, n);
+  if (src?.startsWith('dp:')) packed = await dailyPacked(db, src.slice(3));
+  else if (src === 'ch') packed = await challengeLevel(db, Number(url.searchParams.get('c')) || 0, n);
   else if (src === 'draft') packed = (await db.query('SELECT packed FROM level_drafts WHERE lv = $1', [n])).rows[0]?.packed ?? null;
   else {
     const fromPool = shippedChunk(Math.floor((n - 1) / 100))[(n - 1) % 100] ?? null;

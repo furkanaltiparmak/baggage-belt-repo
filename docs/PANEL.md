@@ -12,6 +12,8 @@ Panel `server/railway` klasöründe. Güncelleme: `npm run build:play`, `node sc
 | Yayınlar | Taslakları yayınlama; yeniden yapılandırma taslakları ayrı bir kutuyla gider |
 | Mağaza | Tema ve sürüş izi fiyatları, satış, kampanyalar (indirim ya da ücretsiz al) |
 | Meydan okuma | Tarihli özel bölüm paketleri (1–30 bölüm), paket bonusu |
+| Günün bulmacası | Ay takvimi; gün başına zorluk, hakem bot, çarpan; üretim listesi (her satır bir gün: zorluk, bot, çarpan, bölüm no; sıradaki boş günlere yerleşir, en çok 120 satır); otomatik ayar (açık/kapalı; liste bitince boş günü 2 gün kala üretir; kapalıysa "liste X gün sonra bitiyor" uyarısı); önizleme ve yeniden üretme (yenisi hazır olana kadar eskisi gider); arka planda üretim; geçmiş günler kilitli, bugünü değiştirirken uyarı; son 7 günün seri ve bulmaca özeti. Ayrıntı: `docs/SERI-BULMACA.md` |
+| Seri ve bulmaca (Ayarlar) | 6 günlük bilet ödülleri, sandıkta reklamla 2 kat, bronz/gümüş/altın sandık ve başladığı hafta, seri kurtarma fiyatı (jeton ve reklam ayrı açılır), bulmaca açık/kapalı, ödül, yardımsız çarpanı, açıldığı bölüm, yeni bulmaca saati, rekorların açıldığı bölüm |
 | Reklam ayarları, Duyurular, Bildirimler, Sürüm kontrolü | Oyunun açılışta aldığı ayarlar |
 
 Kurallar: açık bölüm sınırı ve kartpostal sayısı yalnızca artar; açık bölümler değişmez (acil düzeltme ya da yeniden yapılandırma izni hariç).
@@ -29,6 +31,7 @@ Hepsi hem tam cevapta hem `have=<id>` kısa cevabında gelir (`cities` ve `level
 | `notify` | `{on:false}` ya da `{on:true, daily?{hour, texts{dil}}, missed?{days[], hour, texts{dil}}, puzzle?{texts{dil}}, streak?{on, hour, min, texts{dil}}}` | Yerel bildirimler; izin ilk günlük hediyede; `notify` olayı (`k`, `act: perm/deny/open`). 1.2.0: `puzzle.texts` bulmacası açık oyuncuda günlük bildirimin metni olur (yeni bildirim değil). `streak` akşam seri hatırlatması (`kind: streak`, `{n}` seri günü; varsayılan açık, 20:00, en az 2 gün); o gün kazanılmışsa ya da seri kurtarma bekliyorsa gitmez; günlükle aynı saate düşerse yalnızca seri gider. Panel metin göndermezse oyunun kendi 11 dildeki metni kullanılır. Plan: `src/core/notifyPlan.ts` |
 | `shop` | `{items{id:{on,price}}, sale?{id, ends, banner{dil}, prices{id:fiyat}}}` | Tema (`theme:*`) ve iz (`trail:*`) satışı; 0 fiyat = ücretsiz al (kalıcı); `cosm` olayı (`act: buy/claim/use`) |
 | `challenge` | `{id, title{dil}, ends, bonus, base, levels[packed]}` | Meydan okuma kartı; bölüm `k` = `unpack(base + k, levels[k-1])`; yardımsız 2 kat ödül, paket bonusu; `chal` olayı (`cid, k, act: start/win/done, clean`) |
+| `streak`, `daily`, `records` (1.2) | Biçim ve kurallar `docs/SERI-BULMACA.md` içinde | Günlük seri, seri sandığı, seri kurtarma; günün bulmacası (dün – 2 gün sonrası, her gün `rev` ile; `dph` ile yalnızca yeni ya da değişen günler); rekorların açıldığı bölüm; `streak`, `dp`, `record` olayları |
 
 Dillerde boş olan için İngilizce gösterilir.
 
