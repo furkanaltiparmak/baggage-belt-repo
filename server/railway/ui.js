@@ -444,6 +444,20 @@ if(matchMedia('(min-width:901px)').matches)document.querySelectorAll('details[da
 })();
 </script>`;
 
+/**
+ * Not the live panel (Railway sets RAILWAY_ENVIRONMENT_NAME; PANEL_ENV overrides it): every page,
+ * the login too, carries a loud "TEST ORTAMI" strip and a [TEST] tab title, so the two panels are
+ * never mixed up. Nothing shows on production or on a computer without either variable.
+ */
+const ENV_NAME = process.env.PANEL_ENV ?? process.env.RAILWAY_ENVIRONMENT_NAME ?? '';
+export const IS_TEST_ENV = ENV_NAME !== '' && !/^prod(uction)?$/i.test(ENV_NAME);
+const TEST_CSS = `<style>.envstrip{position:sticky;top:0;z-index:70;height:30px;display:flex;align-items:center;justify-content:center;gap:10px;
+background:repeating-linear-gradient(135deg,#FF7A1A 0 18px,#F25C05 18px 36px);color:#160A00;font:800 13px/1 var(--cond,system-ui);letter-spacing:.14em;text-transform:uppercase}
+.envstrip small{font-weight:700;letter-spacing:.04em;text-transform:none;opacity:.85}
+body.testenv .side{top:30px;height:calc(100vh - 30px)}body.testenv .mtop{top:30px}body.testenv .bell{top:48px}</style>`;
+const envStrip = () => (IS_TEST_ENV ? `<div class="envstrip" role="note">TEST ORTAMI · ${esc(ENV_NAME)} <small>Oyunculara gitmez. Canlı panel ayrı.</small></div>` : '');
+const testTitle = (t) => (IS_TEST_ENV ? `[TEST] ${t}` : t);
+
 export function page(path, title, body, { flash = '' } = {}) {
   const groups = NAV_GROUPS.map(([g, items]) => `<div class="navg"><p>${esc(g)}</p>${items
     .map(([href, label, d]) => `<a href="${href}" class="${path === href ? 'on' : ''}"${path === href ? ' aria-current="page"' : ''}>${icon(d)}${esc(label)}</a>`).join('')}</div>`).join('');
@@ -453,7 +467,7 @@ export function page(path, title, body, { flash = '' } = {}) {
     return `<a href="${href}" class="${path === href ? 'on' : ''}">${icon(d)}${esc(label)}</a>`;
   }).join('');
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0D13"><title>${esc(title)} · Baggage Belt</title><style>${CSS}</style></head><body>
+<meta name="theme-color" content="#0A0D13"><title>${esc(testTitle(title))} · Baggage Belt</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}
 <input type="checkbox" id="nav" aria-hidden="true" tabindex="-1">
 <div class="shell">
 <header class="mtop"><label for="nav" class="iconbtn" aria-label="Menüyü aç">${icon(MENU)}</label>${brand()}<span class="where">${esc(current)}</span></header>
@@ -470,7 +484,7 @@ export function page(path, title, body, { flash = '' } = {}) {
 
 export function loginPage(error = '') {
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E121A"><title>Giriş · Baggage Belt</title><style>${CSS}</style></head><body><div class="login">
+<meta name="theme-color" content="#0E121A"><title>${esc(testTitle('Giriş'))} · Baggage Belt</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}<div class="login">
 <form method="post" action="/login">${brand('div')}<p class="muted" style="margin:-6px 0 4px">Yönetim paneli</p>
 ${error ? `<p class="bad" style="margin:0">${esc(error)}</p>` : ''}
 <label>Şifre<input type="password" name="password" autocomplete="current-password" autofocus required></label>

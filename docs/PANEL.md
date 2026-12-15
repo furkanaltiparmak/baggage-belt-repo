@@ -46,3 +46,54 @@ Dillerde boş olan için İngilizce gösterilir.
 Buton süslemelerinin CSS'i artık `src/style.css` içinde (oyun ve panel test sayfası aynı dosyayı kullanır). Alt bardaki Rampa butonu yok (ek rampa rampaların yanındaki + ile).
 
 Yeni 31–100'ü uygulamaya gömmek için: panelde yayınladıktan sonra `npm run bundle-levels -- https://…/levels.json 31 100` (önce kuru çalışır, `--write` ile yazar), sonra `npm test`.
+
+## Test ortamı (staging)
+
+Her şey önce test panelinde denenir; kullanıcı onaylayınca canlıya (production) alınır. Test build'leri
+(TestFlight, Play dahili/kapalı test) test paneline bağlanır.
+
+| | |
+|---|---|
+| Adres | https://analytics-staging-cc9dc493.up.railway.app |
+| Railway | proje `baggage-belt-analytics`, ortam `staging`, servis `analytics`; kendi Postgres'i (canlıdan ayrı, oyuncu verisi yok) |
+| Görünüş | Her sayfanın üstünde turuncu **TEST ORTAMI** şeridi, sekme başlığında `[TEST]` (`RAILWAY_ENVIRONMENT_NAME` production değilse; yerelde `PANEL_ENV=staging` ile denenir) |
+
+**Kurallar:**
+- Önce staging, kullanıcı onayından sonra production.
+- Bilgisayardaki Railway bağlantısı production'da kalır. Staging komutlarında `-e staging` her zaman açıkça yazılır.
+- Şifre canlıdakinden ayrı tutulur (Railway'de `DASH_PASSWORD`); hiçbir yere yazılmaz.
+
+**Staging'e kod yükleme** (önce `node scripts/sync-server.mjs`, sonra `server/railway` içinde):
+
+```bash
+npx @railway/cli up -p a5172858-7d4c-4b50-b501-bc2c06d18429 -e staging -s analytics --detach
+```
+
+**Canlıdan tazele** (`server/railway/copy-from-live.js`): canlının içeriğini test veritabanına kopyalar.
+Kaynak canlının herkese açık oyun uçlarıdır (`/levels.json`, `/levels/N.json`, `/plan.json`); canlıya hiçbir
+şey yazılmaz. Önce kuru çalıştırma (ne değişeceğini yazar), sonra `--write`, sonra servisi yeniden başlat
+(panel ayarları önbellekte tutar):
+
+```bash
+npx @railway/cli ssh -p a5172858-7d4c-4b50-b501-bc2c06d18429 -e staging -s analytics -- node copy-from-live.js
+```
+
+```bash
+npx @railway/cli ssh -p a5172858-7d4c-4b50-b501-bc2c06d18429 -e staging -s analytics -- node copy-from-live.js --write
+```
+
+```bash
+npx @railway/cli restart -p a5172858-7d4c-4b50-b501-bc2c06d18429 -e staging -s analytics -y
+```
+
+- Kopyalanır: yayındaki bölüm sürümü (bölümler, açık sınır, kartpostal sayısı, şehir adları ve kodları),
+  şehir planı (uzunluk, hakem bot, çarpanlar, kod), mağaza fiyatları, reklam / bildirim / yardım / sürüm
+  ayarları, yayındaki meydan okuma (aynı kimlikle), yayındaki duyuru ve kampanya; 1.2 canlıya çıkınca seri,
+  bulmaca ve rekor ayarları.
+- Kopyalanmaz: oyuncu verisi (olaylar, hediyeler, oyuncu kimlikleri). Herkese açık uçlarda olmadığı için:
+  açık sınırın ötesindeki yayınlanmış bölümler, taslaklar, yayında olmayan duyuru ve kampanyalar, meydan
+  okumanın hakem botu ve çarpanı (Bakış 3 ×1 yazılır), şehirlerin "Bagaj Puanı" ayarı, bot istatistikleri,
+  günün bulmacası günleri (test kendisi üretir).
+- Tekrar çalıştırılabilir: her çalıştırma testi o anki canlıya eşitler (yeni etkin sürüm; eskiler
+  Yayınlar'da kalır). Testte yapılan ayar değişikliklerinin üzerine yazılır.
+- Production'da çalışmayı reddeder; Railway dışında yalnızca `--local` ile (bilgisayardaki bir veritabanı).
