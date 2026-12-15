@@ -1,6 +1,7 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY } from '../config.ts';
 import type { Lang } from '../ui/i18n.ts';
+import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -16,8 +17,24 @@ export interface SaveData {
   stars: number;
   built: number;
   haptics: boolean;
-  dailyIndex: number;
-  dailyLast: string;
+  /** Daily streak (1.2.0, core/streak.ts): days in a row with a win, the longest, the last day won. */
+  streak: Streak;
+  /** Day number (core/streak.ts dayNum) the daily ticket was last taken (-1: never). */
+  dailyTaken: number;
+  /**
+   * Daily puzzle: today's (id, best stars, attempts, moves of the best solve) and the records
+   * (days solved, solved on the first attempt, fewest moves ever; 0 = none yet).
+   */
+  dp: { id: number; stars: number; tries: number; moves: number; paid: boolean; solved: number; firstTry: number; bestMoves: number };
+  /** Puzzle days solved lately (day numbers, the last 14), for the puzzle sheet's "this week" strip. */
+  dpDays: number[];
+  /** Records (1.2.0): wins in a row (any loss resets it), the most, bags loaded and carts sent off in all. */
+  winStreak: number;
+  bestWinStreak: number;
+  bags: number;
+  cars: number;
+  /** Records beaten since the records screen was last opened (core/streak.ts RecordKey): the star button's dot and the YENİ tags. */
+  recNew: string[];
   winsSinceAd: number;
   lastAdAt: number;
   /** Rating prompt: how many times the game asked, and when last (services/review.ts). */
@@ -71,6 +88,8 @@ export interface SaveData {
 
 const KEY = 'bagaj-bandi-save-v1';
 
+export const freshDp = (): SaveData['dp'] => ({ id: 0, stars: 0, tries: 0, moves: 0, paid: false, solved: 0, firstTry: 0, bestMoves: 0 });
+
 function fresh(): SaveData {
   return {
     v: 1,
@@ -84,8 +103,15 @@ function fresh(): SaveData {
     stars: 0,
     built: 0,
     haptics: true,
-    dailyIndex: 0,
-    dailyLast: '',
+    streak: freshStreak(),
+    dailyTaken: -1,
+    dp: freshDp(),
+    dpDays: [],
+    winStreak: 0,
+    bestWinStreak: 0,
+    bags: 0,
+    cars: 0,
+    recNew: [],
     winsSinceAd: 0,
     lastAdAt: 0,
     reviewAsks: 0,
@@ -141,6 +167,17 @@ export async function loadSave() {
       if (!Array.isArray(old.levelStars)) save.levelStars = Array.from({ length: Math.max(0, save.level - 1) }, () => 1);
       delete (save as unknown as Record<string, unknown>).lives;
       delete (save as unknown as Record<string, unknown>).livesAt;
+      // 1.2.0: the daily ticket follows the streak instead of the old 7-day cycle. A gift already
+      // taken today (old format "2026-12-15", unpadded) keeps today's ticket taken. The streak and
+      // the new records start from nothing.
+      if (typeof old.dailyLast === 'string' && !Number.isInteger(old.dailyTaken)) {
+        const d = new Date();
+        if (old.dailyLast === `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`) save.dailyTaken = dayNum(Date.now());
+      }
+      delete (save as unknown as Record<string, unknown>).dailyIndex;
+      delete (save as unknown as Record<string, unknown>).dailyLast;
+      save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
+      save.dp = { ...freshDp(), ...(old.dp ?? {}) };
     }
   } catch {
     save = fresh();

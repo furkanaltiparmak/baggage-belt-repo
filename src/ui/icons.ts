@@ -29,10 +29,25 @@ export const icon = {
   card: svg('<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 9h5M13 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="6" y="9" width="4" height="5" fill="currentColor"/>'),
   arrow: svg('<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
   share: svg('<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  /** 1.2.0: the streak's luggage tag, a calendar (daily puzzle), clock, trophy (records), start again, a green tick in a circle. */
+  stag: svg('<path d="M6 7l4-4h4l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="7.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/>'),
+  cal: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></g>'),
+  clock: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>'),
+  trophy: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6"/></g>'),
+  again: svg('<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></g>'),
+  okc: svg('<circle cx="12" cy="12" r="11" fill="#2FB37A"/><path d="M7 12.5l3.2 3L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
 };
 
-const BAG_COLORS = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
-const BAG_DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
+/** The 7th-day chest in its tier's colours (bronze, silver, gold). */
+const CHEST_COL = { bronze: ['#D9A066', '#8A5A2B'], silver: ['#C9D0DC', '#6B778E'], gold: ['#FFC72C', '#B88A00'] } as const;
+export function chestIcon(tier: keyof typeof CHEST_COL, lid = false) {
+  const [a, b] = CHEST_COL[tier];
+  return svg(`<rect x="3" y="11" width="18" height="10" rx="1.5" fill="${a}" stroke="${b}" stroke-width="1.5"/><g${lid ? ' class="lid"' : ''}><path d="M3 11V8.5A4.5 4.5 0 0 1 7.5 4h9A4.5 4.5 0 0 1 21 8.5V11z" fill="${a}" stroke="${b}" stroke-width="1.5"/></g><rect x="10.3" y="9.5" width="3.4" height="4.5" rx="1" fill="${b}"/><path d="M3 15h18" stroke="${b}" stroke-width="1.2"/>`);
+}
+export const CHEST_COLORS = CHEST_COL;
+
+export const BAG_COLORS = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
+export const BAG_DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
 const BAG_SYMFILL = ['#fff', '#fff', '#111318', '#fff', '#fff', '#111318', '#111318', '#111318'];
 /** Symbol of each bag colour (same order as the game's COLORS): circle, square, triangle, plus, diamond, hexagon, heart, star. */
 const BAG_SYMS = [

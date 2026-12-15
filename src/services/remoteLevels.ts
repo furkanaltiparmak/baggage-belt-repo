@@ -1,6 +1,7 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY, LEVELS_URL } from '../config.ts';
 import type { Packed } from '../core/pack.ts';
+import { dph, loadDays, mergeDays } from './dpDays.ts';
 import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
 
 /**
@@ -92,6 +93,8 @@ function codesOf(v: unknown, cities: number): (string | null)[] | null {
 
 /** Loads the copy kept on the device, then (in the background) asks the server for a newer one. */
 export async function initRemoteLevels() {
+  // The daily puzzles' store is read alongside the rest (its own key), not after it: no extra wait at start.
+  const days = loadDays();
   try {
     const { value } = await Preferences.get({ key: KEY });
     if (value) use(JSON.parse(value));
@@ -107,6 +110,7 @@ export async function initRemoteLevels() {
   } catch {
     // A damaged copy: the built-in rules apply.
   }
+  await days;
   try {
     const { value } = await Preferences.get({ key: LIVE_KEY });
     if (value) live = { ...live, ...JSON.parse(value) };
@@ -123,13 +127,22 @@ export async function initRemoteLevels() {
  * announcement, local notification rules, shop prices, the weekly challenge and the help pack. Kept on the device
  * (the last answer wins), so they apply offline too. Each part is checked by the module that uses it.
  */
-export interface Live { update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown }
+export interface Live {
+  update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown;
+  /** 1.2.0 (docs/SERI-BULMACA.md): ticket, chest and rescue numbers; daily puzzle settings (its days go to dpDays.ts); records. */
+  streak?: unknown; records?: unknown; daily?: unknown;
+}
 const LIVE_KEY = 'bagaj-bandi-live';
 let live: Live = {};
 let liveChanged: (() => void) | null = null;
 
 async function useLive(data: Record<string, unknown>) {
-  const next: Live = { update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help };
+  const next: Live = {
+    update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help,
+    streak: data.streak, records: data.records, daily: data.daily && typeof data.daily === 'object' ? { ...(data.daily as object), days: undefined } : data.daily,
+  };
+  // The daily puzzles go to their own store (levels only for new or changed days, docs/SERI-BULMACA.md).
+  await mergeDays(data.daily);
   const same = JSON.stringify(next) === JSON.stringify(live);
   live = next;
   if (same) return;
@@ -153,7 +166,8 @@ async function refresh() {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 6000);
     const have = release.fmt === 2 ? release.id : '';
-    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}`, { signal: ctl.signal, cache: 'no-store' });
+    const held = dph();
+    const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}${held ? `&dph=${held}` : ''}`, { signal: ctl.signal, cache: 'no-store' });
     clearTimeout(timer);
     if (!res.ok) return;
     const data = await res.json();

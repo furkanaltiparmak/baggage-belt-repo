@@ -1,6 +1,7 @@
 import { ECONOMY } from '../config.ts';
 import type { Tier } from '../core/types.ts';
 import { commit, save, type BoosterId } from './save.ts';
+import { dayNum } from '../core/streak.ts';
 
 export function addCoins(n: number) {
   save.coins += n;
@@ -33,24 +34,9 @@ export function unlockFor(level: number): BoosterId[] {
   return out;
 }
 
-export function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
+/** The daily ticket has not been taken today (services/daily12.ts). */
 export function dailyAvailable() {
-  return save.dailyLast !== today();
-}
-
-/** Fixed 7-day cycle (no random rewards). */
-export function claimDaily(): number | 'crane' | 'sorter' {
-  const r = ECONOMY.daily[save.dailyIndex % ECONOMY.daily.length];
-  if (typeof r === 'number') save.coins += r;
-  else save.boosters[r] += 1;
-  save.dailyIndex++;
-  save.dailyLast = today();
-  commit();
-  return r;
+  return save.dailyTaken !== dayNum(Date.now());
 }
 
 /** Coins a win with `stars` stars is worth on a level of this tier (3 stars = the full amount). */

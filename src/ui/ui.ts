@@ -9,7 +9,7 @@ import { adsHoldForLevel, adsRelease, maybeInterstitial, needsPrivacyOptions, re
 import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
-  addCoins, bestStars, claimDaily, dailyAvailable, recordWin, spendCoins, unlockFor,
+  addCoins, bestStars, recordWin, spendCoins, unlockFor,
 } from '../services/economy.ts';
 import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
@@ -44,7 +44,15 @@ import shopAutumn from './shop/autumn.jpg';
 import shopHalloween from './shop/halloween.jpg';
 import shopAurora from './shop/aurora.jpg';
 import shopSpace from './shop/space.jpg';
-import { bagIcon, icon } from './icons.ts';
+import { bagIcon, chestIcon, icon } from './icons.ts';
+import {
+  asReward, chestClaimed, claimTicket, declineRescue, doubleChest, levelEnded, recordsOpen, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
+  puzzleStart, puzzleToday, puzzleWin, recordsSeen, recordToShow, rescueOffered, rescueStreak, rewardOf, settleStreak, streakInfo,
+  streakShown, streakWin, ticketAvailable, today,
+} from '../services/daily12.ts';
+import { settings12, type Puzzle } from '../services/live12.ts';
+import { onDaysChange } from '../services/dpDays.ts';
+import { dayIso, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
 import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
@@ -83,10 +91,12 @@ type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
 let craneActive = false;
 /** The level being played is one of the weekly challenge's (k = 1…), not a level of the path. */
 let chalPlay: { ch: Challenge; k: number } | null = null;
+/** The level being played is the daily puzzle (1.2.0): its own rewards, never moves the path, stars or postcards. */
+let dpPlay: Puzzle | null = null;
 /** A theme tried for one attempt from the shop ("Try it in a level"). */
 let tryTheme: ThemeId | null = null;
-/** Level number for statistics: challenge levels report 0, so they never mix with the path's levels. */
-const statLv = () => (chalPlay ? 0 : current?.id ?? 0);
+/** Level number for statistics: challenge and puzzle levels report 0, so they never mix with the path's levels. */
+const statLv = () => (chalPlay || dpPlay ? 0 : current?.id ?? 0);
 
 const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 const TRAIL_IDS: TrailId[] = TRAILS;
@@ -189,6 +199,7 @@ export function initUi(g: Phaser.Game) {
     if (scene || $('#modal').childElementCount) return;
     if ($('#screen').className === 'home') showHome();
   });
+  onDaysChange(refreshPuzzleRow);
   // Gifts from the panel: shown on the home screen (never during a level), after an update card.
   onGifts(() => {
     if (scene || $('#modal').childElementCount) return;
@@ -269,6 +280,7 @@ function leaveGame() {
   $('#boosters').hidden = true;
   setBodyTheme(null);
   chalPlay = null;
+  dpPlay = null;
   tryTheme = null;
 }
 
@@ -292,15 +304,23 @@ export function showHome() {
     const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' ? `<em class="tg">${esc(t('hard'))}</em>` : tier === 'super' ? `<em class="tg">${esc(t('super'))}</em>` : '';
     return `<div class="dep-row ${i === 0 ? 'now' : ''}"><span class="no">${n}</span><span class="to"><span>${esc(destOf(n))}</span>${tag}</span><span class="gate">${gateOf(n)}</span><span class="st">${esc(n > openLimit() ? t('stSoon') : i === 0 ? t('stBoarding') : t('stQueued'))}</span></div>`;
   };
-  const daily = dailyAvailable();
+  // A streak that can no longer be saved ends here (cheap: a few numbers), so the gift button shows 0.
+  settleStreak();
+  const daily = ticketAvailable();
+  // The gift button's streak number (none while the panel has the streak switched off).
+  const sk = { n: streakShown() ? streakInfo().n : 0 };
+  const total = save.levelStars.reduce((a, b) => a + b, 0);
   scr.innerHTML = `
-    <div class="topbar"><button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${save.levelStars.reduce((a, b) => a + b, 0)}</b></button><div data-slot="coins"></div>
-      <span class="sp"></span><button class="round ${daily ? 'bob' : ''}" data-go="daily" aria-label="${esc(t('daily'))}">${icon.gift}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
+    <div class="topbar">${recordsOpen()
+      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${total}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
+      : `<button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${total}</b></button>`}<div data-slot="coins"></div>
+      <span class="sp"></span><button class="round gift12 ${daily ? 'bob' : ''} ${sk.n ? 'n' : ''}" data-go="daily" aria-label="${esc(sk.n ? t('streakA11y', { n: sk.n }) : t('daily'))}">${icon.gift}${sk.n ? `<b>${sk.n}</b>` : ''}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
     <div class="home-body">
       <div class="brand" aria-hidden="true">BAGGAGE <span>BELT</span></div>
       <section class="dep" aria-label="${esc(t('departures'))}">
         <header><span>${icon.plane}${esc(t('departures'))}</span><span>${esc(cityName(city))}</span></header>
         <div class="dep-row head" aria-hidden="true"><span>${esc(t('colFlight'))}</span><span>${esc(t('colDest'))}</span><span>${esc(t('colGate'))}</span><span class="st">${esc(t('colStatus'))}</span></div>
+        ${puzzleRowHtml()}
         ${Array.from({ length: 9 }, (_, i) => row(lvl + i, i)).join('')}
       </section>
       ${chalCardHtml()}${cityCardHtml()}
@@ -313,13 +333,7 @@ export function showHome() {
   bindPills(scr);
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
-  // The board shows as many flights as fit: no half-cut row at the bottom.
-  requestAnimationFrame(() => {
-    const dep = scr.querySelector('.dep');
-    if (!dep) return;
-    const bottom = dep.getBoundingClientRect().bottom - 2;
-    dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)').forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
-  });
+  requestAnimationFrame(() => fitBoard(scr));
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const go = ((e.target as HTMLElement).closest('[data-go]') as HTMLElement | null)?.dataset.go;
@@ -329,9 +343,90 @@ export function showHome() {
     if (go === 'cards') showCards();
     if (go === 'levels') showLevels();
     if (go === 'chal') showChallenge();
+    if (go === 'records') showRecords();
+    if (go === 'dp') showPuzzle();
   };
   setTimeout(homePopups, 350);
   replayCues();
+  puzzleClock();
+}
+
+/** The board shows as many flights as fit: no half-cut row at the bottom. */
+function fitBoard(scr: HTMLElement) {
+  const dep = scr.querySelector('.dep');
+  if (!dep) return;
+  const rows = dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)');
+  rows.forEach((r) => (r.hidden = false));
+  const bottom = dep.getBoundingClientRect().bottom - 2;
+  rows.forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
+}
+
+// ---------------------------------------------------------------- daily puzzle row (1.2.0)
+
+/**
+ * A puzzle day arrived (or changed) after the home screen was drawn, e.g. the first answer on the
+ * day a puzzle comes to the device: only its row is put in (or updated), the rest stays as it is.
+ */
+function refreshPuzzleRow() {
+  const scr = $('#screen');
+  if (scr.hidden || scr.className !== 'home') return;
+  const head = scr.querySelector('.dep .dep-row.head');
+  if (!head) return;
+  const html = puzzleRowHtml();
+  const old = scr.querySelector('.dep .dep-row.dp');
+  if (old && old.outerHTML === html) return;
+  old?.remove();
+  if (html) head.insertAdjacentHTML('afterend', html);
+  fitBoard(scr);
+  puzzleClock();
+}
+
+/** Split-flap digits ("09:42"): static tiles, no animation. */
+function flaps(text: string) {
+  return [...text].map((c) => (c === ':' ? '<em>:</em>' : `<i>${c}</i>`)).join('');
+}
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** Time to the next puzzle as hours and minutes (and seconds). */
+function untilNext() {
+  const s = Math.max(0, Math.floor((nextPuzzleAt() - Date.now()) / 1000));
+  return { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60), s: s % 60 };
+}
+
+/**
+ * The daily puzzle's row at the top of the departures board, the one purple thing on the home screen:
+ * "ready", or (solved) a tick, its stars and the time to tomorrow's. No animation: the clock changes
+ * once a minute.
+ */
+function puzzleRowHtml() {
+  const p = puzzleToday();
+  if (!p) return '';
+  const pr = save.dp.id === p.id ? save.dp : null;
+  const label = `<span class="to"><span>${esc(t('dpTitle'))}</span>${pr?.stars ? `<i class="dst">${[0, 1, 2].map((i) => (i < pr.stars ? icon.star : icon.starEmpty)).join('')}</i>` : ''}</span>`;
+  if (!pr?.stars) return `<button class="dep-row dp" data-go="dp"><span class="no">${icon.cal}</span>${label}<span class="st">${esc(t('dpReady'))}</span></button>`;
+  const u = untilNext();
+  return `<button class="dep-row dp done" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpTomorrow')} ${pad2(u.h)}:${pad2(u.m)}`)}"><span class="no">${icon.okc}</span>${label}<span class="cd" aria-hidden="true"><small>${esc(t('dpTomorrow'))}</small><span class="fl">${flaps(`${pad2(u.h)}:${pad2(u.m)}`)}</span></span></button>`;
+}
+
+let clockTimer = 0;
+/** Keeps the solved row's clock right: wakes once a minute, only while the home screen shows it. */
+function puzzleClock(due = nextPuzzleAt()) {
+  clearTimeout(clockTimer);
+  if (!document.querySelector('#screen.home .dep-row.dp')) return;
+  clockTimer = window.setTimeout(() => {
+    const row = document.querySelector('#screen.home .dep-row.dp');
+    if (!row || $('#screen').hidden) return;
+    // A new puzzle is out: the home screen shows it (now, or when the pop-up on top closes).
+    if (Date.now() >= due) {
+      if (!$('#modal').childElementCount && !scene) return showHome();
+      return puzzleClock(due);
+    }
+    const fl = row.querySelector('.fl');
+    if (fl) {
+      const u = untilNext();
+      fl.innerHTML = flaps(`${pad2(u.h)}:${pad2(u.m)}`);
+    }
+    puzzleClock(due);
+  }, 60_000 - (Date.now() % 60_000) + 50);
 }
 
 /**
@@ -417,7 +512,14 @@ function homePopups() {
   if (gifts.length) return showGifts(gifts);
   const n = currentNotice();
   if (n && !save.seenNotices.includes(n.id)) return showNotice(n);
+  // A streak one missed day from breaking: the rescue sheet, once per app start that day (its
+  // close button means "later"; the gift button opens it again).
+  if (rescueOffered() && rescueAsked !== today()) {
+    rescueAsked = today();
+    return showRescue();
+  }
 }
+let rescueAsked = -1;
 
 /** "+1.500 coins, 2 Crane, 1 Dock": what a gift (or several) adds, for its tiles' toast. */
 function giftList(g: GiftTotals) {
@@ -766,9 +868,13 @@ function showLevels(focus = save.level) {
  * from the challenge's own data, pays its own rewards and never moves the path forward.
  * opts.tryTheme plays this one attempt with a theme from the shop the player does not own yet.
  */
-async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryTheme?: ThemeId } = {}) {
+async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryTheme?: ThemeId; dp?: Puzzle } = {}) {
   let level: LevelDef;
-  if (opts.chal) {
+  if (opts.dp) {
+    // The daily puzzle: the panel's level, with the level number the panel chose for that day.
+    n = opts.dp.n;
+    level = unpack(n, opts.dp.level);
+  } else if (opts.chal) {
     const { ch, k } = opts.chal;
     n = ch.base + k;
     level = unpack(n, ch.levels[k - 1]);
@@ -787,14 +893,17 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   // Ads load once the level has opened and the player has tapped (see adsHoldForLevel): loading one
   // starts the ad SDK's own web views, which on a phone held the opening for a moment.
   adsHoldForLevel();
-  warmAds(opts.chal ? save.level : n);
+  warmAds(opts.chal || opts.dp ? save.level : n);
   current = level;
   chalPlay = opts.chal ?? null;
+  dpPlay = opts.dp ?? null;
   tryTheme = opts.tryTheme ?? null;
   attempt = freshAttempt();
   introHere = new Set();
   openShown.clear();
-  if (chalPlay) {
+  if (dpPlay) {
+    puzzleStart(dpPlay);
+  } else if (chalPlay) {
     track('chal', { cid: chalPlay.ch.id, k: chalPlay.k, act: 'start', tier: level.tier });
   } else {
     if (save.tryLevel !== n) {
@@ -806,18 +915,19 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     track('level_start', { lv: n, tier: level.tier, try: save.tries, streak: save.lossStreak, best: bestStars(n), lvv: levelVersion(n) });
   }
   const chal = chalPlay;
+  const dp = dpPlay;
   const shownNo = chal ? chal.k : n;
   craneActive = false;
   $('#screen').hidden = true;
   closeModal();
   const hud = $('#hud');
   hud.hidden = false;
-  const finale = !chal && isFinale(n);
-  const tierCls = [finale ? 'finale' : level.tier === 'hard' || level.tier === 'super' ? level.tier : '', chal ? 'chal' : ''].join(' ').trim();
+  const finale = !chal && !dp && isFinale(n);
+  const tierCls = dp ? 'dp' : [finale ? 'finale' : level.tier === 'hard' || level.tier === 'super' ? level.tier : '', chal ? 'chal' : ''].join(' ').trim();
   const tierName = finale ? t('finaleLevel') : level.tier === 'hard' ? t('hard') : level.tier === 'super' ? t('super') : '';
   hud.innerHTML = `
     <div class="topbar"><button class="round" data-act="quit" aria-label="${esc(t('home'))}">${icon.back}</button>
-    <div class="flt ${tierCls}"><span class="no" aria-label="${esc((chal ? `${t('chal')} · ${t('chalLevelN', { k: shownNo })}` : t('level', { n })) + (tierName ? ` · ${tierName}` : ''))}">${shownNo}</span>
+    <div class="flt ${tierCls}">${dp ? dateBadge(dp) : `<span class="no" aria-label="${esc((chal ? `${t('chal')} · ${t('chalLevelN', { k: shownNo })}` : t('level', { n })) + (tierName ? ` · ${tierName}` : ''))}">${shownNo}</span>`}
       <span class="body"><span class="line"><span class="dest"></span><span class="left"></span></span><span class="line2"><span class="fsegs"></span><span class="nx" aria-hidden="true"></span></span></span></div>
     <div data-slot="coins"></div></div>
     <div id="cranebar" hidden><span>${t('craneMode')}</span><button class="ghost" data-act="cancelCrane">${t('cancel')}</button></div>`;
@@ -875,7 +985,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
   setBodyTheme(theme);
-  game.scene.start('game', { level, hooks, city: chal ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal ? { finale: false } : {}) });
+  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal || dp ? { finale: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   // The scene object is reused from level to level and its own events outlive a restart: drop the
@@ -894,7 +1004,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   // level that has it (worked out from the level data, see core/features.ts), never anywhere else.
   // Two new things in one level show one after the other.
   // Challenge levels teach nothing new (they come after the path's lessons) and unlock nothing.
-  const fresh = chal ? new Set<Feature>() : await introducedIn(n, level, getLevel);
+  const fresh = chal || dp ? new Set<Feature>() : await introducedIn(n, level, getLevel);
   if (scene !== sc) return;
   introHere = fresh;
   const TIPS: [Feature, Parameters<GameScene['featureBox']>[0], string, string][] = [
@@ -921,7 +1031,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     }, t('newQueue'), t('newQueueDesc'), 'queue');
   }
   // A newly unlocked booster: point at its button (one free use comes with it).
-  for (const id of chal ? [] : unlockFor(n)) {
+  for (const id of chal || dp ? [] : unlockFor(n)) {
     const b = BOOSTERS.find((x) => x.id === id)!;
     tips.add(() => {
       if (id === 'dock') return sc.plusBox();
@@ -929,12 +1039,12 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
       return el ? boxOf(el) : null;
     }, b.name(), `${b.desc()} ${t('free1')}`, `booster-${id}`);
   }
-  const pack = chal ? null : helpPackFor(n);
+  const pack = chal || dp ? null : helpPackFor(n);
   commit();
   if (pack) queue.unshift(() => helpStrip(pack));
   if (tryTheme) queue.push(async () => banner(t('trying', { name: themeName(tryTheme!) })));
   if (finale) queue.unshift(() => tierSplash('finale'));
-  else if (level.tier === 'hard' || level.tier === 'super') queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
+  else if (!dp && (level.tier === 'hard' || level.tier === 'super')) queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
   if (scene !== sc) return;
   if (n === 1) setTimeout(() => scene === sc && coach.step(1), 400);
@@ -945,7 +1055,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
 function renderFlight(info: BoardInfo) {
   const f = document.querySelector('#hud .flt');
   if (!f) return;
-  ($('.dest', f)).textContent = `→ ${info.dest}`;
+  ($('.dest', f)).textContent = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
   const left = $('.left', f);
   left.textContent = t('bagsLeft', { n: info.left });
   $('.nx', f).innerHTML = info.next.map(bagIcon).join('');
@@ -1135,12 +1245,20 @@ function buyBooster(id: BoosterId) {
   });
 }
 
-/** One `level_end` event per attempt, whatever way it ended. */
-function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
-  if (!current || !scene || attempt.ended) return;
+/**
+ * One `level_end` event per attempt, whatever way it ended. The records' totals (bags loaded, carts
+ * sent off) grow by what this attempt did, and the wins in a row go on or end: returns the records a
+ * win beat (shown on the win screen).
+ */
+function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0): RecordHit[] {
+  if (!current || !scene || attempt.ended) return [];
   attempt.ended = true;
-  // Challenge levels have their own events ('chal'), so the path's level statistics stay clean.
-  if (chalPlay) return;
+  const sim = scene.sim;
+  let bags = 0;
+  for (let i = 0; i < sim.boarded.length; i++) bags += sim.boarded[i];
+  const hits = levelEnded(res === 'win', bags, sim.departed);
+  // Challenge and puzzle levels have their own events ('chal', 'dp'), so the path's level statistics stay clean.
+  if (chalPlay || dpPlay) return hits;
   const st = scene.stats;
   track('level_end', {
     lv: current.id, tier: current.tier, try: save.tries, res, stars,
@@ -1154,19 +1272,30 @@ function endAttempt(res: 'win' | 'giveup' | 'quit', stars = 0) {
     first: st.firstTap, hints: st.hints,
   });
   noteLevel(res === 'win');
+  return hits;
+}
+
+/** The win screen's "YENİ REKOR!" row: the most important record this win beat, if it may be announced. */
+function recordRowHtml(hits: RecordHit[]) {
+  const h = recordToShow(hits);
+  if (!h) return '';
+  const line = h.k === 'winStreak' ? t('recHitWins', { n: h.to }) : h.k === 'streak' ? t('recHitStreak', { n: h.to }) : h.k === 'dpSolved' ? t('recHitSolved', { n: h.to }) : t('recHitMoves', { n: h.to });
+  return `<div class="newrec"><span class="rb">${icon.trophy}</span><span class="rt"><b>${esc(t('newRecord'))}</b><span>${esc(line)}</span></span><span class="rv"><s>${h.from}</s>${icon.arrow}<b>${h.to}</b></span></div>`;
 }
 
 async function onWin() {
   // Once per attempt: a second call (the scene finishing its last animation late) changes nothing.
   if (!current || !scene || attempt.ended) return;
   if (chalPlay) return onChalWin();
+  if (dpPlay) return onDpWin();
   coach.reset();
   const lvl = current;
   // Stars reward playing without help; they buy the pieces of the city's postcard.
   const helps = attempt.continues + attempt.boosters;
   const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
   // Pays once per star: a replay pays only for stars beyond the best so far (see recordWin).
-  endAttempt('win', stars);
+  const hits = endAttempt('win', stars);
+  hits.push(...streakWin().hits);
   const won = recordWin(lvl.id, lvl.tier, stars);
   const comboBonus = won.first ? Math.min(scene.comboBonus, Math.round(ECONOMY.winCoins[lvl.tier] * ECONOMY.comboCap)) : 0;
   // A city's last level (big departure) pays double.
@@ -1204,7 +1333,7 @@ async function onWin() {
     <div class="panel">
       ${tiles ? `<div class="tiles">${tiles}</div>` : ''}
       ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
-      ${ready}${nextLine}
+      ${recordRowHtml(hits)}${ready}${nextLine}
       <button class="btn green" data-a="next">${t('next')}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
@@ -1264,6 +1393,321 @@ async function onWin() {
   });
 }
 
+// ---------------------------------------------------------------- daily puzzle (1.2.0)
+
+const intlLang = () => (LANG === 'zh' ? 'zh-CN' : LANG);
+/** Noon of a puzzle's calendar date (so no time zone moves it to another day). */
+const dateOf = (p: Puzzle) => new Date(`${p.date}T12:00:00`);
+
+/** The HUD's yellow date badge in place of the level number ("ARA / 15"). */
+function dateBadge(p: Puzzle) {
+  const d = dateOf(p);
+  const mon = new Intl.DateTimeFormat(intlLang(), { month: 'short' }).format(d).replace(/\.$/, '');
+  const full = new Intl.DateTimeFormat(intlLang(), { day: 'numeric', month: 'long' }).format(d);
+  return `<span class="no dpb" aria-label="${esc(`${t('dpTitle')} · ${full}`)}"><small>${esc(mon)}</small><b>${d.getDate()}</b></span>`;
+}
+
+const TIER_KEY = { easy: 'tierEasy', normal: 'tierNormal', hard: 'tierHard', super: 'tierSuper' } as const;
+
+/**
+ * The daily puzzle's boarding pass, from the bottom: its date and gate, how hard, how many bags,
+ * that everyone plays the same one, the reward (×2 without help), this week's solved days and BAŞLA.
+ * Solved today: no second go, the button says when the next one comes.
+ */
+function showPuzzle() {
+  const p = puzzleToday();
+  if (!p) return showHome();
+  const pr = puzzleProgress(p);
+  const lv = unpack(0, p.level);
+  const d = dateOf(p);
+  const loc = intlLang();
+  const head = `${new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'long' }).format(d)} · ${new Intl.DateTimeFormat(loc, { weekday: 'long' }).format(d)}`;
+  const hardish = lv.tier === 'hard' || lv.tier === 'super';
+  const mult = settings12().puzzle.mult;
+  const u = untilNext();
+  // This week, Monday first: solved days ticked, today ringed.
+  const day = isoDayOf(p);
+  const start = day - ((d.getDay() + 6) % 7);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const di = start + i;
+    const wd = new Intl.DateTimeFormat(loc, { weekday: 'short' }).format(new Date(`${dayIso(di)}T12:00:00`)).replace(/\.$/, '');
+    const solved = save.dpDays.includes(di);
+    return `<span class="wd ${di === day ? 'now' : ''}"><small>${esc(wd)}</small>${solved ? icon.okc : '<i></i>'}</span>`;
+  }).join('');
+  const field = (k: string, v: string, cls = '') => `<span><small>${esc(k)}</small><b class="${cls}">${esc(v)}</b></span>`;
+  const name = p.title?.[LANG] ?? p.title?.en;
+  const m = modal(`<h2>${esc(t('dpTitle'))}</h2>${name ? `<p class="dpname">${esc(name)}</p>` : ''}
+    <div class="bpass">
+      <div class="bp-top"><span>${icon.cal}${esc(head)}</span><span>${esc(t('dpGate', { n: d.getDate() }))}</span></div>
+      <div class="bp-body">
+        <div class="bp-row">${field(t('dpDiff'), t(TIER_KEY[lv.tier]), hardish ? 'hot' : '')}${field(t('dpBags'), num(lv.queue.length))}${field(t('dpFor'), t('dpSame'))}</div>
+        <div class="bp-row two">${field(t('dpReward'), t('dpRewardN', { n: num(puzzleReward()) }))}${field(t('dpClean'), t('dpCleanX', { k: mult }))}</div>
+      </div>
+      <div class="bp-tear" aria-hidden="true"></div>
+      <div class="bp-foot"><span>${esc(t('dpEveryone'))}</span><span>${icon.clock}${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
+    </div>
+    <span class="sec-h">${esc(t('dpWeek'))}</span>
+    <div class="dpweek">${week}</div>
+    ${pr.stars ? `<button class="btn green" disabled>${esc(t('dpNext'))}</button>` : `<button class="btn green" data-a="start">${esc(t('dpStart'))}</button>`}`, true, undefined, 'sheet', { cls: 'dp12' });
+  m.on('start', () => {
+    m.close();
+    const now = puzzleToday();
+    if (now && now.id === p.id) void startLevel(0, { dp: now });
+    else showHome();
+  });
+}
+const isoDayOf = (p: Puzzle) => Math.round(Date.parse(`${p.date}T00:00:00Z`) / 86_400_000);
+
+/**
+ * The daily puzzle solved: a yellow "solved" stamp with the date, its stars, the reward (×mult
+ * without help), that it counted for the streak, the time to tomorrow's puzzle, home and share.
+ * Pays once a day; the level path, its stars and the postcards are untouched.
+ */
+async function onDpWin() {
+  const p = dpPlay!;
+  coach.reset();
+  const helps = attempt.continues + attempt.boosters;
+  const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
+  const sec = Math.round((Date.now() - attempt.startedAt) / 1000);
+  const moves = scene!.stats.taps;
+  const hits = endAttempt('win', stars);
+  const res = puzzleWin(p, stars, moves, sec);
+  hits.push(...res.hits, ...streakWin().hits);
+  save.stats.wins++;
+  commit();
+  const mult = settings12().puzzle.mult;
+  const time = sec >= 60 ? t('minSec', { m: Math.floor(sec / 60), s: sec % 60 }) : t('secs', { s: sec });
+  const line = res.clean ? (mult === 2 ? t('dpCleanLine', { time }) : t('dpCleanLineX', { time, k: mult })) : time;
+  const date = dateOf(p).toLocaleDateString(intlLang(), { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const u = untilNext();
+  const hint = notifySupported() && save.notify !== 'on' ? `<small>${esc(t('dpNotify'))}</small>` : '';
+  const m = modal(`
+    <div class="cfall" aria-hidden="true"></div>
+    <div class="hero dphero">
+      <div class="stamp" aria-label="${esc(`${t('dpTitle')} · ${t('dpSolved')} · ${date}`)}"><div><small>${esc(t('dpTitle'))}</small><b>${esc(t('dpSolved'))}</b><small>${esc(date)}</small></div></div>
+      <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
+      <p>${esc(line)}</p>
+    </div>
+    <div class="panel">
+      <div class="tiles">${res.coins ? `<div class="tile">${icon.coin}<b data-count>+0</b></div>` : ''}<div class="tile">${icon.star}${stars}/3</div></div>
+      ${recordRowHtml(hits)}
+      ${streakShown() ? `<div class="skline dash">${icon.stag}<span>${esc(t('dpCounted', { n: save.streak.n }))}</span></div>` : ''}
+      <div class="nextdp"><span><b>${esc(t('dpNext'))}</b>${hint}</span><span class="fl big" aria-hidden="true">${flaps(`${pad2(u.h)}:${pad2(u.m)}:${pad2(u.s)}`)}</span></div>
+      <div class="btnrow"><button class="btn green" data-a="home">${esc(t('dpHome'))}</button><button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button></div>
+    </div>`, false, undefined, 'moment', { cls: 'dpwin' });
+  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  freezeBoard();
+  m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
+    if (i >= stars) return;
+    setTimeout(() => {
+      el.innerHTML = icon.star;
+      el.classList.add('on');
+      sfx.star(i);
+      haptic.light();
+    }, 650 + i * 250);
+  });
+  const counter = m.el.querySelector('[data-count]') as HTMLElement | null;
+  if (counter) setTimeout(() => {
+    counter.textContent = `+${num(res.coins)}`;
+    sfx.coin();
+    flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
+  }, 1300 + stars * 250);
+  // The clock to tomorrow's puzzle: its text once a second while the screen is up (no animation).
+  const fl = m.el.querySelector('.nextdp .fl') as HTMLElement;
+  const tick = () => {
+    if (!m.el.isConnected) return;
+    const v = untilNext();
+    fl.innerHTML = flaps(`${pad2(v.h)}:${pad2(v.m)}:${pad2(v.s)}`);
+    setTimeout(tick, 1000 - (Date.now() % 1000) + 20);
+  };
+  setTimeout(tick, 1000);
+  m.on('home', async () => {
+    m.close();
+    await maybeInterstitial(save.level);
+    showHome();
+  });
+  m.on('share', () => showDpShare(p, stars, res.tries));
+}
+
+/** The share card's squares: one per try, Wordle-like. Lost tries red, the solve green (no help) or yellow (with help). */
+type Sq = 'x' | 'h' | 'c';
+const SQ: Record<Sq, { emoji: string; c: string; d: string }> = {
+  x: { emoji: '🟥', c: '#E5533D', d: '#9E2E1E' },
+  h: { emoji: '🟨', c: '#FFC72C', d: '#B88A00' },
+  c: { emoji: '🟩', c: '#43D693', d: '#23885B' },
+};
+/** At most 14 squares (13 lost tries + the solve); the line under them gives the exact try. */
+function trySquares(tries: number, clean: boolean): Sq[] {
+  const lost = Math.min(Math.max(0, tries - 1), 13);
+  return [...Array<Sq>(lost).fill('x'), clean ? 'c' : 'h'];
+}
+
+/**
+ * The puzzle's share card: the game's name, the date, the stars, the player's own tries as squares
+ * and the result (moves, which try, with or without help). Tells how the player did, never the
+ * solution. Drawn on a canvas only when the player shares it; the same squares go in the text.
+ */
+function showDpShare(p: Puzzle, stars: number, tries: number) {
+  const pr = puzzleProgress(p);
+  const d = dateOf(p);
+  const dm = d.toLocaleDateString(intlLang(), { day: '2-digit', month: '2-digit' });
+  const clean = stars === 3;
+  const sqs = trySquares(tries, clean);
+  const parts = [t('dpMoves', { n: pr.moves }), tries <= 1 ? t('dpFirstTry') : t('dpTryN', { n: tries }), clean ? t('dpNoHelp') : ''].filter(Boolean).join(' · ');
+  const rows: Sq[][] = [];
+  for (let i = 0; i < sqs.length; i += 7) rows.push(sqs.slice(i, i + 7));
+  const text = `${t('dpShareText', { d: dm })}\n${rows.map((r) => r.map((k) => SQ[k].emoji).join('')).join('\n')}\n${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)} · ${parts}`;
+  const m = modal(`
+    <div class="hero sharehero">
+      <div class="scard">
+        <div class="sbrand">BAGGAGE <span>BELT</span></div>
+        <div class="stitle">${esc(t('dpShareHead', { d: dm }))}</div>
+        <div class="sstars">${[0, 1, 2].map((i) => (i < stars ? icon.star : icon.starEmpty)).join('')}</div>
+        <div class="sgrid">${rows.map((r) => `<div>${r.map((k) => `<i style="--c:${SQ[k].c};--d:${SQ[k].d}"></i>`).join('')}</div>`).join('')}</div>
+        <div class="sline">${esc(parts)}</div>
+      </div>
+      <div class="stext"><small>${esc(t('dpAsText'))}</small><span>${esc(text)}</span></div>
+    </div>
+    <div class="panel">
+      <p class="snote">${esc(t('dpShareNote'))}</p>
+      <button class="btn green" data-a="share">${icon.share}${esc(t('share'))}</button>
+      <button class="btn light" data-a="close">${esc(t('close'))}</button>
+    </div>`, true, undefined, 'moment', { cls: 'sharem', x: false });
+  m.on('close', () => m.close());
+  m.on('share', async (btn) => {
+    btn.disabled = true;
+    try {
+      const file = await shareImage(dm, stars, rows, parts);
+      if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text });
+      else if (typeof navigator.share === 'function') await navigator.share({ text });
+      else await navigator.clipboard?.writeText(text);
+      track('share', { dp: p.id });
+    } catch {
+      // Cancelled by the player, or sharing not allowed here: nothing to do.
+    }
+    btn.disabled = false;
+  });
+}
+
+/** The share card as a PNG (drawn only now, when the player shares). */
+async function shareImage(dm: string, stars: number, rows: Sq[][], line: string): Promise<File | null> {
+  await document.fonts?.ready;
+  const W = 720, pad = 48, sq = 64, gap = 12;
+  const H = 300 + rows.length * (sq + gap) + 90;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext('2d');
+  if (!g) return null;
+  const rr = (x: number, y: number, w: number, h: number, r: number) => {
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+  };
+  g.fillStyle = '#161B26';
+  g.fillRect(0, 0, W, H);
+  rr(pad / 2, pad / 2, W - pad, H - pad, 36);
+  g.fillStyle = '#1F2633';
+  g.fill();
+  g.lineWidth = 4;
+  g.strokeStyle = '#FFC72C';
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const cond = (px: number) => `700 ${px}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
+  g.font = cond(44);
+  const a = 'BAGGAGE ', b = 'BELT';
+  const wa = g.measureText(a).width, wb = g.measureText(b).width;
+  g.textAlign = 'left';
+  g.fillStyle = '#F4F1E8';
+  g.fillText(a, W / 2 - (wa + wb) / 2, 104);
+  g.fillStyle = '#FFC72C';
+  g.fillText(b, W / 2 - (wa + wb) / 2 + wa, 104);
+  g.textAlign = 'center';
+  g.fillStyle = '#F4F1E8';
+  g.font = cond(56);
+  g.fillText(t('dpShareHead', { d: dm }).toLocaleUpperCase(LANG), W / 2, 176, W - 2 * pad - 20);
+  // Stars
+  const star = (cx: number, cy: number, r: number, on: boolean) => {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 ? r * 0.45 : r;
+      g.lineTo(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+    }
+    g.closePath();
+    g.fillStyle = on ? '#FFC72C' : '#39445A';
+    g.fill();
+  };
+  [0, 1, 2].forEach((i) => star(W / 2 + (i - 1) * 64, 228, 26, i < stars));
+  rows.forEach((r, j) => {
+    const w = r.length * sq + (r.length - 1) * gap;
+    r.forEach((c, i) => {
+      const x = W / 2 - w / 2 + i * (sq + gap), y = 280 + j * (sq + gap);
+      rr(x, y, sq, sq, 12);
+      g.fillStyle = SQ[c].d;
+      g.fill();
+      rr(x, y, sq, sq - 8, 12);
+      g.fillStyle = SQ[c].c;
+      g.fill();
+    });
+  });
+  g.font = `700 30px 'Barlow', system-ui, sans-serif`;
+  g.fillStyle = '#A9B2C3';
+  g.fillText(line, W / 2, 280 + rows.length * (sq + gap) + 44, W - 2 * pad - 20);
+  const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
+  return blob ? new File([blob], `baggage-belt-${dm.replace(/\D/g, '')}.png`, { type: 'image/png' }) : null;
+}
+
+// ---------------------------------------------------------------- records (1.2.0)
+
+/**
+ * "REKORLARIM": level reached and stars, wins in a row and the daily streak (best and now), the
+ * daily puzzle's records and the totals. Every number is kept up to date as play goes (nothing is
+ * worked out here but the stars' sum). Records beaten since the last visit carry a YENİ tag.
+ */
+function showRecords() {
+  leaveGame();
+  trackScreen('records');
+  const fresh = new Set(save.recNew);
+  recordsSeen();
+  const passed = Math.max(0, save.level - 1);
+  const stars = save.levelStars.reduce((a, b) => a + b, 0);
+  const three = save.levelStars.filter((x) => x === 3).length;
+  const sk = streakInfo();
+  const card = (label: string, value: number | string, opts: { now?: number; best?: number; sub?: string; key?: string; wide?: boolean } = {}) => `
+    <div class="rc ${opts.wide ? 'wide' : ''}">${opts.key && fresh.has(opts.key) ? `<em class="new">${esc(t('recNew'))}</em>` : ''}
+      <small>${esc(label)}</small><b>${typeof value === 'number' ? num(value) : esc(value)}</b>
+      ${opts.now !== undefined ? `<small>${esc(t('recNow', { n: opts.now }))}</small><span class="bar"><i style="width:${opts.best ? Math.round((Math.min(opts.now, opts.best) / opts.best) * 100) : 0}%"></i></span>` : ''}
+      ${opts.sub ? `<small>${esc(opts.sub)}</small>` : ''}</div>`;
+  const scr = $('#screen');
+  scr.hidden = false;
+  scr.className = 'records';
+  scr.innerHTML = `
+    <div class="topbar"><button class="round" data-go="home" aria-label="${esc(t('home'))}">${icon.back}</button><h1 class="scr-title">${esc(t('records'))}</h1><span class="rtro" aria-hidden="true">${icon.trophy}</span></div>
+    <div class="recs">
+      <div class="rc top"><span class="big">${num(save.level)}</span><span><b>${esc(t('recLevel'))}</b><small>${icon.star}${esc(t('recStars', { y: num(stars), all: num(passed * 3), n: num(three) }))}</small></span></div>
+      <span class="rsec">${esc(t('recInRow'))}</span>
+      ${card(t('recWins'), save.bestWinStreak, { now: save.winStreak, best: save.bestWinStreak, key: 'winStreak', wide: !streakShown() })}
+      ${streakShown() ? card(t('recStreak'), save.streak.best, { now: sk.n, best: save.streak.best, key: 'streak' }) : ''}
+      ${settings12().puzzle.on ? `<span class="rsec">${esc(t('dpTitle'))}</span>
+      ${card(t('recDpSolved'), save.dp.solved, { key: 'dpSolved' })}
+      ${card(t('recDpFirst'), save.dp.firstTry, { key: 'dpFirstTry' })}
+      ${card(t('recDpMoves'), save.dp.bestMoves || '–', { sub: t('recDpMovesSub'), key: 'dpMoves', wide: true })}` : ''}
+      <span class="rsec">${esc(t('recTotals'))}</span>
+      <div class="rc wide tot">${totalsHtml()}</div>
+    </div>`;
+  fitTitle($('.scr-title', scr));
+  scr.onclick = (e) => {
+    if ((e.target as HTMLElement).closest('[data-go="home"]')) showHome();
+  };
+}
+
+/** "1.240 valiz yükledin, 312 araç zamanında kalktı." with the two numbers big. */
+function totalsHtml() {
+  const s = esc(t('recTotalsLine', { x: '\u0001', y: '\u0002' }));
+  return s.replace('\u0001', `<b>${num(save.bags)}</b>`).replace('\u0002', `<b>${num(save.cars)}</b>`);
+}
+
 // ---------------------------------------------------------------- weekly challenge
 
 /**
@@ -1277,7 +1721,8 @@ async function onChalWin() {
   coach.reset();
   const helps = attempt.continues + attempt.boosters;
   const stars = helps === 0 ? 3 : helps === 1 ? 2 : 1;
-  attempt.ended = true;
+  const hits = endAttempt('win', stars);
+  hits.push(...streakWin().hits);
   const pr = chalProgress(cp.ch);
   const prev = pr.stars[cp.k - 1] ?? 0;
   const pay = (st: number) => (st ? coinsFor(lvl.tier, st) * (st === 3 ? 2 : 1) : 0);
@@ -1313,6 +1758,7 @@ async function onChalWin() {
     </div>
     <div class="panel">
       ${total ? `<div class="tiles"><div class="tile">${icon.coin}<b data-count>+0</b></div></div>` : ''}
+      ${recordRowHtml(hits)}
       ${justDone ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('chalPackDone'))}</b><small>${esc(t('chalBonus'))}${bonus ? `: +${num(bonus)}` : ''}</small></div></div>` : ''}
       <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
@@ -1568,6 +2014,22 @@ function flyCoins(from: Element | null, to: Element | null, n = 8) {
   }
 }
 
+/**
+ * The daily puzzle's fail sheet: no coins and no shop offer, only what keeps the try going (an ad
+ * for the one help that works), start again, or home. Tries are unlimited; help only costs stars.
+ */
+function dpFailCard(title: string, kind: 'crane' | 'dock' | 'sort' | null, hasAd: boolean): ModalHandle {
+  const u = untilNext();
+  const tries = dpPlay ? puzzleProgress(dpPlay).tries : 1;
+  const adText = kind === 'dock' ? t('dpAdDock') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd');
+  return modal(`<h2>${esc(title)}</h2>
+    <p>${esc(t('dpFail1'))} <b>${esc(t('dpFail2'))}</b></p>
+    <div class="dptry">${icon.again}<span>${esc(t('dpTry', { n: tries }))}</span><span class="sp"></span>${icon.clock}<span>${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
+    ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(adText)}</button>` : ''}
+    <button class="btn ${hasAd ? 'light' : 'green'}" data-a="retry">${icon.again}${esc(t('dpRetry'))}</button>
+    <button class="link u" data-a="levels">${esc(t('dpBack'))}</button>`, false, () => Guide.clear('fail'), 'sheet', { cls: 'dpfail', x: false });
+}
+
 function showFail() {
   if (!scene || !current) return;
   // Offer only what gets play going again: an extra dock, a sorted belt, or (garage jammed) a crane lift.
@@ -1586,7 +2048,8 @@ function showFail() {
   const rescue = PRODUCTS.find((p) => p.kind === 'rescue')!;
   const rescuePrice = kind ? priceOf(rescue.id) : null;
   attempt.fails++;
-  if (chalPlay) track('chal', { cid: chalPlay.ch.id, k: chalPlay.k, act: 'fail', help: kind ?? 'none' });
+  if (dpPlay) puzzleFail(dpPlay);
+  else if (chalPlay) track('chal', { cid: chalPlay.ch.id, k: chalPlay.k, act: 'fail', help: kind ?? 'none' });
   else track('level_fail', {
     lv: current.id, tier: current.tier, try: save.tries, n: attempt.fails,
     left: scene.sim.cartsLeft(), docks: scene.sim.dockCount, docksFull, dockHelps, help: kind ?? 'none', lvv: levelVersion(current.id),
@@ -1618,7 +2081,8 @@ function showFail() {
   const title = kind === 'crane' ? t('failJam') : docksFull ? t('fail') : t('failNoMove');
   const sub = kind === 'dock' ? t('failSub') : kind === 'crane' ? t('failJamSub') : kind === 'sort' ? t('failNoMoveSub') : t('failNoHelpSub');
   const hasAd = !!kind && rewardedAvailable() && attempt.adContinues < 2;
-  const m = modal(`
+  const dp = dpPlay;
+  const m = dp ? dpFailCard(title, kind, hasAd) : modal(`
     <h2>${esc(title)}</h2><p>${esc(sub)}</p>
     <div class="acts">
     ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(kind === 'dock' ? t('continueAd') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd'))}</button>` : ''}
@@ -1660,14 +2124,15 @@ function showFail() {
   const giveUp = () => {
     m.close();
     endAttempt('giveup');
-    // A lost challenge level does not count against the path (its losing streak drives help there).
-    if (!chal) save.lossStreak++;
+    // A lost challenge or puzzle level does not count against the path (its losing streak drives help there).
+    if (!chal && !dp) save.lossStreak++;
     save.stats.fails++;
     commit();
   };
   // Start the level again, or go and pick another one: right on the fail card.
   m.on('retry', () => {
     giveUp();
+    if (dp) return void startLevel(0, { dp });
     if (chal) return void startLevel(0, { chal, tryTheme: tryTheme ?? undefined });
     retrying = true;
     startLevel(current!.id);
@@ -1675,7 +2140,8 @@ function showFail() {
   m.on('levels', () => {
     const n = current!.id;
     giveUp();
-    if (chal) showChallenge();
+    if (dp) showHome();
+    else if (chal) showChallenge();
     else showLevels(n);
   });
 }
@@ -1723,9 +2189,11 @@ function confirmQuit() {
   m.on('quit', () => {
     m.close();
     const chal = chalPlay;
+    const dp = dpPlay;
     if (scene && scene.sim.status !== 'win') {
       endAttempt('quit');
-      if (!chal) save.lossStreak++;
+      if (dp) puzzleFail(dp);
+      if (!chal && !dp) save.lossStreak++;
       save.stats.fails++;
       commit();
     }
@@ -2027,29 +2495,166 @@ async function openUrl(url: string) {
   else window.open(url, '_blank', 'noopener');
 }
 
+// ---------------------------------------------------------------- daily ticket, chest, rescue (1.2.0)
+
+const CHEST_KEY = { bronze: 'chestBronze', silver: 'chestSilver', gold: 'chestGold' } as const;
+const chestName = (c: ChestDef) => t(CHEST_KEY[c.tier]);
+const TICKET_ICON = { coins: icon.coin, crane: icon.crane, sorter: icon.sorter, dock: icon.dock };
+const TICKET_KEY = { crane: 'tkCrane', sorter: 'tkSorter', dock: 'tkDock' } as const;
+/** "80" for coins, else the item's name ("Vinç"). */
+const ticketText = (kind: keyof typeof TICKET_ICON, n: number) => (kind === 'coins' ? num(n) : `${t(TICKET_KEY[kind])}${n > 1 ? ` ×${n}` : ''}`);
+/** What a day gives, in words, for "Yarın 6. gün: ayırıcı." */
+function rewardWords(pos: number) {
+  const r = rewardOf(pos);
+  if (r.chest) return chestName(r.chest).toLocaleLowerCase(LANG);
+  const tk = r.ticket!;
+  return tk.kind === 'coins' ? t('coinPack', { n: num(tk.n) }) : ticketText(tk.kind, tk.n).toLocaleLowerCase(LANG);
+}
+
+/**
+ * The daily ticket sheet: the streak, the week's six tickets and the 7th-day chest, tomorrow's
+ * ticket, and today's to take. The ticket does not need a win: it is there every day, and the
+ * streak only says which day of the strip it is. While a missed day can still be saved, the
+ * gift button opens the rescue first.
+ */
 function showDaily() {
-  const len = ECONOMY.daily.length;
-  const idx = save.dailyIndex % len;
-  const can = dailyAvailable();
-  // Days of this week already taken. Right after day 7 is taken (same day) the index has wrapped
-  // to 0, but the finished week still shows, all ticked, until tomorrow starts a new one.
-  const taken = !can && idx === 0 && save.dailyIndex > 0 ? len : idx;
-  const cell = (r: (typeof ECONOMY.daily)[number], i: number) => {
-    const art = typeof r === 'number' ? `${icon.coin}<b>${r}</b>` : `${r === 'crane' ? icon.crane : icon.sorter}<b>1</b>`;
-    const cls = i < taken ? 'done' : can && i === idx ? 'today' : '';
-    return `<div class="dcell ${cls}" style="--i:${i}"><small>${t('dailyDay', { n: i + 1 })}</small>${art}${cls === 'done' ? `<i class="ok">${icon.check}</i>` : ''}</div>`;
+  if (rescueOffered()) return showRescue();
+  const sk = streakInfo();
+  const can = ticketAvailable();
+  const pos = sk.pos;
+  const cyc = sk.cycle;
+  // Streak hidden by the panel: six tickets, no streak line, no chest.
+  const shown = streakShown();
+  const chest = shown ? rewardOf(Math.ceil(pos / 7) * 7).chest! : null;
+  const cell = (d: number) => {
+    const tk = settings12().tickets[d - 1];
+    const done = d < cyc || (d === cyc && !can);
+    const cls = done ? 'done' : d === cyc ? 'today' : '';
+    return `<div class="tk ${cls}"><small>${esc(t('dailyDay', { n: d }))}</small>${TICKET_ICON[tk.kind]}<b>${esc(ticketText(tk.kind, tk.n))}</b>${done ? `<span class="ok">${icon.okc}</span>` : ''}</div>`;
   };
-  const m = modal(`<h2>${t('daily')}</h2><div class="daily">${ECONOMY.daily.map(cell).join('')}</div>
-    <button class="btn green ${can ? 'pulse' : ''}" data-a="claim" ${can ? '' : 'disabled'}>${t('claim')}</button>`, true, undefined, 'sheet');
-  m.on('claim', () => {
-    claimDaily();
-    sfx.coin();
-    haptic.success();
-    m.close();
+  const chestDone = cyc === 7 && !can;
+  const head = !shown ? '' : sk.n
+    ? `<div class="sk"><span class="skn">${sk.n}</span><b>${esc(t('streakDays', { n: sk.n }))}</b></div>`
+    : `<div class="sk none"><span class="skn">${icon.stag}</span><b>${esc(t('streakNone'))}</b></div>`;
+  const today7 = rewardOf(pos);
+  const label = today7.chest ? t('claimItem', { item: chestName(today7.chest) }) : today7.ticket!.kind === 'coins' ? t('claimCoins', { n: num(today7.ticket!.n) }) : t('claimItem', { item: ticketText(today7.ticket!.kind, today7.ticket!.n) });
+  const m = modal(`<h2>${esc(t('daily'))}</h2>${head}
+    <div class="tks ${chest ? '' : 'six'}">${[1, 2, 3, 4, 5, 6].map(cell).join('')}
+      ${chest ? `<div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div>` : ''}</div>
+    <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: rewardOf(pos + 1).day, what: rewardWords(pos + 1) }))}</p>
+    <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>`, true, undefined, 'sheet', { cls: 'daily12' });
+  const after = () => {
     showHome();
     // The first daily gift is when the game offers to say when the next one is ready (once).
     if (notifySupported() && save.notify === 'ask' && notifyRules()) setTimeout(askNotify, 450);
     else void reschedule();
+  };
+  m.on('claim', () => {
+    const got = claimTicket();
+    if (!got) return;
+    sfx.coin();
+    haptic.success();
+    m.close();
+    if (got.chest) return showChest(got.pos, got.chest, after);
+    after();
+  });
+}
+
+/**
+ * The 7th day: the chest opens, full screen. Its tier grows with the streak's week (bronze, silver,
+ * gold) and then stays gold. Already given when this shows; "2 KATI AL" adds it once more.
+ */
+function showChest(pos: number, c: ChestDef, then: () => void) {
+  const r: Reward = c;
+  let x2 = false;
+  const tiles = [
+    r.coins ? `<div class="tile wide">${icon.coin}+${num(r.coins)}</div>` : '',
+    r.crane ? `<div class="tile">${icon.crane}${r.crane}</div>` : '',
+    r.sorter ? `<div class="tile">${icon.sorter}${r.sorter}</div>` : '',
+    r.dock ? `<div class="tile">${icon.dock}${r.dock}</div>` : '',
+  ].join('');
+  const top = c.tier === 'gold';
+  const adOk = settings12().chestAd && rewardedAvailable();
+  const m = modal(`
+    <div class="cfall" aria-hidden="true"></div>
+    <div class="hero chesthero ${c.tier}">
+      <small class="cdays">${esc(t('chestDays', { n: pos }))}</small>
+      <div class="ribbon">${esc(t('chestWow', { name: chestName(c) }))}</div>
+      <div class="chestart"><i class="rays" aria-hidden="true"></i>${chestIcon(c.tier, true)}</div>
+    </div>
+    <div class="panel">
+      <div class="tiles">${tiles}</div>
+      <div class="skline">${icon.stag}<span><b>${esc(t('chestNext', { n: pos + 1 }))}</b>${top ? `<small>${esc(t('chestTop'))}</small>` : ''}</span></div>
+      <button class="btn green" data-a="ok">${esc(t('collect'))}</button>
+      ${adOk ? `<button class="btn light" data-a="double">${icon.ad}${esc(t('doubleShort'))}</button>` : ''}
+    </div>`, false, () => {
+    chestClaimed(x2);
+    then();
+  }, 'moment', { cls: 'chestm' });
+  confetti(m.el.querySelector('.cfall') as HTMLElement);
+  sfx.star(2);
+  setTimeout(() => haptic.medium(), 600);
+  m.on('ok', () => m.close());
+  m.on('double', async (btn) => {
+    btn.disabled = true;
+    const ok = await showRewarded();
+    track('ad_reward', { place: 'chest', ok, lv: 0 });
+    if (!ok) {
+      btn.disabled = false;
+      return toast(t('adUnavailable'));
+    }
+    doubleChest(r);
+    x2 = true;
+    save.lastAdAt = Date.now();
+    commit();
+    sfx.coin();
+    btn.remove();
+    m.el.querySelectorAll('.tile').forEach((el) => el.classList.add('x2'));
+    m.el.querySelectorAll('.tile').forEach((el, i) => {
+      const k = (['coins', 'crane', 'sorter', 'dock'] as const).filter((x) => r[x])[i];
+      if (k) el.lastChild!.textContent = k === 'coins' ? `+${num(r.coins * 2)}` : String(r[k] * 2);
+    });
+  });
+}
+
+/**
+ * Exactly one day missed: the streak can be saved today only, with an ad or coins (each switched
+ * on or off in the panel), or let go ("Baştan başla"). Closing it means "later" (today).
+ */
+function showRescue() {
+  const r = settings12().rescue;
+  const n = save.streak.n;
+  const m = modal(`<h2>${esc(t('rescueTitle'))}</h2>
+    <div class="rsc"><span class="rtag">${icon.stag}</span><b>${esc(t('rescueDays', { n }))}<i aria-hidden="true"></i></b></div>
+    <p class="rtext">${esc(t('rescueText', { n }))}</p>
+    ${r.ad ? `<button class="btn green" data-a="ad">${icon.ad}${esc(t('rescueAd'))}</button>` : ''}
+    ${r.coins ? `<button class="btn ${r.ad ? 'light' : 'green'}" data-a="coins" ${save.coins < r.price ? 'disabled' : ''}>${icon.coin}${esc(t('rescueCoins', { n: num(r.price) }))}</button>` : ''}
+    <button class="link u" data-a="restart">${esc(t('rescueRestart'))}</button>`, true, undefined, 'sheet', { cls: 'rescue12' });
+  const saved = () => {
+    sfx.star(2);
+    haptic.success();
+    m.close();
+    toast(t('streakDays', { n }), 'ok');
+    showHome();
+  };
+  m.on('ad', async (btn) => {
+    btn.disabled = true;
+    const ok = await showRewarded();
+    track('ad_reward', { place: 'rescue', ok, lv: 0 });
+    btn.disabled = false;
+    if (!ok) return toast(t('adUnavailable'));
+    save.lastAdAt = Date.now();
+    if (rescueStreak('ad')) saved();
+  });
+  m.on('coins', () => {
+    if (!rescueOffered()) return m.close();
+    if (!spendCoins(r.price)) return;
+    if (rescueStreak('coin')) saved();
+  });
+  m.on('restart', () => {
+    declineRescue();
+    m.close();
+    showHome();
   });
 }
 

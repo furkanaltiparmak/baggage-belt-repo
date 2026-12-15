@@ -33,7 +33,11 @@ export type EventName =
   | 'notify'
   | 'cosm'
   | 'chal'
-  | 'gift';
+  | 'gift'
+  // 1.2.0: daily streak {n, act: count | claim | save_ad | save_coin | break}, daily puzzle {act: start | win | fail}, records {k, v}
+  | 'streak'
+  | 'dp'
+  | 'record';
 
 export interface GameEvent {
   e: EventName;
