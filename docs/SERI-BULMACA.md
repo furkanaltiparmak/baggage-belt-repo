@@ -11,9 +11,12 @@ okuduğu alanları ve gönderdiği olayları tanımlar. Panelde: **Seri ve bulma
 - `dpf` kalktı, yerine `dph` geldi: cihaz elindeki günleri `id.rev` olarak bildirir, yalnızca yeni ya da değişen günlerin bulmacası gelir.
 - `days[].n` artık günden güne değişebilir (panelde her gün için seçilir, varsayılan 250).
 
+**Sonraki ekler (3. hal):** `streak.on` (seriyi panelden kapatma), `notify.puzzle` ve `notify.streak`
+(bildirimler, aşağıda), "Kapatma yolları" bölümü.
+
 ## Nereden gelir
 
-`GET /levels.json` cevabında üç yeni alan: `streak`, `daily` ve `records`. Üçü de hem tam cevapta hem `have=<id>`
+`GET /levels.json` cevabında üç yeni alan: `streak`, `daily` ve `records` (ve var olan `notify`'a iki ek, aşağıda). Üçü de hem tam cevapta hem `have=<id>`
 kısa cevabında gelir (`ads`, `shop`, `challenge` gibi). Eski uygulamalar bu alanları yok sayar.
 
 İsteğe bir parametre eklenir (isteğe bağlı, cevabı küçültür):
@@ -30,6 +33,7 @@ Değişiklik oyuncuya bir sonraki açılışta ulaşır.
 
 ```json
 "streak": {
+  "on": true,
   "tickets": [
     {"k": "coins", "n": 30}, {"k": "coins", "n": 40}, {"k": "coins", "n": 60},
     {"k": "crane", "n": 1}, {"k": "coins", "n": 80}, {"k": "sorter", "n": 1}
@@ -48,6 +52,7 @@ Değişiklik oyuncuya bir sonraki açılışta ulaşır.
 
 | Alan | Anlamı |
 |---|---|
+| `on` | `false` ise seri özelliği oyunda tamamen kapalı: seri sayacı, günlük bilet, sandık, kurtarma ve seri hatırlatması görünmez. Varsayılan `true`. |
 | `tickets` | 1.–6. günün biletleri, tam 6 öğe, sırayla. |
 | `tickets[].k` | Ödül türü: `coins` (jeton), `crane` (vinç), `sorter` (ayırıcı) ya da `dock` (rampa). Adlar hediyelerdeki ve jokerlerdeki adlarla aynı. |
 | `tickets[].n` | Miktar: jeton 1–100000, eşya 1–99. |
@@ -140,6 +145,45 @@ yukarıdaki örnekteki değerlerdir (panelin ilk değerleri).
 | Alan | Anlamı |
 |---|---|
 | `from` | Rekor ekranı ve "Yeni rekor!" oyuncu bu bölümü **kazandıktan sonra** görünür. Varsayılan 21. Önceki rekor için ayrıca bir eşik yok. |
+
+## `notify` ekleri: bulmaca metni ve seri hatırlatması
+
+Var olan `notify` alanına (Bildirimler sayfası) iki alan eklendi. `notify.on` `false` iken hiçbiri gelmez (eskisi gibi).
+
+```json
+"notify": {
+  "on": true,
+  "daily": {"hour": 19, "texts": {"tr": "Günlük hediyen hazır 🎁", "…": "…"}},
+  "missed": {"days": [3, 7], "hour": 19, "texts": {"…": "…"}},
+  "puzzle": {"texts": {"tr": "Günün bulmacası hazır 🧩 Hediyen de seni bekliyor", "…": "…"}},
+  "streak": {"on": true, "hour": 20, "min": 2, "texts": {"tr": "{n} günlük serin bitmek üzere 🔥 Bugün 1 bölüm kazan", "…": "…"}}
+}
+```
+
+| Alan | Anlamı |
+|---|---|
+| `puzzle.texts` | Günlük bildirim (`daily`), oyuncunun bulmacası açıksa (`daily.on` ve `from` geçilmiş) bu metni kullanır. Saat ve açma/kapama `daily`'ninkidir; `daily` yoksa bu da gönderilmez. 11 dilin hepsi dolu gelir. |
+| `streak.on` | Akşam seri hatırlatması açık mı. Varsayılan `true`. `streak.on` (seri özelliği) `false` ise de gönderilmez. |
+| `streak.hour` | Saat, oyuncunun yerel saatiyle (6–22). Varsayılan 20. |
+| `streak.min` | Serisi en az bu kadar gün olan oyuncuya (1–30). Varsayılan 2. |
+| `streak.texts` | 11 dilde metin; `{n}` seri günü sayısıyla değiştirilir. |
+
+Kural: seri hatırlatması, serisi en az `min` gün olan ve **o gün bölüm kazanmamış** oyuncuya, `hour`
+saatinde, günde bir kez gider. Oyuncu o gün kazanınca o günün hatırlatması iptal edilir.
+Bildirimden açılış `notify` olayıyla (`k: "streak"`, `act: "open"`) bildirilir; panel "Bildirimden açtı" sayısına katar.
+
+## Kapatma yolları (güncelleme beklemeden)
+
+Yeni bir özellikte sorun çıkarsa panelden, oyuncunun bir sonraki açılışında kapanır:
+
+| Özellik | Nasıl kapatılır |
+|---|---|
+| Seri (bilet, sandık, kurtarma) | Ayarlar → Seri ve bulmaca → **Seri özelliği: Kapalı** (`streak.on: false`) |
+| Günün bulmacası | Aynı sayfada **Günün bulmacası: Kapalı** (`daily.on: false`) |
+| Rekorlar | Aynı sayfada **Rekorların açıldığı bölüm** en yükseğe, 5000 (`records.from: 5000`): ekran ve "Yeni rekor!" kimseye görünmez; sayaçlar sessizce sürer |
+| Seri hatırlatması | Bildirimler → **Seri hatırlatması: Kapalı** (`notify.streak.on: false`) |
+| Bulmaca bildirim metni | Ayrı anahtarı yok: `daily.on: false` olunca eski günlük hediye metni kullanılır |
+| Bütün bildirimler | Bildirimler → **Bildirimler: Kapalı** (`notify.on: false`, oyun kurduklarını da siler) |
 
 ## Olaylar (`POST /e`)
 

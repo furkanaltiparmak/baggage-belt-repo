@@ -1,5 +1,6 @@
 // Notification settings ("Bildirimler"): local notifications the game schedules on the phone
-// itself (no push server): "daily gift is ready" and "we miss you". Sent with /levels.json as
+// itself (no push server): "daily gift is ready" (with its 1.2 wording for players who have the daily
+// puzzle), "we miss you" and (1.2) the evening streak reminder. Sent with /levels.json as
 // {notify: {...}} only when switched on; the game (1.1 and later) asks for permission after the
 // first daily gift and reports "notify" events ({k, act: "perm" | "deny" | "open"}).
 import { LANG_TR, LANGS } from './editor.js';
@@ -27,7 +28,32 @@ const DEFAULTS = {
       ko: '여행가방들이 기다리고 있어요! 🧳', zh: '行李箱在等你！🧳',
     },
   },
+  // 1.2: the daily notification's wording for a player whose daily puzzle is open (same hour and switch).
+  puzzle: {
+    texts: {
+      tr: 'Günün bulmacası hazır 🧩 Hediyen de seni bekliyor', en: "Today's puzzle is ready 🧩 Your gift is waiting too",
+      de: 'Das Tagesrätsel ist da 🧩 Dein Geschenk wartet auch', es: 'El puzle del día está listo 🧩 Tu regalo también te espera',
+      fr: "Le puzzle du jour est prêt 🧩 Ton cadeau t'attend aussi", it: 'Il puzzle del giorno è pronto 🧩 Ti aspetta anche il regalo',
+      pt: 'O quebra-cabeça do dia está pronto 🧩 Seu presente também te espera', ru: 'Головоломка дня готова 🧩 Подарок тоже ждёт тебя',
+      ja: '今日のパズルができました 🧩 プレゼントも届いています', ko: '오늘의 퍼즐이 준비됐어요 🧩 선물도 기다리고 있어요',
+      zh: '今日谜题已就绪 🧩 你的礼物也在等你',
+    },
+  },
+  // 1.2: evening streak reminder, to a player with a streak of at least `min` days who has not won a level today.
+  // {n} is the streak's days.
+  streak: {
+    on: true, hour: 20, min: 2,
+    texts: {
+      tr: '{n} günlük serin bitmek üzere 🔥 Bugün 1 bölüm kazan', en: 'Your {n}-day streak is about to end 🔥 Win 1 level today',
+      de: 'Deine {n}-Tage-Serie endet bald 🔥 Gewinne heute 1 Level', es: 'Tu racha de {n} días está por terminar 🔥 Gana 1 nivel hoy',
+      fr: "Ta série de {n} jours va s'arrêter 🔥 Gagne 1 niveau aujourd'hui", it: 'La tua serie di {n} giorni sta per finire 🔥 Vinci 1 livello oggi',
+      pt: 'Sua sequência de {n} dias está acabando 🔥 Vença 1 fase hoje', ru: 'Серия дней подряд: {n}, скоро прервётся 🔥 Пройди сегодня 1 уровень',
+      ja: '{n}日連続記録が途切れそう 🔥 今日1ステージクリアしよう', ko: '{n}일 연속 기록이 곧 끊겨요 🔥 오늘 1판만 이겨요',
+      zh: '你已连续{n}天，即将中断 🔥 今天通过一关吧',
+    },
+  },
 };
+const STREAK_MIN = [1, 30];
 
 function clean(v) {
   const o = v && typeof v === 'object' ? v : {};
@@ -38,6 +64,13 @@ function clean(v) {
     on: typeof o.on === 'boolean' ? o.on : DEFAULTS.on,
     daily: { on: o.daily?.on !== false, hour: hour(o.daily?.hour, DEFAULTS.daily.hour), texts: texts(o.daily?.texts, DEFAULTS.daily.texts) },
     missed: { on: o.missed?.on !== false, days: days.length ? days : DEFAULTS.missed.days, hour: hour(o.missed?.hour, DEFAULTS.missed.hour), texts: texts(o.missed?.texts, DEFAULTS.missed.texts) },
+    puzzle: { texts: texts(o.puzzle?.texts, DEFAULTS.puzzle.texts) },
+    streak: {
+      on: o.streak?.on !== false,
+      hour: hour(o.streak?.hour, DEFAULTS.streak.hour),
+      min: Number.isInteger(o.streak?.min) && o.streak.min >= STREAK_MIN[0] && o.streak.min <= STREAK_MIN[1] ? o.streak.min : DEFAULTS.streak.min,
+      texts: texts(o.streak?.texts, DEFAULTS.streak.texts),
+    },
   };
 }
 
@@ -53,7 +86,14 @@ export async function notifyRules(db) {
 export async function notifyForGame(db) {
   const n = await notifyRules(db);
   if (!n.on) return { on: false };
-  return { on: true, daily: n.daily.on ? { hour: n.daily.hour, texts: n.daily.texts } : undefined, missed: n.missed.on ? { days: n.missed.days, hour: n.missed.hour, texts: n.missed.texts } : undefined };
+  return {
+    on: true,
+    daily: n.daily.on ? { hour: n.daily.hour, texts: n.daily.texts } : undefined,
+    missed: n.missed.on ? { days: n.missed.days, hour: n.missed.hour, texts: n.missed.texts } : undefined,
+    // 1.2 (docs/SERI-BULMACA.md): older versions ignore these.
+    puzzle: { texts: n.puzzle.texts },
+    streak: { on: n.streak.on, hour: n.streak.hour, min: n.streak.min, texts: n.streak.texts },
+  };
 }
 
 const hours = (sel) => Array.from({ length: 17 }, (_, i) => i + 6).map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
@@ -76,15 +116,20 @@ export async function notifyPage(db, url) {
           <div class="nctl">${seg('daily_on', n.daily.on)}<label>Saat<select name="daily_hour">${hours(n.daily.hour)}</select></label></div></div>
         <div class="setrow notifrow"><div><b>Seni özledik</b><span>Oyunu şu kadar gündür açmayana, her biri için bir kez; sonra durur.</span>${textTable('missed', n.missed.texts)}</div>
           <div class="nctl">${seg('missed_on', n.missed.on)}<label>Günler<input name="missed_days" value="${esc(n.missed.days.join(', '))}" placeholder="3, 7" style="width:100px"></label><label>Saat<select name="missed_hour">${hours(n.missed.hour)}</select></label></div></div>
+        <div class="setrow notifrow"><div><b>Günün bulmacası hazır <span class="tag">1.2</span></b><span>Günlük hediye bildiriminin metni, oyuncunun bulmacası açıksa (aynı saat, aynı açma/kapama). Bulmaca açılmamış oyuncu yukarıdaki metni alır.</span>${textTable('puzzle', n.puzzle.texts)}</div></div>
+        <div class="setrow notifrow"><div><b>Seri hatırlatması <span class="tag">1.2</span></b><span>Akşam, serisi en az bu kadar gün olan ve o gün bölüm kazanmamış oyuncuya bir kez. Metinde {n} seri günü sayısıdır.</span>${textTable('streak', n.streak.texts)}</div>
+          <div class="nctl">${seg('streak_on', n.streak.on)}<label>En az seri<input type="number" name="streak_min" value="${n.streak.min}" min="${STREAK_MIN[0]}" max="${STREAK_MIN[1]}" style="width:80px"></label><label>Saat<select name="streak_hour">${hours(n.streak.hour)}</select></label></div></div>
         <div class="setfoot"><span class="muted small">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz kaydedilmedi; varsayılanlar gösteriliyor.'}</span><button class="primary">Kaydet</button></div>
       </form>
       <div class="side-stack">
         <div class="panel"><div class="card-h"><h2>Şu an</h2>${n.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
           <div class="notif-preview"><div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.daily.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.days.join('. ve ')}. gün</small></div></div></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.days.join('. ve ')}. gün</small></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.puzzle.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00 · bulmaca açıksa</small></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.streak.texts.tr.replaceAll('{n}', String(Math.max(n.streak.min, 5))))}</span></div><small>${n.streak.on ? `${String(n.streak.hour).padStart(2, '0')}:00 · seri ≥ ${n.streak.min}` : 'kapalı'}</small></div></div></div>
         <div class="panel"><div class="card-h"><h2>Oyuncular</h2></div><div class="cards mini">
           <div class="card"><span>İzin verdi</span><b>${perm}</b></div><div class="card"><span>Reddetti</span><b>${deny}</b></div>
-          <div class="card"><span>Bildirimden açtı</span><b>${count('daily', 'open') + count('missed', 'open')}</b></div></div>
+          <div class="card"><span>Bildirimden açtı</span><b>${count('daily', 'open') + count('missed', 'open') + count('streak', 'open')}</b></div></div>
           <p class="muted small" style="margin:10px 0 0">Oyunun 1.1.0 ve sonraki sürümleri. İzin, oyuncu ilk günlük hediyesini alınca sorulur.</p></div>
         <div class="panel"><div class="card-h"><h2>Önerim</h2></div><ul class="notes">
           <li>İlk 2 hafta kapalı tut ve bildirimsiz geri dönüş oranını (D1, D7) ölç. Sonra aç ve farka bak.</li>
@@ -102,6 +147,8 @@ export async function notifyAction(db, path, f) {
     on: f.get('on') === '1',
     daily: { on: f.get('daily_on') !== '0', hour: Number(f.get('daily_hour')), texts: texts('daily') },
     missed: { on: f.get('missed_on') !== '0', days, hour: Number(f.get('missed_hour')), texts: texts('missed') },
+    puzzle: { texts: texts('puzzle') },
+    streak: { on: f.get('streak_on') !== '0', hour: Number(f.get('streak_hour')), min: Number(f.get('streak_min')), texts: texts('streak') },
   });
   await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('notify', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
     [JSON.stringify(value), Math.floor(Date.now() / 1000)]);

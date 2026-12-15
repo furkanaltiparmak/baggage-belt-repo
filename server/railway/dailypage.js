@@ -49,6 +49,8 @@ const LIST_MAX = 120;
 
 /** The design's first values (BulAyar); the game has the same built in. */
 export const STREAK_DEFAULTS = {
+  // Switches the whole streak off in the game (ticket, chest, rescue, reminder): a way out if it misbehaves.
+  on: true,
   tickets: [{ k: 'coins', n: 30 }, { k: 'coins', n: 40 }, { k: 'coins', n: 60 }, { k: 'crane', n: 1 }, { k: 'coins', n: 80 }, { k: 'sorter', n: 1 }],
   chestAd: true,
   chests: [
@@ -82,7 +84,7 @@ export function cleanStreak(v) {
     return { from, coins: intIn(c?.coins, LIM.chestCoins, d.coins), crane: intIn(c?.crane, LIM.chestItem, d.crane), sorter: intIn(c?.sorter, LIM.chestItem, d.sorter), dock: intIn(c?.dock, LIM.chestItem, d.dock) };
   });
   const s = o.save && typeof o.save === 'object' ? o.save : {};
-  return { tickets, chestAd: bool(o.chestAd, D.chestAd), chests, save: { price: intIn(s.price, LIM.price, D.save.price), coin: bool(s.coin, D.save.coin), ad: bool(s.ad, D.save.ad) } };
+  return { on: bool(o.on, D.on), tickets, chestAd: bool(o.chestAd, D.chestAd), chests, save: { price: intIn(s.price, LIM.price, D.save.price), coin: bool(s.coin, D.save.coin), ad: bool(s.ad, D.save.ad) } };
 }
 
 export function cleanDaily(v) {
@@ -485,7 +487,9 @@ export async function streakPage(db, url) {
   const body = `${CSS}<div class="top"><div><h1>Seri ve bulmaca ayarları</h1><p class="muted" style="margin:0">Günlük ödül, sandık, kurtarma, günün bulmacası. Oyuncuya bir sonraki açılışta ulaşır. Oyunda sabit değer yok; panel ulaşılamazsa yalnızca varsayılanlar (bu ekrandaki ilk değerler) kullanılır.</p></div>
       <a class="btn" href="/daily">Günün bulmacası takvimi</a></div>
     <form method="post" action="/streak/save" class="panel setcard">
-      <div class="card-h"><h2>Günlük ödül biletleri</h2></div>
+      <div class="card-h"><h2>Günlük seri</h2></div>
+      <div class="setrow"><div><b>Seri özelliği</b><span>Kapalıyken oyunda seri, günlük bilet, sandık, kurtarma ve seri hatırlatması görünmez. Bir sorun çıkarsa güncelleme beklemeden kapatmak için.</span></div>${seg('streakOn', st.on, 'Seri özelliği')}</div>
+      <div class="card-h" style="padding-top:22px"><h2>Günlük ödül biletleri</h2></div>
       <div class="setrow" style="display:block"><div class="tix">${st.tickets.map((t, i) => `<label>${i + 1}. gün<span class="row" style="gap:6px">${kindSel(i, t.k)}<input type="number" name="tn_${i}" value="${t.n}" min="1" max="100000" style="width:90px"></span></label>`).join('')}</div></div>
       <div class="setrow"><div><b>Sandığı reklamla 2 katı al</b></div>${seg('chestAd', st.chestAd, 'Sandık reklamla 2 kat')}</div>
       <div class="card-h" style="padding-top:22px"><h2>7. gün sandığı</h2><span class="muted small">Seri haftası floor((gün−1)/7)+1. Altından sonra hep altın: büyümez.</span></div>
@@ -537,6 +541,7 @@ export async function dailyAction(db, path, form) {
     }
     const n = (k) => (form.get(k) === null || form.get(k) === '' ? undefined : Number(form.get(k)));
     const raw = {
+      on: form.get('streakOn') === '1',
       tickets: Array.from({ length: 6 }, (_, i) => ({ k: form.get(`tk_${i}`), n: n(`tn_${i}`) })),
       chestAd: form.get('chestAd') === '1',
       chests: Array.from({ length: 3 }, (_, i) => ({ from: n(`cw_${i}`), coins: n(`ccoins_${i}`), crane: n(`ccrane_${i}`), sorter: n(`csorter_${i}`), dock: n(`cdock_${i}`) })),
