@@ -1,9 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 
 /**
- * Store and ad identifiers. Before an App Store release, replace the TEST values with the
- * real ones from AdMob and App Store Connect (see docs/RELEASE.md). In debug builds the Google
- * test ad units stay in use, so real ads are never clicked during development.
+ * Store and ad identifiers. Real ad units are only in the live build (.env.production); test and
+ * development builds use Google's test units, so real ads are never clicked while testing
+ * (see docs/RELEASE.md).
  */
 export const IS_NATIVE = Capacitor.isNativePlatform();
 /** 'ios', 'android' or 'web' (the browser preview). */
@@ -24,20 +24,30 @@ const builds = typeof __APP_BUILDS__ === 'object' && __APP_BUILDS__ ? __APP_BUIL
 const appBuild = PLATFORM === 'ios' ? builds.ios : PLATFORM === 'android' ? builds.android : null;
 export const APP_VERSION_FULL = appBuild ? `${baseVersion}-b${appBuild}` : baseVersion;
 
-// Real ad unit ids come from .env.production (see .env.example). Without them, and in every
-// development build, Google's public test units are used, so a real ad is never served by mistake.
-// Google's test units differ per platform; so do the real ones (one AdMob app each for iOS and Android).
-const TEST_REWARDED = IS_ANDROID ? 'ca-app-pub-3940256099942544/5224354917' : 'ca-app-pub-3940256099942544/1712485313';
-const TEST_INTERSTITIAL = IS_ANDROID ? 'ca-app-pub-3940256099942544/1033173712' : 'ca-app-pub-3940256099942544/4411468910';
+/**
+ * Which build this is. 'live' (npm run build:prod, reads .env.production): store release, live panel,
+ * real ads. 'test' (npm run build:test, reads .env.staging): TestFlight and Play testing tracks, the
+ * test panel, Google's test ads, a small TEST label. 'dev': npm run dev. See docs/RELEASE.md.
+ * import.meta.env.MODE is written into the bundle as a literal, so a live bundle carries no test code.
+ */
+export const BUILD_KIND: 'live' | 'test' | 'dev' = IS_DEV ? 'dev' : import.meta.env.MODE === 'staging' ? 'test' : 'live';
+
+// Ad unit ids come from the build's .env file (.env.production: real ones; .env.staging: Google's public
+// test units). They differ per platform (one AdMob app each for iOS and Android). Only npm run dev, which
+// reads no .env file, carries Google's test units in code; a live bundle never holds a test unit
+// (scripts/release-check.ts --dist live checks it).
 const env = import.meta.env as Record<string, string | undefined>;
-const realRewarded = IS_ANDROID ? env.VITE_ADMOB_REWARDED_ANDROID : env.VITE_ADMOB_REWARDED_IOS;
-const realInterstitial = IS_ANDROID ? env.VITE_ADMOB_INTERSTITIAL_ANDROID : env.VITE_ADMOB_INTERSTITIAL_IOS;
-const useReal = !IS_DEV && !!realRewarded && !!realInterstitial;
+const devUnits = import.meta.env.DEV
+  ? IS_ANDROID
+    ? { rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' }
+    : { rewarded: 'ca-app-pub-3940256099942544/1712485313', interstitial: 'ca-app-pub-3940256099942544/4411468910' }
+  : null;
 
 export const ADS = {
-  rewarded: useReal ? realRewarded! : TEST_REWARDED,
-  interstitial: useReal ? realInterstitial! : TEST_INTERSTITIAL,
-  testing: !useReal,
+  rewarded: devUnits?.rewarded ?? (IS_ANDROID ? env.VITE_ADMOB_REWARDED_ANDROID : env.VITE_ADMOB_REWARDED_IOS) ?? '',
+  interstitial: devUnits?.interstitial ?? (IS_ANDROID ? env.VITE_ADMOB_INTERSTITIAL_ANDROID : env.VITE_ADMOB_INTERSTITIAL_IOS) ?? '',
+  /** Test and development builds ask AdMob for test ads too (initializeForTesting / isTesting). */
+  testing: BUILD_KIND !== 'live',
 };
 
 export const BUNDLE_ID = 'com.sixfin.bagajbandi';
@@ -65,12 +75,13 @@ export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefin
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';
 
 /**
- * Where anonymous gameplay events are posted (server/railway on Railway, see docs/ANALYTICS.md).
- * The browser preview (npm run dev) sends nothing unless VITE_ANALYTICS_URL is set, so test play
- * does not mix with players' data. Do not change this address after release: older versions keep using it.
+ * Where anonymous gameplay events are posted (server/railway on Railway, see docs/ANALYTICS.md). Live
+ * builds use the live panel, test builds the test panel (.env.staging). The browser preview (npm run dev)
+ * sends nothing unless VITE_ANALYTICS_URL is set, so test play does not mix with players' data. Do not
+ * change the live address after release: older versions keep using it.
  */
 export const ANALYTICS_URL =
-  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (IS_DEV ? '' : 'https://analytics-production-d062bb43.up.railway.app/e');
+  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (BUILD_KIND === 'live' ? 'https://analytics-production-d062bb43.up.railway.app/e' : '');
 
 /**
  * Levels published from the admin panel, on the same server as the statistics. The browser

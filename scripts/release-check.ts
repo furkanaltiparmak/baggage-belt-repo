@@ -1,13 +1,76 @@
 // Lists what still has to be filled in before an App Store build. Exit code 1 if anything is left.
+// With --dist test|live it instead checks a finished bundle in dist/ (npm run build:test / build:prod run it).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 const root = new URL('..', import.meta.url);
 const read = (p: string) => (existsSync(new URL(p, root)) ? readFileSync(new URL(p, root), 'utf8') : '');
 const issues: string[] = [];
 
+const distAt = process.argv.indexOf('--dist');
+if (distAt >= 0) checkDist(process.argv[distAt + 1]);
+
+/**
+ * A test bundle must hold no live panel address and no real ad unit; a live bundle no Google test unit,
+ * no test panel address and no TEST label. Greps every text file in dist/.
+ */
+function checkDist(kind: string | undefined) {
+  if (kind !== 'test' && kind !== 'live') {
+    console.log('Kullanım: release-check.ts --dist test|live');
+    process.exit(2);
+  }
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${dir}${e.name}/`);
+      else if (/\.(js|mjs|html|css|json|txt|webmanifest|svg)$/.test(e.name)) files.push(`${dir}${e.name}`);
+    }
+  };
+  if (!existsSync(new URL('dist/index.html', root))) {
+    console.log('dist/index.html yok: önce yapıyı al.');
+    process.exit(1);
+  }
+  walk('dist/');
+  const text = files.map((f) => [f, read(f)] as const);
+  const host = (envFile: string, fallback: string) => {
+    const v = read(envFile).match(/^VITE_ANALYTICS_URL=(.*)$/m)?.[1]?.trim();
+    try {
+      return new URL(v || fallback).host;
+    } catch {
+      return '';
+    }
+  };
+  const liveHost = host('.env.production', read('src/config.ts').match(/'(https:\/\/analytics-production[^']*)'/)?.[1] ?? '');
+  const testHost = host('.env.staging', '');
+  const TEST_PUB = '3940256099942544';
+  const found = (what: string | RegExp) => text.filter(([, t]) => (typeof what === 'string' ? t.includes(what) : what.test(t))).map(([f]) => f);
+  const bad = (msg: string, where: string[]) => where.length && issues.push(`${msg}: ${where.join(', ')}`);
+  const pubs = new Set(text.flatMap(([, t]) => [...t.matchAll(/ca-app-pub-(\d{16})[/~]\d+/g)].map((m) => m[1])));
+  if (!liveHost || !testHost) issues.push('Panel adresleri okunamadı (.env.staging, src/config.ts)');
+  if (kind === 'test') {
+    if (liveHost) bad(`Canlı panel adresi (${liveHost})`, found(liveHost));
+    for (const p of pubs) if (p !== TEST_PUB) issues.push(`Gerçek reklam kimliği (ca-app-pub-${p.slice(0, 4)}…)`);
+    if (testHost && !found(testHost).length) issues.push(`Test paneli adresi (${testHost}) yapıda yok`);
+    if (!pubs.has(TEST_PUB)) issues.push('Google test reklam birimleri yapıda yok');
+    if (!found('test-build-badge').length) issues.push('TEST etiketi yapıda yok');
+  } else {
+    bad('Google test reklam kimliği', found(TEST_PUB));
+    if (testHost) bad(`Test paneli adresi (${testHost})`, found(testHost));
+    bad('Test paneli (staging) izi', found(/analytics-staging/));
+    bad('TEST etiketi', found('test-build-badge'));
+    if (liveHost && !found(liveHost).length) issues.push(`Canlı panel adresi (${liveHost}) yapıda yok`);
+    if (![...pubs].some((p) => p !== TEST_PUB)) issues.push('Gerçek reklam birimleri yapıda yok');
+  }
+  if (issues.length) {
+    console.log(`dist/ ${kind === 'test' ? 'TEST' : 'CANLI'} yapısına uymuyor:\n` + issues.map((i) => ' • ' + i).join('\n'));
+    process.exit(1);
+  }
+  console.log(`dist/ ${kind === 'test' ? 'TEST' : 'CANLI'} yapısı temiz (${files.length} dosya tarandı; panel: ${kind === 'test' ? testHost : liveHost}).`);
+  process.exit(0);
+}
+
 const env = read('.env.production');
 if (!env) issues.push('.env.production yok (.env.example dosyasından kopyala ve doldur)');
 const val = (k: string) => env.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1]?.trim() ?? '';
-for (const k of ['VITE_ADMOB_REWARDED_IOS', 'VITE_ADMOB_INTERSTITIAL_IOS']) {
+for (const k of ['VITE_ADMOB_REWARDED_IOS', 'VITE_ADMOB_INTERSTITIAL_IOS', 'VITE_ADMOB_REWARDED_ANDROID', 'VITE_ADMOB_INTERSTITIAL_ANDROID']) {
   const v = val(k);
   if (!v || v.includes('XXXX') || v.startsWith('ca-app-pub-3940256099942544')) issues.push(`${k}: gerçek AdMob reklam birimi değil`);
 }
