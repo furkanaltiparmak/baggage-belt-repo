@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 export const strings: Dict = {
   title: 'Baggage Belt',
@@ -368,7 +368,7 @@ export const strings: Dict = {
   dpNext: "Domani nuovo puzzle",
   dpNotify: "Vuoi un promemoria? Nelle Impostazioni",
   dpHome: "Home",
-  dpFail1: "Il puzzle del giorno resta aperto fino a mezzanotte.",
+  dpFail1: "Il puzzle del giorno resta aperto fino alle {time}.",
   dpFail2: "Prova quante volte vuoi; con gli aiuti perdi solo stelle.",
   dpTry: "Tentativo {n} · stesso premio",
   dpAdDock: "Guarda un video: +1 rampa",
@@ -408,3 +408,29 @@ export const strings: Dict = {
 
 export const cities = ["Istanbul", "Parigi", "Tokyo", "New York", "Rio", "Il Cairo", "Sydney", "Reykjavík", "Dubai", "Roma", "Seul", "Lima", "Londra", "Berlino", "Madrid", "Amsterdam", "Bangkok", "Singapore", "Mumbai", "Pechino", "Toronto", "Città del Messico", "Buenos Aires", "Città del Capo", "Nairobi", "Marrakech", "Atene", "Vienna", "Praga", "Stoccolma", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "Smirne", "Bali", "Barcellona"];
 export const destinations = ["SMIRNE", "ANTALYA", "LONDRA", "BERLINO", "TOKYO", "ROMA", "DUBAI", "PARIGI", "AMSTERDAM", "BAKU", "IL CAIRO", "SEUL", "NEW YORK", "MADRID", "ATENE", "BODRUM", "TRABZON", "VIENNA"];
+
+export const plurals: Plurals = {
+  streakDays: { one: "Hai vinto {n} giorno di fila" },
+  recHitStreak: { one: "Hai vinto {n} giorno di fila" },
+  recHitWins: { one: "{n} vittoria di fila" },
+  recHitSolved: { one: "{n} puzzle del giorno risolto" },
+  daysLeft: { one: "Manca {n} giorno" },
+  giftWaiting: { one: "{n} regalo ti aspetta" },
+  locked: { one: "In dogana: deve partire ancora {n} carrello" },
+  needStars: { one: "Raccogli ancora {n} stella" },
+  newBest: { one: "Nuovo record! +{n} stella" },
+  dpMoves: { one: "{n} mossa" },
+  bagsLeft: { one: "{n} valigia" },
+  dpBagsN: { one: "{n} valigia" },
+  replayNoReward: { one: "Hai già superato questo livello con {n} stella. Il premio arriva solo se ottieni più stelle." },
+  recStars: { one: "{y} / {all} stelle · {n} livello a 3 stelle" },
+  rescueDays: { one: "{n} giorno" },
+  rescueText: { one: "Ieri non hai vinto un livello né risolto il puzzle. Puoi salvare oggi la tua serie di {n} giorno; domani si azzera." },
+  notifyStreak: { one: "Non perdere la tua serie di {n} giorno! Vinci un livello oggi." },
+  coinPack: { one: "{n} moneta" },
+  claimCoins: { one: "Prendi {n} moneta" },
+  dpRewardN: { one: "{n} moneta" },
+  chalSub: { one: "{n} livello · {left}" },
+  airportDoneSub: { one: "Premio: {n} moneta. Prossima cartolina sbloccata." },
+  dpShareStats: { one: "{n} mossa · {s} stelle" },
+};

@@ -48,11 +48,13 @@ export function settleStreak(day = today()): void {
   commit();
 }
 
-/** Rescue paid for (coins already spent, or the ad watched): yesterday counts as won. */
+/** Rescue paid for (coins already spent, or the ad watched): yesterday counts as won; the notifications are set again. */
 export function rescueStreak(how: 'coin' | 'ad'): boolean {
   if (!rescue(save.streak, today())) return false;
   track('streak', { n: save.streak.n, act: how === 'ad' ? 'save_ad' : 'save_coin' });
   commit();
+  // The streak is alive again with no win today: tonight's reminder is set right away.
+  void reschedule();
   return true;
 }
 

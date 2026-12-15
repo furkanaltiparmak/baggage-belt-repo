@@ -367,7 +367,7 @@ export const strings = {
   dpNext: "Yarın yeni bulmaca",
   dpNotify: "Bildirim gelsin mi? Ayarlardan",
   dpHome: "Ana ekran",
-  dpFail1: "Günün bulmacası gece yarısına kadar açık.",
+  dpFail1: "Günün bulmacası yenisi gelene kadar açık: saat {time}.",
   dpFail2: "İstediğin kadar dene; yardım alırsan yalnızca yıldız düşer.",
   dpTry: "{n}. deneme · ödül değişmez",
   dpAdDock: "Reklam izle: +1 rampa",
@@ -406,5 +406,12 @@ export const strings = {
 };
 
 export type Dict = typeof strings;
+/**
+ * Plural forms of strings with a count {n}, by Intl.PluralRules category ('one', 'few', 'many'…).
+ * A locale lists only the forms that differ from its string in `strings` (which is used for every
+ * other count). Turkish, Japanese, Korean and Chinese need none.
+ */
+export type Plurals = Partial<Record<keyof Dict, Partial<Record<Intl.LDMLPluralRule, string>>>>;
+export const plurals: Plurals = {};
 export const cities = ["İstanbul", "Paris", "Tokyo", "New York", "Rio", "Kahire", "Sidney", "Reykjavik", "Dubai", "Roma", "Seul", "Lima", "Londra", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapur", "Mumbai", "Pekin", "Toronto", "Meksiko", "Buenos Aires", "Cape Town", "Nairobi", "Marakeş", "Atina", "Viyana", "Prag", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "İzmir", "Bali", "Barselona"];
 export const destinations = ['İZMİR', 'ANTALYA', 'LONDRA', 'BERLİN', 'TOKYO', 'ROMA', 'DUBAİ', 'PARİS', 'AMSTERDAM', 'BAKÜ', 'KAHİRE', 'SEUL', 'NEW YORK', 'MADRİD', 'ATİNA', 'BODRUM', 'TRABZON', 'VİYANA'];

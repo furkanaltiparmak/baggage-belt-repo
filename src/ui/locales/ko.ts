@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 export const strings: Dict = {
   title: 'Baggage Belt',
@@ -368,7 +368,7 @@ export const strings: Dict = {
   dpNext: "내일 새 퍼즐",
   dpNotify: "알림을 받을까요? 설정에서",
   dpHome: "홈",
-  dpFail1: "오늘의 퍼즐은 자정까지 열려 있어요.",
+  dpFail1: "오늘의 퍼즐은 {time}까지 열려 있어요.",
   dpFail2: "원하는 만큼 도전하세요. 도움을 받으면 별만 줄어요.",
   dpTry: "{n}번째 도전 · 보상은 그대로",
   dpAdDock: "광고 보기: 램프 +1",
@@ -408,3 +408,5 @@ export const strings: Dict = {
 
 export const cities = ["이스탄불", "파리", "도쿄", "뉴욕", "리우", "카이로", "시드니", "레이캬비크", "두바이", "로마", "서울", "리마", "런던", "베를린", "마드리드", "암스테르담", "방콕", "싱가포르", "뭄바이", "베이징", "토론토", "멕시코시티", "부에노스아이레스", "케이프타운", "나이로비", "마라케시", "아테네", "빈", "프라하", "스톡홀름", "로스앤젤레스", "샌프란시스코", "마이애미", "밴쿠버", "하노이", "도하", "안탈리아", "이즈미르", "발리", "바르셀로나"];
 export const destinations = ["이즈미르", "안탈리아", "런던", "베를린", "도쿄", "로마", "두바이", "파리", "암스테르담", "바쿠", "카이로", "서울", "뉴욕", "마드리드", "아테네", "보드룸", "트라브존", "빈"];
+
+export const plurals: Plurals = {};

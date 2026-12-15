@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 export const strings: Dict = {
   title: 'Baggage Belt',
@@ -368,7 +368,7 @@ export const strings: Dict = {
   dpNext: "New puzzle tomorrow",
   dpNotify: "Want a reminder? In Settings",
   dpHome: "Home",
-  dpFail1: "Today's puzzle is open until midnight.",
+  dpFail1: "Today's puzzle is open until {time}.",
   dpFail2: "Try as often as you like; using help only costs stars.",
   dpTry: "Attempt {n} · same reward",
   dpAdDock: "Watch an ad: +1 dock",
@@ -408,3 +408,27 @@ export const strings: Dict = {
 
 export const cities = ["Istanbul", "Paris", "Tokyo", "New York", "Rio", "Cairo", "Sydney", "Reykjavik", "Dubai", "Rome", "Seoul", "Lima", "London", "Berlin", "Madrid", "Amsterdam", "Bangkok", "Singapore", "Mumbai", "Beijing", "Toronto", "Mexico City", "Buenos Aires", "Cape Town", "Nairobi", "Marrakesh", "Athens", "Vienna", "Prague", "Stockholm", "Los Angeles", "San Francisco", "Miami", "Vancouver", "Hanoi", "Doha", "Antalya", "Izmir", "Bali", "Barcelona"];
 export const destinations = ['IZMIR', 'ANTALYA', 'LONDON', 'BERLIN', 'TOKYO', 'ROME', 'DUBAI', 'PARIS', 'AMSTERDAM', 'BAKU', 'CAIRO', 'SEOUL', 'NEW YORK', 'MADRID', 'ATHENS', 'BODRUM', 'TRABZON', 'VIENNA'];
+
+export const plurals: Plurals = {
+  streakDays: { one: "Won {n} day in a row" },
+  recHitStreak: { one: "Won {n} day in a row" },
+  recHitWins: { one: "{n} win in a row" },
+  recHitSolved: { one: "{n} daily puzzle solved" },
+  daysLeft: { one: "{n} day left" },
+  giftWaiting: { one: "{n} gift is waiting for you" },
+  locked: { one: "At customs: {n} more cart must leave" },
+  needStars: { one: "Collect {n} more star" },
+  newBest: { one: "New best! +{n} star" },
+  dpMoves: { one: "{n} move" },
+  bagsLeft: { one: "{n} bag" },
+  dpBagsN: { one: "{n} bag" },
+  replayNoReward: { one: "You already beat this level with {n} star. Rewards come only when you earn more stars." },
+  recStars: { one: "{y} / {all} stars · {n} level with 3 stars" },
+  rescueDays: { one: "{n} day" },
+  coinPack: { one: "{n} coin" },
+  claimCoins: { one: "Claim {n} coin" },
+  dpRewardN: { one: "{n} coin" },
+  chalSub: { one: "{n} level · {left}" },
+  airportDoneSub: { one: "Reward: {n} coin. Next postcard unlocked." },
+  dpShareStats: { one: "{n} move · {s} stars" },
+};

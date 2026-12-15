@@ -113,6 +113,8 @@ export class GameScene extends Phaser.Scene {
   tapId: TapId = 'none';
   /** This level is a city's big departure (gold lights, gold accent). */
   finale = false;
+  /** Path levels teach (level 2's pointing hand, the idle hint up to level 10); a challenge or the daily puzzle does not. */
+  teach = true;
   /** Slow motion for design screenshots of moving carts (1 = normal; the game never changes it). */
   slow = 1;
   /** This level's colours (themes.ts). */
@@ -183,7 +185,7 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; tap?: TapId; finale?: boolean }) {
+  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; tap?: TapId; finale?: boolean; teach?: boolean }) {
     this.themeId = data.theme ?? 'apron';
     this.trailId = data.trail ?? 'none';
     this.tapId = data.tap ?? 'none';
@@ -192,6 +194,7 @@ export class GameScene extends Phaser.Scene {
     this.city = data.city;
     // A challenge level is never a city's big departure, whatever its number (ui.ts passes finale: false).
     this.finale = data.finale ?? isFinale(this.lvl.id);
+    this.teach = data.teach ?? true;
     this.pal = themeFor(this.lvl.id, this.lvl.tier, this.city, data.theme, this.finale);
     this.sim = new Sim(this.lvl);
     // Send a tapped cart to a dock that is empty on screen right now, not one whose last cart is
@@ -274,7 +277,7 @@ export class GameScene extends Phaser.Scene {
     this.hooks.onProgress(this.sim.cartsLeft(), this.lvl.carts.length);
     this.input.on('pointerdown', () => (this.idleSince = this.time.now));
     // Level 1 has the coach; level 2 still gets a pointing hand on a good first move.
-    if (this.lvl.id === 2) this.time.delayedCall(700, () => this.showHand());
+    if (this.teach && this.lvl.id === 2) this.time.delayedCall(700, () => this.showHand());
     this.cameras.main.fadeIn(200, 22, 27, 38);
   }
 
@@ -1711,7 +1714,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     // Gentle hint after a long pause, only while the player is learning (levels 1–10).
-    if (this.lvl.id <= 10 && !this.ended && !this.crane && !this.hintTween && !this.hand && this.time.now - this.idleSince > 9000 && this.sim.status === 'play') {
+    if (this.teach && this.lvl.id <= 10 && !this.ended && !this.crane && !this.hintTween && !this.hand && this.time.now - this.idleSince > 9000 && this.sim.status === 'play') {
       const id = hint(this.sim);
       const c = this.carts.get(id);
       if (c) {

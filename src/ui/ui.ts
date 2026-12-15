@@ -65,6 +65,8 @@ let scene: GameScene | null = null;
 let current: LevelDef | null = null;
 /** The level is won and its board sits still under the win screen (see freezeBoard). */
 let boardFrozen = false;
+/** The HUD's bag count (renderFlight): its text length when the title was last fitted, the number, short form. */
+const flight = { len: -1, left: 0, short: false };
 /** A pop-up (fail card, quit, booster, shop …) is over the board: it waits, still, until the last one closes (see pauseBoard). */
 let boardPaused = false;
 /**
@@ -333,7 +335,11 @@ export function showHome() {
   bindPills(scr);
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
-  requestAnimationFrame(() => fitBoard(scr));
+  requestAnimationFrame(() => {
+    fitBoard(scr);
+    fitText(scr, DP_ROW_TITLE);
+    fitText(scr, '.dep-row:not(.dp) .to > span:first-child, .dep-row .to .tg, .cc-text b', { wrap: false, min: 0.6 });
+  });
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const go = ((e.target as HTMLElement).closest('[data-go]') as HTMLElement | null)?.dataset.go;
@@ -378,6 +384,7 @@ function refreshPuzzleRow() {
   old?.remove();
   if (html) head.insertAdjacentHTML('afterend', html);
   fitBoard(scr);
+  fitText(scr, DP_ROW_TITLE);
   puzzleClock();
 }
 
@@ -397,6 +404,7 @@ function untilNext() {
  * "ready", or (solved) a tick, its stars and the time to tomorrow's. No animation: the clock changes
  * once a minute.
  */
+const DP_ROW_TITLE = '.dep-row.dp .to > span:first-child';
 function puzzleRowHtml() {
   const p = puzzleToday();
   if (!p) return '';
@@ -973,7 +981,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     },
     onTutorial: (what, cartId) => {
       if (what === 'depart') tips.departed(cartId);
-      if (n !== 1) return;
+      if (n !== 1 || chal || dp) return;
       if (what === 'board') coach.step(2);
       else coach.step(3);
     },
@@ -985,7 +993,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.stop('game');
   const theme = tryTheme ?? themeInUse();
   setBodyTheme(theme);
-  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal || dp ? { finale: false } : {}) });
+  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   // The scene object is reused from level to level and its own events outlive a restart: drop the
@@ -1047,7 +1055,8 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   else if (!dp && (level.tier === 'hard' || level.tier === 'super')) queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
   if (scene !== sc) return;
-  if (n === 1) setTimeout(() => scene === sc && coach.step(1), 400);
+  // The level 1 coach only on the path: a challenge or the daily puzzle may use level 1's number too.
+  if (n === 1 && !chal && !dp) setTimeout(() => scene === sc && coach.step(1), 400);
   else setTimeout(() => scene === sc && tips.start(), 400);
 }
 
@@ -1055,9 +1064,36 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
 function renderFlight(info: BoardInfo) {
   const f = document.querySelector('#hud .flt');
   if (!f) return;
-  ($('.dest', f)).textContent = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
+  const dest = $('.dest', f);
+  const destText = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
   const left = $('.left', f);
-  left.textContent = t('bagsLeft', { n: info.left });
+  const leftText = t('bagsLeft', { n: info.left });
+  // The title shrinks to fit (never "…"). When even its smallest size has no room beside "118 BAGS"
+  // (a long title in a long language), the count becomes a bag and the number. Measured a frame
+  // later (the HUD may not be laid out yet), and again only when the title or the count's length
+  // changes, not on every move.
+  const refit = dest.textContent !== destText || flight.len !== leftText.length;
+  dest.textContent = destText;
+  flight.len = leftText.length;
+  flight.left = info.left;
+  left.setAttribute('aria-label', leftText);
+  const write = () => {
+    left.classList.toggle('short', flight.short);
+    if (flight.short) left.innerHTML = `${icon.bag}${num(flight.left)}`;
+    else left.textContent = t('bagsLeft', { n: flight.left });
+  };
+  if (refit) {
+    flight.short = false;
+    write();
+    requestAnimationFrame(() => {
+      if (!dest.isConnected) return;
+      fitText(f, '.dest', { wrap: false, min: 0.7 });
+      if (dest.scrollWidth <= dest.clientWidth + 0.5) return;
+      flight.short = true;
+      write();
+      fitText(f, '.dest', { wrap: false, min: 0.7 });
+    });
+  } else write();
   $('.nx', f).innerHTML = info.next.map(bagIcon).join('');
   const segs = $('.fsegs', f);
   if (segs.childElementCount !== info.total) segs.innerHTML = info.fill.map(() => '<i><b></b></i>').join('');
@@ -1449,6 +1485,7 @@ function showPuzzle() {
     <span class="sec-h">${esc(t('dpWeek'))}</span>
     <div class="dpweek">${week}</div>
     ${pr.stars ? `<button class="btn green" disabled>${esc(t('dpNext'))}</button>` : `<button class="btn green" data-a="start">${esc(t('dpStart'))}</button>`}`, true, undefined, 'sheet', { cls: 'dp12' });
+  fitText(m.el, 'h2, .bp-top span:first-child, .bp-row b');
   m.on('start', () => {
     m.close();
     const now = puzzleToday();
@@ -1859,6 +1896,45 @@ function showChallenge() {
 }
 
 /** Shrinks a screen title until it fits on its one line beside the coins (long words in some languages). */
+/**
+ * "Shrink, never cut" (long translations): each element matching `sel` in `root` whose text is wider
+ * than its box gets a smaller font, down to `min` of its own size; if it still does not fit, it
+ * wraps onto more lines (`wrap`, the default) instead of ending in "…". Measured once when shown and
+ * once more after the condensed font has loaded; nothing runs while the screen stays open.
+ */
+function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean } = {}) {
+  const els = [...root.querySelectorAll<HTMLElement>(sel)];
+  if (!els.length) return;
+  const fit = () => {
+    for (const el of els) {
+      if (!el.isConnected) continue;
+      el.style.fontSize = '';
+      el.classList.remove('fit2');
+      if (el.scrollWidth <= el.clientWidth + 0.5) continue;
+      const full = parseFloat(getComputedStyle(el).fontSize);
+      const min = full * (opts.min ?? 0.62);
+      let size = Math.max(min, Math.floor(((full * el.clientWidth) / el.scrollWidth) * 2) / 2);
+      el.style.fontSize = `${size}px`;
+      while (el.scrollWidth > el.clientWidth + 0.5 && size > min) {
+        size = Math.max(min, size - 0.5);
+        el.style.fontSize = `${size}px`;
+      }
+      if (el.scrollWidth > el.clientWidth + 0.5 && opts.wrap !== false) {
+        el.style.fontSize = '';
+        el.classList.add('fit2');
+        // Two lines at a size that fits each word.
+        let s2 = full;
+        while (el.scrollWidth > el.clientWidth + 0.5 && s2 > min) {
+          s2 = Math.max(min, s2 - 0.5);
+          el.style.fontSize = `${s2}px`;
+        }
+      }
+    }
+  };
+  fit();
+  void document.fonts?.ready.then(() => els.some((e) => e.isConnected) && fit());
+}
+
 function fitTitle(el: HTMLElement) {
   const fit = () => {
     el.style.fontSize = '';
@@ -2019,11 +2095,16 @@ function flyCoins(from: Element | null, to: Element | null, n = 8) {
  * for the one help that works), start again, or home. Tries are unlimited; help only costs stars.
  */
 function dpFailCard(title: string, kind: 'crane' | 'dock' | 'sort' | null, hasAd: boolean): ModalHandle {
+  const m = dpFailSheet(title, kind, hasAd);
+  fitText(m.el, 'h2, .btn');
+  return m;
+}
+function dpFailSheet(title: string, kind: 'crane' | 'dock' | 'sort' | null, hasAd: boolean): ModalHandle {
   const u = untilNext();
   const tries = dpPlay ? puzzleProgress(dpPlay).tries : 1;
   const adText = kind === 'dock' ? t('dpAdDock') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd');
   return modal(`<h2>${esc(title)}</h2>
-    <p>${esc(t('dpFail1'))} <b>${esc(t('dpFail2'))}</b></p>
+    <p>${esc(t('dpFail1', { time: new Date(nextPuzzleAt()).toLocaleTimeString(intlLang(), { hour: '2-digit', minute: '2-digit' }) }))} <b>${esc(t('dpFail2'))}</b></p>
     <div class="dptry">${icon.again}<span>${esc(t('dpTry', { n: tries }))}</span><span class="sp"></span>${icon.clock}<span>${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
     ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(adText)}</button>` : ''}
     <button class="btn ${hasAd ? 'light' : 'green'}" data-a="retry">${icon.again}${esc(t('dpRetry'))}</button>
@@ -2163,6 +2244,7 @@ export function onBack(): boolean {
   const top = openModals.at(-1);
   if (top) {
     if (top.closable) top.close();
+    else top.back?.();
     return true;
   }
   // `current`, not inLevel(): a won board frozen under its win screen is still the level on screen
@@ -2506,9 +2588,11 @@ const ticketText = (kind: keyof typeof TICKET_ICON, n: number) => (kind === 'coi
 /** What a day gives, in words, for "Yarın 6. gün: ayırıcı." */
 function rewardWords(pos: number) {
   const r = rewardOf(pos);
-  if (r.chest) return chestName(r.chest).toLocaleLowerCase(LANG);
+  // Mid-sentence in lower case, except in German, where nouns keep their capital (Sortierer, Bronzetruhe).
+  const lower = (w: string) => (LANG === 'de' ? w : w.toLocaleLowerCase(LANG));
+  if (r.chest) return lower(chestName(r.chest));
   const tk = r.ticket!;
-  return tk.kind === 'coins' ? t('coinPack', { n: num(tk.n) }) : ticketText(tk.kind, tk.n).toLocaleLowerCase(LANG);
+  return tk.kind === 'coins' ? t('coinPack', { n: num(tk.n) }) : lower(ticketText(tk.kind, tk.n));
 }
 
 /**
@@ -2543,6 +2627,7 @@ function showDaily() {
       ${chest ? `<div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div>` : ''}</div>
     <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: rewardOf(pos + 1).day, what: rewardWords(pos + 1) }))}</p>
     <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>`, true, undefined, 'sheet', { cls: 'daily12' });
+  fitText(m.el, 'h2, .sk b, .tk b');
   const after = () => {
     showHome();
     // The first daily gift is when the game offers to say when the next one is ready (once).
@@ -2591,6 +2676,7 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
     chestClaimed(x2);
     then();
   }, 'moment', { cls: 'chestm' });
+  fitText(m.el, '.ribbon, .cdays');
   confetti(m.el.querySelector('.cfall') as HTMLElement);
   sfx.star(2);
   setTimeout(() => haptic.medium(), 600);
@@ -2630,6 +2716,7 @@ function showRescue() {
     ${r.ad ? `<button class="btn green" data-a="ad">${icon.ad}${esc(t('rescueAd'))}</button>` : ''}
     ${r.coins ? `<button class="btn ${r.ad ? 'light' : 'green'}" data-a="coins" ${save.coins < r.price ? 'disabled' : ''}>${icon.coin}${esc(t('rescueCoins', { n: num(r.price) }))}</button>` : ''}
     <button class="link u" data-a="restart">${esc(t('rescueRestart'))}</button>`, true, undefined, 'sheet', { cls: 'rescue12' });
+  fitText(m.el, 'h2');
   const saved = () => {
     sfx.star(2);
     haptic.success();
@@ -2662,7 +2749,7 @@ function showRescue() {
 function askNotify() {
   if ($('#modal').childElementCount || scene) return;
   const m = modal(`<div class="bicon big">${icon.gift}</div><h2>${esc(t('notifyTitle'))}</h2><p>${esc(t('notifyDesc'))}</p>
-    <button class="btn green" data-a="yes">${esc(t('notifyYes'))}</button><button class="link" data-a="no">${esc(t('notifyNo'))}</button>`, false, undefined, '', { x: false, cls: 'confirm' });
+    <button class="btn green" data-a="yes">${esc(t('notifyYes'))}</button><button class="link" data-a="no">${esc(t('notifyNo'))}</button>`, false, undefined, '', { x: false, cls: 'confirm', back: 'no' });
   m.on('yes', async () => {
     m.close();
     const r = await askPermission('daily');
@@ -2694,9 +2781,10 @@ type ModalKind = '' | 'top' | 'bottom' | 'sheet' | 'moment' | 'pop';
  * leaves out the close button (the backdrop still closes a closable one).
  */
 /** The pop-ups on screen, newest last: the Android back button closes the top one. */
-const openModals: { wrap: HTMLElement; closable: boolean; close: () => void }[] = [];
+const openModals: { wrap: HTMLElement; closable: boolean; close: () => void; back?: () => void }[] = [];
 
-function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean } = {}): ModalHandle {
+/** `opts.back`: on a pop-up that cannot simply close, Android's back button presses this button (its data-a). */
+function modal(inner: string, closable: boolean, onClose?: () => void, kind: ModalKind = '', opts: { cls?: string; x?: boolean; back?: string } = {}): ModalHandle {
   const root = $('#modal');
   const wrap = document.createElement('div');
   const edge = kind === 'top' || kind === 'bottom';
@@ -2709,7 +2797,13 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   requestAnimationFrame(() => wrap.classList.add('in'));
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
-  const entry = { wrap, closable, close: () => close() };
+  const entry = {
+    wrap, closable, close: () => close(),
+    back: opts.back ? () => {
+      const b = wrap.querySelector<HTMLButtonElement>(`[data-a="${opts.back}"]`);
+      if (b && !b.disabled) handlers.get(opts.back!)?.(b);
+    } : undefined,
+  };
   openModals.push(entry);
   pauseBoard();
   const close = () => {

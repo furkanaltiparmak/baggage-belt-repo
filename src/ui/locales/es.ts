@@ -1,4 +1,4 @@
-import type { Dict } from './tr.ts';
+import type { Dict, Plurals } from './tr.ts';
 
 export const strings: Dict = {
   title: 'Baggage Belt',
@@ -368,7 +368,7 @@ export const strings: Dict = {
   dpNext: "Mañana, nuevo puzle",
   dpNotify: "¿Quieres un aviso? En Ajustes",
   dpHome: "Inicio",
-  dpFail1: "El puzle del día está abierto hasta medianoche.",
+  dpFail1: "El puzle del día está abierto hasta las {time}.",
   dpFail2: "Inténtalo cuantas veces quieras; si usas ayuda, solo pierdes estrellas.",
   dpTry: "Intento {n} · mismo premio",
   dpAdDock: "Ver un anuncio: +1 rampa",
@@ -408,3 +408,29 @@ export const strings: Dict = {
 
 export const cities = ["Estambul", "París", "Tokio", "Nueva York", "Río", "El Cairo", "Sídney", "Reikiavik", "Dubái", "Roma", "Seúl", "Lima", "Londres", "Berlín", "Madrid", "Ámsterdam", "Bangkok", "Singapur", "Bombay", "Pekín", "Toronto", "Ciudad de México", "Buenos Aires", "Ciudad del Cabo", "Nairobi", "Marrakech", "Atenas", "Viena", "Praga", "Estocolmo", "Los Ángeles", "San Francisco", "Miami", "Vancouver", "Hanói", "Doha", "Antalya", "Esmirna", "Bali", "Barcelona"];
 export const destinations = ["ESMIRNA", "ANTALYA", "LONDRES", "BERLÍN", "TOKIO", "ROMA", "DUBÁI", "PARÍS", "ÁMSTERDAM", "BAKÚ", "EL CAIRO", "SEÚL", "NUEVA YORK", "MADRID", "ATENAS", "BODRUM", "TRABZON", "VIENA"];
+
+export const plurals: Plurals = {
+  streakDays: { one: "{n} día seguido ganando" },
+  recHitStreak: { one: "{n} día seguido ganando" },
+  recHitWins: { one: "{n} victoria seguida" },
+  recHitSolved: { one: "{n} puzle del día resuelto" },
+  daysLeft: { one: "Queda {n} día" },
+  giftWaiting: { one: "{n} regalo te espera" },
+  locked: { one: "En aduana: falta {n} carro por salir" },
+  needStars: { one: "Consigue {n} estrella más" },
+  newBest: { one: "¡Nuevo récord! +{n} estrella" },
+  dpMoves: { one: "{n} movimiento" },
+  bagsLeft: { one: "{n} maleta" },
+  dpBagsN: { one: "{n} maleta" },
+  replayNoReward: { one: "Ya superaste este nivel con {n} estrella. Solo hay premio si consigues más estrellas." },
+  recStars: { one: "{y} / {all} estrellas · {n} nivel con 3 estrellas" },
+  rescueDays: { one: "{n} día" },
+  rescueText: { one: "Ayer no ganaste ningún nivel ni resolviste el puzle. Hoy puedes salvar tu racha de {n} día; mañana se reinicia." },
+  notifyStreak: { one: "¡No pierdas tu racha de {n} día! Gana un nivel hoy." },
+  coinPack: { one: "{n} moneda" },
+  claimCoins: { one: "Recoger {n} moneda" },
+  dpRewardN: { one: "{n} moneda" },
+  chalSub: { one: "{n} nivel · {left}" },
+  airportDoneSub: { one: "Premio: {n} moneda. Siguiente postal desbloqueada." },
+  dpShareStats: { one: "{n} movimiento · {s} estrellas" },
+};
