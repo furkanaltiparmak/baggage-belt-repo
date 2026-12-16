@@ -215,18 +215,20 @@ export async function economy(db, url) {
   if (osOf(url)) { bp.push(osOf(url)); bf += ` AND plat = $${bp.length}`; }
   const [ads, boosters, packs, buys, fails, places] = await Promise.all([
     db.query(`SELECT data->>'place' AS place, COUNT(*) AS shown, COUNT(*) FILTER (WHERE (data->>'ok')::boolean) AS watched FROM events WHERE name = 'ad_reward'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
-    db.query(`SELECT data->>'id' AS id, data->>'src' AS src, COUNT(*) AS n FROM events WHERE name = 'booster'${f} GROUP BY 1, 2 ORDER BY 1, 3 DESC`, p),
+    db.query(`SELECT data->>'id' AS id, data->>'src' AS src, COALESCE(data->>'place', '') AS place, COUNT(*) AS n FROM events WHERE name = 'booster'${f} GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC`, p),
     db.query(`SELECT (data->>'stage')::int AS stage, COUNT(*) AS n FROM events WHERE name = 'help_pack'${f} GROUP BY 1 ORDER BY 1`, p),
     db.query(`SELECT data->>'id' AS id, COUNT(*) FILTER (WHERE data->>'r' = 'ok') AS ok, COUNT(*) AS tapped FROM events WHERE name = 'shop' AND data->>'act' = 'buy'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
     db.query(`SELECT data->>'help' AS help, COUNT(*) AS n FROM events WHERE name = 'level_fail'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
     db.query(`SELECT key, place, SUM(tapped) AS tapped, SUM(ok) AS ok FROM buy_place_daily WHERE day >= CURRENT_DATE - 29${bf} GROUP BY 1, 2 ORDER BY 1, 4 DESC`, bp),
   ]);
   const PLACE = { continue: 'Kaybedince devam', double: 'Ödülü 2 katı', booster: 'Joker' };
+  const BOOST_PLACE = { fail: 'Kaybedince', '': 'belirtilmemiş' };
   const SRC = { stock: 'stoktan', coins: 'jetonla', ad: 'reklamla', help: 'yardım paketinden' };
   const HELP = { dock: '+1 rampa işe yarar', sort: 'bant düzenleme işe yarar', crane: 'vinç işe yarar (garaj tıkalı)', none: 'kurtarılamaz' };
   return page('/economy', 'Ekonomi', `${await head(db, url, 'Ekonomi', 'Reklamlar, jokerler, satın almalar.')}
     <h2>Ödüllü reklamlar</h2>${table(ads.rows, [['place', 'Yer', (v) => esc(PLACE[v] ?? v)], ['shown', 'Gösterildi'], ['watched', 'İzlendi']])}
-    <h2>Joker kullanımı</h2>${table(boosters.rows, [['id', 'Joker'], ['src', 'Kaynak', (v) => esc(SRC[v] ?? v)], ['n', 'Kullanım']])}
+    <h2>Joker kullanımı</h2><p class="muted small">Yer: Kaybedince = kayıp ekranındaki "Güçlendiricini kullan" düğmesi; bölüm içinden kullanılanlar "belirtilmemiş".</p>
+    ${table(boosters.rows, [['id', 'Joker'], ['src', 'Kaynak', (v) => esc(SRC[v] ?? v)], ['place', 'Yer', (v) => esc(BOOST_PLACE[v] ?? v)], ['n', 'Kullanım']])}
     <h2>Satın almalar</h2>${table(buys.rows, [['id', 'Ürün'], ['tapped', 'Dokunuldu'], ['ok', 'Satın alındı']])}
     <h2>Satın alma yeri</h2><p class="muted small">Son 30 gün, ürün ve yere göre: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Yeri bildirmeyen ürünler "belirtilmemiş". Tarih seçmek ve gelir için Gelir ve kaynak sayfası.</p>
     ${table(places.rows, [['key', 'Ürün'], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu'], ['ok', 'Satın alındı'], ['ok', 'Dönüşüm', (v, r) => (Number(r.tapped) ? `%${Math.round((100 * Number(v)) / Number(r.tapped))}` : '–')]], { empty: 'Son 30 günde satın alma dokunuşu yok. Bu tablo 1.2 panel sürümüyle başladı.' })}
