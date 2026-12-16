@@ -208,6 +208,11 @@ def adapters():
         s = s.replace('/* End XCSwiftPackageProductDependency section */',
             f'\t\t{dep} /* {product} */ = {{\n\t\t\tisa = XCSwiftPackageProductDependency;\n\t\t\tpackage = {pkg} /* XCRemoteSwiftPackageReference "{repo}" */;\n'
             f'\t\t\tproductName = {product};\n\t\t}};\n/* End XCSwiftPackageProductDependency section */')
+    # Mediation adapters are found by class name at run time: without -ObjC the linker drops them (and the
+    # Unity and Mintegral SDKs) from the app, and AdMob cannot reach these networks (Google's SPM setup asks for it).
+    if '"-ObjC"' not in s:
+        s = s.replace('PRODUCT_BUNDLE_IDENTIFIER = com.sixfin.bagajbandi;',
+            'OTHER_LDFLAGS = (\n\t\t\t\t\t"$(inherited)",\n\t\t\t\t\t"-ObjC",\n\t\t\t\t);\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.sixfin.bagajbandi;')
     PBX.write_text(s)
 
 info_plist()
