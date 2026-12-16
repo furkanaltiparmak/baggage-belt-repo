@@ -66,6 +66,20 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+
+    // Install source, once per install (BBAttrPlugin, docs/GELIR-OLCUM.md section 3).
+    implementation 'com.android.installreferrer:installreferrer:2.2'
+
+    // AdMob mediation partners for rewarded and interstitial (docs/GELIR-OLCUM.md section 6).
+    // Which network serves is chosen by the mediation groups in AdMob; no code calls them. These
+    // are the newest adapters built against play-services-ads 25.4.0, the version the AdMob plugin
+    // uses today: the next ones need 25.5.0 and would raise the Google Mobile Ads SDK with them.
+    // When play-services-ads goes up, raise these together with it.
+    implementation 'com.google.ads.mediation:applovin:13.6.4.2'
+    implementation 'com.google.ads.mediation:unity:4.20.1.0'
+    implementation 'com.unity3d.ads:unity-ads:4.20.1' // the Unity adapter does not bring its SDK; same version as the adapter
+    implementation 'com.google.ads.mediation:vungle:7.7.8.1'
+    implementation 'com.google.ads.mediation:mintegral:17.1.81.1'
 }
 
 apply from: 'capacitor.build.gradle'

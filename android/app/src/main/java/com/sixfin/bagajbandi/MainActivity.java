@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // The game's own plugin (reminders); the npm plugins register themselves.
         registerPlugin(BBNotifyPlugin.class);
+        registerPlugin(BBAttrPlugin.class);
         super.onCreate(savedInstanceState);
         // The game is drawn to a fixed design, as on iOS: the system font size must not scale
         // the HTML text (WebView starts with textZoom = font scale x 100, e.g. 130 at 1.3).
