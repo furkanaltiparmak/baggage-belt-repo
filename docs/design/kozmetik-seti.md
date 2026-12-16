@@ -392,3 +392,8 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesD
 | ja | 今日はあと1回 | 明日また試せます |
 | ko | 오늘 1회 남음 | 내일 다시 써 보기 |
 | zh | 今天还剩 1 次 | 明天再试 |
+
+### Kullanıcı kararları, 2. güncelleme (2026-12-16)
+- Beş keşif özelliği varsayılan **açık** (oyunun kendi varsayılanında ve panelde). 13 yeni öğe `off: true` kalır; kullanıcı panelden açacak.
+- Deneme **günlük değil**: her öğe ömür boyu yalnızca bir kez denenebilir, ertesi gün yeni hak gelmez. `tryIt.perDay` kalkar; tryIt yalnızca `on` ve `effects`. Kayıtta denenen öğeler listesi.
+- Reklamsız Paket ana ekranda yok; yalnızca mağazada (Jeton sekmesinin en üstü, Vitrin açıksa orada da). Kendiliğinden açılmaz.
