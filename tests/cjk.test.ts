@@ -1,0 +1,50 @@
+// Phrase marks for Japanese and Chinese titles (src/ui/cjk.ts): a line may break only between the
+// pieces, so no word is cut ("イスタンブールのポス / トカード") and particles stay on their word.
+// Run: node --experimental-strip-types tests/cjk.test.ts (part of `npm test`).
+import { cjkPhrases } from '../src/ui/cjk.ts';
+import * as ja from '../src/ui/locales/ja.ts';
+import * as zh from '../src/ui/locales/zh.ts';
+
+let failures = 0;
+let checks = 0;
+const ok = (what: string, cond: boolean) => {
+  checks++;
+  if (!cond) {
+    failures++;
+    console.log('FAIL', what);
+  }
+};
+const KANA = /[\p{Script=Katakana}ー]/u;
+
+for (const [lang, loc] of [['ja', ja], ['zh', zh]] as const) {
+  const seg = new Intl.Segmenter(lang, { granularity: 'word' });
+  const d = loc.strings as unknown as Record<string, string>;
+  const keep = [...loc.cities, ...loc.destinations];
+  const titles = [
+    ...loc.cities.map((c) => d.postcardOf.replace('{city}', c)),
+    ...['dpTitle', 'records', 'finaleLevel', 'recWins', 'recStreak', 'recDpSolved', 'recDpFirst', 'recDpMoves', 'recDpMovesSub', 'recLevel', 'recInRow', 'recTotals', 'chal', 'dpSolved', 'giftTitle', 'win'].map((k) => d[k]).filter(Boolean),
+  ];
+  for (const text of titles) {
+    const parts = cjkPhrases(text, seg, lang, keep);
+    ok(`${lang} "${text}" keeps every character`, parts.join('') === text);
+    for (let i = 1; i < parts.length; i++) {
+      const a = parts[i - 1].slice(-1);
+      const b = parts[i][0];
+      ok(`${lang} "${text}": no break inside a katakana word (${parts.join(' / ')})`, !(KANA.test(a) && KANA.test(b)));
+      if (lang === 'ja') ok(`${lang} "${text}": no line starts with a particle (${parts.join(' / ')})`, !/^[\p{Script=Hiragana}]/u.test(parts[i]));
+    }
+  }
+  // The city name never splits inside the postcard title.
+  for (const c of loc.cities) {
+    const text = d.postcardOf.replace('{city}', c);
+    const at = text.indexOf(c);
+    let pos = 0;
+    const cuts = cjkPhrases(text, seg, lang, keep).slice(0, -1).map((p) => (pos += p.length));
+    ok(`${lang} "${text}": the city "${c}" is not split (${cjkPhrases(text, seg, lang, keep).join(' / ')})`, !cuts.some((x) => x > at && x < at + c.length));
+  }
+}
+const seg = new Intl.Segmenter('ja', { granularity: 'word' });
+ok('ja イスタンブールの / ポストカード', cjkPhrases('イスタンブールのポストカード', seg, 'ja').join('/') === 'イスタンブールの/ポストカード');
+
+console.log(`cjk: ${checks} checks, ${failures} failures`);
+if (failures) process.exit(1);

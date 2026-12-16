@@ -9,7 +9,7 @@
     "build:test": "tsc --noEmit && vite build --mode staging && node --experimental-strip-types --no-warnings scripts/release-check.ts --dist test",
     "build:prod": "tsc --noEmit && vite build --mode production && node --experimental-strip-types --no-warnings scripts/release-check.ts --dist live",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --no-warnings tests/streak.test.ts && node --experimental-strip-types --no-warnings tests/notify.test.ts && node --experimental-strip-types --no-warnings tests/i18n.test.ts && node --experimental-strip-types tests/levels.test.ts",
+    "test": "node --experimental-strip-types --no-warnings tests/streak.test.ts && node --experimental-strip-types --no-warnings tests/notify.test.ts && node --experimental-strip-types --no-warnings tests/i18n.test.ts && node --experimental-strip-types --no-warnings tests/cjk.test.ts && node --experimental-strip-types tests/levels.test.ts",
     "build:play": "vite build --config vite.play.config.ts",
     "ios:test": "npm run build:test && npx cap sync ios && python3 scripts/ios-setup.py && npx cap open ios",
     "levels": "node --experimental-strip-types scripts/build-all-levels.ts 100",

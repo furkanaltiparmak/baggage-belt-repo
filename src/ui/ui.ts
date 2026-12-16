@@ -15,6 +15,7 @@ import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
+import { cjkPhrases } from './cjk.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
 import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
@@ -367,7 +368,10 @@ function fitBoard(scr: HTMLElement) {
   const rows = dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)');
   rows.forEach((r) => (r.hidden = false));
   const bottom = dep.getBoundingClientRect().bottom - 2;
-  rows.forEach((r) => r.getBoundingClientRect().bottom > bottom && (r.hidden = true));
+  // From the first row that does not fit, all are hidden: rows are not all the same height (a tag
+  // under its city), and a shorter one after it must not move up into the gap out of order.
+  const first = [...rows].findIndex((r) => r.getBoundingClientRect().bottom > bottom);
+  if (first >= 0) rows.forEach((r, i) => i >= first && (r.hidden = true));
 }
 
 // ---------------------------------------------------------------- daily puzzle row (1.2.0)
@@ -1781,6 +1785,7 @@ function showRecords() {
       <span class="rsec">${esc(t('recTotals'))}</span>
       <div class="rc wide tot">${totalsHtml()}</div>
     </div>`;
+  cjkBreaks(scr, '.rc small, .rc b, .rsec');
   fitTitle($('.scr-title', scr));
   scr.onclick = (e) => {
     if ((e.target as HTMLElement).closest('[data-go="home"]')) showHome();
@@ -1945,6 +1950,39 @@ function showChallenge() {
 
 /** Shrinks a screen title until it fits on its one line beside the coins (long words in some languages). */
 /**
+ * Japanese and Chinese have no spaces, and Safari cannot find phrase boundaries itself (no
+ * `word-break: auto-phrase`), so "イスタンブールのポストカード" could break inside ポストカード. Here
+ * the text of each element matching `sel` is cut into phrases (Intl.Segmenter words, with particles,
+ * okurigana, digits and punctuation kept on their word), a <wbr> goes between them, and `.cjk`
+ * (keep-all) lets a line break only there. Android's auto-phrase still applies on top. Other
+ * languages: nothing.
+ */
+function cjkBreaks(root: ParentNode, sel: string) {
+  if ((LANG !== 'ja' && LANG !== 'zh') || typeof Intl.Segmenter !== 'function') return;
+  const seg = new Intl.Segmenter(LANG, { granularity: 'word' });
+  const keep = [...CITIES, ...DESTINATIONS]; // city names never split across lines
+  const els = root instanceof HTMLElement && root.matches(sel) ? [root] : [...root.querySelectorAll<HTMLElement>(sel)];
+  for (const el of els) {
+    if (el.dataset.cjk) continue;
+    el.dataset.cjk = '1';
+    el.classList.add('cjk');
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walk.nextNode()) texts.push(walk.currentNode as Text);
+    for (const node of texts) {
+      const parts = cjkPhrases(node.data, seg, LANG, keep);
+      if (parts.length < 2) continue;
+      const frag = document.createDocumentFragment();
+      parts.forEach((p, i) => {
+        if (i) frag.append(document.createElement('wbr'));
+        frag.append(p);
+      });
+      node.replaceWith(frag);
+    }
+  }
+}
+
+/**
  * "Shrink, never cut" (long translations): each element matching `sel` in `root` whose text is wider
  * than its box gets a smaller font, down to `min` of its own size; if it still does not fit, it wraps
  * onto more lines (`wrap`, the default) instead of ending in "…". Lines break only between words,
@@ -1978,6 +2016,7 @@ function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boo
       if (!over(el)) continue;
       if (opts.wrap !== false) {
         // More lines, from the full size; a word wider than the box makes it smaller still.
+        cjkBreaks(el, '*');
         el.classList.add('fit2');
         shrink(el, full, floor);
       } else shrink(el, min, floor);
