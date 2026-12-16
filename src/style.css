@@ -555,8 +555,11 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
    that scrolls clips its content above it, so nothing scrolls under the navigation buttons or the
    home bar. */
 .mcard.sheet { padding-bottom: calc(max(0px, 14 * var(--p) - var(--sab)) + 10 * var(--p)); border-bottom: var(--sab) solid transparent; }
-/* A closing pop-up takes no taps: one made as it slides away went to what was under the finger in it. */
-.mwrap:not(.in), .mwrap:not(.in) * { pointer-events: none !important; }
+/* A closing pop-up's content takes no taps (one made as it slid away went to what was under the
+   finger in it), and its full-screen backdrop takes them all, so none reaches the screen or the board
+   under it before it is gone (modal() removes it when its slide is over). */
+.mwrap:not(.in) * { pointer-events: none !important; }
+.mwrap:not(.in) { pointer-events: auto !important; }
 /* a sheet that fits never scrolls: the finger drags the sheet itself */
 .mcard.sheet.fit { overflow: hidden; touch-action: none; }
 /* a sheet with a fixed header (shop): title, coins, close and tabs stay; only the list below scrolls */
