@@ -223,9 +223,11 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 @keyframes pcNext { 50% { opacity: .45; } }
 .postcard .pcp.pop { animation: pcPop .7s var(--out) both; transform-origin: 50% 70%; transform-box: fill-box; }
 @keyframes pcPop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
+/* Scrolled lists end at the tab bar's top: nothing scrolls into the strip under it, where Android's
+   navigation buttons or the iPhone's home bar are (only the ground shows there). */
 .cards-scroll, .lvscroll {
-  position: absolute; left: 0; right: 0; top: calc(var(--top) + 60 * var(--p)); bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: calc(4 * var(--p)) calc(20 * var(--p)) calc(max(var(--sab), calc(14 * var(--p))) + 96 * var(--p));
+  position: absolute; left: 0; right: 0; top: calc(var(--top) + 60 * var(--p)); bottom: calc(max(var(--sab), calc(14 * var(--p))) + 64 * var(--p)); overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: calc(4 * var(--p)) calc(20 * var(--p)) calc(24 * var(--p));
 }
 .pcframe { position: relative; display: block; background: var(--paper); padding: calc(6 * var(--p)); border-radius: calc(6 * var(--p)); box-shadow: 0 calc(6 * var(--p)) calc(18 * var(--p)) rgba(0, 0, 0, .35); }
 .pcframe svg { border-radius: calc(2 * var(--p)); }
@@ -549,6 +551,12 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .mwrap.in .mcard.sheet { transform: translateY(var(--drag, 0px)); }
 .mwrap:not(.in) .mcard.sheet { transform: translateY(100%); transition: transform .22s ease-in; }
 .mcard.sheet.dragging { transition: none; }
+/* The bottom safe area is the sheet's bottom border, transparent over its own background: a sheet
+   that scrolls clips its content above it, so nothing scrolls under the navigation buttons or the
+   home bar. */
+.mcard.sheet { padding-bottom: calc(max(0px, 14 * var(--p) - var(--sab)) + 10 * var(--p)); border-bottom: var(--sab) solid transparent; }
+/* A closing pop-up takes no taps: one made as it slides away went to what was under the finger in it. */
+.mwrap:not(.in), .mwrap:not(.in) * { pointer-events: none !important; }
 /* a sheet that fits never scrolls: the finger drags the sheet itself */
 .mcard.sheet.fit { overflow: hidden; touch-action: none; }
 /* a sheet with a fixed header (shop): title, coins, close and tabs stay; only the list below scrolls */
@@ -1089,8 +1097,8 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 #screen.records .scr-title { flex: 1; font-size: calc(28 * var(--p)); }
 .rtro { display: flex; color: var(--sign); }
 .rtro svg { font-size: calc(26 * var(--p)); }
-.recs { position: absolute; left: 0; right: 0; top: calc(var(--top) + 66 * var(--p)); bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
-  padding: 0 calc(16 * var(--p)) calc(max(var(--sab), calc(14 * var(--p))) + 20 * var(--p)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--p)); align-content: start; }
+.recs { position: absolute; left: 0; right: 0; top: calc(var(--top) + 66 * var(--p)); bottom: var(--sab); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  padding: 0 calc(16 * var(--p)) calc(max(0px, 14 * var(--p) - var(--sab)) + 20 * var(--p)); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--p)); align-content: start; }
 .rc { position: relative; background: var(--panel); border-radius: var(--r-l); padding: calc(14 * var(--p)); display: flex; flex-direction: column; gap: calc(6 * var(--p)); min-width: 0; }
 .rc small { font-size: calc(13 * var(--p)); font-weight: 700; color: var(--muted); }
 .rc > b { font-family: var(--cond); font-weight: 700; font-size: calc(40 * var(--p)); line-height: 1; color: var(--sign); }
