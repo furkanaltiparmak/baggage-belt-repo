@@ -3,9 +3,14 @@ import type { Box } from '../game/GameScene.ts';
 /**
  * Guidance drawn over the game without stopping it: a soft dim with holes, rings around what
  * matters, small labels ("TAP", "NEW") and a tip box next to its target. Positions are game units
- * (the stage is 780 × 1688), turned into percentages so they follow the stage's size.
+ * (the board's stage is 780 × 1688), turned into percentages of the guide layer, which covers that
+ * stage on screen (style.css .spot-layer: centred, from the top; a wider or taller screen shows more
+ * around it, and marks may reach out there).
  */
 const W = 780, H = 1688;
+
+/** All of any screen round the stage (the dim reaches past the layer: its svg does not clip). */
+const SCREEN: Box = { x: -2 * W, y: -H, w: 5 * W, h: 3 * H };
 
 const layer = () => {
   let el = document.getElementById('guide');
@@ -51,7 +56,7 @@ export class Guide {
   }
 
   /** Dims `area` (or the whole screen) except for the holes; optional dotted path on top. */
-  dim(holes: Box[], area: Box = { x: 0, y: 0, w: W, h: H }, opacity = 0.6, path = '') {
+  dim(holes: Box[], area: Box = SCREEN, opacity = 0.6, path = '') {
     const id = `m${Math.random().toString(36).slice(2, 8)}`;
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
@@ -59,7 +64,7 @@ export class Guide {
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('aria-hidden', 'true');
     svg.innerHTML = `<defs><mask id="${id}"><rect x="${area.x}" y="${area.y}" width="${area.w}" height="${area.h}" rx="24" fill="#fff"/>${holes.map((h) => `<rect x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" rx="18" fill="#000"/>`).join('')}</mask></defs>
-      <rect width="${W}" height="${H}" fill="rgba(8,10,15,${opacity})" mask="url(#${id})"/>${path}`;
+      <rect x="${SCREEN.x}" y="${SCREEN.y}" width="${SCREEN.w}" height="${SCREEN.h}" fill="rgba(8,10,15,${opacity})" mask="url(#${id})"/>${path}`;
     this.el.appendChild(svg);
     return svg;
   }
@@ -159,12 +164,17 @@ export class Guide {
   }
 }
 
+/** Where the board's 780 × 1688 stage is on screen: its top left in css px and css px per game unit. */
+export function boardFrame() {
+  const r = layer().getBoundingClientRect();
+  return { left: r.left, top: r.top, k: r.width / W || 0.5 };
+}
+
 /** A box in game units for a DOM element on the stage (booster buttons, for example). */
 export function boxOf(el: Element): Box {
-  const st = document.getElementById('stage')!.getBoundingClientRect();
+  const f = boardFrame();
   const r = el.getBoundingClientRect();
-  const k = W / st.width;
-  return { x: (r.left - st.left) * k, y: (r.top - st.top) * k, w: r.width * k, h: r.height * k };
+  return { x: (r.left - f.left) / f.k, y: (r.top - f.top) / f.k, w: r.width / f.k, h: r.height / f.k };
 }
 
 /** A dotted curve from a to b with an arrow head, for `Guide.dim(..., path)`. */

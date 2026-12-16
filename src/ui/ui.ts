@@ -62,7 +62,7 @@ import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
 import { dayIso, dayNum, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
 import { fxCanvas, startTrailPreviews, wakePreviews } from './trailPreview.ts';
-import { boxOf, dottedPath, grow, Guide } from './guide.ts';
+import { boardFrame, boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -1346,12 +1346,13 @@ function buyBooster(id: BoosterId) {
   // Point the card's tail at what opened it: the booster button below, or the + bay up by the docks.
   const card = m.el.firstElementChild as HTMLElement;
   const st = $('#stage').getBoundingClientRect();
-  const k = st.width / 780;
   const plus = id === 'dock' ? scene?.plusBox() : null;
   if (plus) {
+    // The board's stage is centred on a wider screen: game units to css px from its frame.
+    const f = boardFrame();
     card.classList.add('below');
-    card.style.setProperty('--pt', `${(plus.y + plus.h) * k + 14}px`);
-    card.style.setProperty('--ax', `${(plus.x + plus.w / 2) * k - card.offsetLeft}px`);
+    card.style.setProperty('--pt', `${f.top - st.top + (plus.y + plus.h) * f.k + 14}px`);
+    card.style.setProperty('--ax', `${f.left - st.left + (plus.x + plus.w / 2) * f.k - card.offsetLeft}px`);
   } else {
     const btn = document.querySelector(`#boosters [data-b="${id}"]`);
     if (btn) {

@@ -67,7 +67,7 @@ const keys = (id: KzThemeId, geo: DecorGeo, a: Art) => {
   const { dy, db } = offsets(a, geo);
   const g = garageBox(geo);
   return {
-    bg: `kz-bg-${id}-${dy}-${db}`,
+    bg: `kz-bg-${id}-${dy}-${db}-${Math.round(geo.L)}-${Math.round(geo.H)}`,
     frame: `kz-frame-${id}-${g.x}-${g.y}-${g.w}-${g.h}`,
     top: `kz-top-${id}`,
     dock: (i: number) => dockKey(id, i),
@@ -86,7 +86,10 @@ function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
     if (!s.textures.exists(key)) s.load.svg(key, uri);
   };
   const { dy, db } = offsets(a, geo);
-  const W = geo.W, H = geo.H;
+  const W = 780, H = Math.round(geo.H);
+  // A wider screen shows more at both sides (from L to R): there the picture goes on mirrored, so its
+  // edges meet.
+  const L = Math.min(0, Math.round(geo.L)), R = W - L;
   if (!s.textures.exists(k.bg)) {
     // Walls run from where they were drawn down to the top of the band.
     const wTop = a.geo.wallTop + dy, wBot = a.geo.band[0] + db;
@@ -94,8 +97,9 @@ function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
       + `<g transform="translate(0 ${dy})">${a.upper}</g>`
       + `<g clip-path="url(#kzWalls)"><g transform="translate(0 ${dy})">${a.walls}</g></g>`
       + `<g transform="translate(0 ${db})">${a.band}</g>`;
-    const clip = `<clipPath id="kzWalls"><rect x="0" y="${wTop}" width="${W}" height="${Math.max(0, wBot - wTop)}"></rect></clipPath>`;
-    load(k.bg, svgUri(W, H, `0 0 ${W} ${H}`, a.defs + clip, body));
+    const clip = `<clipPath id="kzWalls"><rect x="${L}" y="${wTop}" width="${R - L}" height="${Math.max(0, wBot - wTop)}"></rect></clipPath>`;
+    const sides = L < 0 ? `<g transform="matrix(-1 0 0 1 0 0)">${body}</g><g transform="matrix(-1 0 0 1 ${2 * W} 0)">${body}</g>` : '';
+    load(k.bg, svgUri(R - L, H, `${L} 0 ${R - L} ${H}`, a.defs + clip, body + sides));
   }
   const [, iy0, , iy1] = a.geo.inner;
   a.geo.docks.forEach(([x0, x1], i) => {
@@ -135,7 +139,7 @@ export function kzBelow(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
   if (!a) return;
   const k = keys(id, geo, a);
   const { off } = offsets(a, geo);
-  if (s.textures.exists(k.bg)) s.add.image(0, 0, k.bg).setOrigin(0).setDepth(0);
+  if (s.textures.exists(k.bg)) s.add.image(Math.min(0, Math.round(geo.L)), 0, k.bg).setOrigin(0).setDepth(0);
   for (const n of a.anims) {
     const key = k.anim(n.name);
     if (!s.textures.exists(key)) continue;

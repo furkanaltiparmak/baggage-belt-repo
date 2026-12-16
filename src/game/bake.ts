@@ -49,12 +49,14 @@ let serial = 0;
 /** Development only: `window.__noBake = true` before a level starts draws it the old way, to compare. */
 const bakingOff = () => import.meta.env.DEV && !!(window as unknown as { __noBake?: boolean }).__noBake;
 
-/** A drawing on the scene itself only shows inside the game area: no texture beyond it (a 900 px light ray). */
+/** A drawing on the scene itself only shows inside what the camera sees: no texture beyond it (a 900 px light ray). */
 function clip(g: Phaser.GameObjects.Graphics, box: Box | null): Box | null {
   if (!box || g.parentContainer || g.x || g.y || g.rotation || g.scaleX !== 1 || g.scaleY !== 1) return box;
+  const cam = g.scene.cameras.main;
   const { width, height } = g.scene.sys.scale;
-  const x0 = Math.max(0, box.x), y0 = Math.max(0, box.y);
-  const x1 = Math.min(width, box.x + box.w), y1 = Math.min(height, box.y + box.h);
+  const z = cam.zoom || 1;
+  const x0 = Math.max(cam.scrollX, box.x), y0 = Math.max(cam.scrollY, box.y);
+  const x1 = Math.min(cam.scrollX + width / z, box.x + box.w), y1 = Math.min(cam.scrollY + height / z, box.y + box.h);
   return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 

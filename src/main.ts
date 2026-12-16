@@ -45,6 +45,22 @@ function testBadge() {
   document.body.appendChild(b);
 }
 
+/**
+ * The game's size for the screen: the whole of it, W × H at least (more at the sides or below on a
+ * wider or taller screen; GameScene.view). A canvas past about 1.7 million pixels drew at half the
+ * frame rate in testing (Chrome's software GL, as on emulators), so a bigger one is drawn at a lower
+ * resolution and the scene's camera zooms out to match (GameScene.fitView).
+ */
+const MAX_PIXELS = 1_600_000;
+function gameSize(): [number, number] {
+  const el = document.getElementById('game')!;
+  const vw = el.clientWidth || W, vh = el.clientHeight || H;
+  const z = Math.min(vw / W, vh / H);
+  const ww = vw / z, wh = vh / z;
+  const k = Math.min(1, Math.sqrt(MAX_PIXELS / (ww * wh)));
+  return [Math.round(ww * k), Math.round(wh * k)];
+}
+
 async function boot() {
   testBadge();
   await loadSave();
@@ -62,10 +78,11 @@ async function boot() {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: W,
-    height: H,
+    width: gameSize()[0],
+    height: gameSize()[1],
     transparent: true,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    // Sized by gameSize (and again when the screen changes); style.css stretches the canvas over the stage.
+    scale: { mode: Phaser.Scale.NONE },
     render: { antialias: true, roundPixels: false, powerPreference: 'default' },
     // A hard cap (the target alone lets 120 Hz screens draw twice as often); the scene drops to 30 when idle.
     fps: { target: 60, limit: 60 },
@@ -77,6 +94,10 @@ async function boot() {
   });
   // Same jitter allowance as GameScene.setFps: an exact 16.67 ms limit drops frames that come early.
   (game.loop as unknown as { _limitRate: number })._limitRate = 1000 / 60 - 1;
+  window.addEventListener('resize', () => {
+    const [w, h] = gameSize();
+    if (w !== game.scale.width || h !== game.scale.height) game.scale.resize(w, h);
+  });
   game.events.once('ready', () => {
     game.scene.add('game', GameScene, false);
     initUi(game);
