@@ -1,0 +1,61 @@
+# Kozmetik seti ve keşif: panel sözleşmesi (1.2.0)
+
+Tasarım ve kararlar: `docs/design/kozmetik-seti.md`. Panel: Mağaza sayfası (`server/railway/shoppage.js`).
+Hepsi `/levels.json` içindeki var olan `shop` nesnesinde gelir (her iki cevapta da: tam ve `have=` ile kısa).
+Bu belge değişirse önce koordinatöre ve ortak geliştiriciye söyle.
+
+## 1. Katalog: `shop.items`
+
+Bugünkü gibi `{ "<kimlik>": { "on": bool, "price": int, "new"?: true } }`.
+
+- 13 yeni satır, panelde başlangıçta `on: false`:
+
+| Kimlik | Jeton | Kimlik | Jeton |
+|---|---|---|---|
+| `theme:vip` | 2.000 | `trail:runway` | 1.500 |
+| `theme:istanbul` | 2.500 | `tap:stamp` | 800 |
+| `theme:cappadocia` | 2.500 | `tap:focus` | 600 |
+| `theme:paris` | 2.500 | `win:fireworks` | 2.000 |
+| `theme:amsterdam` | 2.000 | `win:boarding` | 1.800 |
+| `trail:flaps` | 1.500 | `win:tags` | 1.500 |
+| `trail:tags` | 1.200 | | |
+
+- `new: true`: öğe "yeni" sayılır (YENİ noktası ve kart etiketi). Panelde her satırda "yeni" kutusu; 13 yeni öğede başlangıçta işaretli. Alan yoksa öğe yeni değildir.
+- Fiyat 1–100.000. 1.1.0 bilmediği kimlikleri ve `new`'i yok sayar.
+
+## 2. Keşif: `shop.discover`
+
+Her alan her zaman dolu gelir. Alan yoksa ya da bozuksa oyun kendi varsayılanını kullanır ve o özelliği kapalı (`on: false`) sayar.
+
+```json
+"discover": {
+  "shopShowcase": { "on": false, "featured": "", "video": true },
+  "introGift":    { "on": false, "level": 12, "theme": "theme:sunrise", "fallback": "theme:tropic" },
+  "tryIt":        { "on": false, "perDay": 1, "effects": true, "sameItemPerDay": 1 },
+  "buyHint":      { "on": false, "everyDays": 3, "minLevel": 10 },
+  "newDot":       { "on": false, "newDays": 7 }
+}
+```
+
+| Alan | Anlamı | Sınır |
+|---|---|---|
+| `shopShowcase.on` | Mağaza "Vitrin" sekmesiyle açılır (seçenek A). | |
+| `shopShowcase.featured` | Öne çıkan öğe; `""` = en yeni setin en pahalı teması. | katalogdaki, ücretsiz olmayan bir kimlik ya da `""` |
+| `shopShowcase.video` | Öne çıkan kartta video; `false` ise poster görseli. | |
+| `introGift.level` | Bu bölüm ilk kez kazanılınca hediye tema. | 1–5000 |
+| `introGift.theme`, `fallback` | Hediye tema ve oyuncuda varsa yedeği (o da varsa çıkmaz). | katalogdaki temalar, birbirinden farklı |
+| `tryIt.perDay` | Günlük deneme hakkı, bütün öğeler toplam. | 0–10 |
+| `tryIt.effects` | Deneme izlere, dokunmaya ve kutlamalara da açık. | |
+| `tryIt.sameItemPerDay` | Aynı öğe günde en fazla. | 1–10 |
+| `buyHint.everyDays` | Hatırlatma en fazla bu kadar günde bir. | 1–30 |
+| `buyHint.minLevel` | Bu bölümden önce hatırlatma yok. | 1–5000 |
+| `newDot.newDays` | Kartlardaki "YENİ" etiketi bu kadar gün (ya da alınana kadar). | 1–60 |
+
+Kullanıcı kararıyla (2026-12-16) beşi de başlangıçta kapalı; açmak panelden.
+
+## Panel
+
+- Mağaza → ürün tablosu: "yeni" sütunu.
+- Mağaza → Keşif kartı: beş özellik, her biri Açık/Kapalı ve ayarları. Kayıt `app_settings` `discover` anahtarında.
+- Geçersiz değer kaydedilmez; hatalı alan söylenir ve işaretlenir, girilen değerler formda kalır.
+- `copy-from-live.js` (staging tazeleme) `discover`'ı kopyalamaz; staging'de ayrıca ayarlanır.
