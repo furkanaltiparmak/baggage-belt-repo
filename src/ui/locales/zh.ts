@@ -56,6 +56,7 @@ export const strings: Dict = {
   adFreeDoneSub: "关卡之间不再有广告。",
   adFreeRestored: "已恢复免广告",
   rescueCont: "继续游戏",
+  useYours: "使用道具（{n}）",
   owned: "已购买",
   coinPack: "{n}金币",
   plusBoosters: "+ 每种道具{n}个",

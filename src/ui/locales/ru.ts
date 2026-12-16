@@ -56,6 +56,7 @@ export const strings: Dict = {
   adFreeDoneSub: "Больше никакой рекламы между уровнями.",
   adFreeRestored: "Отключение рекламы восстановлено",
   rescueCont: "Продолжить",
+  useYours: "Использовать бустер ({n})",
   owned: "Куплено",
   coinPack: "Монеты: {n}",
   plusBoosters: "+ каждого бустера: {n}",

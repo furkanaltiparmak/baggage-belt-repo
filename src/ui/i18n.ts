@@ -65,8 +65,21 @@ export function t(key: keyof Dict, vars?: Record<string, string | number>): stri
   // {n} may come already formatted with digit grouping (num(): "1.500", "1 500").
   const n = typeof vars?.n === 'number' ? vars.n : typeof vars?.n === 'string' && /^[\d\s.,\u00a0\u202f']+$/.test(vars.n) ? Number(vars.n.replace(/\D/g, '')) : NaN;
   let s = (forms && Number.isFinite(n) && forms[pluralRules.select(n)]) || dict[key];
-  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
-  return s;
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, k === 'city' ? `\u0001${v}` : String(v));
+  return vars?.city !== undefined ? beforeCity(s, LANG) : s;
+}
+
+/**
+ * The word before a city name, as the language joins it: French "de Istanbul" → "d’Istanbul",
+ * "de Le Caire" → "du Caire"; Spanish "de El Cairo" → "del Cairo"; Italian "di Il Cairo" → "del
+ * Cairo", "da Il Cairo" → "dal Cairo"; Portuguese "de Rio" → "do Rio", "de Cidade do Cabo" → "da Cidade do Cabo". `\u0001` marks where the city starts (t() puts it there).
+ */
+export function beforeCity(s: string, lang: Lang): string {
+  if (lang === 'fr') s = s.replace(/\bde \u0001Le /g, 'du ').replace(/\bde \u0001Les /g, 'des ').replace(/\bde \u0001(?=[AEIOUYÀÂÉÈÊËÎÏÔÛÜaeiouy])/g, 'd’');
+  else if (lang === 'es') s = s.replace(/\bde \u0001El /g, 'del ');
+  else if (lang === 'it') s = s.replace(/\bdi \u0001Il /g, 'del ').replace(/\bda \u0001Il /g, 'dal ');
+  else if (lang === 'pt') s = s.replace(/\bde \u0001(?=(Rio|Cairo)\b)/g, 'do \u0001').replace(/\bde \u0001(?=Cidade )/g, 'da \u0001');
+  return s.replace(/\u0001/g, '');
 }
 
 /** Numbers with the language's digit grouping (1.000 / 1,000 / 1 000). */

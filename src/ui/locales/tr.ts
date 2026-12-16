@@ -54,6 +54,7 @@ export const strings = {
   adFreeDoneSub: "Bölüm aralarında artık reklam çıkmaz.",
   adFreeRestored: "Reklamsızlık geri yüklendi",
   rescueCont: "Devam et",
+  useYours: "Güçlendiricini kullan ({n})",
   owned: 'Satın alındı',
   coinPack: '{n} jeton',
   plusBoosters: '+ her güçlendiriciden {n}',
