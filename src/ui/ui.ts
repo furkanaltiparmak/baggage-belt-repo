@@ -23,7 +23,7 @@ import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
 import { maybeAskReview } from '../services/review.ts';
 import { adRules, cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
-import { currentChallenge, currentNotice, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
+import { currentChallenge, currentNotice, discover, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
 import { askPermission, notifySupported, reschedule, turnOff } from '../services/notify.ts';
 import { checkGifts, onGifts, pendingGifts, takeGifts, type Gift, type GiftTotals } from '../services/gifts.ts';
 import { unpack } from '../core/pack.ts';
@@ -31,6 +31,11 @@ import { coinsFor } from '../services/economy.ts';
 import { THEMES, type ThemeId } from '../game/themes.ts';
 import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/decor.ts';
 import shopApron from './shop/apron.jpg';
+import { KZ_SHOP_ART } from './kz/art.ts';
+import { isKzWin, kzCelebrate } from './kz/wins.ts';
+import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
+import { canTryOnce, featuredId, giftTheme, hintTheme, markTried } from '../core/discover.ts';
+import { clipHtml, holdClips, startClips, stopClips } from './kz/video.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
 import shopSnow from './shop/snow.jpg';
@@ -55,7 +60,7 @@ import {
 } from '../services/daily12.ts';
 import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
-import { dayIso, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
+import { dayIso, dayNum, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
 import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
@@ -66,6 +71,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let game: Phaser.Game;
 let scene: GameScene | null = null;
 let current: LevelDef | null = null;
+/** Destination of the flight in the HUD (the boarding-pass celebration shows it). */
+let lastDest = '';
 /** The level is won and its board sits still under the win screen (see freezeBoard). */
 let boardFrozen = false;
 /** The HUD's bag count (renderFlight): its text length when the title was last fitted, the number, short form. */
@@ -98,8 +105,17 @@ let craneActive = false;
 let chalPlay: { ch: Challenge; k: number } | null = null;
 /** The level being played is the daily puzzle (1.2.0): its own rewards, never moves the path, stars or postcards. */
 let dpPlay: Puzzle | null = null;
-/** A theme tried for one attempt from the shop ("Try it in a level"). */
-let tryTheme: ThemeId | null = null;
+/** An item tried for one attempt from the shop ("Try it in a level"): a theme, or (panel `tryIt.effects`) a trail, tap effect or win celebration. */
+let tryItem: string | null = null;
+/** The item tried in the attempt that just ended: its "Trial over" sheet comes next. */
+let trialDone: string | null = null;
+/** The key of the item of this kind being tried ("theme" → "lunar"), or null. */
+const tried = (kind: string) => (tryItem?.startsWith(`${kind}:`) ? tryItem.slice(kind.length + 1) : null);
+/** A try ends with its attempt: the next level or the home screen shows the "Trial over" sheet. */
+function endTry() {
+  if (tryItem && discover().tryIt && !owns(tryItem)) trialDone = tryItem;
+  tryItem = null;
+}
 /** Level number for statistics: challenge and puzzle levels report 0, so they never mix with the path's levels. */
 const statLv = () => (chalPlay || dpPlay ? 0 : current?.id ?? 0);
 
@@ -258,7 +274,7 @@ function tabbar(active: Tab) {
   const can = save.stars >= costOf(save.built);
   const tab = (id: Tab, ic: string, label: string, dot = false) =>
     `<button class="tab ${active === id ? 'on' : ''}" data-tab="${id}" ${active === id ? 'aria-current="page"' : ''}>${ic}<span>${esc(label)}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
-  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.card, t('tabCards'), can && active !== 'cards')}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'))}</nav>`;
+  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.card, t('tabCards'), can && active !== 'cards')}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'), active !== 'shop' && shopDot())}</nav>`;
 }
 
 function onTab(e: Event): boolean {
@@ -267,7 +283,9 @@ function onTab(e: Event): boolean {
   if (id === 'play') showHome();
   if (id === 'cards') showCards();
   if (id === 'levels') showLevels();
-  if (id === 'shop') showShop();
+  // The bottom menu opens the shop on its Showcase when the panel turns it on; the coin "+" and
+  // "not enough coins" paths keep going to the Coins tab.
+  if (id === 'shop') showShop(discover().showcase ? 'showcase' : 'coins');
   return true;
 }
 
@@ -293,7 +311,7 @@ function leaveGame() {
   setBodyTheme(null);
   chalPlay = null;
   dpPlay = null;
-  tryTheme = null;
+  endTry();
 }
 
 const destOf = (n: number) => DESTINATIONS[(n * 3) % DESTINATIONS.length];
@@ -305,6 +323,11 @@ const gateOf = (n: number) => `${'ABCD'[n % 4]}${String(((n * 7) % 24) + 1).padS
  */
 export function showHome() {
   leaveGame();
+  if (trialDone) {
+    const done = trialDone;
+    trialDone = null;
+    setTimeout(() => void showTrialOver(done), 0);
+  }
   trackScreen('home');
   const lvl = save.level;
   const city = cityOf(lvl);
@@ -934,9 +957,9 @@ function showLevels(focus = save.level) {
 /**
  * Starts level n of the path, or (opts.chal) level k of the weekly challenge: that one is built
  * from the challenge's own data, pays its own rewards and never moves the path forward.
- * opts.tryTheme plays this one attempt with a theme from the shop the player does not own yet.
+ * opts.tryItem plays this one attempt with an item from the shop the player does not own yet.
  */
-async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryTheme?: ThemeId; dp?: Puzzle } = {}) {
+async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }; tryItem?: string; dp?: Puzzle } = {}) {
   let level: LevelDef;
   if (opts.dp) {
     // The daily puzzle: the panel's level, with the level number the panel chose for that day.
@@ -965,7 +988,8 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   current = level;
   chalPlay = opts.chal ?? null;
   dpPlay = opts.dp ?? null;
-  tryTheme = opts.tryTheme ?? null;
+  endTry();
+  tryItem = opts.tryItem ?? null;
   attempt = freshAttempt();
   introHere = new Set();
   openShown.clear();
@@ -1051,9 +1075,9 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   boardPaused = false;
   game.loop.wake();
   game.scene.stop('game');
-  const theme = tryTheme ?? themeInUse();
+  const theme = (tried('theme') as ThemeId | null) ?? themeInUse();
   setBodyTheme(theme);
-  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: trailInUse(), tap: tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
+  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: (tried('trail') as TrailId | null) ?? trailInUse(), tap: (tried('tap') as TapId | null) ?? tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   // The scene object is reused from level to level and its own events outlive a restart: drop the
@@ -1110,7 +1134,20 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   const pack = chal || dp ? null : helpPackFor(n);
   commit();
   if (pack) queue.unshift(() => helpStrip(pack));
-  if (tryTheme) queue.push(async () => banner(t('trying', { name: themeName(tryTheme!) })));
+  if (trialDone) {
+    const done = trialDone;
+    trialDone = null;
+    queue.unshift(() => showTrialOver(done));
+  }
+  if (newLook && !chal && !dp && newLook === `theme:${theme}`) {
+    const id = newLook;
+    queue.push(async () => banner(t('newLook', { name: itemName(id) })));
+  }
+  newLook = null;
+  if (tryItem) {
+    const id = tryItem;
+    queue.push(async () => (discover().tryIt ? banner(itemName(id), t('tryBadge')) : banner(t('trying', { name: itemName(id) }))));
+  }
   if (finale) queue.unshift(() => tierSplash('finale'));
   else if (!dp && (level.tier === 'hard' || level.tier === 'super')) queue.unshift(() => tierSplash(level.tier as 'hard' | 'super'));
   for (const q of queue) await q();
@@ -1126,6 +1163,7 @@ function renderFlight(info: BoardInfo) {
   if (!f) return;
   const dest = $('.dest', f);
   const destText = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
+  lastDest = info.dest;
   const left = $('.left', f);
   const leftText = t('bagsLeft', { n: info.left });
   // The title shrinks to fit (never "…"). When even its smallest size has no room beside "118 BAGS"
@@ -1379,6 +1417,74 @@ function recordRowHtml(hits: RecordHit[]) {
   return `<div class="newrec"><span class="rb">${icon.trophy}</span><span class="rt"><b>${esc(t('newRecord'))}</b><span>${esc(line)}</span></span><span class="rv"><s>${h.from}</s>${icon.arrow}<b>${h.to}</b></span></div>`;
 }
 
+/** The theme the win screen suggests buying (panel `buyHint`), or null. */
+function buyHintFor(level: number): string | null {
+  const rules = discover();
+  if (!rules.hint) return null;
+  const items = shopState().items.map((i) => ({ ...i, price: i.sale ?? i.price }));
+  return hintTheme(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items, owns), items, owns });
+}
+
+function hintRowHtml(id: string) {
+  const it = shopState().items.find((i) => i.id === id)!;
+  const k = id.split(':')[1] as ThemeId;
+  return `<button class="kzhint" data-a="hint"><img src="${THEME_ART[k]}" alt=""><span><b>${esc(t('hintCan', { name: itemName(id) }))}</b><small>${esc(t('hintLine', { p: num(it.sale ?? it.price), c: num(save.coins) }))}</small></span>${icon.next}</button>`;
+}
+
+/** The theme to give after a win of `level` (panel `introGift`), or null. */
+function giftFor(level: number): string | null {
+  const rule = discover().gift;
+  if (!rule || save.giftDone || level < rule.level || tryItem) return null;
+  return giftTheme(rule, owns);
+}
+
+/** A theme just given: the next level opens with a one-line "New look" label. */
+let newLook: string | null = null;
+
+/**
+ * The theme gift (panel `introGift`), full screen like a win: the theme's clip (or its picture) in a gold
+ * frame, "Use it now", "Not now" and a way to the shop's new themes. It is the player's either way.
+ */
+function showThemeGift(id: string): Promise<void> {
+  save.owned = owns(id) ? save.owned : [...save.owned, id];
+  save.giftDone = true;
+  commit();
+  track('cosm', { id, act: 'gift' });
+  const k = id.split(':')[1] as ThemeId;
+  const more = shopState().items.filter((i) => i.kind === 'theme' && i.on && i.isNew && !owns(i.id)).length;
+  const art = clipHtml(id) || `<img class="kzclip still" src="${THEME_ART[k]}" alt="">`;
+  return new Promise((done) => {
+    const m = modal(`<div class="cfall" aria-hidden="true"></div>
+      <div class="hero kzgift"><small class="kzg-for">${esc(t('giftFor'))}</small><div class="ribbon gold">${esc(t('giftRibbon'))}</div>
+        <div class="kzg-art">${art}<i class="kzsweep" aria-hidden="true"></i></div><p>${esc(t('giftYours', { name: themeName(k) }))}</p></div>
+      <div class="panel">
+        <button class="btn green" data-a="use">${esc(t('useNow'))}</button>
+        <button class="btn light" data-a="later">${esc(t('notNow'))}</button>
+        ${more ? `<button class="link" data-a="shop">${esc(t('moreNew', { n: more }))} ›</button>` : ''}
+      </div>`, false, () => {
+      stopClips(m.el);
+      done();
+    }, 'moment', { cls: 'kzgiftm' });
+    celebrate(m.el.querySelector('.cfall') as HTMLElement);
+    startClips(m.el);
+    sfx.star(2);
+    haptic.success();
+    m.on('use', () => {
+      setInUse(id);
+      newLook = id;
+      commit();
+      track('cosm', { id, act: 'use', from: 'gift' });
+      m.close();
+    });
+    m.on('later', () => m.close());
+    m.on('shop', () => {
+      m.close();
+      showHome();
+      showShop(discover().showcase ? 'showcase' : 'themes');
+    });
+  });
+}
+
 async function onWin() {
   // Once per attempt: a second call (the scene finishing its last animation late) changes nothing.
   if (!current || !scene || attempt.ended) return;
@@ -1414,6 +1520,15 @@ async function onWin() {
   const ready = won.first && lvl.id === 3
     ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('readyTitle'))}</b><small>${esc(t('readyDesc'))}</small></div></div>`
     : '';
+  // "You can get the X theme": only when no record and no tutorial line takes the extra row.
+  const recRow = recordRowHtml(hits);
+  const hint = recRow || ready || tryItem ? null : buyHintFor(lvl.id);
+  const hintRow = hint ? hintRowHtml(hint) : '';
+  if (hint) {
+    save.hintLast = dayNum(Date.now());
+    commit();
+    track('cosm', { id: hint, act: 'hint' });
+  }
   const tiles = [
     reward ? `<div class="tile">${icon.coin}<b data-count>+0</b></div>` : '',
     won.gained ? `<div class="tile">${icon.star}+${won.gained}</div>` : '',
@@ -1429,11 +1544,11 @@ async function onWin() {
     <div class="panel">
       ${tiles ? `<div class="tiles">${tiles}</div>` : ''}
       ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
-      ${recordRowHtml(hits)}${ready}${nextLine}
+      ${recRow}${ready}${hintRow}${nextLine}
       <button class="btn green" data-a="next">${t('next')}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement, { level: lvl.id, stars });
   freezeBoard();
   maybeAskReview(lvl.id, stars, won.first);
   const counter = $('[data-count]', m.el);
@@ -1458,9 +1573,16 @@ async function onWin() {
     sfx.coin();
     flyCoins(counter, document.querySelector('#hud [data-slot="coins"]'));
   }, 1200 + stars * 280);
+  m.on('hint', () => {
+    track('cosm', { id: hint!, act: 'hinttap' });
+    showShop('themes', hint!);
+  });
   const goNext = async () => {
     m.close();
     await maybeInterstitial(lvl.id);
+    // The theme gift, once: after this level's first win (or a later one, when a city board takes this one).
+    const gift = !newCity ? giftFor(lvl.id) : null;
+    if (gift) await showThemeGift(gift);
     // A replay goes back to the level map, where the new stars show.
     if (!won.first) showLevels(lvl.id);
     else if (newCity) {
@@ -1862,7 +1984,7 @@ async function onChalWin() {
       <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement, { level: cp.k, stars });
   freezeBoard();
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
@@ -2087,8 +2209,14 @@ function resumeBoard() {
 }
 
 /** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
-function celebrate(box: HTMLElement) {
-  const kind = winInUse();
+function celebrate(box: HTMLElement, pass?: { level: number; stars: number }) {
+  const kind = (tried('win') as WinId | null) ?? winInUse();
+  if (isKzWin(kind)) {
+    const info = pass && lastDest ? { dest: lastDest, level: pass.level, stars: pass.stars, gate: gateOf(pass.level), tx: {
+      title: t('bpTitle'), level: t('bpLevel'), gate: t('bpGate'), seat: t('bpSeat'), to: t('bpTo'), boarded: t('bpBoarded'), ok: t('bpOk') } } : null;
+    if (kzCelebrate(box, kind, info)) return clearAfter(box, 5800);
+    return confetti(box);
+  }
   if (kind === 'confetti') return confetti(box);
   box.style.setProperty('--fall', `${box.offsetHeight + 120}px`);
   const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];
@@ -2319,7 +2447,7 @@ function showFail() {
   m.on('retry', () => {
     giveUp();
     if (dp) return void startLevel(0, { dp });
-    if (chal) return void startLevel(0, { chal, tryTheme: tryTheme ?? undefined });
+    if (chal) return void startLevel(0, { chal });
     retrying = true;
     startLevel(current!.id);
   });
@@ -2391,9 +2519,16 @@ function confirmQuit() {
 
 // ---------------------------------------------------------------- shop / settings / daily
 
-type ShopTab = 'coins' | 'themes' | 'trails';
+type ShopTab = 'showcase' | 'coins' | 'themes' | 'trails';
 
-const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace };
+/** New items (panel `items[id].new`) the player has not looked at yet, of the given kinds. */
+const unseenItems = (kinds?: string[]) => unseen(discover(), shopState().items, save.seenNew, owns, kinds);
+/** The dot on the bottom menu's Shop tab. */
+const shopDot = () => unseenItems().length > 0;
+/** Effects tab kinds. */
+const FX_KINDS = ['trail', 'tap', 'win'];
+
+const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace, ...KZ_SHOP_ART };
 /** Locale key of each item's name: "theme:lunar" → thLunar, "trail:snow" → trSnow, "tap:ripple" → tpRipple, "win:balloons" → wnBalloons. */
 const NAME_PREFIX: Record<string, string> = { theme: 'th', trail: 'tr', tap: 'tp', win: 'wn' };
 const nameKey = (id: string) => {
@@ -2407,7 +2542,8 @@ const DESC = { theme: 'themeDesc', trail: 'trailDesc', tap: 'tapDesc', win: 'win
 /** An item's picture: a screenshot for themes, a live preview for effects. */
 const itemArt = (id: string, lazy = true) => {
   const [kind, k] = id.split(':');
-  return kind === 'theme' ? `<img src="${THEME_ART[k as ThemeId]}" alt=""${lazy ? ' loading="lazy"' : ''}>` : fxCanvas(id);
+  if (kind === 'theme') return `<img src="${THEME_ART[k as ThemeId]}" alt=""${lazy ? ' loading="lazy"' : ''}>`;
+  return fxCanvas(id);
 };
 
 /** Discount badge: "-%50" in Turkish, "-50%" elsewhere. */
@@ -2421,30 +2557,38 @@ const offText = (it: ShopItem) => {
  * coins. Prices, what is for sale and campaigns (a discount, or free to claim) come from the panel;
  * a claimed or bought item is the player's for good.
  */
-function showShop(tab: ShopTab = 'coins') {
+function showShop(tab: ShopTab = 'coins', open?: string) {
+  const rules = discover();
+  if (tab === 'showcase' && !rules.showcase) tab = 'themes';
   const ready = storeReady();
   track('shop', { act: 'open', lv: save.level, ready, game: !!scene, tab });
   const noads = PRODUCTS.find((p) => p.kind === 'noads')!;
   const packs = PRODUCTS.filter((p) => p.kind === 'coins');
   const price = (id: string) => priceOf(id) ?? '—';
   const tabBtn = (id: ShopTab, label: string) => `<button class="stab" data-tab-s="${id}" role="tab">${esc(label)}</button>`;
+  let stopSeen = () => {};
   const m = modal(`
     <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}<b data-have>${num(save.coins)}</b></span></div>
-    <div class="shoptabs" role="tablist">${tabBtn('coins', t('shopCoins'))}${tabBtn('themes', t('shopThemes'))}${tabBtn('trails', t('shopTrails'))}</div>
-    <div class="shopbody mscroll"></div>`, true, undefined, 'sheet', { cls: 'shop' });
+    <div class="shoptabs${rules.showcase ? ' k4' : ''}" role="tablist">${rules.showcase ? tabBtn('showcase', t('shopShowcase')) : ''}${tabBtn('coins', t('shopCoins'))}${tabBtn('themes', t('shopThemes'))}${tabBtn('trails', t('shopTrails'))}</div>
+    <div class="shopbody mscroll"></div>`, true, () => {
+    stopSeen();
+    stopClips(m.el);
+  }, 'sheet', { cls: 'shop' });
   const body = $('.shopbody', m.el);
   let cur: ShopTab = tab;
   // The No-Ads Pack first while it is for sale; the plain "Remove ads" under it is then "Remove ads only".
   const plus = adFreeOffered('noadsplus') ? packOf(NOADS_PLUS) : null;
+  const packRow = (p: (typeof packs)[number], i: number) => `<button class="sitem" data-buy="${p.id}" ${priceOf(p.id) ? '' : 'disabled'}>
+        <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
+        <em>${price(p.id)}</em></button>`;
+  const today = dayNum(Date.now());
   const coinsHtml = () => `${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
     <div class="shoplist rise">
       ${plus ? plusCardHtml(plus) : ''}
       <button class="sitem noads" data-buy="${noads.id}" ${save.noAds || !priceOf(noads.id) ? 'disabled' : ''}>
         <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t(plus ? 'noAdsOnly' : 'noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
         <em>${save.noAds ? t('owned') : price(noads.id)}</em></button>
-      ${packs.map((p, i) => `<button class="sitem" data-buy="${p.id}" ${priceOf(p.id) ? '' : 'disabled'}>
-        <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
-        <em>${price(p.id)}</em></button>`).join('')}
+      ${packs.map(packRow).join('')}
     </div>
     <button class="link" data-a="restore">${t('restore')}</button>`;
   const cardHtml = (it: ShopItem) => {
@@ -2459,7 +2603,31 @@ function showShop(tab: ShopTab = 'coins') {
       : mine ? `<span class="cs-btn use">${esc(t('use'))}</span>`
         : cost === 0 ? `<span class="cs-btn free">${esc(t('claimFree'))}</span>`
           : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}${icon.coin}${num(cost)}</span>`;
-    return `<button class="cosm ${using ? 'using' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
+    const fresh = isNewCard(rules, it, save.seenNew, owns, today) ? `<span class="cs-badge new">${esc(t('newBadge'))}</span>` : '';
+    return `<button class="cosm ${using ? 'using' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}${fresh}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
+  };
+  const priceBtn = (it: ShopItem) => {
+    const cost = it.sale ?? it.price;
+    if (owns(it.id)) return `<span class="cs-btn ${inUse(it.id) ? 'on' : 'use'}">${esc(t(inUse(it.id) ? 'inUse' : 'use'))}</span>`;
+    return cost === 0 ? `<span class="cs-btn free">${esc(t('claimFree'))}</span>`
+      : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${icon.coin}${num(cost)}</span>`;
+  };
+  const showcase = () => showcaseHtml({
+    items: shopState().items, rules, owns, inUse, card: cardHtml, name: itemName, priceBtn,
+    coinRows: (plus ? plusCardHtml(plus) : '') + packs.slice(0, 2).map(packRow).join(''),
+    canTry: (id) => canTryItem(id, rules) !== 'no',
+    art: (id) => itemArt(id),
+    tx: { featured: t('featured'), newThemes: t('newThemes'), newEffects: t('newEffects'), allThemes: t('allThemes'), seeAll: t('seeAll'), coins: t('shopCoins'), allPacks: t('allPacks'), tryShort: t('tryShort') },
+  });
+  /** Dots on the Themes and Effects tabs while they hold new items not seen yet. */
+  const tabDots = () => {
+    const want: Record<string, boolean> = { themes: unseenItems(['theme']).length > 0, trails: unseenItems(FX_KINDS).length > 0 };
+    m.el.querySelectorAll<HTMLElement>('.stab[data-tab-s]').forEach((b) => {
+      const on = !!want[b.dataset.tabS!];
+      const dot = b.querySelector('.dot');
+      if (on && !dot) b.insertAdjacentHTML('beforeend', '<i class="dot"></i>');
+      if (!on && dot) dot.remove();
+    });
   };
   const cosmHtml = (tabKind: 'theme' | 'trail') => {
     const st = shopState();
@@ -2479,8 +2647,11 @@ function showShop(tab: ShopTab = 'coins') {
       b.classList.toggle('on', b.dataset.tabS === next);
       b.setAttribute('aria-selected', String(b.dataset.tabS === next));
     });
-    body.innerHTML = next === 'coins' ? coinsHtml() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
+    stopClips(body);
+    body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
     startTrailPreviews(body);
+    startClips(body);
+    tabDots();
     const have = m.el.querySelector('[data-have]');
     if (have) have.textContent = num(save.coins);
     // The sheet was measured with the first tab: a longer tab must scroll (dragToClose's "fit" turns scrolling off).
@@ -2490,6 +2661,15 @@ function showShop(tab: ShopTab = 'coins') {
     requestAnimationFrame(() => card.classList.toggle('fit', sheetFits(card)));
   };
   render(tab);
+  if (open && !owns(open)) showItem(open, () => refreshCards(), (to) => render(to), () => m.close());
+  // A new card counts as seen after a second at least half on screen (dots and "NEW" use it).
+  if (rules.newDot) {
+    stopSeen = watchSeen(body, (id) => !(id in save.seenNew) && unseenItems().includes(id), (id) => {
+      save.seenNew = { ...save.seenNew, [id]: today };
+      commit();
+      tabDots();
+    });
+  }
   /**
    * After "use", a buy or a claim: only the cards' buttons and marks change. Each card keeps its
    * picture (and a running trail preview keeps going), so nothing on screen starts over.
@@ -2507,6 +2687,13 @@ function showShop(tab: ShopTab = 'coins') {
       if (oldPic && newPic) newPic.replaceWith(oldPic);
       old.replaceWith(fresh);
     });
+    const feat = body.querySelector<HTMLElement>('.kzfeat[data-item]');
+    const fi = feat && st.items.find((i) => i.id === feat.dataset.item);
+    if (feat && fi) {
+      feat.querySelector('[data-try]')?.remove();
+      const btn = feat.querySelector('.cs-btn');
+      if (btn) btn.outerHTML = priceBtn(fi);
+    }
     const have = m.el.querySelector('[data-have]');
     if (have) have.textContent = num(save.coins);
   };
@@ -2519,6 +2706,8 @@ function showShop(tab: ShopTab = 'coins') {
     const el = e.target as HTMLElement;
     const tb = el.closest('[data-tab-s]') as HTMLElement | null;
     if (tb) return render(tb.dataset.tabS as ShopTab);
+    const tr = el.closest('[data-try]') as HTMLElement | null;
+    if (tr) return startTry(tr.dataset.try!, () => m.close());
     const card = el.closest('[data-item]') as HTMLElement | null;
     if (card) {
       const id = card.dataset.item!;
@@ -2571,25 +2760,54 @@ function showPlusCelebration() {
   m.on('ok', () => m.close());
 }
 
-/** A theme or trail not owned yet: a big look, its price, buy (or claim when free) and, for themes, a try in one level. */
+/**
+ * Whether "Try in a level" is offered for an item: 'yes', 'used' (`tryIt` on and this item was tried
+ * already: once each, ever) or 'no'. With `tryIt` off themes can be tried as before 1.2.0; with it on
+ * effects can be tried too when `tryIt.effects` is on. Only from the menus, never mid-level.
+ */
+function canTryItem(id: string, rules = discover()): 'yes' | 'used' | 'no' {
+  if (scene || owns(id) || !canPlay(save.level)) return 'no';
+  const kind = id.split(':')[0];
+  const r = rules.tryIt;
+  if (kind !== 'theme' && !(r && r.effects)) return 'no';
+  if (!r) return 'yes';
+  return canTryOnce(r, save.tried, id) ? 'yes' : 'used';
+}
+
+/** Plays the next path level once with the item (with `tryIt` on, the item is then tried for good). */
+function startTry(id: string, closeShop: () => void) {
+  if (canTryItem(id) !== 'yes') return;
+  if (discover().tryIt) save.tried = markTried(save.tried, id);
+  commit();
+  track('cosm', { id, act: 'try' });
+  closeShop();
+  closeModal();
+  startLevel(save.level, { tryItem: id });
+}
+
+/** A theme or effect not owned yet: a big look, its price, buy (or claim when free) and a try in one level. */
 function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, closeShop: () => void) {
   const it = shopState().items.find((i) => i.id === id);
   if (!it) return;
-  const [kind, k] = id.split(':');
+  const kind = id.split(':')[0];
   const cost = it.sale ?? it.price;
   const sale = shopState().sale;
   const short = save.coins < cost;
-  const canTry = kind === 'theme' && !scene && canPlay(save.level);
-  const art = itemArt(id, false);
+  const tryState = canTryItem(id);
+  // The shop's featured clip waits under this sheet.
+  const under = document.querySelector<HTMLElement>('.shop') ?? document.body;
+  holdClips(under, true);
+  const once = !!discover().tryIt;
   const m = modal(`
-    <div class="cd-art ${kind}">${art}</div>
+    <div class="cd-art ${kind}">${itemArt(id, false)}</div>
     <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
     <p>${esc(t(DESC[kind]))}</p>
     ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
     <button class="btn green ${short && cost > 0 ? 'short' : ''}" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>
     ${short && cost > 0 ? `<button class="link" data-a="coins">${esc(t('notEnoughCoins'))} · ${esc(t('shopCoins'))}</button>` : ''}
-    ${canTry ? `<button class="btn light" data-a="try">${esc(t('tryIt'))}</button>` : ''}`, true, undefined, 'sheet', { cls: 'cosmdetail' });
+    ${tryState === 'yes' ? `<button class="btn light ${once ? 'kztry2' : ''}" data-a="try">${once ? `<span>${esc(t('tryIt'))}<small>${esc(t('tryOnce'))}</small></span>` : esc(t('tryIt'))}</button>` : ''}
+    ${tryState === 'used' ? `<button class="btn light kztried" disabled>${esc(t('tried'))}</button>` : ''}`, true, () => holdClips(under, false), 'sheet', { cls: 'cosmdetail' });
   startTrailPreviews(m.el);
   m.on('get', () => {
     if (owns(id)) return m.close();
@@ -2612,11 +2830,52 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
     toTab('coins');
   });
   m.on('try', () => {
-    track('cosm', { id, act: 'try' });
     m.close();
-    closeShop();
-    closeModal();
-    startLevel(save.level, { tryTheme: k as ThemeId });
+    startTry(id, closeShop);
+  });
+}
+
+/**
+ * After a tried item's attempt (panel `tryIt` on): "Trial over, did you like it?" with its look, the
+ * player's coins and a buy button; short of coins, how many are missing and a way to the coin packs.
+ * The other button keeps what the player uses now. No pressure: it shows once per try.
+ */
+function showTrialOver(id: string): Promise<void> {
+  const it = shopState().items.find((i) => i.id === id);
+  if (!it || owns(id)) return Promise.resolve();
+  const kind = id.split(':')[0];
+  const cost = it.sale ?? it.price;
+  const short = Math.max(0, cost - save.coins);
+  const keep = kind === 'theme' ? `theme:${themeInUse()}` : kind === 'trail' ? `trail:${trailInUse()}` : kind === 'tap' ? `tap:${tapInUse()}` : `win:${winInUse()}`;
+  track('cosm', { id, act: 'trialover' });
+  return new Promise((done) => {
+    const m = modal(`
+      <div class="cd-art ${kind}">${itemArt(id, false)}</div>
+      <span class="kzover">${esc(t('trialOver'))}</span>
+      <h2>${esc(t('likeIt'))}</h2>
+      <div class="kzname"><b>${esc(itemName(id))}</b><span class="have">${icon.coin}<b>${num(save.coins)}</b></span></div>
+      ${short > 0
+        ? `<p class="kzshort">${esc(t('coinsShort', { n: num(short) }))}</p><button class="btn green" data-a="coins">${esc(t('getCoins'))}</button>`
+        : `<button class="btn green" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>`}
+      <button class="btn light" data-a="keep">${esc(t('keepUsing', { name: itemName(keep) }))}</button>`, true, done, 'sheet', { cls: 'cosmdetail kztrial' });
+    startTrailPreviews(m.el);
+    m.on('get', () => {
+      if (!owns(id) && (cost === 0 || spendCoins(cost))) {
+        save.owned = [...save.owned, id];
+        setInUse(id);
+        commit();
+        track('cosm', { id, act: cost === 0 ? 'claim' : 'buy', price: cost, sale: it.sale !== null ? 1 : 0, from: 'trial' });
+        sfx.coin();
+        haptic.success();
+        toast(t('itsYours'), 'ok');
+      }
+      m.close();
+    });
+    m.on('coins', () => {
+      m.close();
+      showShop('coins');
+    });
+    m.on('keep', () => m.close());
   });
 }
 
@@ -3245,10 +3504,11 @@ const tips = (() => {
   };
 })();
 
-function banner(msg: string) {
+function banner(msg: string, badge?: string) {
   const el = document.createElement('div');
   el.className = 'banner';
   el.textContent = msg;
+  if (badge) el.insertAdjacentHTML('afterbegin', `<b class="kzbadge">${esc(badge)}</b>`);
   $('#stage').appendChild(el);
   setTimeout(() => el.classList.add('out'), 2200);
   setTimeout(() => el.remove(), 2600);

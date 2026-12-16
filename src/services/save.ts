@@ -80,6 +80,14 @@ export interface SaveData {
   /** Panel gifts already taken on this device (ids; services/gifts.ts), so none is given twice. */
   giftsTaken: number[];
   /**
+   * 1.2.0 cosmetics discovery (core/discover.ts): new items seen in the shop (id -> day first seen,
+   * for the "NEW" label's days), the theme gift already given, items already tried (once each, ever), day of the last buy hint.
+   */
+  seenNew: Record<string, number>;
+  giftDone: boolean;
+  tried: string[];
+  hintLast: number;
+  /**
    * Ads consent (UMP canRequestAds) from the last successful consent request, null before the first.
    * Used when a later request fails (services/ads.ts). Kept when progress is reset: it is the
    * player's choice about ads, not progress, and UMP keeps it on the device too.
@@ -145,6 +153,10 @@ function fresh(): SaveData {
     chal: null,
     notify: 'ask',
     giftsTaken: [],
+    seenNew: {},
+    giftDone: false,
+    tried: [],
+    hintLast: -1,
     adConsent: null,
     plusGranted: false,
     attr: freshAttr(),
@@ -189,6 +201,11 @@ export async function loadSave() {
       save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
       save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
+      if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
+      // A 1.2.0 test build kept a day's tries instead: what it tried counts as tried.
+      const td = (old as { triesDay?: { items?: unknown } }).triesDay;
+      if (!Array.isArray(save.tried)) save.tried = Array.isArray(td?.items) ? td.items.filter((x): x is string => typeof x === 'string') : [];
+      delete (save as unknown as Record<string, unknown>).triesDay;
     }
   } catch {
     save = fresh();

@@ -3,6 +3,7 @@ import type { Packed } from '../core/pack.ts';
 import type { NotifyRules } from '../core/notifyPlan.ts';
 import { LANG, t } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
+import { parseDiscover, type DiscoverRules } from '../core/discover.ts';
 
 
 /**
@@ -111,7 +112,7 @@ export type CosmKind = 'theme' | 'trail' | 'tap' | 'win';
  * Built-in prices (same as the panel's defaults), used until the server has answered once.
  * `off`: on sale only once the panel switches it on (the seasonal set shipped ahead of time).
  */
-export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean }[] = [
+export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean; new?: boolean }[] = [
   { id: 'theme:apron', kind: 'theme', price: 0 }, { id: 'theme:sunrise', kind: 'theme', price: 1500 },
   { id: 'theme:tropic', kind: 'theme', price: 2000 }, { id: 'theme:snow', kind: 'theme', price: 2000 },
   { id: 'theme:xmas', kind: 'theme', price: 2500 }, { id: 'theme:retro', kind: 'theme', price: 2500 },
@@ -130,15 +131,25 @@ export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean
   { id: 'trail:bubbles', kind: 'trail', price: 1200, off: true }, { id: 'trail:rainbow', kind: 'trail', price: 1500, off: true },
   { id: 'tap:none', kind: 'tap', price: 0 }, { id: 'tap:sparkle', kind: 'tap', price: 800, off: true }, { id: 'tap:ripple', kind: 'tap', price: 800, off: true },
   { id: 'win:confetti', kind: 'win', price: 0 }, { id: 'win:balloons', kind: 'win', price: 1500, off: true }, { id: 'win:lanterns', kind: 'win', price: 1500, off: true },
+  // 1.2.0 set (docs/design/kozmetik-seti.md): off until the panel switches each one on; `new` marks
+  // the newest set (showcase, "NEW" labels; the panel can override it per item).
+  { id: 'theme:vip', kind: 'theme', price: 2000, off: true, new: true }, { id: 'theme:istanbul', kind: 'theme', price: 2500, off: true, new: true },
+  { id: 'theme:cappadocia', kind: 'theme', price: 2500, off: true, new: true }, { id: 'theme:paris', kind: 'theme', price: 2500, off: true, new: true },
+  { id: 'theme:amsterdam', kind: 'theme', price: 2000, off: true, new: true },
+  { id: 'trail:flaps', kind: 'trail', price: 1500, off: true, new: true }, { id: 'trail:tags', kind: 'trail', price: 1200, off: true, new: true },
+  { id: 'trail:runway', kind: 'trail', price: 1500, off: true, new: true },
+  { id: 'tap:stamp', kind: 'tap', price: 800, off: true, new: true }, { id: 'tap:focus', kind: 'tap', price: 600, off: true, new: true },
+  { id: 'win:fireworks', kind: 'win', price: 2000, off: true, new: true }, { id: 'win:boarding', kind: 'win', price: 1800, off: true, new: true },
+  { id: 'win:tags', kind: 'win', price: 1500, off: true, new: true },
 ];
 /** Owned by everyone, always. */
 export const FREE_ITEMS = ['theme:apron', 'trail:none', 'tap:none', 'win:confetti'];
 
-export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null }
+export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null; isNew: boolean }
 export interface ShopState { items: ShopItem[]; sale: { id: number; ends: number; banner: string } | null }
 
 export function shopState(): ShopState {
-  const s = liveSettings().shop as { items?: Record<string, { on?: unknown; price?: unknown }>; sale?: { id?: unknown; ends?: unknown; banner?: unknown; prices?: Record<string, unknown> } } | undefined;
+  const s = liveSettings().shop as { items?: Record<string, { on?: unknown; price?: unknown; new?: unknown }>; sale?: { id?: unknown; ends?: unknown; banner?: unknown; prices?: Record<string, unknown> } } | undefined;
   const okPrice = (p: unknown): p is number => Number.isInteger(p) && (p as number) >= 0 && (p as number) <= 1_000_000;
   const sale = s?.sale && typeof s.sale === 'object' && Number.isInteger(s.sale.ends) && (s.sale.ends as number) > now() ? s.sale : null;
   const items = CATALOG.map((c) => {
@@ -147,10 +158,17 @@ export function shopState(): ShopState {
     const on = fixed ? true : !it || typeof it !== 'object' ? !c.off : it.on !== false;
     const price = fixed ? 0 : it && okPrice(it.price) ? it.price : c.price;
     const sp = sale?.prices?.[c.id];
-    return { id: c.id, kind: c.kind, on, price, sale: !fixed && okPrice(sp) && sp < price ? sp : null };
+    const isNew = !fixed && (it && typeof it === 'object' && typeof it.new === 'boolean' ? it.new : !!c.new);
+    return { id: c.id, kind: c.kind, on, price, sale: !fixed && okPrice(sp) && sp < price ? sp : null, isNew };
   });
   const anySale = items.some((i) => i.sale !== null);
   return { items, sale: sale && anySale ? { id: Number(sale.id) || 0, ends: sale.ends as number, banner: pick(sale.banner) } : null };
+}
+
+/** How players find the cosmetics: `shop.discover` (core/discover.ts); every feature on unless the panel turns it off. */
+export function discover(): DiscoverRules {
+  const s = liveSettings().shop as { discover?: unknown } | undefined;
+  return parseDiscover(s?.discover, CATALOG.map((c) => c.id));
 }
 
 // ---------------------------------------------------------------- weekly challenge

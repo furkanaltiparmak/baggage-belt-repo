@@ -8,16 +8,22 @@ import type { ThemeId } from './themes.ts';
 import { ART_FOR, DECOR_ART } from './decorArt.ts';
 import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
 import { decorAbove2, decorBelow2, isNewTheme } from './decor2.ts';
+import { isKzTheme, kzAbove, kzBelow, kzPreload } from './kz/themes.ts';
+import { isKzTrail, KZ_TAPS, KZ_TRAILS, KzTrail, type KzTapId, type KzTrailId } from './kz/fx.ts';
 
 export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks'
   // Second set (next version, switched on from the panel).
-  | 'hearts' | 'sakura' | 'leaves' | 'snow' | 'bubbles' | 'rainbow';
-export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks', 'hearts', 'sakura', 'leaves', 'snow', 'bubbles', 'rainbow'];
+  | 'hearts' | 'sakura' | 'leaves' | 'snow' | 'bubbles' | 'rainbow'
+  // 1.2.0 set (kz/fx.ts).
+  | KzTrailId;
+export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks', 'hearts', 'sakura', 'leaves', 'snow', 'bubbles', 'rainbow', ...KZ_TRAILS];
 
 /** Where things are on screen, from the scene's layout. */
 export interface DecorGeo {
   W: number;
   H: number;
+  /** Top of the booster buttons. */
+  barTop: number;
   roadY: number;
   beltTop: number;
   beltEnd: number;
@@ -33,7 +39,8 @@ export interface DecorGeo {
 const BAG = [0xe5533c, 0x3d8bf2, 0xf4c430, 0x2fb37a, 0x9b6bf0, 0xff8a1f, 0xf27cb4, 0x2cc5d6];
 
 /** Queues the theme's artwork (decorArt.ts); call from the scene's preload. */
-export function preloadDecor(s: Phaser.Scene, theme: ThemeId) {
+export function preloadDecor(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzPreload(s, theme, geo);
   const keys = [...(ART_FOR[theme] ?? []), ...(ART_FOR2[theme] ?? []), ...(theme === 'beach' ? ['dc-waves'] : [])];
   for (const key of keys) {
     if (s.textures.exists(key)) continue;
@@ -125,6 +132,7 @@ function beltInner(geo: DecorGeo, step: number) {
 
 /** Decorations under the belt, garage and carts. Call right after the background. */
 export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzBelow(s, theme, geo);
   if (isNewTheme(theme)) return decorBelow2(s, theme, geo);
   const g = s.add.graphics();
   const r = rnd(7);
@@ -193,6 +201,7 @@ export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
 
 /** Decorations above the garage: belt-cover caps, frame trims, lights, weather. Call after the carts. */
 export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzAbove(s, theme, geo);
   if (isNewTheme(theme)) return decorAbove2(s, theme, geo);
   const { W } = geo;
   const r = rnd(11);
@@ -252,10 +261,10 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
 }
 
 /** Effect when a cart is tapped, and the celebration when a level is won (shop "Effects"). */
-export type TapId = 'none' | 'sparkle' | 'ripple';
-export type WinId = 'confetti' | 'balloons' | 'lanterns';
-export const TAPS: TapId[] = ['none', 'sparkle', 'ripple'];
-export const WINS: WinId[] = ['confetti', 'balloons', 'lanterns'];
+export type TapId = 'none' | 'sparkle' | 'ripple' | KzTapId;
+export type WinId = 'confetti' | 'balloons' | 'lanterns' | 'fireworks' | 'boarding' | 'tags';
+export const TAPS: TapId[] = ['none', 'sparkle', 'ripple', ...KZ_TAPS];
+export const WINS: WinId[] = ['confetti', 'balloons', 'lanterns', 'fireworks', 'boarding', 'tags'];
 
 /** Plays the tap effect on a cart at x, y (above everything on the board, gone in under a second). */
 export function tapEffect(s: Phaser.Scene, kind: TapId, x: number, y: number) {
@@ -286,6 +295,11 @@ export const EMIT2: Partial<Record<TrailId, { tex: string; cfg: Phaser.Types.Gam
   snow: { tex: 'fx-flake', cfg: { speed: { min: 30, max: 90 }, lifespan: 1500, gravityY: 40, quantity: 1, frequency: 22, rotate: { start: 0, end: 240 }, scale: { start: 1, end: 0.45 }, alpha: { start: 1, end: 0 }, tint: [0xffffff, 0xbfe3ff] } },
   bubbles: { tex: 'fx-bubble', cfg: { speed: { min: 20, max: 60 }, lifespan: 1300, gravityY: -60, quantity: 1, frequency: 40, scale: { start: 0.55, end: 1.25 }, alpha: { start: 0.95, end: 0 }, tint: [0xbfe8ff, 0xffffff, 0xd9c8ff] } },
 };
+
+/** The trail for this kind: the 1.2.0 ones (kz/fx.ts) need the flight's destination for their letters. */
+export function makeTrail(s: Phaser.Scene, kind: TrailId, slow: number, dest: () => string): { update(x: number, y: number, rotation: number, now: number): void; stop(): void } {
+  return isKzTrail(kind) ? new KzTrail(s, kind, slow, dest) : new Trail(s, kind, slow);
+}
 
 /** The trail behind one cart: on its way from the garage to a dock, and as it drives off the map. */
 export class Trail {

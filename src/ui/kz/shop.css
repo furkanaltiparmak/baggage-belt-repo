@@ -1,0 +1,66 @@
+/* Shop showcase, "NEW" marks and clips of the 1.2.0 cosmetics (src/ui/kz/showcase.ts). No animation of its own. */
+.shoptabs.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stab { position: relative; }
+.stab .dot { top: calc(5 * var(--p)); right: calc(6 * var(--p)); width: calc(8 * var(--p)); height: calc(8 * var(--p)); box-shadow: 0 0 0 calc(2 * var(--p)) var(--panel-2); }
+.stab.on .dot { box-shadow: 0 0 0 calc(2 * var(--p)) var(--sign); }
+
+.kzfeat { margin-top: calc(8 * var(--p)); border-radius: var(--r-l); overflow: hidden; background: var(--panel-2); border: calc(1.5 * var(--p)) solid rgba(224, 189, 114, .45); }
+.kzf-art { position: relative; display: block; aspect-ratio: 390 / 116; background: var(--asphalt-2, #10141c); }
+.kzf-art .kzclip { width: 100%; height: 100%; display: block; object-fit: cover; }
+.kzf-tag { position: absolute; top: calc(8 * var(--p)); left: calc(8 * var(--p)); padding: calc(2 * var(--p)) calc(8 * var(--p)); border-radius: calc(6 * var(--p)); background: rgba(17, 19, 24, .78); color: #E0BD72; border: calc(1 * var(--p)) solid rgba(224, 189, 114, .55); font-family: var(--cond); font-weight: 700; font-size: .78em; letter-spacing: .08em; text-transform: uppercase; }
+.kzf-foot { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--p)); padding: calc(10 * var(--p)) calc(12 * var(--p)); }
+.kzf-foot > b { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.kzf-btns { display: flex; gap: calc(6 * var(--p)); flex-shrink: 0; }
+.kzf-btns .cs-btn { margin: 0; padding: 0 calc(12 * var(--p)); }
+.kzf-try { min-height: calc(36 * var(--p)); padding: 0 calc(12 * var(--p)); border-radius: calc(9 * var(--p)); background: var(--panel); color: var(--text); border: calc(2 * var(--p)) solid var(--line); font-weight: 700; font-size: .85em; }
+
+.kzsec { display: flex; align-items: baseline; justify-content: space-between; gap: calc(8 * var(--p)); }
+.kzsec .cs-sec { margin-bottom: 0; }
+.kzmore { color: var(--sign); font-weight: 700; font-size: .9em; padding: calc(6 * var(--p)) 0 calc(6 * var(--p)) calc(8 * var(--p)); white-space: nowrap; }
+.kzrow { display: flex; gap: calc(10 * var(--p)); overflow-x: auto; margin: calc(8 * var(--p)) calc(-16 * var(--p)) 0; padding: 0 calc(16 * var(--p)) calc(4 * var(--p)); scroll-snap-type: x proximity; scrollbar-width: none; }
+.kzrow::-webkit-scrollbar { display: none; }
+.kzrow .cosm { flex: 0 0 calc(150 * var(--p)); scroll-snap-align: start; }
+.kzpacks { display: block; margin: calc(8 * var(--p)) auto 0; }
+
+.cs-badge.new { background: var(--sign); color: var(--ink); left: auto; right: calc(8 * var(--p)); }
+.cs-art .kzclip, .cd-art .kzclip { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+/* Try line under "Try in a level" (tries left today / try again tomorrow). */
+/* "Try in a level": a small "you can try it once" line inside the button; tried: dimmed, one line. */
+.kztry2 > span { display: flex; flex-direction: column; align-items: center; gap: calc(2 * var(--p)); line-height: 1.15; }
+.kztry2 small { font-size: .8em; font-weight: 600; color: var(--muted); }
+
+/* "TRIAL" badge in the level-open banner. */
+.banner .kzbadge { display: inline-block; margin-right: calc(8 * var(--p)); padding: calc(1 * var(--p)) calc(7 * var(--p)); border-radius: calc(5 * var(--p)); background: var(--sign); color: var(--ink); font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .06em; vertical-align: middle; }
+
+/* "Trial over" sheet. */
+.kztrial .kzover { display: block; font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.kztrial .kzover { margin-top: calc(6 * var(--p)); }
+.kztrial h2 { margin: calc(2 * var(--p)) 0 calc(6 * var(--p)); }
+.kzname { display: flex; align-items: center; gap: calc(8 * var(--p)); margin-bottom: calc(8 * var(--p)); }
+.kzname > b { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.kzname .have { margin-left: auto; display: inline-flex; align-items: center; gap: calc(4 * var(--p)); font-weight: 700; flex: none; }
+.kztrial .kzshort { color: var(--muted-2); font-weight: 600; margin: calc(4 * var(--p)) 0 calc(8 * var(--p)); }
+
+/* Win screen: "You can get the X theme" (panel buyHint). Fades in once after a second; no blinking. */
+.kzhint { display: flex; align-items: center; gap: calc(10 * var(--p)); width: 100%; padding: calc(8 * var(--p)) calc(10 * var(--p)); border-radius: var(--r-l); text-align: left;
+  background: rgba(255, 199, 44, .06); border: calc(1 * var(--p)) solid rgba(255, 199, 44, .45); animation: kzHintIn .6s ease-out 1s both; }
+.kzhint img { width: calc(40 * var(--p)); height: calc(40 * var(--p)); border-radius: calc(8 * var(--p)); object-fit: cover; object-position: top; flex: none; }
+.kzhint > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
+.kzhint b { font-weight: 700; font-size: .95em; overflow-wrap: anywhere; }
+.kzhint small { color: var(--muted); font-weight: 600; font-size: .8em; }
+.kzhint > svg { flex: none; color: var(--sign); }
+@keyframes kzHintIn { from { opacity: 0; } }
+
+/* Theme gift (panel introGift). The light sweep crosses the frame every 3 s while the screen is open. */
+.kzgift .kzg-for { font-family: var(--cond); font-weight: 700; letter-spacing: .12em; color: var(--muted); font-size: .9em; animation: riseIn .4s var(--out) .05s both; }
+.kzgift .ribbon { font-size: 2.6em !important; }
+.kzg-art { position: relative; width: 100%; max-width: calc(354 * var(--p)); aspect-ratio: 390 / 116; border-radius: var(--r-l); overflow: hidden; border: calc(2 * var(--p)) solid rgba(224, 189, 114, .75); box-shadow: 0 0 calc(24 * var(--p)) rgba(224, 189, 114, .25); background: #10141c; animation: riseIn .45s var(--out) .5s both; }
+.kzg-art .kzclip { width: 100%; height: 100%; display: block; object-fit: cover; }
+.kzg-art .kzclip.still { object-position: 50% 20%; }
+.kzsweep { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 240, 200, .28) 50%, transparent 65%); transform: translateX(-100%); animation: kzSweep 3s ease-in-out 1.2s infinite; pointer-events: none; }
+@keyframes kzSweep { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
+.kzgiftm .panel .link { display: block; margin: calc(4 * var(--p)) auto 0; color: var(--sign); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) { .kzsweep { display: none; } .kzhint { animation: none; } }
+.kzf-art > img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 20%; }

@@ -1,4 +1,5 @@
 import type { TrailId } from '../game/decor.ts';
+import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrailPreview, KzWinPreview } from './kz/preview.ts';
 
 /**
  * Live preview of a departure trail for the shop (a card in the grid and the item's big view):
@@ -8,13 +9,14 @@ import type { TrailId } from '../game/decor.ts';
  * screen too, where no game scene is running.
  *
  * One animation loop drives every preview on screen; a preview stops by itself once its canvas has
- * left the page (tab switched, sheet closed). With "reduce motion" on, it draws one still frame.
+ * left the page (tab switched, sheet closed) and waits while it is scrolled out of view. With "reduce
+ * motion" on, it draws one still frame. The 1.2.0 set's effects are drawn by ui/kz/preview.ts.
  */
 
 const BAG = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
 const DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
 /** Cart colour per trail, so the cards do not all look the same. */
-const CART: Record<TrailId, number> = { none: 3, confetti: 0, stars: 2, contrail: 1, fireworks: 4, hearts: 6, sakura: 4, leaves: 5, snow: 1, bubbles: 7, rainbow: 2 };
+const CART: Record<TrailId, number> = { none: 3, confetti: 0, stars: 2, contrail: 1, fireworks: 4, hearts: 6, sakura: 4, leaves: 5, snow: 1, bubbles: 7, rainbow: 2, flaps: 0, tags: 6, runway: 1 };
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 type Tex = 'conf' | 'star' | 'dot' | 'heart' | 'petal' | 'leaf' | 'flake' | 'bubble';
@@ -71,7 +73,10 @@ class Preview {
   private h = 0;
   /** Rainbow: points of the beam (world coordinates) with their age, in game ms. */
   private beam: { x: number; y: number; age: number }[] = [];
+  /** A 1.2.0 trail (split-flap letters, tags, runway lights). */
+  private kz: KzTrailPreview | null;
   constructor(readonly canvas: HTMLCanvasElement, private kind: TrailId) {
+    this.kz = KZ_PREVIEW_TRAILS.includes(kind) ? new KzTrailPreview(kind) : null;
     this.ctx = canvas.getContext('2d')!;
     // Each card starts at its own point of the road, so the cards do not weave in step.
     this.t = (TRAIL_ORDER.indexOf(kind) + 0.4) * 113;
@@ -164,6 +169,7 @@ class Preview {
       if (!lp || Math.hypot(bx - lp.x, by - lp.y) > 2 * S) this.beam.push({ x: bx, y: by, age: 0 });
       this.beam = this.beam.filter((b) => b.age < RIBBON_LIFE && b.x > this.cam - 30 * S);
     }
+    this.kz?.step(bx, by, back, dtMs, S, this.cam - 30 * S);
     const dt = dtMs / 1000;
     for (const p of this.parts) {
       p.age += dtMs;
@@ -268,6 +274,7 @@ class Preview {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    this.kz?.draw(ctx, S);
     this.cart(x, y, heading);
     ctx.restore();
   }
@@ -368,6 +375,7 @@ class TapPreview {
         ctx.stroke();
       }
     ctx.globalAlpha = 1;
+    if (KZ_PREVIEW_TAPS.includes(this.kind)) drawKzTap(ctx, this.kind, t, cx, cy, S * 1.3);
     const dt = realMs / 1000;
     for (const p of this.sparks) {
       p.age += realMs;
@@ -500,11 +508,20 @@ function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
 let live: { canvas: HTMLCanvasElement; step: (ms: number) => void }[] = [];
 let last = 0;
 let raf = 0;
+/** Canvases at least partly on screen: the others wait (a long shop list keeps only what is seen moving). */
+const seen = new WeakSet<Element>();
+const io = typeof IntersectionObserver !== 'undefined'
+  ? new IntersectionObserver((list) => { for (const e of list) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); } })
+  : null;
 function frame(now: number) {
   const dt = Math.min(50, last ? now - last : 16);
   last = now;
-  live = live.filter((p) => p.canvas.isConnected);
-  for (const p of live) p.step(dt);
+  live = live.filter((p) => {
+    if (p.canvas.isConnected) return true;
+    io?.unobserve(p.canvas);
+    return false;
+  });
+  for (const p of live) if (!io || seen.has(p.canvas)) p.step(dt);
   raf = live.length ? requestAnimationFrame(frame) : 0;
   if (!raf) last = 0;
 }
@@ -518,13 +535,14 @@ export function startTrailPreviews(root: ParentNode) {
   root.querySelectorAll<HTMLCanvasElement>('canvas.trailfx:not([data-on])').forEach((cv) => {
     cv.dataset.on = '1';
     const [kind, k] = (cv.dataset.fx ?? '').split(':');
-    const p = kind === 'tap' ? new TapPreview(cv, k) : kind === 'win' ? new WinPreview(cv, k) : new Preview(cv, k as TrailId);
+    const p = kind === 'tap' ? new TapPreview(cv, k) : kind === 'win' ? (KZ_PREVIEW_WINS.includes(k) ? new KzWinPreview(cv, k) : new WinPreview(cv, k)) : new Preview(cv, k as TrailId);
     if (REDUCED) {
       // One still frame, with the trail already behind the cart.
       requestAnimationFrame(() => { for (let k = 0; k < 240; k++) p.step(16); });
       return;
     }
     live.push(p);
+    io?.observe(cv);
   });
   if (live.length && !raf) raf = requestAnimationFrame(frame);
 }

@@ -1,7 +1,7 @@
 # Yeni kozmetik seti: uygulama notu (2. tur, seçilenler)
 
 Tasarım dosyası: "Baggage Belt temalar ve mağaza tasarımı"
-- Slug `abbd3950-51e0-4167-a5fa-d294ca29e831`, sürüm `1797374674-5180`.
+- Slug `abbd3950-51e0-4167-a5fa-d294ca29e831`, sürüm `1797413012-6834`.
 - https://claude.ai/artifact/ND1dQJQD34Ti1dkBv84hxL
 - Yeni bölüm eski artboard'ların altında (y ≥ 8384). Main ve Hediye'ye dokunulmadı.
 - Her panoda soldaki telefon, gerçek oyundan kaydedilmiş bir video oynatır (seviye 49, Berlin, ses kapalı).
@@ -20,7 +20,6 @@ Tasarım dosyası: "Baggage Belt temalar ve mağaza tasarımı"
   - Turuncu `ffb347`, turuncu bavul (`ff8a1f`) ile sarı bavulun (`f4c430`) tam arasında kalıyor. Rampada beklenen rengin bavul rengi gibi okunması riskli.
   - Krem hiçbir bavul rengine yakın değil, koyu yeşil zeminde net.
   - Kanal evlerinin beyaz pencere süsleriyle aynı dili konuşuyor.
-  - Karşılaştırma Amsterdam panosunda.
 - **VIP Salon fiyatı: 2.000 jeton** (kullanıcı kararı, 2026-12-16).
 
 Hepsi `off: true` ile gelir, fiyatlar panelden değişebilir. Satırlar `src/services/panel.ts` CATALOG'a eklenir.
@@ -323,7 +322,7 @@ Geliştirme kaydı (localhost:5288) yerel tarayıcıda seviye 49, 266 jeton. Ön
 
 ## Keşif: temalar ve efektler nasıl bulunur (3. tur)
 
-Tasarım dosyasında, kozmetik setinin altındaki "KEŞİF" satırında: KzKesif (panel ve seçimler), KzVitrinA, KzVitrinB, KzHediyeTema, KzDene, KzHatirlatma, KzYeniNokta. Sorun: test oyuncusu temaları söylenmeden bulamadı; Mağaza `showShop(tab='coins')` ile açılıyor.
+Tasarım dosyasında, kozmetik setinin altındaki "KEŞİF" satırında: KzKesif (panel ve kararlar), KzVitrinA, KzHediyeTema, KzDene, KzHatirlatma, KzYeniNokta. Sorun: test oyuncusu temaları söylenmeden bulamadı; Mağaza `showShop(tab='coins')` ile açılıyor.
 
 Ortak kurallar: ana ekranda tema kartı ya da balon yok; pop-up'larda uçak ikonu yok; geri sayım ya da baskı yok; bir DEVAM'da tek büyük an. Beşi panelden ayrı ayrı açılıp kapanır; kapalı olan bugünkü davranışa döner.
 
@@ -331,18 +330,17 @@ Ortak kurallar: ana ekranda tema kartı ya da balon yok; pop-up'larda uçak ikon
 
 | Özellik | Anahtar | Varsayılan | Ayarlar |
 |---|---|---|---|
-| Vitrin | `shopShowcase.on` | kapalı | `featured`: öğe kimliği (boşsa en yeni setin en pahalı teması); `video`: açık/kapalı |
-| Hediye tema | `introGift.on` | kapalı | `level`: 12; `theme`: `theme:sunrise`; `fallback`: `theme:tropic` |
-| Bir bölüm dene | `tryIt.on` | kapalı | `perDay`: 1 (karar; bütün öğeler toplam); `effects`: açık |
-| Hatırlatma | `buyHint.on` | kapalı | `everyDays`: 3; `minLevel`: 10 |
-| YENİ noktası | `newDot.on` | kapalı | `newDays`: 7 (kart etiketi); yeni öğeler katalogdaki `new` işaretinden |
+| Vitrin | `shopShowcase.on` | açık | `featured`: öğe kimliği (boşsa en yeni setin en pahalı teması); `video`: açık/kapalı |
+| Hediye tema | `introGift.on` | açık | `level`: 12; `theme`: `theme:sunrise`; `fallback`: `theme:tropic` |
+| Bir bölüm dene | `tryIt.on` | açık | `effects`: açık. Her öğe ömür boyu bir kez denenir (kural, ayar değil) |
+| Hatırlatma | `buyHint.on` | açık | `everyDays`: 3; `minLevel`: 10 |
+| YENİ noktası | `newDot.on` | açık | `newDays`: 7 (kart etiketi); yeni öğeler katalogdaki `new` işaretinden |
 
-Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesDay: {date, used, items[]}`, `hintLast: date`.
+Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `tried: string[]`, `hintLast: date`.
 
-### 1. Vitrin (KzVitrinA / KzVitrinB, kullanıcı seçecek; önerim A)
+### 1. Vitrin (KzVitrinA; seçenek A seçildi)
 - A: sekmeler kalır, ilk sekme "Vitrin" (`ShopTab` += `'showcase'`). Alt menüdeki Mağaza Vitrin'le açılır. Jeton "+" ve "jeton yetmedi" yolları bugünkü gibi Jeton sekmesine gider.
 - Vitrin sırası: Öne çıkan → YENİ TEMALAR (yatay) → YENİ EFEKTLER (yatay) → TÜM TEMALAR (yatay, "Tümü" sekmeye geçer) → 2 jeton satırı + "Tüm paketler".
-- B: sekme yok, tek kaydırılan sayfa; üstte yapışkan çipler (Öne çıkan / Temalar / Efektler / Jeton), kaydırdıkça bulunulan bölüm sarı. Jeton "+" sayfayı Jeton bölümüyle açar.
 - Öne çıkan kart: tam genişlik, ince altın çerçeve (`rgba(224,189,114,.45)`), "ÖNE ÇIKAN" etiketi, temanın alt şeridinden 5–6 sn sessiz döngü video, altta "Dene" ve fiyat düğmesi.
 - Video: 390 px, H.264 mp4 (iOS), ~300–400 KB, uygulamayla gelir. `IntersectionObserver` ile yalnızca görünürken `play()`; kaydırınca, mağaza kapanınca, `visibilitychange`'de `pause()`. `video: kapalı` ya da yüklenemezse poster görseli.
 - Efekt kartlarındaki önizlemeler de aynı kurala uyar.
@@ -355,7 +353,7 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesD
 - Bölüm açılışında ortada tek satır etiket "Yeni görünüm: …" 2 sn, sonra söner.
 
 ### 3. Bir bölüm dene (KzDene)
-- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme "Bir bölümde dene" (mevcut `tryIt`) + alt satır `triesLeft` ("Bugün 1 deneme hakkın var"; .8em, 600, `--muted`). Hak bitince düğme `disabled`, tek satır `tryTomorrow` ("Yarın yeniden dene"). 11 dil metinleri ve sığma: KzDeneDiller panosu; 360×640'ta hepsi tek satır.
+- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme "Bir bölümde dene" (mevcut `tryIt`) + alt satır `tryOnce` ("Bir kez deneyebilirsin"; .8em, 600, `--muted`). Her öğe ömür boyu bir kez denenir; günlük hak yok. Denenmiş öğede düğme `disabled`, tek satır `tried` ("Denendi"); satın alma düğmesi aynen kalır. Denenen öğeler kayıtta tutulur (ör. `save.tried: string[]`). 11 dil metinleri ve sığma: KzDeneDiller panosu; 360×640'ta hepsi tek satır.
 - Sıradaki bölüm denenen öğeyle açılır; üstte "DENEME" rozetli tek satır etiket 2 sn (bugünkü `t('trying')` bandının yerine).
 - Bölüm bitince (kazanma ya da kaybetme ekranı kapandıktan sonra) alt sayfa "DENEME BİTTİ / BEĞENDİN Mİ?": öğenin görüntüsü, ad, "Sende ● jeton", "SATIN AL · fiyat" (sarı), "<önceki öğe>'na dön".
 - Jeton yetmezse: "N jeton eksik" + "Jeton al" (Jeton sekmesi). Baskı yok.
@@ -370,29 +368,30 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesD
 
 ### 5. YENİ noktası (KzYeniNokta)
 - `newDot.on` ve görülmemiş yeni öğe varsa `tabbar()` içinde Mağaza sekmesine `<i class="dot"></i>` (Kartpostal noktasıyla aynı).
-- Seçenek A'da Mağaza içindeki sekmelerde de (Temalar / Efektler) aynı küçük nokta.
+- Mağaza içindeki sekmelerde de (Temalar / Efektler) aynı küçük nokta.
 - Bir kart ekranda en az yarısı görünür hâlde 1 sn kalınca `seenNew`'e eklenir. Bütün yeni öğeler görülünce noktalar kalkar.
 - Kartlardaki "YENİ" etiketi `newDays` gün ya da öğe alınana kadar kalır.
 
 ### Kullanıcı kararları (16 Aralık)
-- Vitrin A (B seçilmedi, uygulanmaz). Hediye tema Gün Doğumu, 12. bölüm; oyuncuda varsa Tropik. Deneme efektlere de açık, günde 1 hak. Hatırlatma 3 günde bir, ilk 10 bölümde yok. Öne çıkan kart video. 1.2.0'da beşi de panelde kapalı gelir.
+- Vitrin A (B seçilmedi, uygulanmaz). Hediye tema Gün Doğumu, 12. bölüm; oyuncuda varsa Tropik. Deneme efektlere de açık; her öğe ömür boyu bir kez (günlük hak yok; 16 Aralık güncellemesi). Hatırlatma 3 günde bir, ilk 10 bölümde yok. Öne çıkan kart video. 1.2.0'da beşi de varsayılan açık gelir; yeni 13 öğe panelde kapalı.
 - VIP Salon: 2.000 jeton.
 
 ### Deneme metinleri (11 dil)
-| dil | triesLeft | tryTomorrow |
+| dil | tryOnce | tried |
 |---|---|---|
-| tr | Bugün 1 deneme hakkın var | Yarın yeniden dene |
-| en | 1 try left today | Try again tomorrow |
-| de | Heute noch 1 Test übrig | Morgen wieder testen |
-| es | Te queda 1 prueba hoy | Vuelve a probar mañana |
-| fr | Encore 1 essai aujourd’hui | Réessaie demain |
-| it | Ti resta 1 prova oggi | Riprova domani |
-| pt | Resta 1 teste hoje | Tente de novo amanhã |
-| ru | Сегодня осталась 1 попытка | Попробуй снова завтра |
-| ja | 今日はあと1回 | 明日また試せます |
-| ko | 오늘 1회 남음 | 내일 다시 써 보기 |
-| zh | 今天还剩 1 次 | 明天再试 |
+| tr | Bir kez deneyebilirsin | Denendi |
+| en | You can try it once | Already tried |
+| de | Du kannst es einmal testen | Bereits getestet |
+| es | Puedes probarlo una vez | Ya lo probaste |
+| fr | Tu peux l’essayer une fois | Déjà essayé |
+| it | Puoi provarlo una volta | Già provato |
+| pt | Você pode testar uma vez | Já testado |
+| ru | Можно попробовать один раз | Уже опробовано |
+| ja | 1回だけ試せます | 試用済み |
+| ko | 한 번 써 볼 수 있어요 | 이미 써 봤어요 |
+| zh | 可以试用一次 | 已试用 |
 
+Gerçek oyunun tema ayrıntısında 360×640'ta ölçüldü: 11 dilin hepsinde iki metin de tek satır, taşma yok (KzDeneDiller panosu). Anahtar adları öneri.
 ### Kullanıcı kararları, 2. güncelleme (2026-12-16)
 - Beş keşif özelliği varsayılan **açık** (oyunun kendi varsayılanında ve panelde). 13 yeni öğe `off: true` kalır; kullanıcı panelden açacak.
 - Deneme **günlük değil**: her öğe ömür boyu yalnızca bir kez denenebilir, ertesi gün yeni hak gelmez. `tryIt.perDay` kalkar; tryIt yalnızca `on` ve `effects`. Kayıtta denenen öğeler listesi.

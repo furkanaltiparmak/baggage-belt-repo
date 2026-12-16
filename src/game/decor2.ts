@@ -3,6 +3,7 @@
 // blocks a tap. Things that hang or stand at the docks are drawn in the bays' background, under
 // the carts that park there (dockDecor). Layouts are symmetric; motion is slow and light.
 import Phaser from 'phaser';
+import { isKzTheme, kzDock } from './kz/themes.ts';
 import { bake } from './bake.ts';
 import type { DecorGeo } from './decor.ts';
 import { DECOR_ART2 } from './decorArt2.ts';
@@ -208,6 +209,7 @@ export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
  * Returns what it made so the scene can remove it when the docks are drawn again.
  */
 export function dockDecor(s: Phaser.Scene, theme: ThemeId, x: number, top: number, w: number, h: number, i: number): Phaser.GameObjects.GameObject[] {
+  if (isKzTheme(theme)) return kzDock(s, theme, x, top, w, i);
   const cx = x + w / 2;
   const out: Phaser.GameObjects.GameObject[] = [];
   const D = 0.2;

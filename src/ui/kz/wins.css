@@ -1,0 +1,38 @@
+/* Win celebrations of the 1.2.0 cosmetics set (src/ui/kz/wins.ts), from the design prototype. */
+.kzbp{position:absolute;left:50%;width:calc(330 * var(--p));height:calc(148 * var(--p));margin-left:calc(-165 * var(--p));z-index:1;filter:drop-shadow(0 calc(14 * var(--p)) calc(22 * var(--p)) rgba(0,0,0,.55));
+  animation:kzbpIn .5s cubic-bezier(.2,.9,.25,1.15) both, kzbpOut .45s ease-in 3.5s forwards;font-family:var(--cond)}
+@keyframes kzbpIn{from{transform:translateY(calc(140 * var(--p))) rotate(-7deg) scale(.86);opacity:0}to{transform:none;opacity:1}}
+@keyframes kzbpOut{to{transform:translateY(calc(-26 * var(--p))) scale(.96);opacity:0}}
+.kzbp .main,.kzbp .stub{position:absolute;top:0;height:100%;background:linear-gradient(180deg,#fbf5e6,#efe3c4);overflow:hidden}
+.kzbp .main{left:0;width:calc(244 * var(--p));border-radius:calc(12 * var(--p)) calc(4 * var(--p)) calc(4 * var(--p)) calc(12 * var(--p));-webkit-mask:radial-gradient(circle calc(7 * var(--p)) at 100% 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle calc(7 * var(--p)) at 100% 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.kzbp .stub{left:calc(244 * var(--p));width:calc(86 * var(--p));border-radius:calc(4 * var(--p)) calc(12 * var(--p)) calc(12 * var(--p)) calc(4 * var(--p));border-left:calc(2 * var(--p)) dashed #c9b689;-webkit-mask:radial-gradient(circle calc(7 * var(--p)) at 0 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle calc(7 * var(--p)) at 0 100%,#0000 98%,#000) bottom/100% 51% no-repeat;
+  animation:kzTear .9s cubic-bezier(.4,0,.6,1) 1.55s forwards;transform-origin:0 100%}
+@keyframes kzTear{0%{transform:none}18%{transform:rotate(3deg)}100%{transform:translate(calc(34 * var(--p)),calc(150 * var(--p))) rotate(24deg);opacity:0}}
+.kzbp .band{position:absolute;left:0;right:0;top:0;height:calc(30 * var(--p));background:linear-gradient(180deg,#1d2433,#141a26);border-bottom:calc(2 * var(--p)) solid #FFC72C}
+.kzbp .band b{position:absolute;left:calc(14 * var(--p));top:calc(6 * var(--p));color:#FFC72C;font-size:calc(16 * var(--p));letter-spacing:calc(1.5 * var(--p))}
+.kzbp .band i{position:absolute;right:calc(10 * var(--p));top:calc(8 * var(--p));color:#c6ccd8;font:600 calc(12 * var(--p)) var(--font);font-style:normal;letter-spacing:calc(1 * var(--p))}
+.kzbp .stub .band b{left:calc(10 * var(--p))}
+.kzbp .lbl{position:absolute;color:#8a7a58;font:700 calc(10 * var(--p)) var(--font);letter-spacing:calc(1.2 * var(--p))}
+.kzbp .val{position:absolute;color:#1b2030;font-size:calc(22 * var(--p));font-weight:700;letter-spacing:.5px}
+.kzbp .dest{position:absolute;left:calc(14 * var(--p));top:calc(50 * var(--p));color:#1b2030;font-size:calc(38 * var(--p));font-weight:700;letter-spacing:calc(1 * var(--p));line-height:1}
+.kzbp .dest em{color:#c9962a;font-style:normal;margin-right:calc(6 * var(--p))}
+.kzbp .bars{position:absolute;height:calc(22 * var(--p));background:repeating-linear-gradient(90deg,#1b2030 0 calc(2 * var(--p)),#0000 calc(2 * var(--p)) calc(4 * var(--p)),#1b2030 calc(4 * var(--p)) calc(5 * var(--p)),#0000 calc(5 * var(--p)) calc(8 * var(--p)),#1b2030 calc(8 * var(--p)) calc(11 * var(--p)),#0000 calc(11 * var(--p)) calc(12 * var(--p)))}
+.kzbp .sheen{position:absolute;inset:0;background:linear-gradient(105deg,#0000 35%,rgba(255,255,255,.75) 50%,#0000 65%);transform:translateX(-120%);animation:kzSheen .9s ease-in-out .45s forwards;mix-blend-mode:soft-light}
+@keyframes kzSheen{to{transform:translateX(120%)}}
+.kzbp .stamp{position:absolute;left:calc(150 * var(--p));top:calc(36 * var(--p));width:calc(84 * var(--p));height:calc(84 * var(--p));border-radius:50%;border:calc(4 * var(--p)) solid #c9962a;color:#c9962a;display:flex;align-items:center;justify-content:center;
+  font-size:calc(17 * var(--p));font-weight:700;letter-spacing:calc(1 * var(--p));transform:rotate(-14deg) scale(2.2);opacity:0;animation:kzStamp .26s cubic-bezier(.5,0,.75,0) .95s forwards;box-shadow:inset 0 0 0 calc(3 * var(--p)) #fbf5e6,inset 0 0 0 calc(5 * var(--p)) #c9962a;mix-blend-mode:multiply}
+.kzbp .stamp span{display:block;text-align:center;line-height:1}
+.kzbp .stamp small{display:block;font-size:calc(11 * var(--p));letter-spacing:calc(1.5 * var(--p));margin-top:calc(2 * var(--p))}
+@keyframes kzStamp{to{transform:rotate(-14deg) scale(1);opacity:.88}}
+.kzbp.hit{animation:kzbpIn .5s cubic-bezier(.2,.9,.25,1.15) both,kzHit .22s ease-out 1.2s,kzbpOut .45s ease-in 3.5s forwards}
+@keyframes kzHit{30%{transform:translateY(calc(5 * var(--p))) scale(.985)}}
+.kztag{position:absolute;top:calc(-70 * var(--p));width:calc(64 * var(--p));height:calc(30 * var(--p));z-index:1;animation:kzFall var(--d) cubic-bezier(.3,.05,.6,1) var(--dl) both;will-change:transform}
+.kztag>div{width:100%;height:100%;animation:kzSway var(--sw) ease-in-out infinite alternate;transform-style:preserve-3d}
+.kztag>div>div{width:100%;height:100%;animation:kzFlip var(--fl) ease-in-out infinite;background:linear-gradient(180deg,var(--p0),var(--p1));
+  clip-path:polygon(16% 0,100% 0,100% 100%,16% 100%,0 72%,0 28%);position:relative;filter:drop-shadow(0 calc(3 * var(--p)) calc(3 * var(--p)) rgba(0,0,0,.35))}
+.kztag u{position:absolute;right:calc(9 * var(--p));top:0;bottom:0;width:calc(6 * var(--p));background:var(--c)}
+.kztag s{position:absolute;left:calc(7 * var(--p));top:50%;width:calc(7 * var(--p));height:calc(7 * var(--p));margin-top:calc(-3.5 * var(--p));border-radius:50%;background:#1b1b1b;box-shadow:0 0 0 calc(2 * var(--p)) #b8a272}
+.kztag b{position:absolute;left:calc(18 * var(--p));top:calc(4 * var(--p));color:#1b2030;font:700 calc(18 * var(--p)) var(--cond);letter-spacing:.5px}
+@keyframes kzFall{from{transform:translate(0,0) rotate(var(--r0))}to{transform:translate(var(--sx),var(--fall)) rotate(var(--r1))}}
+@keyframes kzSway{from{transform:translateX(calc(-14 * var(--p))) rotate(-10deg)}to{transform:translateX(calc(14 * var(--p))) rotate(10deg)}}
+@keyframes kzFlip{0%{transform:rotateY(-65deg)}50%{transform:rotateY(65deg)}100%{transform:rotateY(-65deg)}}
