@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B0BA64020000000000000003 /* MintegralAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000003 /* MintegralAdapterTarget */; };
+		B0BA64020000000000000002 /* LiftoffMonetizeAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000002 /* LiftoffMonetizeAdapterTarget */; };
+		B0BA64020000000000000001 /* UnityAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000001 /* UnityAdapterTarget */; };
+		B0BA64020000000000000000 /* AppLovinAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000000 /* AppLovinAdapterTarget */; };
 		B0BA63000000000000000002 /* BBAttrPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BA62000000000000000002 /* BBAttrPlugin.swift */; };
 		B0BA63000000000000000001 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BA62000000000000000001 /* MainViewController.swift */; };
 		B0BA63000000000000000000 /* BBNotifyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BA62000000000000000000 /* BBNotifyPlugin.swift */; };
@@ -58,6 +62,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				B0BA64020000000000000003 /* MintegralAdapterTarget in Frameworks */,
+				B0BA64020000000000000002 /* LiftoffMonetizeAdapterTarget in Frameworks */,
+				B0BA64020000000000000001 /* UnityAdapterTarget in Frameworks */,
+				B0BA64020000000000000000 /* AppLovinAdapterTarget in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -120,6 +128,10 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				B0BA64010000000000000003 /* MintegralAdapterTarget */,
+				B0BA64010000000000000002 /* LiftoffMonetizeAdapterTarget */,
+				B0BA64010000000000000001 /* UnityAdapterTarget */,
+				B0BA64010000000000000000 /* AppLovinAdapterTarget */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -162,6 +174,10 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				B0BA64000000000000000003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-mintegral" */,
+				B0BA64000000000000000002 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-liftoffmonetize" */,
+				B0BA64000000000000000001 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */,
+				B0BA64000000000000000000 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-applovin" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -428,11 +444,66 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		B0BA64000000000000000000 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-applovin" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-applovin.git";
+			requirement = {
+				kind = exactVersion;
+				version = 13.7.100;
+			};
+		};
+		B0BA64000000000000000001 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-unity.git";
+			requirement = {
+				kind = exactVersion;
+				version = 4.22.000;
+			};
+		};
+		B0BA64000000000000000002 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-liftoffmonetize" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-liftoffmonetize.git";
+			requirement = {
+				kind = exactVersion;
+				version = 7.8.000;
+			};
+		};
+		B0BA64000000000000000003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-mintegral" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/googleads-mobile-ios-mediation-mintegral.git";
+			requirement = {
+				kind = exactVersion;
+				version = 8.2.000;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;
 			productName = "CapApp-SPM";
+		};
+		B0BA64010000000000000000 /* AppLovinAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0BA64000000000000000000 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-applovin" */;
+			productName = AppLovinAdapterTarget;
+		};
+		B0BA64010000000000000001 /* UnityAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0BA64000000000000000001 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-unity" */;
+			productName = UnityAdapterTarget;
+		};
+		B0BA64010000000000000002 /* LiftoffMonetizeAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0BA64000000000000000002 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-liftoffmonetize" */;
+			productName = LiftoffMonetizeAdapterTarget;
+		};
+		B0BA64010000000000000003 /* MintegralAdapterTarget */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0BA64000000000000000003 /* XCRemoteSwiftPackageReference "googleads-mobile-ios-mediation-mintegral" */;
+			productName = MintegralAdapterTarget;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
