@@ -408,9 +408,9 @@ function untilNext() {
  * once a minute.
  */
 /**
- * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО") do not fit side by side: the tag gets
- * smaller first, then the city, each down to 55 % (never cut, never "…"). Once when the home
- * screen is drawn.
+ * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО", "БОЛЬШОЙ ВЫЛЕТ") do not fit side by side:
+ * the tag gets smaller, then (a tag of two words) stacks onto two lines, then the city gets smaller,
+ * each down to 55 % (never cut, never "…"). Once when the home screen is drawn.
  */
 function fitDepRows(scr: HTMLElement) {
   const run = () => {
@@ -418,15 +418,28 @@ function fitDepRows(scr: HTMLElement) {
       const city = to.querySelector<HTMLElement>(':scope > span');
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
       for (const el of [city, tag]) if (el) el.style.fontSize = '';
+      tag?.classList.remove('fit2');
       const over = () => to.scrollWidth > to.clientWidth + 0.5 || (!!city && city.scrollWidth > city.clientWidth + 0.5);
-      for (const el of [tag, city]) {
-        if (!el || !over()) continue;
-        const full = parseFloat(getComputedStyle(el).fontSize);
-        let size = full;
-        while (over() && size > full * 0.55) {
-          size -= 0.5;
+      const shrink = (el: HTMLElement, from: number, to: number) => {
+        let size = from;
+        el.style.fontSize = `${size}px`;
+        while (over() && size > to) {
+          size = Math.max(to, size - 0.5);
           el.style.fontSize = `${size}px`;
         }
+      };
+      if (!over()) continue;
+      if (tag) {
+        const full = parseFloat(getComputedStyle(tag).fontSize);
+        shrink(tag, full, full * 0.8);
+        if (over() && /\s/.test(tag.textContent!.trim())) {
+          tag.classList.add('fit2');
+          shrink(tag, full, full * 0.55);
+        } else if (over()) shrink(tag, full * 0.8, full * 0.55);
+      }
+      if (city && over()) {
+        const full = parseFloat(getComputedStyle(city).fontSize);
+        shrink(city, full, full * 0.55);
       }
     }
   };
