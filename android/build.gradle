@@ -21,6 +21,12 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Mintegral's SDK (for its AdMob mediation adapter) is only on Mintegral's own repository;
+        // nothing else is looked up there.
+        maven {
+            url 'https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea'
+            content { includeGroup 'com.mbridge.msdk.oversea' }
+        }
     }
 }
 
