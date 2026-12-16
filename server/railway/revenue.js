@@ -30,6 +30,16 @@ CREATE TABLE IF NOT EXISTS money_daily (
   micros BIGINT NOT NULL DEFAULT 0,
   PRIMARY KEY (day, plat, kind, key, cur)
 );
+CREATE TABLE IF NOT EXISTS buy_place_daily (
+  day DATE NOT NULL,
+  v TEXT NOT NULL,
+  plat TEXT NOT NULL,
+  key TEXT NOT NULL,           -- product (productKey)
+  place TEXT NOT NULL,         -- where it was bought: card, showcase, fail; '' when the event has none
+  tapped INTEGER NOT NULL DEFAULT 0,
+  ok INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, v, plat, key, place)
+);
 CREATE TABLE IF NOT EXISTS attr_installs (
   pid TEXT PRIMARY KEY,
   plat TEXT,
@@ -177,6 +187,23 @@ export async function summarize(db, evs) {
     await db.query(`INSERT INTO money_daily (day, plat, kind, key, cur, n, micros) VALUES ${vals(rows, 7)}
       ON CONFLICT (day, plat, kind, key, cur) DO UPDATE SET n = money_daily.n + EXCLUDED.n, micros = money_daily.micros + EXCLUDED.micros`, rows.flat());
   }
+  // Purchase taps and purchases per product and place (Vitrin's share of sales).
+  const bp = new Map();
+  for (const e of evs) {
+    if (e.name !== 'shop' || e.data.act !== 'buy') continue;
+    const row = [dayOf(e), e.v ?? '?', e.os ?? e.data.plat ?? '?', productKey(e.data.id).slice(0, 40) || '?', typeof e.data.place === 'string' ? e.data.place.slice(0, 16) : ''];
+    const k = row.join('\u0001');
+    const m = bp.get(k) ?? [...row, 0, 0];
+    m[5] += 1;
+    if (e.data.r === 'ok') m[6] += 1;
+    bp.set(k, m);
+  }
+  if (bp.size) {
+    const rows = [...bp.values()];
+    await db.query(`INSERT INTO buy_place_daily (day, v, plat, key, place, tapped, ok) VALUES ${vals(rows, 7)}
+      ON CONFLICT (day, v, plat, key, place) DO UPDATE SET tapped = buy_place_daily.tapped + EXCLUDED.tapped, ok = buy_place_daily.ok + EXCLUDED.ok`, rows.flat());
+  }
+
   // Before new installs are added: their revenue is read back from the events below, this batch included.
   if (per.size) {
     const rows = [...per.values()];
@@ -223,13 +250,16 @@ export async function summarize(db, evs) {
 /** Daily clean-up, with the events: rows older than the events kept. */
 export async function pruneSummaries(run, before) {
   const day = new Date(before * 1000).toISOString().slice(0, 10);
-  for (const t of ['active_days', 'money_daily', 'err_daily']) await run(`DELETE FROM ${t} WHERE day < $1`, [day]);
+  for (const t of ['active_days', 'money_daily', 'err_daily', 'buy_place_daily']) await run(`DELETE FROM ${t} WHERE day < $1`, [day]);
   await run('DELETE FROM attr_installs WHERE received < $1', [before]);
 }
 
 // ---------------------------------------------------------------- pages
 
 const MAX_DAYS = 92;
+/** Where a purchase was made (shop event `place`, docs/GELIR-OLCUM.md). */
+export const BUY_PLACE = { card: 'Jeton kartı', showcase: 'Vitrin', fail: 'Kaybedince', '': 'belirtilmemiş' };
+export const buyPlaceLabel = (v) => BUY_PLACE[v ?? ''] ?? v;
 const PLAT = { ios: 'iOS', android: 'Android', web: 'Web', '?': '?' };
 const iso = (d) => d.toISOString().slice(0, 10);
 
@@ -280,7 +310,7 @@ function sourceLabel(r) {
 export async function revenuePage(db, url) {
   const rg = range(url);
   const p = [rg.from, rg.to];
-  const [dau, mon, src, net] = await Promise.all([
+  const [dau, mon, src, net, bpl] = await Promise.all([
     db.query('SELECT day::text AS day, COALESCE(plat, \'?\') AS plat, COUNT(*) AS n FROM active_days WHERE day BETWEEN $1 AND $2 GROUP BY 1, 2', p),
     db.query('SELECT day::text AS day, plat, kind, cur, SUM(n) AS n, SUM(micros) AS micros FROM money_daily WHERE day BETWEEN $1 AND $2 GROUP BY 1, 2, 3, 4', p),
     db.query(`SELECT kind, campaign, adgroup, keyword, source, CASE WHEN kind IN ('organic', 'none') THEN plat END AS plat,
@@ -293,7 +323,9 @@ export async function revenuePage(db, url) {
       FROM attr_installs a WHERE inst BETWEEN $1 AND $2 GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY installs DESC LIMIT 200`, p),
     db.query(`SELECT split_part(key, '|', 1) AS net, split_part(key, '|', 2) AS fmt, cur, SUM(n) AS n, SUM(micros) AS micros
       FROM money_daily WHERE kind = 'ad' AND day BETWEEN $1 AND $2 GROUP BY 1, 2, 3 ORDER BY micros DESC`, p),
+    db.query(`SELECT key, place, SUM(tapped) AS tapped, SUM(ok) AS ok FROM buy_place_daily WHERE day BETWEEN $1 AND $2 GROUP BY 1, 2 ORDER BY 1, 4 DESC`, p),
   ]);
+  const bplRows = bpl.rows.map((r) => ({ ...r, usd: Number(r.ok) * (PRICES[r.key] ?? 0) * 1e6 }));
 
   // Day × platform.
   const grid = new Map();
@@ -341,6 +373,12 @@ export async function revenuePage(db, url) {
       ['ad', 'Reklam geliri', (v) => money(v)], ['buys', 'Satın alma', (v, r) => (Number(v) ? `${num(v)} · ${money(r.buym)}` : '–')],
       ['installs', 'Kurulum başına', (v, r) => money((Number(r.ad) + Number(r.buym)) / Math.max(1, Number(v)))],
     ], { empty: 'Bu aralıkta kaynağını bildiren kurulum yok.' })}
+    <h2>Satın alma yeri</h2>
+    <p class="muted small">Her ürün nereden alındı: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Dokunma ve satın alma sayısı; gelir liste fiyatıyla (USD). Yeri bildirmeyen ürünler "belirtilmemiş". Bu tablo bu sürümle başladı.</p>
+    ${table(bplRows, [
+      ['key', 'Ürün', (v) => esc(v)], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu', num], ['ok', 'Satın alındı', num],
+      ['ok', 'Dönüşüm', (v, r) => rate(v, r.tapped)], ['usd', 'Gelir', (v) => (v ? money(v) : '–')],
+    ], { empty: 'Bu aralıkta satın alma dokunuşu yok.' })}
     <h2>Reklam ağları</h2>
     ${table(net.rows, [
       ['net', 'Ağ', (v) => esc(v === '?' ? 'bilinmiyor' : v)], ['fmt', 'Tür', (v) => (v === 'rew' ? 'Ödüllü' : v === 'int' ? 'Geçiş' : esc(v))],

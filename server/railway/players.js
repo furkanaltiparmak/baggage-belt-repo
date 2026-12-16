@@ -4,6 +4,7 @@ import { esc, cards, page, table } from './ui.js';
 import { OS_NAME, osOf, osSwitch } from './pages.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
 import { playerGifts, what } from './giftpage.js';
+import { buyPlaceLabel } from './revenue.js';
 
 const PID = /^[0-9a-f-]{36}$/;
 const PAGE = 50;
@@ -210,7 +211,7 @@ function describe(r) {
     case 'tutorial': return `Anlatım adımı ${esc(d.step)} · ${d.sec ?? '?'} sn`;
     case 'screen': return `Ekran: ${esc(d.s)}`;
     case 'tip': return `İpucu: ${esc(d.k)} (${esc(d.how ?? '')})`;
-    case 'shop': return d.act === 'buy' ? `Mağaza: ${esc(d.id)} · ${d.r === 'ok' ? '<span class="tag yellow">satın aldı</span>' : esc(d.r)}` : 'Mağazayı açtı';
+    case 'shop': return d.act === 'buy' ? `Mağaza: ${esc(d.id)}${d.place ? ` <span class="tag">${esc(buyPlaceLabel(d.place))}</span>` : ''} · ${d.r === 'ok' ? '<span class="tag yellow">satın aldı</span>' : esc(d.r)}` : 'Mağazayı açtı';
     case 'session': return `Oturum bitti · ${mins(d.sec)} · ${d.levels ?? 0} bölüm, ${d.wins ?? 0} kazanma`;
     default: return esc(r.name);
   }
