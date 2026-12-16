@@ -13,7 +13,8 @@ import { commit, flush, save } from './save.ts';
  */
 const prices = new Map<string, string>();
 let ready = false;
-type GrantListener = (p: ProductDef) => void;
+/** `goods`: the purchase's coins and boosters came with it (false: only ad-free play, see grant). */
+type GrantListener = (p: ProductDef, goods: boolean) => void;
 const grantListeners = new Set<GrantListener>();
 /** A purchase the player started is waiting for the store (its product id): a report of it on the listener is that purchase. */
 let buying: string | null = null;
@@ -73,7 +74,7 @@ function grant(def: ProductDef, source: TxSource, purchasedAt = Date.now()) {
   if (goods && def.coins) addCoins(def.coins);
   if (goods && def.boosters) addBoosters(def.boosters);
   commit();
-  if (goods || source !== 'restore') grantListeners.forEach((f) => f(def));
+  if (goods || source !== 'restore') grantListeners.forEach((f) => f(def, goods));
 }
 
 async function handle(tx: Transaction, source: TxSource) {

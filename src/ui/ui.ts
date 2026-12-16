@@ -1,6 +1,6 @@
 import { Browser } from '@capacitor/browser';
 import type Phaser from 'phaser';
-import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL } from '../config.ts';
+import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, NOADS_PLUS, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL, type ProductDef } from '../config.ts';
 import { contAllowed } from '../core/revenue.ts';
 import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
@@ -14,7 +14,8 @@ import {
 } from '../services/economy.ts';
 import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
-import { buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
+import { adFreeOffered, buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
+import { plusCardHtml, plusCelebrationHtml, rescueCardHtml, type Pack } from './offers/offers.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { cjkPhrases } from './cjk.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
@@ -196,7 +197,14 @@ export function initUi(g: Phaser.Game) {
     else if (cls === 'levels') showLevels();
     else if (cls === 'cards') showCards();
   });
-  onGrant(() => toast(t('thanks'), 'ok'));
+  onGrant((def, goods) => {
+    if (def.kind !== 'noadsplus') return toast(t('thanks'), 'ok');
+    // The pack: its celebration on the first purchase (after the sheet that bought it has closed);
+    // a purchase that only brings ad-free play back (another device, a reinstall) gets a line.
+    if (!goods) return toast(t('adFreeRestored'), 'ok');
+    if (plusBuying) plusToCelebrate = true;
+    else setTimeout(showPlusCelebration, 300);
+  });
   // Newer panel settings: notifications set again, and on the home screen what they bring (update, announcement, challenge).
   onLiveChange(() => {
     void reschedule();
@@ -2256,14 +2264,18 @@ function showFail() {
   // How often and from which level the ad continue is offered comes from the panel (ads.cont; default from level 1, twice).
   const hasAd = !!kind && rewardedAvailable() && contAllowed(adRules().cont, dpPlay || chalPlay ? null : current.id, attempt.adContinues);
   const dp = dpPlay;
+  // Rescue Pack: under the buttons; with no ad continue and too few coins it is the way on, above them.
+  const rescueBig = !!rescuePrice && !hasAd && save.coins < price;
+  const rescueCard = rescuePrice ? rescueCardHtml({ ...packOf(rescue), price: rescuePrice }, rescueBig) : '';
   const m = dp ? dpFailCard(title, kind, hasAd) : modal(`
     <h2>${esc(title)}</h2><p>${esc(sub)}</p>
+    ${rescueBig ? rescueCard : ''}
     <div class="acts">
     ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(kind === 'dock' ? t('continueAd') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd'))}</button>` : ''}
-    ${kind ? `<button class="btn ${hasAd ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
+    ${kind ? `<button class="btn ${hasAd || rescueBig ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
     ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
     </div>
-    ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc', { c: num(rescue.coins), n: rescue.boosters })}</span><em>${rescuePrice}</em></button>` : ''}
+    ${rescueBig ? '' : rescueCard}
     <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
   // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
   replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
@@ -2422,10 +2434,13 @@ function showShop(tab: ShopTab = 'coins') {
     <div class="shopbody mscroll"></div>`, true, undefined, 'sheet', { cls: 'shop' });
   const body = $('.shopbody', m.el);
   let cur: ShopTab = tab;
+  // The No-Ads Pack first while it is for sale; the plain "Remove ads" under it is then "Remove ads only".
+  const plus = adFreeOffered('noadsplus') ? packOf(NOADS_PLUS) : null;
   const coinsHtml = () => `${ready ? '' : `<p class="warn">${t('storeUnavailable')}</p>`}
     <div class="shoplist rise">
+      ${plus ? plusCardHtml(plus) : ''}
       <button class="sitem noads" data-buy="${noads.id}" ${save.noAds || !priceOf(noads.id) ? 'disabled' : ''}>
-        <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t('noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
+        <span class="si-icon">${icon.noads}</span><span class="si-text"><b>${t(plus ? 'noAdsOnly' : 'noAdsTitle')}</b><small>${t('noAdsDesc')}</small></span>
         <em>${save.noAds ? t('owned') : price(noads.id)}</em></button>
       ${packs.map((p, i) => `<button class="sitem" data-buy="${p.id}" ${priceOf(p.id) ? '' : 'disabled'}>
         <span class="si-icon coins p${i}">${icon.coin}</span><span class="si-text"><b>${t('coinPack', { n: num(p.coins) })}</b>${p.boosters ? `<small>${t('plusBoosters', { n: p.boosters })}</small>` : ''}</span>
@@ -2517,24 +2532,43 @@ function showShop(tab: ShopTab = 'coins') {
     const b = el.closest('[data-buy]') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     b.disabled = true;
-    const r = await buy(b.dataset.buy!);
+    const isPlus = b.dataset.buy === NOADS_PLUS.id;
+    plusBuying = isPlus;
+    const r = await buy(b.dataset.buy!).finally(() => (plusBuying = false));
     b.disabled = false;
-    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level });
+    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level, ...(isPlus ? { place: 'card' } : {}) });
     if (r === 'error') toast(t('buyFailed'));
     if (r === 'ok') {
       m.close();
       if (!scene) showHome();
+      if (plusToCelebrate) showPlusCelebration();
     }
   });
   m.on('restore', async () => {
     const had = save.noAds;
     const r = await restore();
-    restoreToast(r);
+    if (r === 'ok' && save.noAds && !had) toast(t('adFreeRestored'), 'ok');
+    else restoreToast(r);
     if (save.noAds !== had) {
       m.close();
       if (!scene) showHome();
     }
   });
+}
+
+/** What a pack holds, with the store's price. */
+const packOf = (p: ProductDef): Pack => ({ id: p.id, coins: p.coins, boosters: p.boosters, price: priceOf(p.id) ?? '' });
+/** The pack is being bought: its celebration waits until the shop has closed. */
+let plusBuying = false;
+let plusToCelebrate = false;
+
+/** After the first purchase of the pack: full screen, like a win, without confetti. */
+function showPlusCelebration() {
+  plusToCelebrate = false;
+  const m = modal(plusCelebrationHtml(packOf(NOADS_PLUS)), false, undefined, 'moment', { cls: 'kzcelm' });
+  sfx.star(2);
+  haptic.success();
+  m.on('ok', () => m.close());
 }
 
 /** A theme or trail not owned yet: a big look, its price, buy (or claim when free) and, for themes, a try in one level. */
