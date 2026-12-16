@@ -9,10 +9,16 @@ import android.webkit.WebView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.SystemBarStyle;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
+
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -33,6 +39,41 @@ public class MainActivity extends BridgeActivity {
         // SystemBars sets the icons from the system's light/dark mode when it loads (just queued) and
         // again on every configuration change; the game is dark in both, so light icons win each time.
         new Handler(Looper.getMainLooper()).post(this::lightBarIcons);
+        if (webView != null) passGestureInsets(webView);
+    }
+
+    /** The last gesture zone script given to the page, given again after a reload. */
+    private String gestureCss = null;
+
+    /**
+     * Where a swipe belongs to the system (gesture navigation: back from the left and right edges,
+     * home from the bottom), which env(safe-area-inset-*) does not tell the page: in CSS pixels as
+     * --bb-gesture-left / -right / -bottom on the root element (0 with 3-button navigation, except
+     * the bar at the bottom). Taps there reach the game; swipes and drags should not start there.
+     */
+    private void passGestureInsets(WebView webView) {
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
+            Insets g = insets.getInsets(WindowInsetsCompat.Type.systemGestures());
+            float d = getResources().getDisplayMetrics().density;
+            String css = String.format(
+                Locale.US,
+                "(function(s){s.setProperty('--bb-gesture-left','%dpx');s.setProperty('--bb-gesture-right','%dpx');" +
+                "s.setProperty('--bb-gesture-bottom','%dpx');})(document.documentElement.style);",
+                Math.round(g.left / d), Math.round(g.right / d), Math.round(g.bottom / d)
+            );
+            if (!css.equals(gestureCss)) {
+                gestureCss = css;
+                webView.evaluateJavascript(css, null);
+            }
+            // The WebView's own handling of the insets (env(safe-area-inset-*)) goes on as before.
+            return ViewCompat.onApplyWindowInsets(v, insets);
+        });
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageLoaded(WebView view) {
+                if (gestureCss != null) view.evaluateJavascript(gestureCss, null);
+            }
+        });
     }
 
     @Override
