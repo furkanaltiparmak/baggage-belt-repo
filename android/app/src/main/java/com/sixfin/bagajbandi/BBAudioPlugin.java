@@ -19,10 +19,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * (iOS uses the .ambient audio session there). The music waits while another app plays audio, and
  * on a phone set to silent or vibrate; the sound effects still play.
  *
- * - otherAudioPlaying() resolves { value }: something plays on the media stream right now. Asked
- *   before the game makes a sound, that is another app (AudioManager.isMusicActive()).
- * - state() resolves { other, silent }: other as above; silent = the ringer is on silent or vibrate
- *   (also when Do Not Disturb turns it down).
+ * - otherAudioPlaying() resolves { playing }, as on iOS: something plays on the media stream right
+ *   now. Asked before the game makes a sound, that is another app (AudioManager.isMusicActive()).
+ * - state() resolves { other, silent }, on Android only for now (iOS cannot read its silent switch):
+ *   other as above; silent = the ringer is on silent or vibrate (also under Do Not Disturb).
  * - The "audioState" event gives { other, silent } when the ringer switch moves. There is no event
  *   for another app's audio starting or stopping: ask again (e.g. when the game comes back).
  *
@@ -66,7 +66,7 @@ public class BBAudioPlugin extends Plugin {
     @PluginMethod
     public void otherAudioPlaying(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("value", other());
+        r.put("playing", other());
         call.resolve(r);
     }
 
