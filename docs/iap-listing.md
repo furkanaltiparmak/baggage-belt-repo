@@ -15,9 +15,9 @@ Her ürün için ayrıca:
 | Coins Medium | `com.sixfin.bagajbandi.coins.medium` | Consumable | $4.99 | `iap-review-coins-medium.png` |
 | Coins Large | `com.sixfin.bagajbandi.coins.large` | Consumable | $9.99 | `iap-review-coins-large.png` |
 | Rescue Pack | `com.sixfin.bagajbandi.rescue` | Consumable | $2.99 | `iap-review-rescue.png` |
-| Remove Ads | `com.sixfin.bagajbandi.noads` | Non-Consumable | $3.99 | `iap-review-noads.png` |
-| Rescue Pack (1.2.0) | `com.sixfin.bagajbandi.rescue2` | Consumable | $4.99 | `iap-review-rescue2.png` (1.2.0 test build'inden çekilecek) |
-| No-Ads Pack (1.2.0) | `com.sixfin.bagajbandi.noadsplus` | Non-Consumable | $4.99 | `iap-review-noadsplus.png` (1.2.0 test build'inden çekilecek) |
+| Remove Ads Only (1.2.0 adı) | `com.sixfin.bagajbandi.noads` | Non-Consumable | $3.99 | `iap-review-noads.png` |
+| Rescue Pack (1.2.0) | `com.sixfin.bagajbandi.rescue2` | Consumable | $4.99 | `iap-review-rescue2.png` |
+| No-Ads Pack (1.2.0) | `com.sixfin.bagajbandi.noadsplus` | Non-Consumable | $4.99 | `iap-review-noadsplus.png` |
 
 1.2.0 ile kaybetme ekranı `rescue2`'yi sunar. Eski `rescue` mağazada kalır, çünkü 1.1.0 hâlâ onu gösteriyor. Silme ve satıştan kaldırma. Play Console'da aynı kimliklerle "Uygulama içi ürünler"e eklenir; Play'de ad en fazla 55, açıklama en fazla 200 karakter olduğundan aynı metinler sığar.
 
@@ -95,19 +95,25 @@ Her ürün için ayrıca:
 
 ## Remove Ads (`noads`)
 
-| Dil | Display Name | Description |
+1.2.0 ile mağazadaki adı "Yalnızca reklamları kaldır" oldu; üstünde Reklamsız Paket duruyor. Display Name'i aşağıdaki gibi değiştir. Description değişmiyor: ürün aynı, yalnızca reklamları kaldırıyor. Ürün kimliği ve fiyat aynı kalıyor.
+
+Oyun ürün adını ve açıklamasını mağazadan almıyor; kendi dil dosyalarından gösteriyor (`noAdsOnly`, `noAdsDesc`). Mağazadan yalnızca fiyat geliyor. Bu yüzden buradaki ad yalnızca App Store'da görünüyor: satın alma onay penceresinde, makbuzda, uygulama sayfasındaki satın almalar listesinde. Oyundaki adla aynı tutmak için bu tablo oyunun metinleriyle aynı.
+
+| Dil | Display Name (1.2.0) | Description |
 |---|---|---|
-| Türkçe | Reklamları Kaldır | Bölüm aralarındaki reklamlar bir daha çıkmaz. |
-| English (U.S.) | Remove Ads | No more ads between levels. |
-| Deutsch | Werbung entfernen | Keine Werbung mehr zwischen den Levels. |
-| Français | Supprimer les pubs | Plus de pubs entre les niveaux. |
-| Español (España) | Quitar anuncios | No más anuncios entre niveles. |
-| Português (Brasil) | Remover anúncios | Sem anúncios entre os níveis. |
-| Italiano | Rimuovi pubblicità | Niente più pubblicità tra i livelli. |
-| Русский | Убрать рекламу | Больше никакой рекламы между уровнями. |
-| 日本語 | 広告を削除 | レベルの合間に広告が出なくなります。 |
-| 한국어 | 광고 제거 | 레벨 사이에 광고가 나오지 않아요. |
-| 简体中文 | 移除广告 | 关卡之间不再出现广告。 |
+| Türkçe | Yalnızca Reklamları Kaldır | Bölüm aralarındaki reklamlar bir daha çıkmaz. |
+| English (U.S.) | Remove Ads Only | No more ads between levels. |
+| Deutsch | Nur Werbung entfernen | Keine Werbung mehr zwischen den Levels. |
+| Français | Supprimer les pubs seulement | Plus de pubs entre les niveaux. |
+| Español (España) | Solo quitar anuncios | No más anuncios entre niveles. |
+| Português (Brasil) | Remover só os anúncios | Sem anúncios entre os níveis. |
+| Italiano | Rimuovi solo la pubblicità | Niente più pubblicità tra i livelli. |
+| Русский | Только убрать рекламу | Больше никакой рекламы между уровнями. |
+| 日本語 | 広告の削除のみ | レベルの合間に広告が出なくなります。 |
+| 한국어 | 광고만 제거 | 레벨 사이에 광고가 나오지 않아요. |
+| 简体中文 | 仅移除广告 | 关卡之间不再出现广告。 |
+
+1.1.0'daki adlar (geri dönmek gerekirse): Reklamları Kaldır, Remove Ads, Werbung entfernen, Supprimer les pubs, Quitar anuncios, Remover anúncios, Rimuovi pubblicità, Убрать рекламу, 広告を削除, 광고 제거, 移除广告.
 
 ## Rescue Pack 1.2.0 (`rescue2`)
 
