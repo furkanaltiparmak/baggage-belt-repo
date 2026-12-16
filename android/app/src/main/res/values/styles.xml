@@ -13,6 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- The game's background: shows behind the system bars before the page is drawn, and around
+             the WebView where an old WebView (before 140) cannot reach under the bars. -->
+        <item name="android:windowBackground">@color/bbBackground</item>
     </style>
 
 
