@@ -1,5 +1,6 @@
 import type { Tier } from '../core/types.ts';
 import { isFinale } from '../core/cities.ts';
+import { KZ_PALETTES, type KzThemeId } from './kz/palettes.ts';
 
 /**
  * Colours of the play screen ("Night Apron"): asphalt surfaces, a dark belt and signage yellow.
@@ -44,9 +45,12 @@ const BASE: Palette = {
  */
 export type ThemeId = 'apron' | 'sunrise' | 'tropic' | 'snow' | 'retro' | 'neon' | 'xmas'
   // Second set (seasonal and evergreen): in the app from the next version, switched on from the panel.
-  | 'lunar' | 'valentine' | 'ramadan' | 'sakura' | 'spring' | 'beach' | 'autumn' | 'halloween' | 'aurora' | 'space';
+  | 'lunar' | 'valentine' | 'ramadan' | 'sakura' | 'spring' | 'beach' | 'autumn' | 'halloween' | 'aurora' | 'space'
+  // 1.2.0 cosmetics set (kz/palettes.ts).
+  | KzThemeId;
 export const THEMES: Record<ThemeId, Palette> = {
   apron: BASE,
+  ...KZ_PALETTES,
   sunrise: {
     ground: 0x3a2233, beltEdge: 0x24131f, belt: 0x5a3a4a, beltIn: 0x4a2e3e, slat: 0x6e4a5c, hood: 0x24131f,
     bay: 0xffb35c, bayLocked: 0x7a5a68, road: 0x2a1824, roadLine: 0xa0707a,

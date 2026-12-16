@@ -29,6 +29,7 @@ import { coinsFor } from '../services/economy.ts';
 import { THEMES, type ThemeId } from '../game/themes.ts';
 import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/decor.ts';
 import shopApron from './shop/apron.jpg';
+import { KZ_SHOP_ART } from './kz/art.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
 import shopSnow from './shop/snow.jpg';
@@ -2379,7 +2380,7 @@ function confirmQuit() {
 
 type ShopTab = 'coins' | 'themes' | 'trails';
 
-const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace };
+const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace, ...KZ_SHOP_ART };
 /** Locale key of each item's name: "theme:lunar" → thLunar, "trail:snow" → trSnow, "tap:ripple" → tpRipple, "win:balloons" → wnBalloons. */
 const NAME_PREFIX: Record<string, string> = { theme: 'th', trail: 'tr', tap: 'tp', win: 'wn' };
 const nameKey = (id: string) => {

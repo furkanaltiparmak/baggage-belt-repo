@@ -8,6 +8,7 @@ import type { ThemeId } from './themes.ts';
 import { ART_FOR, DECOR_ART } from './decorArt.ts';
 import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
 import { decorAbove2, decorBelow2, isNewTheme } from './decor2.ts';
+import { isKzTheme, kzAbove, kzBelow, kzPreload } from './kz/themes.ts';
 
 export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks'
   // Second set (next version, switched on from the panel).
@@ -18,6 +19,8 @@ export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fire
 export interface DecorGeo {
   W: number;
   H: number;
+  /** Top of the booster buttons. */
+  barTop: number;
   roadY: number;
   beltTop: number;
   beltEnd: number;
@@ -33,7 +36,8 @@ export interface DecorGeo {
 const BAG = [0xe5533c, 0x3d8bf2, 0xf4c430, 0x2fb37a, 0x9b6bf0, 0xff8a1f, 0xf27cb4, 0x2cc5d6];
 
 /** Queues the theme's artwork (decorArt.ts); call from the scene's preload. */
-export function preloadDecor(s: Phaser.Scene, theme: ThemeId) {
+export function preloadDecor(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzPreload(s, theme, geo);
   const keys = [...(ART_FOR[theme] ?? []), ...(ART_FOR2[theme] ?? []), ...(theme === 'beach' ? ['dc-waves'] : [])];
   for (const key of keys) {
     if (s.textures.exists(key)) continue;
@@ -125,6 +129,7 @@ function beltInner(geo: DecorGeo, step: number) {
 
 /** Decorations under the belt, garage and carts. Call right after the background. */
 export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzBelow(s, theme, geo);
   if (isNewTheme(theme)) return decorBelow2(s, theme, geo);
   const g = s.add.graphics();
   const r = rnd(7);
@@ -193,6 +198,7 @@ export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
 
 /** Decorations above the garage: belt-cover caps, frame trims, lights, weather. Call after the carts. */
 export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzAbove(s, theme, geo);
   if (isNewTheme(theme)) return decorAbove2(s, theme, geo);
   const { W } = geo;
   const r = rnd(11);

@@ -47,6 +47,8 @@ interface Layout {
   roadY: number;
   garageTop: number;
   garageBottom: number;
+  /** Top of the booster buttons. */
+  barTop: number;
 }
 
 /** Board changes worth explaining the first time a player sees them. */
@@ -244,7 +246,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload() {
-    preloadDecor(this, this.themeId);
+    // The layout is known before the level's art loads: some theme art is drawn to fit it (kz/themes.ts).
+    this.lay = this.layout();
+    this.layoutGarage();
+    preloadDecor(this, this.themeId, this.decorGeo());
     if (!this.textures.exists('bag-0')) makeTextures(this);
   }
 
@@ -309,7 +314,7 @@ export class GameScene extends Phaser.Scene {
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
     const barTop = H + below - Math.max((this.inset('bottom') * 0.6) / u, 24) - 112;
-    return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(H - 140, barTop - 18) };
+    return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(H - 140, barTop - 18), barTop };
   }
 
   /** Point `u` (0..1) along the belt: up the left leg, across the top, down the right leg. */
@@ -376,7 +381,7 @@ export class GameScene extends Phaser.Scene {
     const { cols, rows } = this.lvl;
     const pad = this.cs * GameScene.FRAME;
     return {
-      W, H, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
+      W, H, barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
       belt: { x0: BELT_X0, x1: BELT_X1, w: BELT_W, r: BELT_R },
       garage: { x: this.gx0 - pad, y: this.gy0 - pad, w: cols * this.cs + pad * 2, h: rows * this.cs + pad * 2 },
     };
