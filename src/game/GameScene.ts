@@ -16,7 +16,7 @@ import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
 import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
 import { dockDecor } from './decor2.ts';
-import { isV3, v3Background, v3Preload, v3Prune, type Zone } from './v3/engine.ts';
+import { isV3, v3Background, v3Preload, v3Prune, v3Road, type Zone } from './v3/engine.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
@@ -272,7 +272,7 @@ export class GameScene extends Phaser.Scene {
     const v3 = isV3(this.themeId);
     let n0 = this.children.list.length;
     decorBelow(this, this.themeId, this.decorGeo());
-    if (v3) v3Prune(this, n0, this.decorGeo().garage);
+    if (v3) v3Prune(this, n0, this.decorGeo().garage, this.themeId);
     this.drawBelt();
     this.dockLayer = this.add.graphics();
     this.dockBake = new BakedLayer(this, this.dockLayer);
@@ -282,7 +282,7 @@ export class GameScene extends Phaser.Scene {
     for (const c of this.lvl.carts) this.makeCart(c.id);
     n0 = this.children.list.length;
     decorAbove(this, this.themeId, this.decorGeo());
-    if (v3) v3Prune(this, n0, this.decorGeo().garage);
+    if (v3) v3Prune(this, n0, this.decorGeo().garage, this.themeId);
     for (let s = 0; s < this.sim.belt.length; s++) {
       const it = this.sim.belt[s];
       if (it) this.makeBag(it.uid, it.color, s);
@@ -435,7 +435,7 @@ export class GameScene extends Phaser.Scene {
       spins: this.lvl.carts.filter((c) => c.spin).map((c) => this.cellPos(c.x, c.y)),
       barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, dockTop: this.lay.dockTop,
       gutL: g.x - L, gutR: R - (g.x + g.w), room: Math.max(0, this.lay.barTop - gb), cx: (L + R) / 2, stageL: L, stageR: R,
-      ground: Math.min(vh, this.lay.barTop + 34),
+      ground: Math.min(vh, this.lay.barTop + 34), pad: this.gy0 - g.y,
     };
   }
 
@@ -495,7 +495,7 @@ export class GameScene extends Phaser.Scene {
   private drawBackground() {
     // A v3 theme's picture covers the whole screen; the road goes over it (a little see-through).
     const v3 = isV3(this.themeId);
-    const roadAlpha = v3 ? v3Background(this) : 1;
+    const roadAlpha = v3 ? v3Background(this, this.themeId) : 1;
     const g = this.add.graphics();
     const { L, R, H: vh } = this.view;
     if (!v3) g.fillStyle(this.pal.ground, 1).fillRect(L, 0, R - L, vh);
@@ -505,6 +505,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(this.pal.road, roadAlpha).fillRect(L, y - 20, R - L, 40);
     g.fillStyle(this.pal.roadLine, 1);
     for (let x = 6 - Math.ceil((6 - L) / 68) * 68; x < R; x += 68) g.fillRect(x, y - 3, 36, 6);
+    if (v3) v3Road(this.themeId, g, y, L, R);
     if (this.finale) {
       // Big departure: a few gold lights along the road.
       for (let i = 0; i < 12; i++) {

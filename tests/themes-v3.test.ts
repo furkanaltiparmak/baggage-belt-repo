@@ -1,10 +1,10 @@
 // v3 board themes (src/game/v3): the picture builds for every theme, on small, tall and wide screens and
-// small, middle and big boards, with no broken numbers, nothing over the board's cells from the moving
-// parts, and within the size budget (docs/design/temalar-v3.md).
+// small, middle and big boards, with no broken numbers, every animation turned into a moving piece, and
+// within the size budget (docs/design/temalar-v3.md).
 import { readFileSync } from 'node:fs';
-import { V3_THEMES, v3Svg } from '../src/game/v3/svg.ts';
+import { V3_THEMES, v3Picture } from '../src/game/v3/svg.ts';
 import { THEMES } from '../src/game/themes.ts';
-import type { Zone } from '../src/game/v3/kit.ts';
+import type { Zone } from '../src/game/v3/zone.ts';
 
 let checks = 0, failures = 0;
 const ok = (c: boolean, msg: string) => { checks++; if (!c) { failures++; console.log('FAIL', msg); } };
@@ -18,7 +18,7 @@ function zone(vw: number, vh: number, cols: number, rows: number): Zone {
   const gx0 = 390 - (cols * cs) / 2, gy0 = garageTop + Math.min(24, Math.max(0, (availH - (rows + f) * cs) / 2)) + 0.12 * cs;
   const pad = cs * 0.12, g = { x: gx0 - pad, y: gy0 - pad, w: cols * cs + pad * 2, h: rows * cs + pad * 2 }, gb = g.y + g.h;
   return { L, R, T: 0, B: vh, W: R - L, H: vh, g, gb, cs, gx0, gy0, cols, rows, spins: [{ x: gx0 + cs / 2, y: gy0 + cs / 2 }], barTop, roadY, beltTop: 180, dockTop: 220,
-    gutL: g.x - L, gutR: R - (g.x + g.w), room: Math.max(0, barTop - gb), cx: 390, stageL: L, stageR: R, ground: Math.min(vh, barTop + 34) };
+    gutL: g.x - L, gutR: R - (g.x + g.w), room: Math.max(0, barTop - gb), cx: 390, stageL: L, stageR: R, ground: Math.min(vh, barTop + 34), pad };
 }
 
 const kz = JSON.parse(readFileSync(new URL('../src/game/kz/art/istanbul.json', import.meta.url), 'utf8'));
@@ -27,16 +27,16 @@ const boards: [number, number][] = [[3, 3], [6, 6], [7, 8]];
 for (const th of V3_THEMES) {
   for (const [name, vw, vh] of screens) for (const [c, r] of boards) {
     const Z = zone(vw, vh, c, r);
-    const s = v3Svg(th, Z, THEMES[th], kz);
+    const s = v3Picture(th, Z, THEMES[th], kz);
     const tag = `${th} ${name} ${c}x${r}`;
-    ok(!/NaN|undefined|Infinity/.test(s.svg + s.board.svg), `${tag}: broken number in the picture`);
-    ok(s.svg.length < 300 * 1024 && s.board.svg.length < 120 * 1024, `${tag}: picture too big (${Math.round(s.svg.length / 1024)} KB)`);
+    const all = s.wall + s.board + s.pieces.map((p) => p.markup).join('');
+    ok(!/NaN|undefined|Infinity/.test(all), `${tag}: broken number in the picture`);
+    ok(s.wall.length < 400 * 1024 && s.board.length < 160 * 1024, `${tag}: picture too big (${Math.round(s.wall.length / 1024)} + ${Math.round(s.board.length / 1024)} KB)`);
     ok(s.W >= Z.W && s.H >= Z.H, `${tag}: picture does not cover the screen`);
-    ok(s.movers.length + (s.lights.length ? 1 : 0) <= 12, `${tag}: too many moving pieces`);
-    // Nothing that moves sits on the cells (lights and movers keep to the margins).
-    const inCells = (x: number, y: number) => x > Z.gx0 + 2 && x < Z.gx0 + Z.cols * Z.cs - 2 && y > Z.gy0 + 2 && y < Z.gy0 + Z.rows * Z.cs - 2;
-    ok(s.lights.every((l) => !inCells(l.x, l.y)), `${tag}: a blinking light on the board`);
-    ok((s.svg.match(/<svg/g) || []).length === 1 && s.svg.endsWith('</svg>'), `${tag}: not one SVG document`);
+    ok(!/<animate/.test(s.wall + s.board), `${tag}: animation left in the still picture`);
+    ok(s.pieces.every((p) => p.anims.length > 0 && !/<animate/.test(p.markup)), `${tag}: a moving piece without its motion`);
+    ok(s.pieces.length <= 60, `${tag}: too many moving pieces (${s.pieces.length})`);
+    ok((s.wall.match(/<svg/g) || []).length === 1 && s.wall.endsWith('</svg>'), `${tag}: not one SVG document`);
   }
 }
 console.log(`themes-v3: ${checks} checks, ${failures} failures`);

@@ -1,37 +1,14 @@
-// The moving parts of a v3 theme, at most three kinds per theme (docs/design/temalar-v3.md):
-// blinking lights (three groups, one slow alpha tween each), drifting pieces (one slow yoyo tween each)
-// and specks (one emitter, at most 20 alive). With "reduce motion", or when the phone draws at 30 fps
-// (iOS Low Power Mode and battery savers cap the display), nothing moves: the lights stay lit and the
-// pieces stay where they were drawn.
+// Plays the theme's moving pieces (cut out of its SVG by smil.ts) as sprites, on the same timing as the
+// designer's SMIL: one update loop for all of them. With "reduce motion", or when the phone draws at 30 fps
+// or less (iOS Low Power Mode and battery savers cap the display), they stand still where they start.
 import Phaser from 'phaser';
-import type { Light } from './kit.ts';
-import type { Specks } from './types.ts';
+import { sample, type Anim } from './smil.ts';
 
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export interface MoverTex { key: string; box: [number, number, number, number]; dx: number; dy: number; dur: number; delay: number }
+export interface PieceTex { layer: 0 | 1; anims: Anim[]; box: [number, number, number, number]; frame: string }
 
-const hex = (c: string) => parseInt(c.slice(1), 16);
-
-/** A soft round glow (32 × 32), made once. */
-function glowTexture(s: Phaser.Scene) {
-  if (s.textures.exists('v3-glow')) return;
-  const t = s.textures.createCanvas('v3-glow', 32, 32);
-  if (!t) return;
-  const c = t.getContext();
-  const g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.25, 'rgba(255,255,255,.75)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = g;
-  c.fillRect(0, 0, 32, 32);
-  t.refresh();
-}
-
-/**
- * Whether the screen is being drawn at about 30 fps or less: requestAnimationFrame's own rate over 24
- * frames (the game's 30 fps idle pace does not change it).
- */
+/** Whether requestAnimationFrame runs at about 30 fps or less (the game's own 30 fps idle pace does not change it). */
 function slowDisplay(): Promise<boolean> {
   return new Promise((res) => {
     const t: number[] = [];
@@ -47,43 +24,48 @@ function slowDisplay(): Promise<boolean> {
   });
 }
 
-export function runMotion(s: Phaser.Scene, lights: Light[], movers: MoverTex[], specks: Specks | null, board: { x: number; y: number; w: number; h: number }) {
-  const tweens: Phaser.Tweens.Tween[] = [];
-  let em: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
-  const groups: Phaser.GameObjects.Container[] = [];
-  if (lights.length) {
-    glowTexture(s);
-    for (let k = 0; k < 3; k++) groups.push(s.add.container(0, 0).setDepth(0));
-    lights.forEach((l, i) => {
-      const halo = s.add.image(l.x, l.y, 'v3-glow').setTint(hex(l.c)).setScale((l.r * 5) / 32).setAlpha(l.a * 0.6);
-      const core = s.add.image(l.x, l.y, 'v3-glow').setTint(0xffffff).setScale((l.r * 1.6) / 32).setAlpha(l.a);
-      groups[i % 3].add([halo, core]);
-    });
+interface Live { o: Phaser.GameObjects.Image; x: number; y: number; anims: Anim[] }
+
+function apply(l: Live, t: number) {
+  let x = l.x, y = l.y;
+  for (const a of l.anims) {
+    const v = sample(a, t);
+    if (a.kind === 'opacity') l.o.setAlpha(v[0]);
+    else if (a.kind === 'translate') { x += v[0]; y += v[1] ?? 0; }
+    else if (a.kind === 'rotate') l.o.setAngle(v[0]);
+    else if (a.kind === 'scale') l.o.setScale(v[0], v[1] ?? v[0]);
   }
-  const pieces = movers.filter((m) => s.textures.exists(m.key)).map((m) => ({ m, o: s.add.image(m.box[0], m.box[1], m.key).setOrigin(0).setDepth(0) }));
+  l.o.setPosition(x, y);
+}
+
+/** Adds one layer's pieces as sprites (in the display list where called). */
+export function addPieces(s: Phaser.Scene, key: string, pieces: PieceTex[]): Live[] {
+  return pieces.map((p) => {
+    const [bx, by, bw, bh] = p.box;
+    const rot = p.anims.find((a) => a.kind === 'rotate');
+    // A turning piece turns round the point its SMIL names.
+    const cx = rot ? (rot.values[0][1] ?? bx) : bx, cy = rot ? (rot.values[0][2] ?? by) : by;
+    const o = s.add.image(cx, cy, key, p.frame).setOrigin((cx - bx) / bw, (cy - by) / bh).setDepth(0);
+    return { o, x: cx, y: cy, anims: p.anims };
+  });
+}
+
+/** Moves the pieces every frame from now on (or sets them once, still). */
+export function playPieces(s: Phaser.Scene, live: Live[]) {
+  if (!live.length) return;
+  const t0 = s.time.now;
+  for (const l of live) apply(l, 0);
   if (REDUCED) return;
-  groups.forEach((g, k) => tweens.push(s.tweens.add({ targets: g, alpha: { from: 1, to: 0.12 }, duration: [1700, 2300, 3100][k], yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: k * 450 })));
-  for (const { m, o } of pieces) {
-    tweens.push(s.tweens.add({ targets: o, x: m.box[0] + m.dx, y: m.box[1] + m.dy, duration: (m.dur * 1000) / 2, yoyo: true, repeat: -1, ease: 'Sine.inOut', delay: m.delay * 300 }));
-  }
-  if (specks && s.textures.exists(specks.tex)) {
-    const life = specks.life * 1000;
-    em = s.add.particles(0, 0, specks.tex, {
-      emitZone: specks.zones.map(([x, y, w, h]) => ({ type: 'random', source: new Phaser.Geom.Rectangle(x, y, w, h), quantity: 1 }) as Phaser.Types.GameObjects.Particles.EmitZoneData),
-      deathZone: { type: 'onEnter', source: new Phaser.Geom.Rectangle(board.x, board.y, board.w, board.h) },
-      lifespan: life, speedX: { min: specks.vx[0], max: specks.vx[1] }, speedY: { min: specks.vy[0], max: specks.vy[1] },
-      scale: { min: specks.scale[0], max: specks.scale[1] }, alpha: { min: specks.alpha[0], max: specks.alpha[1] },
-      rotate: specks.spin ? { min: 0, max: 360 } : 0, tint: specks.tint ?? 0xffffff,
-      frequency: life / specks.count, maxAliveParticles: Math.min(20, specks.count), advance: life,
-    }).setDepth(0);
-  }
-  // A phone drawing at 30 fps or less (Low Power Mode): stop it all, once the level has settled.
+  const tick = () => {
+    const t = (s.time.now - t0) / 1000;
+    for (const l of live) apply(l, t);
+  };
+  s.events.on('update', tick);
+  s.events.once('shutdown', () => s.events.off('update', tick));
+  // A phone drawing at 30 fps or less (Low Power Mode): stop, once the level has settled.
   s.time.delayedCall(1500, () => {
     void slowDisplay().then((slow) => {
-      if (!slow || !s.sys.isActive()) return;
-      for (const t of tweens) t.stop();
-      groups.forEach((g) => g.setAlpha(1));
-      em?.destroy();
+      if (slow) s.events.off('update', tick);
     });
   });
 }
