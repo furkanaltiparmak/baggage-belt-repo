@@ -160,10 +160,11 @@ svg { width: 1em; height: 1em; flex: none; }
 .dep-row .no { color: var(--sign); font-size: 1.35em; }
 .dep-row .to { display: flex; align-items: center; gap: calc(6 * var(--p)); min-width: 0; overflow: hidden; font-size: 1.45em; letter-spacing: .05em; }
 .dep-row .to span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Nothing is cut: when city and tag do not fit, fitDepRows() makes the tag, then the city, smaller. */
+/* Nothing is cut: when city and tag do not fit, fitDepRows() makes the tag smaller or puts it under the city. */
 .dep-row .to .tg { flex: none; overflow: hidden; white-space: nowrap; }
-/* A two-word tag that still does not fit stacks onto two lines, its longest word setting the width. */
-.dep-row .to .tg.fit2 { flex: 0 1 auto; min-width: min-content; text-align: center; line-height: 1; }
+/* A tag with no room beside the city goes under it. */
+.dep-row .to.stack { flex-wrap: wrap; row-gap: calc(2 * var(--p)); }
+.dep-row .to.stack .tg { line-height: 1.2; }
 .dep-row .gate { color: var(--muted); font-size: 1.2em; }
 .dep-row .st { text-align: center; color: var(--muted); font-size: 1em; letter-spacing: .08em; padding: calc(3 * var(--p)) calc(5 * var(--p)); border-radius: calc(4 * var(--p)); white-space: nowrap; overflow: hidden; }
 .dep-row.now { background: #1A1E10; }

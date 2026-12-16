@@ -338,10 +338,10 @@ export function showHome() {
   requestAnimationFrame(() => {
     // The postcard and challenge titles first (two lines when long), then the board fills what is left.
     fitText(scr, '.cc-text b', { min: 0.8 });
-    fitBoard(scr);
     fitText(scr, DP_ROW_TITLE);
     fitDepRows(scr);
     fitText(scr, '.dep-row .st', { wrap: false, min: 0.6 });
+    fitBoard(scr);
   });
   scr.onclick = (e) => {
     if (onTab(e)) return;
@@ -409,8 +409,9 @@ function untilNext() {
  */
 /**
  * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО", "БОЛЬШОЙ ВЫЛЕТ") do not fit side by side:
- * the tag gets smaller, then (a tag of two words, or Japanese/Chinese) stacks onto two lines, then the city gets smaller,
- * each down to 55 % (never cut, never "…"). Once when the home screen is drawn.
+ * the tag gets a little smaller; if that is not enough it moves under the city at its own size
+ * (the row grows a little), and a city still too wide alone gets smaller, down to 55 %. Never cut,
+ * never "…". Once when the home screen is drawn, before fitBoard counts the rows that fit.
  */
 function fitDepRows(scr: HTMLElement) {
   const run = () => {
@@ -418,33 +419,34 @@ function fitDepRows(scr: HTMLElement) {
       const city = to.querySelector<HTMLElement>(':scope > span');
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
       for (const el of [city, tag]) if (el) el.style.fontSize = '';
-      tag?.classList.remove('fit2');
-      const over = () => to.scrollWidth > to.clientWidth + 0.5 || (!!city && city.scrollWidth > city.clientWidth + 0.5);
-      const shrink = (el: HTMLElement, from: number, to: number) => {
-        let size = from;
-        el.style.fontSize = `${size}px`;
-        while (over() && size > to) {
-          size = Math.max(to, size - 0.5);
+      to.classList.remove('stack');
+      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && el.scrollWidth > el.clientWidth + 0.5);
+      const shrink = (el: HTMLElement, min: number) => {
+        const full = parseFloat(getComputedStyle(el).fontSize);
+        let size = full;
+        while (over() && size > full * min) {
+          size = Math.max(full * min, size - 0.5);
           el.style.fontSize = `${size}px`;
         }
       };
       if (!over()) continue;
       if (tag) {
-        const full = parseFloat(getComputedStyle(tag).fontSize);
-        shrink(tag, full, full * 0.8);
-        if (over() && (/\s/.test(tag.textContent!.trim()) || LANG === 'ja' || LANG === 'zh')) {
-          tag.classList.add('fit2');
-          shrink(tag, full, full * 0.55);
-        } else if (over()) shrink(tag, full * 0.8, full * 0.55);
+        shrink(tag, 0.8);
+        if (over()) {
+          tag.style.fontSize = '';
+          to.classList.add('stack');
+        }
       }
-      if (city && over()) {
-        const full = parseFloat(getComputedStyle(city).fontSize);
-        shrink(city, full, full * 0.55);
-      }
+      if (city && over()) shrink(city, 0.55);
+      if (tag && over()) shrink(tag, 0.7);
     }
   };
   run();
-  void document.fonts?.ready.then(() => scr.isConnected && run());
+  void document.fonts?.ready.then(() => {
+    if (!scr.isConnected) return;
+    run();
+    fitBoard(scr);
+  });
 }
 
 const DP_ROW_TITLE = '.dep-row.dp .to > span:first-child';
