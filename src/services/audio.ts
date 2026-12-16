@@ -37,32 +37,61 @@ export function unlockAudio() {
 }
 
 /**
- * Optional native helper (BBAudio, iOS / Android): `state()` says whether the phone is set to silent
- * (iOS silent switch, Android ringer on silent or vibrate). Without it (web, an older app) the music
- * starts as if the phone were not silent.
+ * Native helper BBAudio (iOS gorev/muzik-ios, Android gorev/muzik-android): `state()` says whether
+ * another app is playing sound (`other`) and, on Android, whether the ringer is on silent or vibrate
+ * (`silent`; always false on iOS, where the .ambient audio session obeys the silent switch itself).
+ * Android counts the game's own sound as "other", so it is asked before the game makes any: at
+ * launch and when the app comes back to the front.
  */
 interface AudioPlugin {
-  state(): Promise<{ silent?: boolean }>;
+  state(): Promise<{ other?: boolean; silent?: boolean }>;
 }
 const Native = registerPlugin<AudioPlugin>('BBAudio');
 
+/** Music held off: another app is playing, or the Android ringer is silent. Sound effects still play. */
+let musicHold = false;
+/** A state() question is out: no music until it is answered. */
+let asking = false;
+
+/** Asks BBAudio; null without the plugin (web, an older app). */
+async function askNative(): Promise<{ other: boolean; silent: boolean } | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  asking = true;
+  try {
+    const s = await Native.state();
+    return { other: !!s?.other, silent: !!s?.silent };
+  } catch {
+    return null;
+  } finally {
+    asking = false;
+  }
+}
+
 /**
- * Music from launch, not from the first tap: only with sound and music on in the settings and the
- * phone not on silent. Where the web view still wants a tap before audio (the context stays
- * suspended), the music's note timer is stopped again and the first tap starts it (unlockAudio,
- * ui.ts) as before.
+ * Music from launch, not from the first tap: with music (and sound) on in the settings, no other app
+ * playing and, on Android, the ringer not on silent or vibrate. Otherwise only the sound effects play
+ * (from the first tap, as before). Without the plugin nothing changes: music from the first tap.
+ * Where the web view still wants a tap before audio (the context stays suspended), the music's note
+ * timer is stopped again and the first tap starts it (unlockAudio, ui.ts).
  */
 export async function startAudioAtLaunch() {
+  const st = await askNative();
+  musicHold = !!st && (st.other || st.silent);
+  if (!st) return;
+  if (musicHold) return setMusic(false);
   if (!save.sound || !save.music || quiet()) return;
-  if (Capacitor.isNativePlatform()) {
-    const silent = await Native.state().then((s) => !!s?.silent, () => false);
-    if (silent || !save.sound || !save.music) return;
-  }
-  if (ctx) return; // a tap came first
+  if (ctx) return setMusic(true); // a tap came first
   unlockAudio();
   setTimeout(() => {
     if (ctx && ctx.state !== 'running') setMusic(false);
   }, 800);
+}
+
+/** Back in front: ask again before the music comes back (another app may have started or stopped). */
+async function recheckFront() {
+  const st = await askNative();
+  musicHold = !!st && (st.other || st.silent);
+  setMusic(save.music && !quiet());
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
@@ -99,6 +128,11 @@ export function refreshAudio() {
 export function setMuted(m: boolean, why: MuteReason) {
   if (m) muteReasons.add(why);
   else muteReasons.delete(why);
+  // Coming back to the front: no music until BBAudio has answered (recheckFront starts it).
+  if (!m && why === 'background' && Capacitor.isNativePlatform()) {
+    asking = true;
+    void recheckFront();
+  }
   if (!ctx) return;
   if (quiet()) {
     if (retry) clearTimeout(retry);
@@ -232,6 +266,7 @@ function schedule() {
 }
 
 export function setMusic(on: boolean) {
+  if (musicHold || asking) on = false;
   if (on && !musicTimer && ctx && master) {
     musicGain = ctx.createGain();
     musicGain.gain.value = 0.18;
