@@ -104,6 +104,7 @@ yanındaki küçük özet tabloları güncellenir, sayfalar yalnızca bunları t
 | `money_daily` | Gün × platform × ağ ve tür (reklam) ya da ürün (satın alma): adet ve tutar (mikro). |
 | `attr_installs` | Kaynağını bildiren kurulum başına bir satır: kaynak, kurulum günü, bugüne kadarki reklam geliri ve satın almaları (USD). Kaynak geç gelirse önceki gelir o oyuncunun olaylarından bir kez sayılır. |
 | `err_daily` | Gün × sürüm × platform × mesaj × dosya: kaç kez. |
+| `buy_place_daily` | Gün × sürüm × platform × ürün × yer: satın alma dokunuşu ve başarılı satın alma. Yer, `shop` olayındaki `place`: `card` (Jeton kartı), `showcase` (Vitrin), `fail` (Kaybedince); yoksa boş. Gelir ve kaynak sayfasında "Satın alma yeri", Ekonomi'de son 30 gün; oyuncu zaman çizelgesinde yer etiketi. |
 
 - Satın alma tutarı liste fiyatıyla (USD, mağaza payı düşülmeden) tahmindir: `revenue.js` `PRICES`. Fiyat değişirse orası da değişmeli.
 - Reklam geliri para birimiyle ayrı tutulur; kaynak tablosu ve ARPDAU yalnızca USD'yi toplar (AdMob hesabının para birimi USD).
