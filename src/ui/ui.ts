@@ -30,6 +30,7 @@ import { THEMES, type ThemeId } from '../game/themes.ts';
 import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/decor.ts';
 import shopApron from './shop/apron.jpg';
 import { KZ_SHOP_ART } from './kz/art.ts';
+import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
 import shopSnow from './shop/snow.jpg';
@@ -65,6 +66,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 let game: Phaser.Game;
 let scene: GameScene | null = null;
 let current: LevelDef | null = null;
+/** Destination of the flight in the HUD (the boarding-pass celebration shows it). */
+let lastDest = '';
 /** The level is won and its board sits still under the win screen (see freezeBoard). */
 let boardFrozen = false;
 /** The HUD's bag count (renderFlight): its text length when the title was last fitted, the number, short form. */
@@ -1118,6 +1121,7 @@ function renderFlight(info: BoardInfo) {
   if (!f) return;
   const dest = $('.dest', f);
   const destText = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
+  lastDest = info.dest;
   const left = $('.left', f);
   const leftText = t('bagsLeft', { n: info.left });
   // The title shrinks to fit (never "…"). When even its smallest size has no room beside "118 BAGS"
@@ -1425,7 +1429,7 @@ async function onWin() {
       <button class="btn green" data-a="next">${t('next')}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement, { level: lvl.id, stars });
   freezeBoard();
   maybeAskReview(lvl.id, stars, won.first);
   const counter = $('[data-count]', m.el);
@@ -1854,7 +1858,7 @@ async function onChalWin() {
       <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
-  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  celebrate(m.el.querySelector('.cfall') as HTMLElement, { level: cp.k, stars });
   freezeBoard();
   m.el.querySelectorAll<HTMLElement>('.st').forEach((el, i) => {
     if (i >= stars) return;
@@ -2079,8 +2083,14 @@ function resumeBoard() {
 }
 
 /** The win celebration picked in the shop: confetti (standard), balloons or sky lanterns. */
-function celebrate(box: HTMLElement) {
+function celebrate(box: HTMLElement, pass?: { level: number; stars: number }) {
   const kind = winInUse();
+  if (isKzWin(kind)) {
+    const info = pass && lastDest ? { dest: lastDest, level: pass.level, stars: pass.stars, gate: gateOf(pass.level), tx: {
+      title: t('bpTitle'), level: t('bpLevel'), gate: t('bpGate'), seat: t('bpSeat'), to: t('bpTo'), boarded: t('bpBoarded'), ok: t('bpOk') } } : null;
+    if (kzCelebrate(box, kind, info)) return clearAfter(box, 5800);
+    return confetti(box);
+  }
   if (kind === 'confetti') return confetti(box);
   box.style.setProperty('--fall', `${box.offsetHeight + 120}px`);
   const tints = ['#ff3b4f', '#2f7bff', '#ffcf1f', '#1fcf5e', '#a64dff', '#ff7a1a', '#ff4fa8', '#12c7b4'];

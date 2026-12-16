@@ -13,7 +13,8 @@ import {
 import { bake, BakedLayer } from './bake.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
-import { decorAbove, decorBelow, makeDecorTextures, preloadDecor, tapEffect, Trail, type DecorGeo, type TapId, type TrailId } from './decor.ts';
+import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
+import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
 import { dockDecor } from './decor2.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
@@ -98,7 +99,7 @@ interface Mover {
   speed: number;
   done: () => void;
   /** Departure trail bought in the shop (decor.ts). */
-  trail?: Trail;
+  trail?: ReturnType<typeof makeTrail>;
 }
 
 const REDUCED_MOTION = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -182,6 +183,8 @@ export class GameScene extends Phaser.Scene {
   private dangerOn = false;
   private warnedLast = false;
   private ended = false;
+  /** Destination of the flight being loaded (the HUD's "→ BERLIN"), for the split-flap trail. */
+  private destNow = '';
 
   constructor() {
     super('game');
@@ -257,6 +260,7 @@ export class GameScene extends Phaser.Scene {
     this.lay = this.layout();
     this.layoutGarage();
     makeDecorTextures(this);
+    makeKzFx(this, this.trailId, this.tapId);
     this.drawBackground();
     decorBelow(this, this.themeId, this.decorGeo());
     this.drawBelt();
@@ -528,8 +532,9 @@ export class GameScene extends Phaser.Scene {
       const it = this.sim.queue[this.visQi + k];
       if (it) next.push(it.color);
     }
+    this.destNow = this.destination(idx);
     this.hooks.onBoard?.({
-      code: this.flightCode(idx), dest: this.destination(idx), idx, total: f.length, fill,
+      code: this.flightCode(idx), dest: this.destNow, idx, total: f.length, fill,
       left: this.lvl.queue.length - this.landed.size, next,
     });
   }
@@ -818,7 +823,8 @@ export class GameScene extends Phaser.Scene {
     this.hooks.onCartTap?.();
     if (this.tapId !== 'none' && !REDUCED_MOTION) {
       const c = this.carts.get(id);
-      if (c) tapEffect(this, this.tapId, c.x, c.y);
+      if (c && isKzTap(this.tapId)) kzTap(this, this.tapId, c);
+      else if (c) tapEffect(this, this.tapId, c.x, c.y);
     }
     if (!this.tapped) {
       this.tapped = true;
@@ -1003,7 +1009,7 @@ export class GameScene extends Phaser.Scene {
                 }),
               );
             } else {
-              const trail = this.trailId !== 'none' && !REDUCED_MOTION ? new Trail(this, this.trailId, this.slow) : undefined;
+              const trail = this.trailId !== 'none' && !REDUCED_MOTION ? makeTrail(this, this.trailId, this.slow, () => this.destNow) : undefined;
               this.movers.push({ obj: c, pts, seg: 1, segPos: 0, speed, trail, done: () => { trail?.stop(); this.parkAt(c, e.dock); } });
               this.tweens.add({ targets: c, scale: this.dockScale(), duration: dur });
             }
@@ -1258,9 +1264,9 @@ export class GameScene extends Phaser.Scene {
     const offX = right ? W + 140 : -140;
     const keepSeatsUpright = () => q.setRotation(-c.rotation);
     // The shop trail also follows the cart off the map: the longest drive the player sees.
-    let trail: Trail | undefined;
+    let trail: ReturnType<typeof makeTrail> | undefined;
     const trailOn = () => {
-      if (!trail && this.trailId !== 'none' && !REDUCED_MOTION) trail = new Trail(this, this.trailId, this.slow);
+      if (!trail && this.trailId !== 'none' && !REDUCED_MOTION) trail = makeTrail(this, this.trailId, this.slow, () => this.destNow);
     };
     const trailAt = () => trail?.update(c.x, c.y, c.rotation, this.time.now);
     this.tweens.chain({
