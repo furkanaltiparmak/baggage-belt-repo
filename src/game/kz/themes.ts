@@ -93,11 +93,18 @@ function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
   if (!s.textures.exists(k.bg)) {
     // Walls run from where they were drawn down to the top of the band.
     const wTop = a.geo.wallTop + dy, wBot = a.geo.band[0] + db;
+    // Below the band (behind and under the booster bar, down to the screen's edge) the band goes on
+    // as its own reflection, so the theme fills the whole screen and the seam does not show.
+    const bBot = a.geo.band[1] + db;
     const body = a.ground
       + `<g transform="translate(0 ${dy})">${a.upper}</g>`
       + `<g clip-path="url(#kzWalls)"><g transform="translate(0 ${dy})">${a.walls}</g></g>`
-      + `<g transform="translate(0 ${db})">${a.band}</g>`;
-    const clip = `<clipPath id="kzWalls"><rect x="${L}" y="${wTop}" width="${R - L}" height="${Math.max(0, wBot - wTop)}"></rect></clipPath>`;
+      + `<g transform="translate(0 ${db})">${a.band}</g>`
+      + (H > bBot ? `<g clip-path="url(#kzBelow)" mask="url(#kzFade)"><g transform="matrix(1 0 0 -1 0 ${2 * bBot})"><g transform="translate(0 ${db})">${a.band}</g></g></g>` : '');
+    const clip = `<clipPath id="kzWalls"><rect x="${L}" y="${wTop}" width="${R - L}" height="${Math.max(0, wBot - wTop)}"></rect></clipPath>`
+      + `<clipPath id="kzBelow"><rect x="${L}" y="${bBot}" width="${R - L}" height="${Math.max(0, H - bBot)}"></rect></clipPath>`
+      + `<linearGradient id="kzFadeG" gradientUnits="userSpaceOnUse" x1="0" y1="${bBot}" x2="0" y2="${Math.max(bBot + 1, H)}"><stop offset="0" stop-color="#fff" stop-opacity="0.8"></stop><stop offset="1" stop-color="#fff" stop-opacity="0.3"></stop></linearGradient>`
+      + `<mask id="kzFade" maskUnits="userSpaceOnUse" x="${L}" y="${bBot}" width="${R - L}" height="${Math.max(1, H - bBot)}"><rect x="${L}" y="${bBot}" width="${R - L}" height="${Math.max(1, H - bBot)}" fill="url(#kzFadeG)"></rect></mask>`;
     const sides = L < 0 ? `<g transform="matrix(-1 0 0 1 0 0)">${body}</g><g transform="matrix(-1 0 0 1 ${2 * W} 0)">${body}</g>` : '';
     load(k.bg, svgUri(R - L, H, `${L} 0 ${R - L} ${H}`, a.defs + clip, body + sides));
   }

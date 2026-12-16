@@ -190,6 +190,9 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 @keyframes blinkSt { 85% { background: transparent; color: var(--sign); } }
 .tg { flex: none; font-style: normal; font-size: .55em; letter-spacing: .08em; background: var(--red); color: #fff; border-radius: calc(3 * var(--p)); padding: calc(1 * var(--p)) calc(5 * var(--p)); }
 .tg.gold { background: var(--sign); color: var(--ink); }
+/* Difficulty tags: the tier's colour behind fully opaque white letters (hard orange, very hard red; both 4.3:1 or more). */
+.tg.hard { background: #C8590F; color: #fff; }
+.tg.super { background: #CF3A22; color: #fff; }
 .citycard { flex: none; display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(10 * var(--p)) calc(14 * var(--p)) calc(10 * var(--p)) calc(10 * var(--p)); background: var(--panel); border-radius: var(--r-l); text-align: left; min-height: calc(72 * var(--p)); }
 .citycard:active { transform: scale(.98); }
 .cc-art { flex: none; width: calc(76 * var(--p)); padding: calc(3 * var(--p)); background: var(--paper); border-radius: calc(4 * var(--p)); transform: rotate(-3deg); }
@@ -625,7 +628,7 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .tile svg { font-size: .85em; }
 .nextline { display: flex; align-items: center; gap: calc(8 * var(--p)); color: var(--muted-2); font-size: .95em; font-weight: 600; }
 .nextline > i { width: calc(8 * var(--p)); height: calc(8 * var(--p)); border-radius: 50%; background: var(--sign); flex: none; }
-.nextline .tg { margin-left: auto; font-style: normal; font-family: var(--cond); font-weight: 700; color: #FF8A76; letter-spacing: .06em; text-transform: uppercase; }
+.nextline .tg { margin-left: auto; font-style: normal; font-family: var(--cond); font-weight: 700; font-size: .8em; letter-spacing: .06em; text-transform: uppercase; padding: calc(2 * var(--p)) calc(6 * var(--p)); white-space: nowrap; }
 .readyrow { display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(12 * var(--p)) calc(14 * var(--p)); border-radius: var(--r-l); background: rgba(47, 179, 122, .14); border: calc(1.5 * var(--p)) solid var(--green); animation: riseIn .4s var(--out) 1s both; }
 .readyrow > span { width: calc(40 * var(--p)); height: calc(40 * var(--p)); border-radius: var(--r-m); background: var(--green); color: #fff; display: grid; place-items: center; flex: none; font-size: 1.3em; }
 .readyrow b { display: block; font-family: var(--cond); font-weight: 700; font-size: 1.25em; letter-spacing: .04em; text-transform: uppercase; }
@@ -888,6 +891,8 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .cosm { display: flex; flex-direction: column; gap: calc(6 * var(--p)); padding: 0 0 calc(10 * var(--p)); border-radius: var(--r-l); background: var(--panel-2); overflow: hidden; text-align: left; }
 .cosm:active { transform: scale(.97); }
 .cosm > b { padding: 0 calc(10 * var(--p)); font-size: .95em; }
+/* Cards side by side are as tall as the tallest; the button sits at the bottom of each, so a name on two lines does not move it. */
+.cosm > .cs-btn { margin-top: auto; flex: none; }
 .cs-art { position: relative; display: block; height: calc(118 * var(--p)); overflow: hidden; background: var(--asphalt-2); }
 .cs-art img { width: 100%; display: block; }
 .cs-art svg, .cd-art svg, .cs-art canvas, .cd-art canvas { width: 100%; height: 100%; display: block; }
@@ -909,6 +914,10 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .cosmdetail .cd-art img { width: 100%; display: block; }
 .cosmdetail .cd-art.trail { height: calc(200 * var(--p)); }
 .cosmdetail { text-align: center; }
+.mcard.cosmdetail > p { text-align: center; text-wrap: balance; }
+/* "Try once": a secondary button that reads as one (opaque, yellow edge), not a disabled one. */
+.btn.light.kztry { background: #34405A; color: #fff; border-color: var(--sign); box-shadow: 0 calc(4 * var(--p)) 0 var(--asphalt-2); }
+.btn.light.kztry:active { box-shadow: 0 calc(1 * var(--p)) 0 var(--asphalt-2); }
 .cd-head { display: flex; justify-content: center; align-items: center; gap: calc(10 * var(--p)); }
 .cd-head h2 { margin: 0 !important; }
 .cd-price { display: flex; justify-content: center; align-items: baseline; gap: calc(10 * var(--p)); font-family: var(--cond); font-weight: 700; }
@@ -940,6 +949,15 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .dep-row.dp .no svg { font-size: 1.05em; }
 .dep-row.dp .to { grid-column: span 2; color: #B79CFF; font-size: 1.3em; letter-spacing: .03em; }
 .dep-row.dp .st { background: #B79CFF; color: var(--ink); }
+/* Ready: a play button (the whole row is the button; this part says so). */
+.dep-row.dp .st.go { display: inline-flex; align-items: center; justify-content: center; gap: calc(4 * var(--p)); min-height: calc(30 * var(--p)); padding: 0 calc(8 * var(--p)); border-radius: calc(8 * var(--p)); font-size: 1.15em; letter-spacing: .06em; box-shadow: 0 calc(3 * var(--p)) 0 #6E55C2; }
+.dep-row.dp .st.go svg { flex: none; font-size: .85em; }
+.dep-row.dp .st.go > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.dep-row.dp:active .st.go { transform: translateY(calc(2 * var(--p))); box-shadow: 0 calc(1 * var(--p)) 0 #6E55C2; }
+/* The first time a ready puzzle shows on a day: one soft glow, then nothing moves. */
+.dep-row.dp.glow { animation: dpGlow 1.6s ease-in-out .5s 1; }
+@keyframes dpGlow { 0%, 100% { box-shadow: inset 0 0 0 0 rgba(183, 156, 255, 0); background: #1C1730; } 40% { box-shadow: inset 0 0 0 calc(2 * var(--p)) #B79CFF, 0 0 calc(18 * var(--p)) rgba(183, 156, 255, .55); background: #2A2148; } }
+@media (prefers-reduced-motion: reduce) { .dep-row.dp.glow { animation: none; } }
 .dep-row.dp:active { filter: brightness(1.15); }
 .dep-row.dp.done { grid-template-columns: calc(44 * var(--p)) minmax(0, 1fr) auto; padding-top: calc(6 * var(--p)); padding-bottom: calc(6 * var(--p)); }
 .dep-row.dp.done .to { grid-column: auto; flex-direction: column; align-items: flex-start; gap: calc(1 * var(--p)); font-size: 1.1em; }

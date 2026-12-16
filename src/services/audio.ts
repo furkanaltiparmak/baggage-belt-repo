@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { save } from './save.ts';
 
 /** All sounds are synthesised with Web Audio: no audio files, no licensing questions. */
@@ -33,6 +34,35 @@ export function unlockAudio() {
     if (ctx.state === 'running') void ctx.suspend().catch(() => {});
   } else if (ctx.state !== 'running') void ctx.resume().catch(() => {});
   if (save.music && !quiet()) setMusic(true);
+}
+
+/**
+ * Optional native helper (BBAudio, iOS / Android): `state()` says whether the phone is set to silent
+ * (iOS silent switch, Android ringer on silent or vibrate). Without it (web, an older app) the music
+ * starts as if the phone were not silent.
+ */
+interface AudioPlugin {
+  state(): Promise<{ silent?: boolean }>;
+}
+const Native = registerPlugin<AudioPlugin>('BBAudio');
+
+/**
+ * Music from launch, not from the first tap: only with sound and music on in the settings and the
+ * phone not on silent. Where the web view still wants a tap before audio (the context stays
+ * suspended), the music's note timer is stopped again and the first tap starts it (unlockAudio,
+ * ui.ts) as before.
+ */
+export async function startAudioAtLaunch() {
+  if (!save.sound || !save.music || quiet()) return;
+  if (Capacitor.isNativePlatform()) {
+    const silent = await Native.state().then((s) => !!s?.silent, () => false);
+    if (silent || !save.sound || !save.music) return;
+  }
+  if (ctx) return; // a tap came first
+  unlockAudio();
+  setTimeout(() => {
+    if (ctx && ctx.state !== 'running') setMusic(false);
+  }, 800);
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;

@@ -353,7 +353,7 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `tried:
 - Bölüm açılışında ortada tek satır etiket "Yeni görünüm: …" 2 sn, sonra söner.
 
 ### 3. Bir bölüm dene (KzDene)
-- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme "Bir bölümde dene" (mevcut `tryIt`) + alt satır `tryOnce` ("Bir kez deneyebilirsin"; .8em, 600, `--muted`). Her öğe ömür boyu bir kez denenir; günlük hak yok. Denenmiş öğede düğme `disabled`, tek satır `tried` ("Denendi"); satın alma düğmesi aynen kalır. Denenen öğeler kayıtta tutulur (ör. `save.tried: string[]`). 11 dil metinleri ve sığma: KzDeneDiller panosu; 360×640'ta hepsi tek satır.
+- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme tek satır "Bir kez dene" (`tryOnceBtn`; 17 Aralık geri bildirimiyle alt satır `tryOnce` kalktı; düğme tam opak, sarı kenarlı ikincil düğme). Jeton yetmezse ana düğme eksik miktarı yazar ("1.550 jeton eksik · Jeton al", `buyShort`) ve Jeton sekmesine götürür; alttaki "Yeterli jetonun yok · Jeton" bağlantısı kalktı. Her öğe ömür boyu bir kez denenir; günlük hak yok. Denenmiş öğede düğme `disabled`, tek satır `tried` ("Denendi"); satın alma düğmesi aynen kalır. Denenen öğeler kayıtta tutulur (ör. `save.tried: string[]`). 11 dil metinleri ve sığma: KzDeneDiller panosu; 360×640'ta hepsi tek satır.
 - Sıradaki bölüm denenen öğeyle açılır; üstte "DENEME" rozetli tek satır etiket 2 sn (bugünkü `t('trying')` bandının yerine).
 - Bölüm bitince (kazanma ya da kaybetme ekranı kapandıktan sonra) alt sayfa "DENEME BİTTİ / BEĞENDİN Mİ?": öğenin görüntüsü, ad, "Sende ● jeton", "SATIN AL · fiyat" (sarı), "<önceki öğe>'na dön".
 - Jeton yetmezse: "N jeton eksik" + "Jeton al" (Jeton sekmesi). Baskı yok.
@@ -377,19 +377,19 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `tried:
 - VIP Salon: 2.000 jeton.
 
 ### Deneme metinleri (11 dil)
-| dil | tryOnce | tried |
+| dil | tryOnceBtn | tried |
 |---|---|---|
-| tr | Bir kez deneyebilirsin | Denendi |
-| en | You can try it once | Already tried |
-| de | Du kannst es einmal testen | Bereits getestet |
-| es | Puedes probarlo una vez | Ya lo probaste |
-| fr | Tu peux l’essayer une fois | Déjà essayé |
-| it | Puoi provarlo una volta | Già provato |
-| pt | Você pode testar uma vez | Já testado |
-| ru | Можно попробовать один раз | Уже опробовано |
-| ja | 1回だけ試せます | 試用済み |
-| ko | 한 번 써 볼 수 있어요 | 이미 써 봤어요 |
-| zh | 可以试用一次 | 已试用 |
+| tr | Bir kez dene | Denendi |
+| en | Try once | Already tried |
+| de | Einmal testen | Bereits getestet |
+| es | Probar una vez | Ya lo probaste |
+| fr | Essayer une fois | Déjà essayé |
+| it | Prova una volta | Già provato |
+| pt | Testar uma vez | Já testado |
+| ru | Попробовать 1 раз | Уже опробовано |
+| ja | 1回試す | 試用済み |
+| ko | 한 번 써 보기 | 이미 써 봤어요 |
+| zh | 试用一次 | 已试用 |
 
 Gerçek oyunun tema ayrıntısında 360×640'ta ölçüldü: 11 dilin hepsinde iki metin de tek satır, taşma yok (KzDeneDiller panosu). Anahtar adları öneri.
 ### Kullanıcı kararları, 2. güncelleme (2026-12-16)
