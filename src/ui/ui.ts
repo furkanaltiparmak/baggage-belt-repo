@@ -2730,7 +2730,7 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     plusBuying = isPlus;
     const r = await buy(b.dataset.buy!).finally(() => (plusBuying = false));
     b.disabled = false;
-    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level, ...(isPlus ? { place: 'card' } : {}) });
+    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level, ...(isPlus ? { place: cur === 'showcase' ? 'showcase' : 'card' } : {}) });
     if (r === 'error') toast(t('buyFailed'));
     if (r === 'ok') {
       m.close();
