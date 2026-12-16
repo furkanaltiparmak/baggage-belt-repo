@@ -61,19 +61,18 @@ const BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 
 /**
  * Discovery (1.2.0, docs/KOZMETIK-PANEL.md): how players find themes and effects. Each part is switched
- * on and off on its own here; all start off. Sent as shop.discover, every field always filled.
+ * on and off on its own here; all start on (user decision 2026-12-16). Sent as shop.discover, every field always filled.
  */
 export const DISCOVER_DEFAULTS = {
-  shopShowcase: { on: false, featured: '', video: true },
-  introGift: { on: false, level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' },
-  tryIt: { on: false, perDay: 1, effects: true },
-  buyHint: { on: false, everyDays: 3, minLevel: 10 },
-  newDot: { on: false, newDays: 7 },
+  shopShowcase: { on: true, featured: '', video: true },
+  introGift: { on: true, level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' },
+  tryIt: { on: true, effects: true },
+  buyHint: { on: true, everyDays: 3, minLevel: 10 },
+  newDot: { on: true, newDays: 7 },
 };
 /** Number fields: [part, key, lowest, highest, label]. */
 const DISCOVER_NUMS = [
   ['introGift', 'level', 1, 5000, 'Hediye tema: bölüm'],
-  ['tryIt', 'perDay', 0, 10, 'Bir bölüm dene: günlük hak'],
   ['buyHint', 'everyDays', 1, 30, 'Hatırlatma: kaç günde bir'],
   ['buyHint', 'minLevel', 1, 5000, 'Hatırlatma: en düşük bölüm'],
   ['newDot', 'newDays', 1, 60, 'YENİ etiketi: gün'],
@@ -207,13 +206,13 @@ export async function shopPage(db, url) {
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('shopShowcase_on', d.shopShowcase.on)}<label>Öne çıkan${sel('shopShowcase_featured', d.shopShowcase.featured, CATALOG.filter((c) => isItem(c.id)), 'Kendiliğinden')}</label><label class="tick"><input type="checkbox" name="shopShowcase_video" value="1" ${d.shopShowcase.video ? 'checked' : ''}>video</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hediye tema</b><span>Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz.</span></div>
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('introGift_on', d.introGift.on)}<label>Bölüm${numIn('introGift', 'level')}</label><label>Tema${sel('introGift_theme', d.introGift.theme, themes)}</label><label>Yedek${sel('introGift_fallback', d.introGift.fallback, themes)}</label></div></div>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Bir bölüm dene</b><span>Öğeyi satın almadan bir bölüm kullanma. Günlük hak bütün öğeler için toplam. Günlük bulmaca ve meydan okumada yok.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('tryIt_on', d.tryIt.on)}<label>Günlük hak${numIn('tryIt', 'perDay')}</label><label class="tick"><input type="checkbox" name="tryIt_effects" value="1" ${d.tryIt.effects ? 'checked' : ''}>efektlerde de</label></div></div>
+    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Bir bölüm dene</b><span>Öğeyi satın almadan bir bölüm kullanma. Her öğe ömür boyu bir kez denenir. Günlük bulmaca ve meydan okumada yok.</span></div>
+      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('tryIt_on', d.tryIt.on)}<label class="tick"><input type="checkbox" name="tryIt_effects" value="1" ${d.tryIt.effects ? 'checked' : ''}>efektlerde de</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hatırlatma</b><span>Jetonu bir temaya yetince kazanma ekranında tek satır. Rekor ya da başka satır varsa o kazanmada çıkmaz.</span></div>
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('buyHint_on', d.buyHint.on)}<label>Kaç günde bir${numIn('buyHint', 'everyDays')}</label><label>En düşük bölüm${numIn('buyHint', 'minLevel')}</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>YENİ noktası</b><span>Görülmemiş yeni öğe varsa Mağaza sekmesinde nokta. Yeni öğeler yukarıdaki tablodaki "yeni" işaretinden; kart etiketi bu kadar gün kalır.</span></div>
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('newDot_on', d.newDot.on)}<label>Etiket günü${numIn('newDot', 'newDays')}</label></div></div>
-    <div class="setfoot"><span class="muted small">${d.updated ? `Son değişiklik: ${esc(fmt(d.updated))}` : 'Henüz kaydedilmedi; hepsi kapalı.'}</span><button class="primary">Kaydet</button></div>
+    <div class="setfoot"><span class="muted small">${d.updated ? `Son değişiklik: ${esc(fmt(d.updated))}` : 'Henüz kaydedilmedi; hepsi açık.'}</span><button class="primary">Kaydet</button></div>
   </form>`;
   const body = `<div class="top"><div><h1>Mağaza</h1><p class="muted" style="margin:0">Jetonla satılan temalar ve sürüş izleri: satış, fiyat ve kampanyalar. Oyunun 1.1.0 ve sonraki sürümleri.</p></div></div>
     ${live ? `<div class="flash">Şu an kampanya yayında: <b>${esc(live.name)}</b>, ${esc(fmt(live.ends))} tarihine kadar.</div>` : ''}

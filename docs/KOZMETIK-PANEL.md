@@ -31,11 +31,11 @@ Teyit: ortak geliştirici, 2026-12-16.
 
 ```json
 "discover": {
-  "shopShowcase": { "on": false, "featured": "", "video": true },
-  "introGift":    { "on": false, "level": 12, "theme": "theme:sunrise", "fallback": "theme:tropic" },
-  "tryIt":        { "on": false, "perDay": 1, "effects": true },
-  "buyHint":      { "on": false, "everyDays": 3, "minLevel": 10 },
-  "newDot":       { "on": false, "newDays": 7 }
+  "shopShowcase": { "on": true, "featured": "", "video": true },
+  "introGift":    { "on": true, "level": 12, "theme": "theme:sunrise", "fallback": "theme:tropic" },
+  "tryIt":        { "on": true, "effects": true },
+  "buyHint":      { "on": true, "everyDays": 3, "minLevel": 10 },
+  "newDot":       { "on": true, "newDays": 7 }
 }
 ```
 
@@ -46,13 +46,13 @@ Teyit: ortak geliştirici, 2026-12-16.
 | `shopShowcase.video` | Öne çıkan kartta video; `false` ise poster görseli. | |
 | `introGift.level` | Bu bölüm ilk kez kazanılınca hediye tema. | 1–5000 |
 | `introGift.theme`, `fallback` | Hediye tema ve oyuncuda varsa yedeği (o da varsa çıkmaz). | katalogdaki temalar, birbirinden farklı |
-| `tryIt.perDay` | Günlük deneme hakkı, bütün öğeler toplam. | 0–10 |
+| `tryIt.on` | Her öğe ömür boyu bir kez, satın almadan bir bölüm denenir. Sayı ayarı yok. | |
 | `tryIt.effects` | Deneme izlere, dokunmaya ve kutlamalara da açık. | |
 | `buyHint.everyDays` | Hatırlatma en fazla bu kadar günde bir. | 1–30 |
 | `buyHint.minLevel` | Bu bölümden önce hatırlatma yok. | 1–5000 |
 | `newDot.newDays` | Kartlardaki "YENİ" etiketi bu kadar gün (ya da alınana kadar). | 1–60 |
 
-Kullanıcı kararıyla (2026-12-16) beşi de başlangıçta kapalı; açmak panelden.
+Kullanıcı kararıyla (2026-12-16, ikinci karar) beşi de panelde başlangıçta açık; kapatmak panelden. 13 yeni katalog satırı yine `off: true` başlar. Aynı gün `tryIt.perDay` kaldırıldı: deneme artık günlük değil, her öğe için ömür boyu bir kez.
 
 ## Panel
 
