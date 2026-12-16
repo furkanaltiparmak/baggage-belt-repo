@@ -2397,15 +2397,21 @@ function showFail() {
   // How often and from which level the ad continue is offered comes from the panel (ads.cont; default from level 1, twice).
   const hasAd = !!kind && rewardedAvailable() && contAllowed(adRules().cont, dpPlay || chalPlay ? null : current.id, attempt.adContinues);
   const dp = dpPlay;
-  // Rescue Pack: under the buttons; with no ad continue and too few coins it is the way on, above them.
-  const rescueBig = !!rescuePrice && !hasAd && save.coins < price;
+  // The player's own booster that does this help (+1 Dock, Crane, Sorter): free, so it comes first.
+  const boostId: BoosterId | null = kind === 'dock' ? 'dock' : kind === 'crane' ? 'crane' : kind === 'sort' ? 'sorter' : null;
+  const boostN = boostId && save.unlocked.includes(boostId) ? save.boosters[boostId] + attempt.help[boostId] : 0;
+  const boostBtn = boostId && boostN > 0
+    ? `<button class="btn green" data-a="boost">${BOOSTERS.find((b) => b.id === boostId)!.icon}${esc(t('useYours', { n: boostN }))}</button>` : '';
+  // Rescue Pack: under the buttons; with no ad continue, no booster and too few coins it is the way on, above them.
+  const rescueBig = !!rescuePrice && !hasAd && !boostBtn && save.coins < price;
   const rescueCard = rescuePrice ? rescueCardHtml({ ...packOf(rescue), price: rescuePrice }, rescueBig) : '';
   const m = dp ? dpFailCard(title, kind, hasAd) : modal(`
     <h2>${esc(title)}</h2><p>${esc(sub)}</p>
     ${rescueBig ? rescueCard : ''}
     <div class="acts">
-    ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(kind === 'dock' ? t('continueAd') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd'))}</button>` : ''}
-    ${kind ? `<button class="btn ${hasAd || rescueBig ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
+    ${boostBtn}
+    ${hasAd ? `<button class="btn ${boostBtn ? 'light' : 'green'}" data-a="ad">${icon.ad}${esc(kind === 'dock' ? t('continueAd') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd'))}</button>` : ''}
+    ${kind ? `<button class="btn ${hasAd || rescueBig || boostBtn ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
     ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
     </div>
     ${rescueBig ? '' : rescueCard}
@@ -2430,6 +2436,21 @@ function showFail() {
   });
   m.on('coins', () => {
     if (spendCoins(price)) resume('coins');
+  });
+  // The player's booster: the same help as a paid continue, without raising the next continue's price.
+  m.on('boost', () => {
+    if (!boostId || !scene) return;
+    const fromHelp = attempt.help[boostId] > 0;
+    if (!fromHelp && save.boosters[boostId] <= 0) return;
+    m.close();
+    if (fromHelp) attempt.help[boostId]--;
+    else save.boosters[boostId]--;
+    attempt.boosters++;
+    attempt.used[boostId]++;
+    track('booster', { lv: statLv(), id: boostId, src: fromHelp ? 'help' : 'stock', place: 'fail' });
+    commit();
+    scene.rescue();
+    renderBoosters();
   });
   m.on('rescue', async (btn) => {
     btn.setAttribute('disabled', '');
@@ -2654,9 +2675,9 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     });
     stopClips(body);
     body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
-    // In the Showcase the effect previews play a few seconds each time they come into view, then hold
+    // In the Showcase the effect previews play 4 s each (one at a time) when they come into view, then hold
     // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
-    startTrailPreviews(body, next === 'showcase' ? 6000 : 0);
+    startTrailPreviews(body, next === 'showcase' ? 4000 : 0);
     startClips(body);
     tabDots();
     const have = m.el.querySelector('[data-have]');

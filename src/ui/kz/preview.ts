@@ -183,7 +183,7 @@ export class KzWinPreview {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return false;
     if (w !== this.size.w || h !== this.size.h) {
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

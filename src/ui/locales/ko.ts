@@ -55,6 +55,7 @@ export const strings: Dict = {
   adFreeDoneSub: "이제 레벨 사이에 광고가 나오지 않아요.",
   adFreeRestored: "광고 제거를 복원했어요",
   rescueCont: "계속하기",
+  useYours: "부스터 사용 ({n})",
   owned: "구매함",
   coinPack: "코인 {n}개",
   plusBoosters: "+ 부스터 각 {n}개",

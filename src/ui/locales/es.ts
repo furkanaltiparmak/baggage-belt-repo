@@ -55,6 +55,7 @@ export const strings: Dict = {
   adFreeDoneSub: "Ya no habrá anuncios entre niveles.",
   adFreeRestored: "Sin anuncios restaurado",
   rescueCont: "Seguir jugando",
+  useYours: "Usar tu potenciador ({n})",
   owned: "Comprado",
   coinPack: "{n} monedas",
   plusBoosters: "+ {n} de cada potenciador",

@@ -202,10 +202,7 @@ export async function loadSave() {
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
       save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
       if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
-      // A 1.2.0 test build kept a day's tries instead: what it tried counts as tried.
-      const td = (old as { triesDay?: { items?: unknown } }).triesDay;
-      if (!Array.isArray(old.tried)) save.tried = Array.isArray(td?.items) ? td.items.filter((x): x is string => typeof x === 'string') : [];
-      delete (save as unknown as Record<string, unknown>).triesDay;
+      if (!Array.isArray(save.tried)) save.tried = [];
     }
   } catch {
     save = fresh();

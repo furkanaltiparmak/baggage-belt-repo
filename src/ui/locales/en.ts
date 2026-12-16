@@ -55,6 +55,7 @@ export const strings: Dict = {
   adFreeDoneSub: "No more ads between levels.",
   adFreeRestored: "Ad-free restored",
   rescueCont: "Keep playing",
+  useYours: "Use your booster ({n})",
   owned: 'Owned',
   coinPack: '{n} coins',
   plusBoosters: '+ {n} of each booster',

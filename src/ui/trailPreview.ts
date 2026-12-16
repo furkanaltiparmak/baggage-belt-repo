@@ -11,8 +11,10 @@ import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrail
  * One animation loop drives every preview on screen; a preview stops by itself once its canvas has
  * left the page (tab switched, sheet closed) and waits while it is scrolled out of view. With "reduce
  * motion" on, it draws one still frame. The 1.2.0 set's effects are drawn by ui/kz/preview.ts.
- * Previews draw at most 30 times a second; a preview started with a time limit (the Showcase) stops
- * after that much time on screen and plays again when it comes back into view.
+ * Previews draw at most 30 times a second and at most two move at once (taking turns when more are
+ * on screen; the others show a still frame), at up to 2× pixel density. A preview started with a time
+ * limit (the Showcase) stops after that much time on screen and plays again when it comes back; there
+ * only one moves at a time.
  */
 
 const BAG = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
@@ -91,7 +93,7 @@ class Preview {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return false;
     if (w !== this.w || h !== this.h) {
-      const dpr = Math.min(3, window.devicePixelRatio || 1);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -315,7 +317,7 @@ function fitCanvas(cv: HTMLCanvasElement, ctx: CanvasRenderingContext2D, size: {
   const w = cv.clientWidth, h = cv.clientHeight;
   if (!w || !h) return false;
   if (w !== size.w || h !== size.h) {
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -507,54 +509,78 @@ function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.closePath();
 }
 
-/** `limit`: ms of play on screen before the preview stops (0: no limit); `left`: what is left of it. */
-let live: { canvas: HTMLCanvasElement; step: (ms: number) => void; limit: number; left: number }[] = [];
+/**
+ * `limit`: ms of play on screen before the preview stops (0: no limit); `left`: what is left of it.
+ * `drawn`: its first frame is on the canvas (a preview waiting for its turn shows that still frame).
+ */
+interface Live { canvas: HTMLCanvasElement; step: (ms: number) => void; limit: number; left: number; drawn: boolean; played: number }
+let live: Live[] = [];
 let last = 0;
 let raf = 0;
 /** At most 30 frames a second: half the work of the screen's rate, and the slow-motion trails look the same. */
 const FRAME_MS = 1000 / 30 - 2;
-/** Canvases at least partly on screen: the others wait (a long shop list keeps only what is seen moving). */
-const seen = new WeakSet<Element>();
+/** At most this many previews move at once, the most visible first; the others hold a still frame. */
+const MAX_PLAYING = 2;
+/** A page whose previews are all time-limited (the Showcase) moves only one at a time. */
+const maxPlaying = () => (live.length && live.every((p) => p.limit) ? 1 : MAX_PLAYING);
+/** With more previews on screen than that, the moving ones change every TURN_MS (least played first). */
+const TURN_MS = 5000;
+let playing: Live[] = [];
+let turnLeft = 0;
+/** Canvases on screen, with how much of each is visible (the others wait). */
+const ratio = new Map<Element, number>();
 const io = typeof IntersectionObserver !== 'undefined'
   ? new IntersectionObserver((list) => {
     for (const e of list) {
-      if (e.isIntersecting) {
+      if (e.isIntersecting && e.intersectionRatio > 0) {
         // Back on screen: a preview with a time limit plays again for that long.
-        if (!seen.has(e.target)) for (const p of live) if (p.canvas === e.target) p.left = p.limit;
-        seen.add(e.target);
-      } else seen.delete(e.target);
+        if (!ratio.has(e.target)) for (const p of live) if (p.canvas === e.target) p.left = p.limit;
+        ratio.set(e.target, e.intersectionRatio);
+      } else ratio.delete(e.target);
     }
+    turnLeft = 0;
     wake();
-  })
+  }, { threshold: [0, 0.25, 0.5, 0.75, 1] })
   : null;
-/** A preview that would move now: on screen (or no observer) and with play time left. */
-const moving = (p: (typeof live)[number]) => p.canvas.isConnected && (!io || seen.has(p.canvas)) && (!p.limit || p.left > 0);
+const onScreen = (p: Live) => p.canvas.isConnected && (!io || ratio.has(p.canvas));
+const canPlay = (p: Live) => onScreen(p) && (!p.limit || p.left > 0);
+/** Something to do now: a first frame to draw, or a preview that may move. */
+const busy = () => live.some((p) => onScreen(p) && (!p.drawn || canPlay(p)));
 function wake() {
-  if (!raf && live.some(moving)) raf = requestAnimationFrame(frame);
+  if (!raf && busy()) raf = requestAnimationFrame(frame);
 }
 function frame(now: number) {
   raf = requestAnimationFrame(frame);
   if (last && now - last < FRAME_MS) return;
   const dt = Math.min(50, last ? now - last : 16);
   last = now;
-  live = live.filter((p) => {
-    if (p.canvas.isConnected) return true;
-    io?.unobserve(p.canvas);
-    return false;
-  });
-  for (const p of live) {
-    if (io && !seen.has(p.canvas)) continue;
-    if (p.limit) {
-      if (p.left <= 0) continue;
-      p.left -= dt;
-    }
-    p.step(dt);
+  live = live.filter((p) => p.canvas.isConnected || (io?.unobserve(p.canvas), ratio.delete(p.canvas), false));
+  // Who moves: the same ones for a turn, unless one left the screen or ran out of time.
+  turnLeft -= dt;
+  if (turnLeft <= 0 || playing.some((p) => !canPlay(p)) || playing.length < maxPlaying()) {
+    const ready = live.filter(canPlay);
+    ready.sort((a, b) => a.played - b.played || (ratio.get(b.canvas) ?? 1) - (ratio.get(a.canvas) ?? 1));
+    const next = ready.slice(0, maxPlaying());
+    if (turnLeft <= 0 || next.some((p) => !playing.includes(p))) turnLeft = TURN_MS;
+    playing = next;
   }
-  // Nothing to move now (all off screen, spent or gone): the loop stops until one comes into view.
-  if (!live.some(moving)) {
+  for (const p of live) {
+    if (!onScreen(p)) continue;
+    if (playing.includes(p)) {
+      p.step(dt);
+      p.drawn = true;
+      p.played += dt;
+      if (p.limit) p.left -= dt;
+    } else if (!p.drawn) {
+      p.step(16);
+      p.drawn = true;
+    }
+  }
+  if (!busy()) {
     cancelAnimationFrame(raf);
     raf = 0;
     last = 0;
+    playing = [];
   }
 }
 
@@ -564,7 +590,7 @@ export const trailCanvas = (id: TrailId) => fxCanvas(`trail:${id}`);
 
 /** Starts every preview canvas inside `root` that is not running yet; `limitMs`: stop after that long on screen. */
 export function startTrailPreviews(root: ParentNode, limitMs = 0) {
-  live = live.filter((p) => p.canvas.isConnected || (io?.unobserve(p.canvas), false));
+  live = live.filter((p) => p.canvas.isConnected || (io?.unobserve(p.canvas), ratio.delete(p.canvas), false));
   root.querySelectorAll<HTMLCanvasElement>('canvas.trailfx:not([data-on])').forEach((cv) => {
     cv.dataset.on = '1';
     const [kind, k] = (cv.dataset.fx ?? '').split(':');
@@ -574,7 +600,7 @@ export function startTrailPreviews(root: ParentNode, limitMs = 0) {
       requestAnimationFrame(() => { for (let k = 0; k < 240; k++) p.step(16); });
       return;
     }
-    live.push({ canvas: cv, step: (ms) => p.step(ms), limit: limitMs, left: limitMs });
+    live.push({ canvas: cv, step: (ms) => p.step(ms), limit: limitMs, left: limitMs, drawn: false, played: 0 });
     io?.observe(cv);
   });
   if (live.length && !raf) raf = requestAnimationFrame(frame);
