@@ -469,9 +469,14 @@ function fitDepRows(scr: HTMLElement) {
       };
       if (!over()) continue;
       if (tag) {
+        // Side by side first, so every language shows as many rows: the tag a little smaller, then
+        // the city too, then both a little more. Only past that does the tag go under the city.
         shrink(tag, 0.8);
+        if (city && over()) shrink(city, 0.85);
+        if (over()) shrink(tag, 0.7);
+        if (city && over()) shrink(city, 0.75);
         if (over()) {
-          tag.style.fontSize = '';
+          for (const el of [city, tag]) if (el) el.style.fontSize = '';
           to.classList.add('stack');
         }
       }
