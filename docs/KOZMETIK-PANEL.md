@@ -6,7 +6,7 @@ Bu belge değişirse önce koordinatöre ve ortak geliştiriciye söyle.
 
 ## 1. Katalog: `shop.items`
 
-Bugünkü gibi `{ "<kimlik>": { "on": bool, "price": int, "new"?: true } }`.
+Bugünkü gibi `{ "<kimlik>": { "on": bool, "price": int, "new"?: bool } }`.
 
 - 13 yeni satır, panelde başlangıçta `on: false`:
 
@@ -20,18 +20,20 @@ Bugünkü gibi `{ "<kimlik>": { "on": bool, "price": int, "new"?: true } }`.
 | `trail:flaps` | 1.500 | `win:tags` | 1.500 |
 | `trail:tags` | 1.200 | | |
 
-- `new: true`: öğe "yeni" sayılır (YENİ noktası ve kart etiketi). Panelde her satırda "yeni" kutusu; 13 yeni öğede başlangıçta işaretli. Alan yoksa öğe yeni değildir.
+- `new`: öğe "yeni" mi (YENİ noktası ve kart etiketi). Panelde her satırda "yeni" kutusu; 13 yeni öğede başlangıçta işaretli. Panel ücretsiz olmayan her öğe için `true` ya da `false` gönderir (işaret panelden kaldırılabilsin diye). İsteğe bağlı: alan yoksa oyun kendi CATALOG `new` işaretini kullanır.
 - Fiyat 1–100.000. 1.1.0 bilmediği kimlikleri ve `new`'i yok sayar.
 
 ## 2. Keşif: `shop.discover`
 
-Her alan her zaman dolu gelir. Alan yoksa ya da bozuksa oyun kendi varsayılanını kullanır ve o özelliği kapalı (`on: false`) sayar.
+Her alan her zaman dolu gelir. Alan yoksa ya da bozuksa oyun kendi varsayılanını kullanır ve o özelliği kapalı (`on: false`) sayar. Oyun her özelliği ayrı doğrular; birinin bozuk olması ötekileri bozmaz.
+
+Teyit: ortak geliştirici, 2026-12-16.
 
 ```json
 "discover": {
   "shopShowcase": { "on": false, "featured": "", "video": true },
   "introGift":    { "on": false, "level": 12, "theme": "theme:sunrise", "fallback": "theme:tropic" },
-  "tryIt":        { "on": false, "perDay": 1, "effects": true, "sameItemPerDay": 1 },
+  "tryIt":        { "on": false, "perDay": 1, "effects": true },
   "buyHint":      { "on": false, "everyDays": 3, "minLevel": 10 },
   "newDot":       { "on": false, "newDays": 7 }
 }
@@ -46,7 +48,6 @@ Her alan her zaman dolu gelir. Alan yoksa ya da bozuksa oyun kendi varsayılanı
 | `introGift.theme`, `fallback` | Hediye tema ve oyuncuda varsa yedeği (o da varsa çıkmaz). | katalogdaki temalar, birbirinden farklı |
 | `tryIt.perDay` | Günlük deneme hakkı, bütün öğeler toplam. | 0–10 |
 | `tryIt.effects` | Deneme izlere, dokunmaya ve kutlamalara da açık. | |
-| `tryIt.sameItemPerDay` | Aynı öğe günde en fazla. | 1–10 |
 | `buyHint.everyDays` | Hatırlatma en fazla bu kadar günde bir. | 1–30 |
 | `buyHint.minLevel` | Bu bölümden önce hatırlatma yok. | 1–5000 |
 | `newDot.newDays` | Kartlardaki "YENİ" etiketi bu kadar gün (ya da alınana kadar). | 1–60 |

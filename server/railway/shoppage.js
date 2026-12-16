@@ -66,7 +66,7 @@ const BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 export const DISCOVER_DEFAULTS = {
   shopShowcase: { on: false, featured: '', video: true },
   introGift: { on: false, level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' },
-  tryIt: { on: false, perDay: 1, effects: true, sameItemPerDay: 1 },
+  tryIt: { on: false, perDay: 1, effects: true },
   buyHint: { on: false, everyDays: 3, minLevel: 10 },
   newDot: { on: false, newDays: 7 },
 };
@@ -74,7 +74,6 @@ export const DISCOVER_DEFAULTS = {
 const DISCOVER_NUMS = [
   ['introGift', 'level', 1, 5000, 'Hediye tema: bölüm'],
   ['tryIt', 'perDay', 0, 10, 'Bir bölüm dene: günlük hak'],
-  ['tryIt', 'sameItemPerDay', 1, 10, 'Bir bölüm dene: aynı öğe günde'],
   ['buyHint', 'everyDays', 1, 30, 'Hatırlatma: kaç günde bir'],
   ['buyHint', 'minLevel', 1, 5000, 'Hatırlatma: en düşük bölüm'],
   ['newDot', 'newDays', 1, 60, 'YENİ etiketi: gün'],
@@ -123,8 +122,10 @@ async function items(db) {
   return Object.fromEntries(CATALOG.map((c) => {
     const o = r[c.id] ?? {};
     const price = c.fixed ? 0 : Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base;
+    // `new` is sent as true or false for every sold item, so the panel can also take the mark off
+    // (without it the game would fall back to its own catalog's mark).
     const isNew = typeof o.new === 'boolean' ? o.new : !!c.new;
-    return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price, ...(isNew ? { new: true } : {}) }];
+    return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price, ...(c.fixed ? {} : { new: isNew }) }];
   }));
 }
 
@@ -207,7 +208,7 @@ export async function shopPage(db, url) {
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hediye tema</b><span>Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz.</span></div>
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('introGift_on', d.introGift.on)}<label>Bölüm${numIn('introGift', 'level')}</label><label>Tema${sel('introGift_theme', d.introGift.theme, themes)}</label><label>Yedek${sel('introGift_fallback', d.introGift.fallback, themes)}</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Bir bölüm dene</b><span>Öğeyi satın almadan bir bölüm kullanma. Günlük hak bütün öğeler için toplam. Günlük bulmaca ve meydan okumada yok.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('tryIt_on', d.tryIt.on)}<label>Günlük hak${numIn('tryIt', 'perDay')}</label><label>Aynı öğe günde${numIn('tryIt', 'sameItemPerDay')}</label><label class="tick"><input type="checkbox" name="tryIt_effects" value="1" ${d.tryIt.effects ? 'checked' : ''}>efektlerde de</label></div></div>
+      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('tryIt_on', d.tryIt.on)}<label>Günlük hak${numIn('tryIt', 'perDay')}</label><label class="tick"><input type="checkbox" name="tryIt_effects" value="1" ${d.tryIt.effects ? 'checked' : ''}>efektlerde de</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hatırlatma</b><span>Jetonu bir temaya yetince kazanma ekranında tek satır. Rekor ya da başka satır varsa o kazanmada çıkmaz.</span></div>
       <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('buyHint_on', d.buyHint.on)}<label>Kaç günde bir${numIn('buyHint', 'everyDays')}</label><label>En düşük bölüm${numIn('buyHint', 'minLevel')}</label></div></div>
     <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>YENİ noktası</b><span>Görülmemiş yeni öğe varsa Mağaza sekmesinde nokta. Yeni öğeler yukarıdaki tablodaki "yeni" işaretinden; kart etiketi bu kadar gün kalır.</span></div>
