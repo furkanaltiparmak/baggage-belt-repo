@@ -35,7 +35,7 @@ import { KZ_SHOP_ART } from './kz/art.ts';
 import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
 import { canTryOnce, featuredId, giftTheme, hintTheme, markTried } from '../core/discover.ts';
-import { clipHtml, holdClips, startClips, stopClips } from './kz/video.ts';
+import { clipHtml, holdClips, replayClips, startClips, stopClips } from './kz/video.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
 import shopSnow from './shop/snow.jpg';
@@ -61,7 +61,7 @@ import {
 import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
 import { dayIso, dayNum, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
-import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
+import { fxCanvas, startTrailPreviews, wakePreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 
@@ -2678,7 +2678,11 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     // In the Showcase the effect previews play 4 s each (one at a time) when they come into view, then hold
     // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
     startTrailPreviews(body, next === 'showcase' ? 4000 : 0);
-    startClips(body);
+    // The Showcase's featured theme clip plays twice (about 12 s), then holds its poster: a tap on the
+    // card, or coming back to the Showcase, plays it again.
+    startClips(body, next === 'showcase' ? 2 : 0);
+    const featCard = body.querySelector('.kzfeat');
+    featCard?.addEventListener('click', () => replayClips(featCard));
     tabDots();
     const have = m.el.querySelector('[data-have]');
     if (have) have.textContent = num(save.coins);
@@ -3218,7 +3222,10 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   wrap.innerHTML = `<div class="mcard ${cardCls}" role="dialog" aria-modal="true">${kind === 'sheet' ? '<i class="grab" aria-hidden="true"></i>' : ''}${x ? `<button class="mclose" aria-label="${t('close')}">${icon.close}</button>` : ''}${inner}</div>`;
   root.appendChild(wrap);
   document.body.classList.add('modal-open');
-  requestAnimationFrame(() => wrap.classList.add('in'));
+  requestAnimationFrame(() => {
+    wrap.classList.add('in');
+    wakePreviews();
+  });
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
   const entry = {
@@ -3236,6 +3243,7 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
     openModals.splice(openModals.indexOf(entry), 1);
     if (!openModals.length) resumeBoard();
     wrap.classList.remove('in');
+    wakePreviews();
     setTimeout(() => {
       wrap.remove();
       if (!root.childElementCount) document.body.classList.remove('modal-open');
