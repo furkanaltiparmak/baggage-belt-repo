@@ -336,10 +336,12 @@ export function showHome() {
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
   requestAnimationFrame(() => {
+    // The postcard and challenge titles first (two lines when long), then the board fills what is left.
+    fitText(scr, '.cc-text b', { min: 0.8 });
     fitBoard(scr);
     fitText(scr, DP_ROW_TITLE);
     fitDepRows(scr);
-    fitText(scr, '.dep-row .st, .cc-text b', { wrap: false, min: 0.6 });
+    fitText(scr, '.dep-row .st', { wrap: false, min: 0.6 });
   });
   scr.onclick = (e) => {
     if (onTab(e)) return;
