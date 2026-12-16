@@ -30,6 +30,9 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, o
 | `streak` (1.2) | Seri sayılınca, bilet ya da sandık alınınca, seri kurtarılınca ya da bozulunca | seri günü `n`, `act` (`count`, `claim`, `save_ad`, `save_coin`, `break`), `k` (`ticket`/`chest`), `x2` (sandık reklamla 2 kat), `was` |
 | `dp` (1.2) | Günün bulmacası başlayınca, kazanılınca, kaybedilince | gün `id` (YYYYMMDD), `act` (`start`, `win`, `fail`); kazanınca `clean`, `tries`, `moves`, `stars` |
 | `record` (1.2) | Kişisel rekor kırılınca | rekor `k`, yeni değer `val` |
+| `attr` (1.2) | Kurulum başına bir kez, kaynak bulununca | `plat`; iOS: `asa` (`attribution`, `campaignId`, `adGroupId`, `keywordId`, `adId`, `countryOrRegion`); Android: `ref` (Play kurulum referrer'ı, ≤200), `it`, `ct` (kurulum ve tıklama zamanı, Unix saniye; 0 ise gelmez); bulunamazsa `none: true` |
+| `ad_rev` (1.2) | Her reklam gösteriminde, AdMob'un tahmini geliri | `fmt` (`rew` / `int`), `place`, `micros`, `cur`, `prec`, `net` (geliri getiren ağ), `lv` |
+| `err` (1.2) | Yakalanmamış betik hatası, oturumda en fazla 5 | `msg` (≤200), `src` (yalnızca dosya adı), `line`, `col` |
 
 `level_start`, `level_end` ve `level_fail` ayrıca `lvv` taşır: bölüm panelden yayınlandıysa yayın numarası, paketteki haliyse 0. `level_end` ilk dokunuşa kadar geçen saniyeyi (`first`) ve gösterilen ipucu sayısını (`hints`, yalnızca ilk 10 bölümde) da gönderir.
 
@@ -86,6 +89,25 @@ Gizlilik: Sunucu istemcinin IP adresini okumaz, kaydetmez, günlüğe yazmaz. 24
 5. Oyunda adres, sonuna `/e` eklenerek girilir: `src/config.ts` dosyasındaki `ANALYTICS_URL` varsayılanına ya da `.env.production` dosyasındaki `VITE_ANALYTICS_URL` alanına. Bundan sonraki derlemeler veri göndermeye başlar.
 
 Adres oyunun içine yazıldığı için yayından sonra değiştirilmemeli.
+
+## Gelir, kaynak ve hatalar (1.2.0)
+
+Sözleşme: `docs/GELIR-OLCUM.md`. Sunucu `attr`, `ad_rev`, `err` olaylarının yalnızca bilinen alanlarını,
+sınırlar içinde saklar; bozuk olanı atar (`server/railway/revenue.js`, `cleanEvent`).
+
+Paneldeki **Gelir ve kaynak** ve **Hatalar** sayfaları olaylar tablosunu taramaz. Her olay paketi gelince
+yanındaki küçük özet tabloları güncellenir, sayfalar yalnızca bunları tarih aralığıyla (en çok 92 gün) okur:
+
+| Tablo | İçerik |
+|---|---|
+| `active_days` | Oyuncu başına oynadığı her gün bir satır (oyuncunun kendi takvim günü: kurulum günü + gün). DAU ve D1/D7. |
+| `money_daily` | Gün × platform × ağ ve tür (reklam) ya da ürün (satın alma): adet ve tutar (mikro). |
+| `attr_installs` | Kaynağını bildiren kurulum başına bir satır: kaynak, kurulum günü, bugüne kadarki reklam geliri ve satın almaları (USD). Kaynak geç gelirse önceki gelir o oyuncunun olaylarından bir kez sayılır. |
+| `err_daily` | Gün × sürüm × platform × mesaj × dosya: kaç kez. |
+
+- Satın alma tutarı liste fiyatıyla (USD, mağaza payı düşülmeden) tahmindir: `revenue.js` `PRICES`. Fiyat değişirse orası da değişmeli.
+- Reklam geliri para birimiyle ayrı tutulur; kaynak tablosu ve ARPDAU yalnızca USD'yi toplar (AdMob hesabının para birimi USD).
+- Tablolar bu kod yayına girdiğinde boş başlar; önceki günler için satır yoktur. 24 aydan eski satırlar olaylarla birlikte silinir.
 
 ## Rapor
 

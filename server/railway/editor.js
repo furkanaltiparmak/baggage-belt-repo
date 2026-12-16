@@ -107,11 +107,27 @@ export async function active(db) {
 /** Levels in the file that ships with the app (later ones come as level files, below). */
 const BUNDLED = 100;
 
+// Compressed bodies, kept: /levels.json and the level files are the same for every player until a setting
+// or the release changes, so gzip runs once per distinct body, not on every request. Small, oldest out first.
+const GZ_MAX = 24;
+const gzCache = new Map();
+function gzipped(body) {
+  let gz = gzCache.get(body);
+  if (gz) {
+    gzCache.delete(body);
+  } else {
+    gz = gzipSync(body);
+    if (gzCache.size >= GZ_MAX) gzCache.delete(gzCache.keys().next().value);
+  }
+  gzCache.set(body, gz);
+  return gz;
+}
+
 function json(req, res, body, maxAge) {
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${maxAge}`, 'Access-Control-Allow-Origin': '*', Vary: 'Accept-Encoding' };
   if (/\bgzip\b/.test(req.headers['accept-encoding'] ?? '') && body.length > 1024) {
     res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip' });
-    return res.end(gzipSync(body));
+    return res.end(gzipped(body));
   }
   res.writeHead(200, headers);
   res.end(body);
