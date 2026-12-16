@@ -1,5 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 import { ECONOMY, LEVELS_URL } from '../config.ts';
+import { CONT_DEFAULT, parseAds, type AdRules } from '../core/revenue.ts';
 import type { Packed } from '../core/pack.ts';
 import { dph, loadDays, mergeDays } from './dpDays.ts';
 import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
@@ -33,18 +34,20 @@ const ADS_KEY = 'bagaj-bandi-ads';
  * Interstitial pacing set in the panel ("Reklam ayarları"), sent with every /levels.json answer.
  * Kept on the device; until the server has answered once, the built-in ECONOMY values apply.
  */
-export interface AdRules { on: boolean; from: number; every: number; gapMs: number }
-const AD_DEFAULTS: AdRules = { on: true, from: ECONOMY.interstitialFromLevel, every: ECONOMY.interstitialEveryWins, gapMs: ECONOMY.interstitialMinGapMs };
+export type { AdRules };
+const AD_DEFAULTS: AdRules = { on: true, from: ECONOMY.interstitialFromLevel, every: ECONOMY.interstitialEveryWins, gapMs: ECONOMY.interstitialMinGapMs, cont: CONT_DEFAULT };
 let ads: AdRules = AD_DEFAULTS;
 
-/** Accepts the server's {on, from, every, gap (seconds)}; anything malformed keeps the current rules. */
+/**
+ * Accepts the server's {on, from, every, gap (seconds), cont?}; a malformed interstitial part keeps
+ * the current rules. `cont` (1.2.0, "continue with an ad" on the fail card) is checked on its own:
+ * missing or malformed, it is the default {from: 1, max: 2}, and the rest still applies.
+ */
 function useAds(v: unknown): boolean {
-  const o = v as { on?: unknown; from?: unknown; every?: unknown; gap?: unknown };
-  if (!o || typeof o !== 'object') return false;
-  const ok = (x: unknown, lo: number, hi: number): x is number => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
-  if (typeof o.on !== 'boolean' || !ok(o.from, 1, 500) || !ok(o.every, 1, 20) || !ok(o.gap, 0, 3600)) return false;
-  const next = { on: o.on, from: o.from, every: o.every, gapMs: o.gap * 1000 };
-  if (next.on === ads.on && next.from === ads.from && next.every === ads.every && next.gapMs === ads.gapMs) return false;
+  const next = parseAds(v);
+  if (!next) return false;
+  if (next.on === ads.on && next.from === ads.from && next.every === ads.every && next.gapMs === ads.gapMs
+    && next.cont.from === ads.cont.from && next.cont.max === ads.cont.max) return false;
   ads = next;
   return true;
 }
@@ -105,7 +108,7 @@ export async function initRemoteLevels() {
     const { value } = await Preferences.get({ key: ADS_KEY });
     if (value) {
       const r = JSON.parse(value);
-      useAds({ on: r.on, from: r.from, every: r.every, gap: Math.round(r.gapMs / 1000) });
+      useAds({ on: r.on, from: r.from, every: r.every, gap: Math.round(r.gapMs / 1000), cont: r.cont });
     }
   } catch {
     // A damaged copy: the built-in rules apply.

@@ -2,6 +2,7 @@ import { Preferences } from '@capacitor/preferences';
 import { ECONOMY } from '../config.ts';
 import type { Lang } from '../ui/i18n.ts';
 import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
+import { freshAttr, type AttrState } from '../core/revenue.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -84,6 +85,13 @@ export interface SaveData {
    * player's choice about ads, not progress, and UMP keeps it on the device too.
    */
   adConsent: boolean | null;
+  /**
+   * 1.2.0: the "no ads plus" pack's coins and boosters were given (once per player: a restore or
+   * reinstall brings back only the ad-free play). Kept when progress is reset, like noAds.
+   */
+  plusGranted: boolean;
+  /** 1.2.0: the one-time install-source check (services/attr.ts). Kept when progress is reset: it is about the install. */
+  attr: AttrState;
 }
 
 const KEY = 'bagaj-bandi-save-v1';
@@ -138,6 +146,8 @@ function fresh(): SaveData {
     notify: 'ask',
     giftsTaken: [],
     adConsent: null,
+    plusGranted: false,
+    attr: freshAttr(),
   };
 }
 
@@ -178,6 +188,7 @@ export async function loadSave() {
       delete (save as unknown as Record<string, unknown>).dailyLast;
       save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
+      save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
     }
   } catch {
     save = fresh();
@@ -201,9 +212,9 @@ export function onSave(f: () => void) {
   return () => listeners.delete(f);
 }
 export async function resetSave() {
-  const adConsent = save.adConsent;
+  const { adConsent, plusGranted, attr } = save;
   save = fresh();
-  save.adConsent = adConsent;
+  Object.assign(save, { adConsent, plusGranted, attr });
   await flush();
   listeners.forEach((f) => f());
 }

@@ -1,6 +1,7 @@
 import {
   AdMob,
   AdmobConsentStatus,
+  type AdMobRevenueData,
   InterstitialAdPluginEvents,
   MaxAdContentRating,
   RewardAdPluginEvents,
@@ -9,6 +10,8 @@ import { ADS, IS_ANDROID, IS_NATIVE } from '../config.ts';
 import { adRules } from './remoteLevels.ts';
 import { setMuted } from './audio.ts';
 import { commit, save } from './save.ts';
+import { track } from './analytics.ts';
+import { netName } from '../core/revenue.ts';
 
 /**
  * Ads policy (also in docs/COMPLIANCE.md):
@@ -118,6 +121,7 @@ function consentAndStart(): Promise<void> {
           tagForChildDirectedTreatment: false,
         });
         sdkStarted = true;
+        listenRevenue();
       }
     } catch (e) {
       console.warn('ads init failed', e);
@@ -198,6 +202,27 @@ export async function showPrivacyOptions() {
   if (can !== null) canRequest = sdkStarted && can;
 }
 
+// ---------------------------------------------------------------- ad revenue (1.2.0, docs/GELIR-OLCUM.md Bölüm 4)
+
+/** What the ad on screen is for: set as it is shown, read when AdMob reports what it earned. */
+let shown: { fmt: 'rew' | 'int'; place: string; lv: number } = { fmt: 'rew', place: '', lv: 0 };
+
+/**
+ * Each shown ad's estimated earnings (AdMob's paid event). @capacitor-community/admob 8.5 passes it
+ * to JS on both platforms as the AdImpression events, so no plugin of our own is needed.
+ */
+function listenRevenue() {
+  const send = (fmt: 'rew' | 'int') => (d: AdMobRevenueData) => {
+    track('ad_rev', {
+      fmt, place: shown.fmt === fmt ? shown.place : '', lv: shown.fmt === fmt ? shown.lv : 0,
+      micros: Math.round(Number(d.valueMicros) || 0), cur: String(d.currencyCode || '').slice(0, 3),
+      prec: Number(d.precision) || 0, net: netName(d.networkName),
+    });
+  };
+  void AdMob.addListener(RewardAdPluginEvents.AdImpression, send('rew')).catch(() => {});
+  void AdMob.addListener(InterstitialAdPluginEvents.AdImpression, send('int')).catch(() => {});
+}
+
 /** Loads a rewarded ad; a call while one is already loading waits for that load instead of starting another. */
 function prepareRewarded(): Promise<void> {
   if (!canRequest) return Promise.resolve();
@@ -219,8 +244,8 @@ function timeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 
-/** Resolves true only if the player watched to the reward. */
-export async function showRewarded(): Promise<boolean> {
+/** Resolves true only if the player watched to the reward. `place` and `lv` go with its ad_rev event. */
+export async function showRewarded(place: string, lv: number): Promise<boolean> {
   if (!IS_NATIVE) return mockAd(true);
   if (!canRequest) return false;
   if (!rewardedReady) {
@@ -252,6 +277,7 @@ export async function showRewarded(): Promise<boolean> {
     handles.push(AdMob.addListener(RewardAdPluginEvents.Dismissed, finish));
     handles.push(AdMob.addListener(RewardAdPluginEvents.FailedToShow, finish));
     setMuted(true, 'ad');
+    shown = { fmt: 'rew', place, lv };
     AdMob.showRewardVideoAd()
       .then(() => (got = true))
       .catch(finish);
@@ -263,7 +289,7 @@ export function rewardedAvailable() {
 }
 
 /** Called after a win. Shows an interstitial only when the pacing rules allow. */
-export async function maybeInterstitial(level: number): Promise<void> {
+export async function maybeInterstitial(level: number, place = 'win'): Promise<void> {
   // Pacing comes from the panel ("Reklam ayarları") when the server has sent it.
   const rules = adRules();
   if (save.noAds || !rules.on || level < rules.from) return;
@@ -290,6 +316,7 @@ export async function maybeInterstitial(level: number): Promise<void> {
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, finish));
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, finish));
       setMuted(true, 'ad');
+      shown = { fmt: 'int', place, lv: level };
       AdMob.showInterstitial().catch(finish);
     });
   }

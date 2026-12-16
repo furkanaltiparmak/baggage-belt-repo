@@ -2,6 +2,7 @@ import { Preferences } from '@capacitor/preferences';
 import { ANALYTICS_URL, APP_VERSION_FULL, IS_DEV, PLATFORM } from '../config.ts';
 import { LANG } from '../ui/i18n.ts';
 import { save } from './save.ts';
+import { ERR_MAX_PER_SESSION, errFields, errNoise } from '../core/revenue.ts';
 
 
 /**
@@ -37,7 +38,11 @@ export type EventName =
   // 1.2.0: daily streak {n, act: count | claim | save_ad | save_coin | break}, daily puzzle {act: start | win | fail}, records {k, v}
   | 'streak'
   | 'dp'
-  | 'record';
+  | 'record'
+  // 1.2.0 revenue and measurement (docs/GELIR-OLCUM.md): install source once per install, each ad's estimated earnings, JS errors.
+  | 'attr'
+  | 'ad_rev'
+  | 'err';
 
 export interface GameEvent {
   e: EventName;
@@ -151,6 +156,42 @@ let lastScreen = '';
 export function sessionStart() {
   session = { start: Date.now(), levels: 0, wins: 0 };
   lastScreen = '';
+  errSeen.clear();
+}
+
+// ---------------------------------------------------------------- errors (1.2.0)
+
+/** Messages already sent this session: at most ERR_MAX_PER_SESSION, each one once. */
+const errSeen = new Set<string>();
+let inErr = false;
+
+function reportErr(msg: string, file: string, line: number, col: number, stack?: string) {
+  if (inErr || errNoise(msg)) return;
+  inErr = true;
+  try {
+    const f = errFields(msg, file, line, col, stack);
+    if (!errSeen.has(f.msg) && errSeen.size < ERR_MAX_PER_SESSION) {
+      errSeen.add(f.msg);
+      track('err', { ...f });
+    }
+  } catch {
+    /* reporting must never throw */
+  } finally {
+    inErr = false;
+  }
+}
+
+/** Uncaught JS errors and rejected promises go out as `err` events (nothing about the player in them). */
+export function listenErrors() {
+  window.addEventListener('error', (e) => {
+    const err = e.error as Error | undefined;
+    reportErr(String(e.message || err?.message || ''), e.filename || '', e.lineno || 0, e.colno || 0, err?.stack);
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = e.reason as Error | string | undefined;
+    const msg = r instanceof Error ? `${r.name}: ${r.message}` : typeof r === 'string' ? r : String((r as { message?: unknown } | undefined)?.message ?? r ?? '');
+    reportErr(msg, '', 0, 0, r instanceof Error ? r.stack : '');
+  });
 }
 
 export function noteLevel(win: boolean) {

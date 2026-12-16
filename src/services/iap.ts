@@ -1,5 +1,6 @@
 import { NativePurchases, PURCHASE_TYPE, type Transaction } from '@capgo/native-purchases';
-import { IS_ANDROID, IS_NATIVE, PRODUCTS, type ProductDef } from '../config.ts';
+import { IS_ANDROID, IS_NATIVE, NOADS, NOADS_PLUS, PRODUCTS, type ProductDef } from '../config.ts';
+import { plusContents, type TxSource } from '../core/revenue.ts';
 import { addBoosters, addCoins } from './economy.ts';
 import { commit, flush, save } from './save.ts';
 
@@ -14,13 +15,19 @@ const prices = new Map<string, string>();
 let ready = false;
 type GrantListener = (p: ProductDef) => void;
 const grantListeners = new Set<GrantListener>();
+/** A purchase the player started is waiting for the store (its product id): a report of it on the listener is that purchase. */
+let buying: string | null = null;
+/** A restore is running: what the store reports now is an old purchase. */
+let restoring = false;
+const adFree = (def: ProductDef) => def.kind === 'noads' || def.kind === 'noadsplus';
 export const onGrant = (f: GrantListener) => grantListeners.add(f);
 
 export async function initIap() {
   if (!IS_NATIVE) return;
   try {
     await NativePurchases.configure({ autoFinishTransactions: false });
-    await NativePurchases.addListener('transactionUpdated', (tx) => void handle(tx));
+    await NativePurchases.addListener('transactionUpdated', (tx) =>
+      void handle(tx, restoring ? 'restore' : buying === tx.productIdentifier ? 'buy' : 'update'));
     const { products } = await NativePurchases.getProducts({
       productIdentifiers: PRODUCTS.map((p) => p.id),
       productType: PURCHASE_TYPE.INAPP,
@@ -28,7 +35,7 @@ export async function initIap() {
     for (const p of products) prices.set(p.identifier, p.priceString);
     ready = products.length > 0;
     const { transactions } = await NativePurchases.getUnfinishedTransactions();
-    for (const tx of transactions) await handle(tx);
+    for (const tx of transactions) await handle(tx, 'unfinished');
     await syncEntitlements();
   } catch (e) {
     console.warn('iap init failed', e);
@@ -40,30 +47,47 @@ export function priceOf(id: string): string | null {
   return prices.get(id) ?? null;
 }
 
+/**
+ * "Remove ads" and "No ads plus" are offered only to a player who has neither (and when the store
+ * knows the price): an ad-free player is never shown the pack.
+ */
+export function adFreeOffered(which: 'noads' | 'noadsplus'): boolean {
+  return !save.noAds && !!priceOf((which === 'noads' ? NOADS : NOADS_PLUS).id);
+}
+
 export function storeReady() {
   return !IS_NATIVE || ready;
 }
 
-function grant(def: ProductDef) {
-  if (def.kind === 'noads') save.noAds = true;
-  if (def.coins) addCoins(def.coins);
-  if (def.boosters) addBoosters(def.boosters);
+/**
+ * Gives what a purchase holds. "No ads plus" gives its coins and boosters only once per player and
+ * only for a purchase made now (core/revenue.ts plusContents); otherwise only the ad-free play.
+ */
+function grant(def: ProductDef, source: TxSource, purchasedAt = Date.now()) {
+  let goods = true;
+  if (def.kind === 'noadsplus') {
+    goods = plusContents(source, purchasedAt, Date.now(), save.plusGranted);
+    if (goods) save.plusGranted = true;
+  }
+  if (adFree(def)) save.noAds = true;
+  if (goods && def.coins) addCoins(def.coins);
+  if (goods && def.boosters) addBoosters(def.boosters);
   commit();
-  grantListeners.forEach((f) => f(def));
+  if (goods || source !== 'restore') grantListeners.forEach((f) => f(def));
 }
 
-async function handle(tx: Transaction) {
+async function handle(tx: Transaction, source: TxSource) {
   const def = PRODUCTS.find((p) => p.id === tx.productIdentifier);
   if (!def || tx.verificationError) return;
   if (tx.revocationDate) {
-    if (def.kind === 'noads') {
+    if (adFree(def)) {
       save.noAds = false;
       commit();
     }
   } else if (!save.processedTx.includes(tx.transactionId)) {
     save.processedTx.push(tx.transactionId);
     if (save.processedTx.length > 200) save.processedTx.splice(0, save.processedTx.length - 200);
-    grant(def);
+    grant(def, source, Date.parse(tx.purchaseDate));
     await flush();
   }
   await finish(tx, def);
@@ -80,8 +104,9 @@ async function finish(tx: Transaction, def: ProductDef) {
 
 async function syncEntitlements() {
   const { purchases } = await NativePurchases.getPurchases({ productType: PURCHASE_TYPE.INAPP, onlyCurrentEntitlements: true });
-  const noads = PRODUCTS.find((p) => p.kind === 'noads')!;
-  const owned = purchases.some((p) => p.productIdentifier === noads.id && !p.revocationDate);
+  // Either "Remove ads" or "No ads plus" (only the ad-free play: its coins came with the purchase).
+  const ids = PRODUCTS.filter(adFree).map((p) => p.id);
+  const owned = purchases.some((p) => ids.includes(p.productIdentifier) && !p.revocationDate);
   if (owned !== save.noAds && owned) {
     save.noAds = true;
     commit();
@@ -93,11 +118,14 @@ export type BuyResult = 'ok' | 'cancelled' | 'error';
 export async function buy(id: string): Promise<BuyResult> {
   const def = PRODUCTS.find((p) => p.id === id);
   if (!def) return 'error';
+  // Never sell ad-free play twice (a stale button, a double tap).
+  if (adFree(def) && save.noAds) return 'cancelled';
   if (!IS_NATIVE) {
     // Browser preview: grant at once so the flow can be tried.
-    grant(def);
+    grant(def, 'buy');
     return 'ok';
   }
+  buying = id;
   try {
     const tx = await NativePurchases.purchaseProduct({
       productIdentifier: id,
@@ -105,15 +133,17 @@ export async function buy(id: string): Promise<BuyResult> {
       isConsumable: def.consumable,
       autoAcknowledgePurchases: false,
     });
-    await handle(tx);
+    await handle(tx, 'buy');
     return 'ok';
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).toLowerCase();
     return msg.includes('cancel') ? 'cancelled' : 'error';
+  } finally {
+    buying = null;
   }
 }
 
-/** Required for the non-consumable "Remove ads" (Guideline 3.1.1). */
+/** Required for the non-consumables "Remove ads" and "No ads plus" (Guideline 3.1.1). */
 export type RestoreResult = 'ok' | 'none' | 'cancelled' | 'error';
 
 /**
@@ -123,12 +153,16 @@ export type RestoreResult = 'ok' | 'none' | 'cancelled' | 'error';
  */
 export async function restore(): Promise<RestoreResult> {
   if (!IS_NATIVE) return save.noAds ? 'ok' : 'none';
+  restoring = true;
   try {
     await NativePurchases.restorePurchases();
   } catch (e) {
     const msg = String((e as Error)?.message ?? e).toLowerCase();
     console.warn(e);
     return msg.includes('cancel') ? 'cancelled' : 'error';
+  } finally {
+    // Reports the store sends right after the restore are part of it too.
+    setTimeout(() => (restoring = false), 3000);
   }
   try {
     await syncEntitlements();

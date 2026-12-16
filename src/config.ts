@@ -52,7 +52,7 @@ export const ADS = {
 
 export const BUNDLE_ID = 'com.sixfin.bagajbandi';
 
-export type ProductKind = 'coins' | 'noads' | 'rescue';
+export type ProductKind = 'coins' | 'noads' | 'rescue' | 'noadsplus';
 export interface ProductDef {
   id: string;
   kind: ProductKind;
@@ -67,9 +67,24 @@ export const PRODUCTS: ProductDef[] = [
   { id: `${BUNDLE_ID}.coins.small`, kind: 'coins', coins: 1000, boosters: 0, consumable: true, fallbackPrice: '$1.99' },
   { id: `${BUNDLE_ID}.coins.medium`, kind: 'coins', coins: 3000, boosters: 2, consumable: true, fallbackPrice: '$4.99' },
   { id: `${BUNDLE_ID}.coins.large`, kind: 'coins', coins: 7000, boosters: 5, consumable: true, fallbackPrice: '$9.99' },
+  // 1.1.0's rescue pack: no longer offered, kept so a purchase left half-done is still delivered.
   { id: `${BUNDLE_ID}.rescue`, kind: 'rescue', coins: 1000, boosters: 1, consumable: true, fallbackPrice: '$2.99' },
   { id: `${BUNDLE_ID}.noads`, kind: 'noads', coins: 0, boosters: 0, consumable: false, fallbackPrice: '$3.99' },
+  // 1.2.0 (docs/GELIR-OLCUM.md): the fail card's rescue pack, and "no ads plus" (coins and boosters once, see iap.ts).
+  { id: `${BUNDLE_ID}.rescue2`, kind: 'rescue', coins: 3000, boosters: 3, consumable: true, fallbackPrice: '$4.99' },
+  { id: `${BUNDLE_ID}.noadsplus`, kind: 'noadsplus', coins: 1500, boosters: 2, consumable: false, fallbackPrice: '$4.99' },
 ];
+
+const product = (k: string) => PRODUCTS.find((p) => p.id === `${BUNDLE_ID}.${k}`)!;
+/** The rescue pack the fail card offers. */
+export const RESCUE = product('rescue2');
+export const NOADS = product('noads');
+export const NOADS_PLUS = product('noadsplus');
+/** The id the shop event carries: 'rescue2' / 'noadsplus'; older products keep the form the panel already counts. */
+export const shopId = (id: string) => {
+  const k = id.slice(BUNDLE_ID.length + 1);
+  return k === 'rescue2' || k === 'noadsplus' ? k : id.split('.').slice(-2).join('.');
+};
 
 export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/privacy.html';
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';

@@ -1,6 +1,7 @@
 import { Browser } from '@capacitor/browser';
 import type Phaser from 'phaser';
-import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, SUPPORT_URL } from '../config.ts';
+import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL } from '../config.ts';
+import { contAllowed } from '../core/revenue.ts';
 import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
 import type { LevelDef } from '../core/types.ts';
@@ -20,7 +21,7 @@ import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type La
 import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
 import { maybeAskReview } from '../services/review.ts';
-import { cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
+import { adRules, cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
 import { currentChallenge, currentNotice, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
 import { askPermission, notifySupported, reschedule, turnOff } from '../services/notify.ts';
 import { checkGifts, onGifts, pendingGifts, takeGifts, type Gift, type GiftTotals } from '../services/gifts.ts';
@@ -1318,7 +1319,7 @@ function buyBooster(id: BoosterId) {
     }
   });
   m.on('ad', async () => {
-    const ok = await showRewarded();
+    const ok = await showRewarded('booster', statLv());
     track('ad_reward', { place: 'booster', id, ok, lv: statLv() });
     if (!ok) return toast(t('adUnavailable'));
     save.boosters[id]++;
@@ -1463,7 +1464,7 @@ async function onWin() {
   m.on('next', goNext);
   m.on('double', async (btn) => {
     btn.disabled = true;
-    const ok = await showRewarded();
+    const ok = await showRewarded('double', lvl.id);
     track('ad_reward', { place: 'double', ok, lv: lvl.id });
     if (!ok) {
       btn.disabled = false;
@@ -1612,7 +1613,7 @@ async function onDpWin() {
   setTimeout(tick, 1000);
   m.on('home', async () => {
     m.close();
-    await maybeInterstitial(save.level);
+    await maybeInterstitial(save.level, 'dp');
     showHome();
   });
   m.on('share', () => showDpShare(p, stars, res.tries));
@@ -1879,7 +1880,7 @@ async function onChalWin() {
   });
   m.on('double', async (btn) => {
     btn.disabled = true;
-    const ok = await showRewarded();
+    const ok = await showRewarded('double', 0);
     track('ad_reward', { place: 'double', ok, lv: 0 });
     if (!ok) {
       btn.disabled = false;
@@ -2217,7 +2218,7 @@ function showFail() {
   const kind = craneHelps ? 'crane' : dockHelps ? 'dock' : sortHelps ? 'sort' : null;
   const docksFull = sim.freeDocks() === 0;
   const price = ECONOMY.continueCoins[Math.min(attempt.continues, ECONOMY.continueCoins.length - 1)];
-  const rescue = PRODUCTS.find((p) => p.kind === 'rescue')!;
+  const rescue = RESCUE;
   const rescuePrice = kind ? priceOf(rescue.id) : null;
   attempt.fails++;
   if (dpPlay) puzzleFail(dpPlay);
@@ -2252,7 +2253,8 @@ function showFail() {
   } else g.dim([], undefined, 0.66);
   const title = kind === 'crane' ? t('failJam') : docksFull ? t('fail') : t('failNoMove');
   const sub = kind === 'dock' ? t('failSub') : kind === 'crane' ? t('failJamSub') : kind === 'sort' ? t('failNoMoveSub') : t('failNoHelpSub');
-  const hasAd = !!kind && rewardedAvailable() && attempt.adContinues < 2;
+  // How often and from which level the ad continue is offered comes from the panel (ads.cont; default from level 1, twice).
+  const hasAd = !!kind && rewardedAvailable() && contAllowed(adRules().cont, dpPlay || chalPlay ? null : current.id, attempt.adContinues);
   const dp = dpPlay;
   const m = dp ? dpFailCard(title, kind, hasAd) : modal(`
     <h2>${esc(title)}</h2><p>${esc(sub)}</p>
@@ -2261,7 +2263,7 @@ function showFail() {
     ${kind ? `<button class="btn ${hasAd ? 'light' : 'green'}" data-a="coins" ${save.coins < price ? 'disabled' : ''}>${icon.coin}${price} · ${esc(kind === 'dock' ? t('continueCoins') : kind === 'crane' ? t('continueCraneCoins') : t('continueSortCoins'))}</button>` : ''}
     ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
     </div>
-    ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc')}</span><em>${rescuePrice}</em></button>` : ''}
+    ${rescuePrice ? `<button class="offer" data-a="rescue"><b>${t('rescueOffer')}</b><span>${t('rescueDesc', { c: num(rescue.coins), n: rescue.boosters })}</span><em>${rescuePrice}</em></button>` : ''}
     <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
   // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
   replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
@@ -2274,7 +2276,7 @@ function showFail() {
   };
   m.on('ad', async (btn) => {
     btn.disabled = true;
-    const ok = await showRewarded();
+    const ok = await showRewarded('continue', statLv());
     btn.disabled = false;
     track('ad_reward', { place: 'continue', ok, lv: statLv() });
     if (!ok) return toast(t('adUnavailable'));
@@ -2288,7 +2290,7 @@ function showFail() {
     btn.setAttribute('disabled', '');
     const r = await buy(rescue.id);
     btn.removeAttribute('disabled');
-    track('shop', { act: 'buy', id: 'rescue', r, lv: statLv(), place: 'fail' });
+    track('shop', { act: 'buy', id: shopId(rescue.id), r, lv: statLv(), place: 'fail' });
     if (r === 'ok') resume('iap');
     else if (r === 'error') toast(t('buyFailed'));
   });
@@ -2517,7 +2519,7 @@ function showShop(tab: ShopTab = 'coins') {
     b.disabled = true;
     const r = await buy(b.dataset.buy!);
     b.disabled = false;
-    track('shop', { act: 'buy', id: b.dataset.buy!.split('.').slice(-2).join('.'), r, lv: save.level });
+    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level });
     if (r === 'error') toast(t('buyFailed'));
     if (r === 'ok') {
       m.close();
@@ -2784,7 +2786,7 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
   m.on('ok', () => m.close());
   m.on('double', async (btn) => {
     btn.disabled = true;
-    const ok = await showRewarded();
+    const ok = await showRewarded('chest', 0);
     track('ad_reward', { place: 'chest', ok, lv: 0 });
     if (!ok) {
       btn.disabled = false;
@@ -2827,7 +2829,7 @@ function showRescue() {
   };
   m.on('ad', async (btn) => {
     btn.disabled = true;
-    const ok = await showRewarded();
+    const ok = await showRewarded('rescue', 0);
     track('ad_reward', { place: 'rescue', ok, lv: 0 });
     btn.disabled = false;
     if (!ok) return toast(t('adUnavailable'));
