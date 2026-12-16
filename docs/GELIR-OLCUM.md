@@ -8,14 +8,14 @@ Dallar: `gorev/gelir-ortak`, `gorev/gelir-ios`, `gorev/gelir-android`, `gorev/ge
 | Kimlik | Tür | İçerik | Fiyat | Not |
 |---|---|---|---|---|
 | `com.sixfin.bagajbandi.rescue2` | tüketilir, `kind: 'rescue'` | kaybettiğin yerden devam + 3.000 jeton + 3 joker | 4,99 $ | Kaybetme ekranında artık bu sunulur. |
-| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 1.500 jeton + 2 joker | 4,99 $ | Ana ekranda ve mağazada görünür. |
+| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 1.500 jeton + 2 joker | 4,99 $ | Yalnızca mağazada: Jeton sekmesinin en üstünde, Vitrin açıksa Vitrin'in jeton satırlarının üstünde (kullanıcı kararı, 16 Aralık). |
 | `com.sixfin.bagajbandi.rescue` | tüketilir | değişmez (1.000 + 1, 2,99 $) | 2,99 $ | 1.1.0 için mağazada kalır. 1.2.0 sunmaz ama listede tutar (yarım kalan işlem gelirse içeriği verilir). |
 | `com.sixfin.bagajbandi.noads` | tüketilmez | değişmez | 3,99 $ | Kalır. |
 
 - `noadsplus`'ın jeton ve jokeri **bir kez** verilir: geri yüklemede (restore) ve yeniden kurulumda yalnızca reklamsızlık döner. Kayıtta `plusGranted` gibi bir işaret tutulur.
 - `noads` ya da `noadsplus` sahibiyse ikisi de satılmaz; reklamsız oyuncuya paket gösterilmez.
 - Ürünleri App Store Connect ve Play Console'da **kullanıcı** açar (kimlikler yukarıdaki gibi, 11 dil adı ve açıklaması ortak geliştiriciden).
-- Olay: mevcut `shop` olayı, `id: 'rescue2' | 'noadsplus'`.
+- Olay: mevcut `shop` olayı, `id: 'rescue2' | 'noadsplus'`. `place`: rescue2 için `'fail'`; noadsplus için Jeton sekmesindeki karttan `'card'`, Vitrin'deki karttan `'showcase'`.
 
 ## 2. Kaybetme ekranında reklamla devam (panelden)
 

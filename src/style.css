@@ -158,6 +158,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .dep-row { display: grid; grid-template-columns: calc(44 * var(--p)) minmax(0, 1fr) calc(48 * var(--p)) calc(84 * var(--p)); align-items: center; gap: calc(8 * var(--p));
   padding: calc(10 * var(--p)) calc(12 * var(--p)); border-bottom: calc(1 * var(--p)) solid var(--panel); font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
 .dep-row.head { padding-top: calc(8 * var(--p)); padding-bottom: calc(6 * var(--p)); font-size: .8em; letter-spacing: .1em; color: var(--dim); border: 0; }
+/* Japanese and Chinese: the CJK fallback font's normal line is taller than Barlow's; the same line
+   height keeps the board at as many rows as the other languages (one line each, nothing cut). */
+html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, html:lang(zh) .dep-row { line-height: 1.2; }
 .dep-row .no { color: var(--sign); font-size: 1.35em; }
 .dep-row .to { display: flex; align-items: center; gap: calc(6 * var(--p)); min-width: 0; overflow: hidden; font-size: 1.45em; letter-spacing: .05em; }
 .dep-row .to span { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
