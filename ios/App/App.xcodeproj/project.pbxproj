@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B0BA63000000000000000003 /* BBAudioPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BA62000000000000000003 /* BBAudioPlugin.swift */; };
 		B0BA64020000000000000003 /* MintegralAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000003 /* MintegralAdapterTarget */; };
 		B0BA64020000000000000002 /* LiftoffMonetizeAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000002 /* LiftoffMonetizeAdapterTarget */; };
 		B0BA64020000000000000001 /* UnityAdapterTarget in Frameworks */ = {isa = PBXBuildFile; productRef = B0BA64010000000000000001 /* UnityAdapterTarget */; };
@@ -28,6 +29,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		B0BA62000000000000000003 /* BBAudioPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBAudioPlugin.swift; sourceTree = "<group>"; };
 		B0BA62000000000000000002 /* BBAttrPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBAttrPlugin.swift; sourceTree = "<group>"; };
 		B0BA62000000000000000001 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		B0BA62000000000000000000 /* BBNotifyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BBNotifyPlugin.swift; sourceTree = "<group>"; };
@@ -97,6 +99,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				B0BA62000000000000000003 /* BBAudioPlugin.swift */,
 				B0BA62000000000000000002 /* BBAttrPlugin.swift */,
 				B0BA62000000000000000001 /* MainViewController.swift */,
 				B0BA62000000000000000000 /* BBNotifyPlugin.swift */,
@@ -212,6 +215,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				B0BA63000000000000000003 /* BBAudioPlugin.swift in Sources */,
 				B0BA63000000000000000002 /* BBAttrPlugin.swift in Sources */,
 				B0BA63000000000000000001 /* MainViewController.swift in Sources */,
 				B0BA63000000000000000000 /* BBNotifyPlugin.swift in Sources */,

@@ -164,9 +164,9 @@ def pbx_languages():
     PBX.write_text(s)
 
 def swift_sources():
-    """Adds the app's own Swift files (local notification and install-source plugins, their view controller) to the App target."""
+    """Adds the app's own Swift files (local notification, install-source and other-audio plugins, their view controller) to the App target."""
     s = PBX.read_text()
-    for n, name in enumerate(['BBNotifyPlugin.swift', 'MainViewController.swift', 'BBAttrPlugin.swift']):
+    for n, name in enumerate(['BBNotifyPlugin.swift', 'MainViewController.swift', 'BBAttrPlugin.swift', 'BBAudioPlugin.swift']):
         if f'path = {name};' in s:
             continue
         ref, build = f'B0BA6200000000000000{n:04X}', f'B0BA6300000000000000{n:04X}'
