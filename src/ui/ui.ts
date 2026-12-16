@@ -1,4 +1,5 @@
 import { Browser } from '@capacitor/browser';
+import { initPressHit } from './presshit.ts';
 import type Phaser from 'phaser';
 import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, NOADS_PLUS, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL, type ProductDef } from '../config.ts';
 import { contAllowed } from '../core/revenue.ts';
@@ -198,6 +199,7 @@ const canPlay = (n: number) => n < save.level || (n === save.level && n <= openL
 
 export function initUi(g: Phaser.Game) {
   game = g;
+  initPressHit();
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   document.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
