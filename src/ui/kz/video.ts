@@ -1,7 +1,8 @@
 // Short silent loops of the 1.2.0 cosmetics (shop showcase, effect cards, the theme gift). They ship with
 // the app (H.264 mp4, src/ui/kz/media) and play only while at least half on screen: paused when scrolled
 // away, when their sheet closes (the element leaves the page) and while the app is in the background.
-// With reduced motion, or when a clip cannot load, the poster stays.
+// With reduced motion, or when a clip cannot load, the poster stays. A clip started with a number of
+// plays (the Showcase's featured theme) goes back to its poster after them; `replayClips` plays it again.
 import vipV from './media/theme-vip.mp4';
 import vipP from './media/theme-vip.jpg';
 import istanbulV from './media/theme-istanbul.mp4';
@@ -36,7 +37,7 @@ let io: IntersectionObserver | null = null;
 const live = new Set<HTMLVideoElement>();
 
 function play(v: HTMLVideoElement) {
-  if (document.hidden || !v.isConnected || v.dataset.hold) return;
+  if (document.hidden || !v.isConnected || v.dataset.hold || v.dataset.done) return;
   if (!v.src) v.src = v.dataset.clip!;
   v.play().catch(() => {});
 }
@@ -62,10 +63,33 @@ function observer() {
   return io;
 }
 
-/** Starts the clips inside `root` (each once). */
-export function startClips(root: ParentNode) {
+/** Plays so far of each clip with a number of plays. */
+const plays = new WeakMap<HTMLVideoElement, number>();
+
+/**
+ * Starts the clips inside `root` (each once). `times`: how many times each plays through before it
+ * stops on its poster (0: on and on).
+ */
+export function startClips(root: ParentNode, times = 0) {
   root.querySelectorAll<HTMLVideoElement>('video[data-clip]:not([data-on])').forEach((v) => {
     v.dataset.on = '1';
+    if (times > 0) {
+      v.loop = false;
+      plays.set(v, 0);
+      v.addEventListener('ended', () => {
+        const n = (plays.get(v) ?? 0) + 1;
+        plays.set(v, n);
+        if (n < times) {
+          v.currentTime = 0;
+          play(v);
+        } else {
+          // Back to the poster, and the decoder lets go of the clip.
+          v.dataset.done = '1';
+          v.removeAttribute('src');
+          v.load();
+        }
+      });
+    }
     // A clip that cannot play (no decoder, missing file) keeps its poster.
     v.addEventListener('error', () => v.removeAttribute('src'), { once: true });
     live.add(v);
@@ -89,5 +113,14 @@ export function holdClips(root: ParentNode, on: boolean) {
       // The observer only calls again on a change: look again at whether it is on screen.
       if (live.has(v)) { io?.unobserve(v); io?.observe(v); }
     }
+  });
+}
+
+/** Plays again the clips inside `root` that stopped after their number of plays (when on screen). */
+export function replayClips(root: ParentNode) {
+  root.querySelectorAll<HTMLVideoElement>('video[data-done]').forEach((v) => {
+    delete v.dataset.done;
+    plays.set(v, 0);
+    if (live.has(v)) { io?.unobserve(v); io?.observe(v); }
   });
 }

@@ -35,7 +35,7 @@ import { KZ_SHOP_ART } from './kz/art.ts';
 import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
 import { canTryOnce, featuredId, giftTheme, hintTheme, markTried } from '../core/discover.ts';
-import { clipHtml, holdClips, startClips, stopClips } from './kz/video.ts';
+import { clipHtml, holdClips, replayClips, startClips, stopClips } from './kz/video.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
 import shopSnow from './shop/snow.jpg';
@@ -2678,7 +2678,11 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     // In the Showcase the effect previews play 4 s each (one at a time) when they come into view, then hold
     // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
     startTrailPreviews(body, next === 'showcase' ? 4000 : 0);
-    startClips(body);
+    // The Showcase's featured theme clip plays twice (about 12 s), then holds its poster: a tap on the
+    // card, or coming back to the Showcase, plays it again.
+    startClips(body, next === 'showcase' ? 2 : 0);
+    const featCard = body.querySelector('.kzfeat');
+    featCard?.addEventListener('click', () => replayClips(featCard));
     tabDots();
     const have = m.el.querySelector('[data-have]');
     if (have) have.textContent = num(save.coins);
