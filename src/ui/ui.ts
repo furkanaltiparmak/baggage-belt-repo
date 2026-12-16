@@ -2654,7 +2654,9 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     });
     stopClips(body);
     body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
-    startTrailPreviews(body);
+    // In the Showcase the effect previews play a few seconds each time they come into view, then hold
+    // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
+    startTrailPreviews(body, next === 'showcase' ? 6000 : 0);
     startClips(body);
     tabDots();
     const have = m.el.querySelector('[data-have]');

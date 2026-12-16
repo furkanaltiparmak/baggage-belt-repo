@@ -11,6 +11,8 @@ import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrail
  * One animation loop drives every preview on screen; a preview stops by itself once its canvas has
  * left the page (tab switched, sheet closed) and waits while it is scrolled out of view. With "reduce
  * motion" on, it draws one still frame. The 1.2.0 set's effects are drawn by ui/kz/preview.ts.
+ * Previews draw at most 30 times a second; a preview started with a time limit (the Showcase) stops
+ * after that much time on screen and plays again when it comes back into view.
  */
 
 const BAG = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
@@ -505,15 +507,34 @@ function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.closePath();
 }
 
-let live: { canvas: HTMLCanvasElement; step: (ms: number) => void }[] = [];
+/** `limit`: ms of play on screen before the preview stops (0: no limit); `left`: what is left of it. */
+let live: { canvas: HTMLCanvasElement; step: (ms: number) => void; limit: number; left: number }[] = [];
 let last = 0;
 let raf = 0;
+/** At most 30 frames a second: half the work of the screen's rate, and the slow-motion trails look the same. */
+const FRAME_MS = 1000 / 30 - 2;
 /** Canvases at least partly on screen: the others wait (a long shop list keeps only what is seen moving). */
 const seen = new WeakSet<Element>();
 const io = typeof IntersectionObserver !== 'undefined'
-  ? new IntersectionObserver((list) => { for (const e of list) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); } })
+  ? new IntersectionObserver((list) => {
+    for (const e of list) {
+      if (e.isIntersecting) {
+        // Back on screen: a preview with a time limit plays again for that long.
+        if (!seen.has(e.target)) for (const p of live) if (p.canvas === e.target) p.left = p.limit;
+        seen.add(e.target);
+      } else seen.delete(e.target);
+    }
+    wake();
+  })
   : null;
+/** A preview that would move now: on screen (or no observer) and with play time left. */
+const moving = (p: (typeof live)[number]) => p.canvas.isConnected && (!io || seen.has(p.canvas)) && (!p.limit || p.left > 0);
+function wake() {
+  if (!raf && live.some(moving)) raf = requestAnimationFrame(frame);
+}
 function frame(now: number) {
+  raf = requestAnimationFrame(frame);
+  if (last && now - last < FRAME_MS) return;
   const dt = Math.min(50, last ? now - last : 16);
   last = now;
   live = live.filter((p) => {
@@ -521,17 +542,29 @@ function frame(now: number) {
     io?.unobserve(p.canvas);
     return false;
   });
-  for (const p of live) if (!io || seen.has(p.canvas)) p.step(dt);
-  raf = live.length ? requestAnimationFrame(frame) : 0;
-  if (!raf) last = 0;
+  for (const p of live) {
+    if (io && !seen.has(p.canvas)) continue;
+    if (p.limit) {
+      if (p.left <= 0) continue;
+      p.left -= dt;
+    }
+    p.step(dt);
+  }
+  // Nothing to move now (all off screen, spent or gone): the loop stops until one comes into view.
+  if (!live.some(moving)) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    last = 0;
+  }
 }
 
 /** The canvas markup for a preview of a trail, tap effect or win celebration ("trail:stars", "tap:ripple", "win:balloons"); call `startTrailPreviews` once it is on the page. */
 export const fxCanvas = (id: string) => `<canvas class="trailfx" data-fx="${id}" aria-hidden="true"></canvas>`;
 export const trailCanvas = (id: TrailId) => fxCanvas(`trail:${id}`);
 
-/** Starts every preview canvas inside `root` that is not running yet. */
-export function startTrailPreviews(root: ParentNode) {
+/** Starts every preview canvas inside `root` that is not running yet; `limitMs`: stop after that long on screen. */
+export function startTrailPreviews(root: ParentNode, limitMs = 0) {
+  live = live.filter((p) => p.canvas.isConnected || (io?.unobserve(p.canvas), false));
   root.querySelectorAll<HTMLCanvasElement>('canvas.trailfx:not([data-on])').forEach((cv) => {
     cv.dataset.on = '1';
     const [kind, k] = (cv.dataset.fx ?? '').split(':');
@@ -541,7 +574,7 @@ export function startTrailPreviews(root: ParentNode) {
       requestAnimationFrame(() => { for (let k = 0; k < 240; k++) p.step(16); });
       return;
     }
-    live.push(p);
+    live.push({ canvas: cv, step: (ms) => p.step(ms), limit: limitMs, left: limitMs });
     io?.observe(cv);
   });
   if (live.length && !raf) raf = requestAnimationFrame(frame);
