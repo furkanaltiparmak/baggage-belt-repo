@@ -25,9 +25,13 @@ Bugünkü gibi `{ "<kimlik>": { "on": bool, "price": int, "new"?: bool } }`.
 
 ## 2. Keşif: `shop.discover`
 
-Her alan her zaman dolu gelir. Alan yoksa ya da bozuksa oyun kendi varsayılanını kullanır ve o özelliği kapalı (`on: false`) sayar. Oyun her özelliği ayrı doğrular; birinin bozuk olması ötekileri bozmaz.
+Panel her alanı her zaman dolu gönderir. Oyun tarafı (ortak geliştirici teyidi, 2026-12-16):
 
-Teyit: ortak geliştirici, 2026-12-16.
+- `shop.discover` hiç gelmezse ya da bir özelliğin alanı yoksa veya bozuksa (nesne değilse, `on` boolean değilse) o özellik **açık** sayılır ve varsayılan değerleri kullanılır. Özellik yalnızca açıkça `on: false` gelirse kapanır.
+- Bir sayı aralık dışındaysa (ör. `introGift.level`) özellik kapanmaz; yalnızca o sayı varsayılanına döner.
+- Oyun her özelliği ayrı doğrular; birinin bozuk olması ötekileri bozmaz.
+- `tryIt.perDay` gelirse yok sayılır. Ömür boyu deneme kaydı cihazda tutulur (`save.tried`, denenen öğe kimlikleri); panelden bir şey gerekmez.
+- 13 yeni öğe satışta kapalıyken (`off: true`) Vitrin, YENİ noktası ve hatırlatma mevcut öğelerle çalışır.
 
 ```json
 "discover": {
