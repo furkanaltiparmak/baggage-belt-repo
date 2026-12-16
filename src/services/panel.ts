@@ -165,7 +165,7 @@ export function shopState(): ShopState {
   return { items, sale: sale && anySale ? { id: Number(sale.id) || 0, ends: sale.ends as number, banner: pick(sale.banner) } : null };
 }
 
-/** How players find the cosmetics: `shop.discover` (core/discover.ts); every feature off unless the panel says. */
+/** How players find the cosmetics: `shop.discover` (core/discover.ts); every feature on unless the panel turns it off. */
 export function discover(): DiscoverRules {
   const s = liveSettings().shop as { discover?: unknown } | undefined;
   return parseDiscover(s?.discover, CATALOG.map((c) => c.id));

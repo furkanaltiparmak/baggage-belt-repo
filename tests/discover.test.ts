@@ -1,6 +1,6 @@
 // Cosmetics discovery rules (src/core/discover.ts): panel `shop.discover` and the gift, try, hint, new-dot rules.
 // Run: node --experimental-strip-types tests/discover.test.ts (part of `npm test`).
-import { DISCOVER_OFF, featuredId, giftTheme, hintTheme, newLabel, parseDiscover, triesLeft, unseenNew, useTry, type DiscItem } from '../src/core/discover.ts';
+import { canTryOnce, DISCOVER_OFF, discoverDefaults, featuredId, giftTheme, hintTheme, markTried, newLabel, parseDiscover, unseenNew, type DiscItem } from '../src/core/discover.ts';
 
 let failures = 0;
 let checks = 0;
@@ -15,46 +15,50 @@ const eq = (what: string, got: unknown, want: unknown) => {
 const IDS = ['theme:apron', 'theme:sunrise', 'theme:tropic', 'theme:vip', 'theme:istanbul', 'trail:flaps', 'win:tags'];
 const P = (v: unknown) => parseDiscover(v, IDS);
 
-// Missing, wrong shape: everything off.
-eq('undefined', P(undefined), DISCOVER_OFF);
-eq('array', P([]), DISCOVER_OFF);
-eq('on missing', P({ shopShowcase: {}, introGift: { level: 12 } }), DISCOVER_OFF);
-eq('on not true', P({ shopShowcase: { on: 1 } }).showcase, null);
-
-// Defaults when only `on` is given.
+// 1.2.0: every feature on by default; nothing sent, a wrong shape or a missing `on` keeps the defaults.
+const DEF = { showcase: { featured: null, video: true }, gift: { level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' }, tryIt: { effects: true }, hint: { everyDays: 3, minLevel: 10 }, newDot: { newDays: 7 } };
+eq('undefined', P(undefined), DEF);
+eq('array', P([]), DEF);
+eq('empty', P({}), DEF);
+eq('discoverDefaults', discoverDefaults(IDS), DEF);
+eq('on missing', P({ shopShowcase: {}, introGift: { level: 20 } }).gift?.level, 20);
+eq('on not boolean', P({ shopShowcase: { on: 1 } }).showcase, DEF.showcase);
+eq('feature not an object', P({ newDot: 'x', tryIt: [] }).newDot, DEF.newDot);
 const all = P({ shopShowcase: { on: true }, introGift: { on: true }, tryIt: { on: true }, buyHint: { on: true }, newDot: { on: true } });
-eq('showcase default', all.showcase, { featured: null, video: true });
-eq('gift default', all.gift, { level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' });
-eq('try default', all.tryIt, { perDay: 1, effects: true });
-eq('hint default', all.hint, { everyDays: 3, minLevel: 10 });
-eq('dot default', all.newDot, { newDays: 7 });
+eq('only on', all, DEF);
+
+// Only `on: false` turns a feature off, each on its own.
+const offAll = P({ shopShowcase: { on: false }, introGift: { on: false }, tryIt: { on: false }, buyHint: { on: false }, newDot: { on: false } });
+eq('all off', offAll, DISCOVER_OFF);
+const oneOff = P({ tryIt: { on: false } });
+eq('one off, rest on', [oneOff.tryIt, oneOff.newDot], [null, DEF.newDot]);
 
 // Showcase.
 eq('featured known theme', P({ shopShowcase: { on: true, featured: 'theme:vip', video: false } }).showcase, { featured: 'theme:vip', video: false });
 eq('featured unknown', P({ shopShowcase: { on: true, featured: 'theme:nope' } }).showcase, { featured: null, video: true });
 eq('featured not a theme', P({ shopShowcase: { on: true, featured: 'trail:flaps' } }).showcase, { featured: null, video: true });
 
-// Gift: bounds, unknown themes, fallback.
+// Gift: bounds and unknown themes take the defaults; fallback can be cleared.
 eq('gift level', P({ introGift: { on: true, level: 30 } }).gift?.level, 30);
-eq('gift level 0', P({ introGift: { on: true, level: 0 } }).gift, null);
-eq('gift level 5001', P({ introGift: { on: true, level: 5001 } }).gift, null);
-eq('gift level float', P({ introGift: { on: true, level: 1.5 } }).gift, null);
-eq('gift bad theme', P({ introGift: { on: true, theme: 'theme:nope' } }).gift, null);
-eq('gift trail', P({ introGift: { on: true, theme: 'trail:flaps' } }).gift, null);
+eq('gift level 0', P({ introGift: { on: true, level: 0 } }).gift?.level, 12);
+eq('gift level 5001', P({ introGift: { on: true, level: 5001 } }).gift?.level, 12);
+eq('gift level float', P({ introGift: { on: true, level: 1.5 } }).gift?.level, 12);
+eq('gift bad theme', P({ introGift: { on: true, theme: 'theme:nope' } }).gift?.theme, 'theme:sunrise');
+eq('gift trail', P({ introGift: { on: true, theme: 'trail:flaps' } }).gift?.theme, 'theme:sunrise');
+eq('gift theme', P({ introGift: { on: true, theme: 'theme:vip' } }).gift, { level: 12, theme: 'theme:vip', fallback: 'theme:tropic' });
 eq('gift no fallback', P({ introGift: { on: true, fallback: null } }).gift, { level: 12, theme: 'theme:sunrise', fallback: null });
 eq('gift empty fallback', P({ introGift: { on: true, fallback: '' } }).gift?.fallback, null);
-eq('gift bad fallback', P({ introGift: { on: true, fallback: 'theme:nope' } }).gift, null);
+eq('gift bad fallback', P({ introGift: { on: true, fallback: 'theme:nope' } }).gift?.fallback, 'theme:tropic');
 eq('gift same fallback', P({ introGift: { on: true, theme: 'theme:tropic', fallback: 'theme:tropic' } }).gift?.fallback, null);
+eq('gift theme unknown to app', parseDiscover(undefined, ['theme:apron']).gift, null);
 
-// Try, hint, dot bounds; each feature read on its own.
-eq('perDay 0', P({ tryIt: { on: true, perDay: 0 } }).tryIt, { perDay: 0, effects: true });
-eq('perDay 11', P({ tryIt: { on: true, perDay: 11 } }).tryIt, null);
-eq('effects off', P({ tryIt: { on: true, effects: false } }).tryIt?.effects, false);
-eq('everyDays 31', P({ buyHint: { on: true, everyDays: 31 } }).hint, null);
-eq('minLevel 0', P({ buyHint: { on: true, minLevel: 0 } }).hint, null);
-eq('newDays 61', P({ newDot: { on: true, newDays: 61 } }).newDot, null);
-const mixed = P({ tryIt: { on: true, perDay: 99 }, newDot: { on: true, newDays: 3 } });
-eq('bad one, good other', [mixed.tryIt, mixed.newDot], [null, { newDays: 3 }]);
+// Try, hint, dot: out of range takes the default; `perDay` is gone.
+eq('perDay ignored', P({ tryIt: { on: true, perDay: 3 } }).tryIt, { effects: true });
+eq('effects off', P({ tryIt: { on: true, effects: false } }).tryIt, { effects: false });
+eq('everyDays 31', P({ buyHint: { on: true, everyDays: 31 } }).hint, DEF.hint);
+eq('minLevel 0', P({ buyHint: { on: true, minLevel: 0, everyDays: 5 } }).hint, { everyDays: 5, minLevel: 10 });
+eq('newDays 61', P({ newDot: { on: true, newDays: 61 } }).newDot, DEF.newDot);
+eq('newDays 3', P({ newDot: { on: true, newDays: 3 } }).newDot, { newDays: 3 });
 
 // Featured.
 const items: DiscItem[] = [
@@ -79,15 +83,15 @@ eq('gift owns both', giftTheme(rule, () => true), null);
 eq('gift owns first, no fallback', giftTheme({ ...rule, fallback: null }, (id) => id === 'theme:sunrise'), null);
 eq('gift off', giftTheme(null, () => false), null);
 
-// Tries.
-eq('tries off', triesLeft(null, null, 100), 0);
-eq('tries fresh', triesLeft({ perDay: 1, effects: true }, null, 100), 1);
-const t1 = useTry(null, 100, 'theme:vip');
-eq('use', t1, { day: 100, used: 1, items: ['theme:vip'] });
-eq('tries used', triesLeft({ perDay: 1, effects: true }, t1, 100), 0);
-eq('tries next day', triesLeft({ perDay: 1, effects: true }, t1, 101), 1);
-eq('use next day resets', useTry(t1, 101, 'tap:stamp'), { day: 101, used: 1, items: ['tap:stamp'] });
-eq('tries never negative', triesLeft({ perDay: 1, effects: true }, { day: 100, used: 5, items: [] }, 100), 0);
+// Tries: once per item, ever.
+eq('try off', canTryOnce(null, [], 'theme:vip'), false);
+eq('try fresh', canTryOnce({ effects: true }, [], 'theme:vip'), true);
+const t1 = markTried([], 'theme:vip');
+eq('mark', t1, ['theme:vip']);
+eq('tried', canTryOnce({ effects: true }, t1, 'theme:vip'), false);
+eq('other item', canTryOnce({ effects: true }, t1, 'tap:stamp'), true);
+eq('mark twice', markTried(t1, 'theme:vip'), ['theme:vip']);
+eq('mark keeps all', markTried(markTried(t1, 'tap:stamp'), 'win:tags'), ['theme:vip', 'tap:stamp', 'win:tags']);
 
 // Hint.
 const H = { everyDays: 3, minLevel: 10 };

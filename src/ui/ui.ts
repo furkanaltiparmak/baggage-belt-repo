@@ -32,7 +32,7 @@ import shopApron from './shop/apron.jpg';
 import { KZ_SHOP_ART } from './kz/art.ts';
 import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
-import { featuredId, giftTheme, hintTheme, triesLeft, useTry } from '../core/discover.ts';
+import { canTryOnce, featuredId, giftTheme, hintTheme, markTried } from '../core/discover.ts';
 import { clipHtml, holdClips, startClips, stopClips } from './kz/video.ts';
 import shopSunrise from './shop/sunrise.jpg';
 import shopTropic from './shop/tropic.jpg';
@@ -2725,9 +2725,9 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
 }
 
 /**
- * Whether "Try in a level" is offered for an item: 'yes', 'used' (panel `tryIt` on and today's tries
- * are spent) or 'no'. Themes could always be tried; with `tryIt` on the tries are counted (all items
- * together) and effects can be tried too when `tryIt.effects` is on. Only from the menus, never mid-level.
+ * Whether "Try in a level" is offered for an item: 'yes', 'used' (`tryIt` on and this item was tried
+ * already: once each, ever) or 'no'. With `tryIt` off themes can be tried as before 1.2.0; with it on
+ * effects can be tried too when `tryIt.effects` is on. Only from the menus, never mid-level.
  */
 function canTryItem(id: string, rules = discover()): 'yes' | 'used' | 'no' {
   if (scene || owns(id) || !canPlay(save.level)) return 'no';
@@ -2735,13 +2735,13 @@ function canTryItem(id: string, rules = discover()): 'yes' | 'used' | 'no' {
   const r = rules.tryIt;
   if (kind !== 'theme' && !(r && r.effects)) return 'no';
   if (!r) return 'yes';
-  return triesLeft(r, save.triesDay, dayNum(Date.now())) > 0 ? 'yes' : 'used';
+  return canTryOnce(r, save.tried, id) ? 'yes' : 'used';
 }
 
-/** Plays the next path level once with the item (a try is counted when the panel counts them). */
+/** Plays the next path level once with the item (with `tryIt` on, the item is then tried for good). */
 function startTry(id: string, closeShop: () => void) {
   if (canTryItem(id) !== 'yes') return;
-  if (discover().tryIt) save.triesDay = useTry(save.triesDay, dayNum(Date.now()), id);
+  if (discover().tryIt) save.tried = markTried(save.tried, id);
   commit();
   track('cosm', { id, act: 'try' });
   closeShop();
@@ -2761,8 +2761,7 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
   // The shop's featured clip waits under this sheet.
   const under = document.querySelector<HTMLElement>('.shop') ?? document.body;
   holdClips(under, true);
-  const counted = !!discover().tryIt;
-  const left = counted ? triesLeft(discover().tryIt, save.triesDay, dayNum(Date.now())) : 0;
+  const once = !!discover().tryIt;
   const m = modal(`
     <div class="cd-art ${kind}">${itemArt(id, false)}</div>
     <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
@@ -2771,8 +2770,8 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
     <button class="btn green ${short && cost > 0 ? 'short' : ''}" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>
     ${short && cost > 0 ? `<button class="link" data-a="coins">${esc(t('notEnoughCoins'))} · ${esc(t('shopCoins'))}</button>` : ''}
-    ${tryState === 'yes' ? `<button class="btn light" data-a="try">${esc(t('tryIt'))}</button>${counted ? `<small class="kztries">${esc(t(left === 1 ? 'triesLeft' : 'triesLeftN', { n: left }))}</small>` : ''}` : ''}
-    ${tryState === 'used' ? `<button class="btn light" disabled>${esc(t('tryIt'))}</button><small class="kztries">${esc(t('tryTomorrow'))}</small>` : ''}`, true, () => holdClips(under, false), 'sheet', { cls: 'cosmdetail' });
+    ${tryState === 'yes' ? `<button class="btn light ${once ? 'kztry2' : ''}" data-a="try">${once ? `<span>${esc(t('tryIt'))}<small>${esc(t('tryOnce'))}</small></span>` : esc(t('tryIt'))}</button>` : ''}
+    ${tryState === 'used' ? `<button class="btn light kztried" disabled>${esc(t('tried'))}</button>` : ''}`, true, () => holdClips(under, false), 'sheet', { cls: 'cosmdetail' });
   startTrailPreviews(m.el);
   m.on('get', () => {
     if (owns(id)) return m.close();
