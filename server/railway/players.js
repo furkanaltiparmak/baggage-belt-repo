@@ -202,7 +202,7 @@ function describe(r) {
       ? `<span class="good">${lv} kazandı</span> · ${'★'.repeat(Number(d.stars) || 0)} · ${d.sec ?? '?'} sn${d.cont ? ` · ${d.cont} devam` : ''}`
       : `${lv} bitti (${esc(r.res ?? '?')})`;
     case 'level_fail': return `<span class="bad">${lv} kaybetti</span> · ${d.sec ?? '?'} sn · ${esc(d.help ?? '')}`;
-    case 'booster': return `${lv} joker: ${esc(d.id)} (${esc(d.src)})`;
+    case 'booster': return `${lv} joker: ${esc(d.id)} (${esc(d.src)})${d.place ? ` <span class="tag">${esc(d.place === 'fail' ? 'Kaybedince' : d.place)}</span>` : ''}`;
     case 'ad_reward': return `Reklam (${esc(d.place)}) · ${d.ok ? 'izledi' : 'izlemedi'}`;
     case 'gift': return `<span class="good">Hediye aldı</span>: ${esc(what(d) || '?')}${Number(d.n) > 1 ? ` (${Number(d.n)} hediye)` : ''}`;
     case 'build': return `Kartpostal ${Number(d.city) + 1}: parça eklendi${d.done ? ' · <span class="good">tamamlandı</span>' : ''} (${d.cost} yıldız)`;
