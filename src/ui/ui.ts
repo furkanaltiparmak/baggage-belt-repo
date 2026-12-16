@@ -458,7 +458,7 @@ function fitDepRows(scr: HTMLElement) {
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
       for (const el of [city, tag]) if (el) el.style.fontSize = '';
       to.classList.remove('stack');
-      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && el.scrollWidth > el.clientWidth + 0.5);
+      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && (el.scrollWidth > el.clientWidth + 0.5 || inkOver(el)));
       const shrink = (el: HTMLElement, min: number) => {
         const full = parseFloat(getComputedStyle(el).fontSize);
         let size = full;
@@ -1191,7 +1191,7 @@ function renderFlight(info: BoardInfo) {
     requestAnimationFrame(() => {
       if (!dest.isConnected) return;
       fitText(f, '.dest', { wrap: false, min: 0.7 });
-      if (dest.scrollWidth <= dest.clientWidth + 0.5) return;
+      if (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest)) return;
       flight.short = true;
       write();
       fitText(f, '.dest', { wrap: false, min: 0.7 });
@@ -2127,10 +2127,24 @@ function cjkBreaks(root: ParentNode, sel: string) {
  * again, down to `floor` of its size. Measured once when shown and once more after the condensed
  * font has loaded; nothing runs while the screen stays open.
  */
+/**
+ * Whether a box's text is wider than its content box, to the fraction of a pixel. scrollWidth and
+ * clientWidth are whole pixels: text 0.4 px too wide passed as fitting, and text-overflow then cut it
+ * to "NEW YO…" (seen in the level's flight panel).
+ */
+function inkOver(el: HTMLElement): boolean {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const ink = range.getBoundingClientRect().width;
+  const cs = getComputedStyle(el);
+  const box = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  return ink > box + 0.05;
+}
+
 function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number } = {}) {
   const els = [...root.querySelectorAll<HTMLElement>(sel)];
   if (!els.length) return;
-  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5;
+  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el);
   const shrink = (el: HTMLElement, from: number, to: number) => {
     let size = from;
     el.style.fontSize = `${size}px`;
@@ -2168,7 +2182,7 @@ function fitTitle(el: HTMLElement) {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const min = size * 0.6;
-    while (el.scrollWidth > el.clientWidth && size > min) {
+    while ((el.scrollWidth > el.clientWidth || inkOver(el)) && size > min) {
       size -= 0.5;
       el.style.fontSize = `${size}px`;
     }

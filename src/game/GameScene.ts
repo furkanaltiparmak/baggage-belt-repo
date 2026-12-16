@@ -249,6 +249,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload() {
+    this.layH = H;
     this.fitView();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitView, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.fitView, this));
@@ -256,6 +257,7 @@ export class GameScene extends Phaser.Scene {
     this.lay = this.layout();
     this.layoutGarage();
     preloadDecor(this, this.themeId, this.decorGeo());
+    this.layH = this.view.H;
     if (!this.textures.exists('bag-0')) makeTextures(this);
   }
 
@@ -303,12 +305,17 @@ export class GameScene extends Phaser.Scene {
    */
   view = { L: 0, R: W, H };
 
+  /** Height of the world the level was laid out in (layout() uses the whole view's height). */
+  private layH = H;
+
   private fitView() {
-    // A big screen's canvas is drawn at a lower resolution (main.ts gameSize): zoom out to match.
-    const k = Math.min(1, this.scale.width / W, this.scale.height / H);
+    // A big screen's canvas is drawn at a lower resolution (main.ts gameSize): zoom out to match. A
+    // screen that changes during a level (turned, or a foldable opened) keeps the level's layout:
+    // the camera shows all of it, with more ground round it.
+    const k = Math.min(1, this.scale.width / W, this.scale.height / this.layH);
     const vw = this.scale.width / k, vh = this.scale.height / k;
     const ox = Math.max(0, (vw - W) / 2);
-    this.view = { L: -ox, R: W + ox, H: Math.max(H, vh) };
+    this.view = { L: -ox, R: W + ox, H: Math.max(this.layH, vh) };
     this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(k).setScroll(-ox, 0);
   }
 
@@ -336,7 +343,8 @@ export class GameScene extends Phaser.Scene {
     const garageTop = roadY + 20 + 24;
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
-    const barTop = this.view.H + below - Math.max((this.inset('bottom') * 0.6) / u, 24) - 112;
+    // (padding below them: the whole bottom safe area, at least 12 px; nothing tappable goes under it).
+    const barTop = this.view.H + below - Math.max(this.inset('bottom') / u, 24) - 112;
     return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(this.view.H - 140, barTop - 18), barTop };
   }
 
