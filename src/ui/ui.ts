@@ -415,6 +415,8 @@ function untilNext() {
  */
 function fitDepRows(scr: HTMLElement) {
   const run = () => {
+    // Measured with every row shown (fitBoard hides those that do not fit afterwards).
+    scr.querySelectorAll<HTMLElement>('.dep-row').forEach((r) => (r.hidden = false));
     for (const to of scr.querySelectorAll<HTMLElement>('.dep-row:not(.dp) .to')) {
       const city = to.querySelector<HTMLElement>(':scope > span');
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
