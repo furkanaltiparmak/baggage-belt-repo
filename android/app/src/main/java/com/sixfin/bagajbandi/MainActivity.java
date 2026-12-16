@@ -26,14 +26,14 @@ public class MainActivity extends BridgeActivity {
         // The game's own plugin (reminders); the npm plugins register themselves.
         registerPlugin(BBNotifyPlugin.class);
         registerPlugin(BBAttrPlugin.class);
-        registerPlugin(BBSoundPlugin.class);
+        registerPlugin(BBAudioPlugin.class);
         super.onCreate(savedInstanceState);
         // The game is drawn to a fixed design, as on iOS: the system font size must not scale
         // the HTML text (WebView starts with textZoom = font scale x 100, e.g. 130 at 1.3).
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) webView.getSettings().setTextZoom(100);
         // Sound may start when the game opens, before the first tap (the music, unless the ringer is
-        // silent or vibrate: BBSound). Capacitor already sets this; said here so it stays that way.
+        // silent or vibrate: BBAudio). Capacitor already sets this; said here so it stays that way.
         if (webView != null) webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         // Edge to edge on every Android version, as Android 15+ does by itself: the game is drawn
         // under the status and navigation bars (and beside a camera cutout) and keeps its controls
