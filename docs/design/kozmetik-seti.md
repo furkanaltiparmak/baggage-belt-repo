@@ -331,11 +331,11 @@ Ortak kurallar: ana ekranda tema kartı ya da balon yok; pop-up'larda uçak ikon
 
 | Özellik | Anahtar | Varsayılan | Ayarlar |
 |---|---|---|---|
-| Vitrin | `shopShowcase.on` | açık | `featured`: öğe kimliği (boşsa en yeni setin en pahalı teması); `video`: açık/kapalı |
-| Hediye tema | `introGift.on` | açık | `level`: 12; `theme`: `theme:sunrise`; `fallback`: `theme:tropic` |
-| Bir bölüm dene | `tryIt.on` | açık | `perDay`: 3 (bütün öğeler toplam); `effects`: açık; `sameItemPerDay`: 1 |
-| Hatırlatma | `buyHint.on` | açık | `everyDays`: 3; `minLevel`: 10 |
-| YENİ noktası | `newDot.on` | açık | `newDays`: 7 (kart etiketi); yeni öğeler katalogdaki `new` işaretinden |
+| Vitrin | `shopShowcase.on` | kapalı | `featured`: öğe kimliği (boşsa en yeni setin en pahalı teması); `video`: açık/kapalı |
+| Hediye tema | `introGift.on` | kapalı | `level`: 12; `theme`: `theme:sunrise`; `fallback`: `theme:tropic` |
+| Bir bölüm dene | `tryIt.on` | kapalı | `perDay`: 1 (karar; bütün öğeler toplam); `effects`: açık |
+| Hatırlatma | `buyHint.on` | kapalı | `everyDays`: 3; `minLevel`: 10 |
+| YENİ noktası | `newDot.on` | kapalı | `newDays`: 7 (kart etiketi); yeni öğeler katalogdaki `new` işaretinden |
 
 Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesDay: {date, used, items[]}`, `hintLast: date`.
 
@@ -355,7 +355,7 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesD
 - Bölüm açılışında ortada tek satır etiket "Yeni görünüm: …" 2 sn, sonra söner.
 
 ### 3. Bir bölüm dene (KzDene)
-- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme "Bir bölüm dene" + alt satır "Bugün N deneme hakkın var". Hak bitince sönük "Yarın yeniden dene".
+- `canTry` efektlere de açılır (`effects` açıksa): iz, dokunma, kutlama. Ayrıntıdaki düğme "Bir bölümde dene" (mevcut `tryIt`) + alt satır `triesLeft` ("Bugün 1 deneme hakkın var"; .8em, 600, `--muted`). Hak bitince düğme `disabled`, tek satır `tryTomorrow` ("Yarın yeniden dene"). 11 dil metinleri ve sığma: KzDeneDiller panosu; 360×640'ta hepsi tek satır.
 - Sıradaki bölüm denenen öğeyle açılır; üstte "DENEME" rozetli tek satır etiket 2 sn (bugünkü `t('trying')` bandının yerine).
 - Bölüm bitince (kazanma ya da kaybetme ekranı kapandıktan sonra) alt sayfa "DENEME BİTTİ / BEĞENDİN Mİ?": öğenin görüntüsü, ad, "Sende ● jeton", "SATIN AL · fiyat" (sarı), "<önceki öğe>'na dön".
 - Jeton yetmezse: "N jeton eksik" + "Jeton al" (Jeton sekmesi). Baskı yok.
@@ -374,18 +374,21 @@ Kayda eklenecekler (küçük): `seenNew: string[]`, `giftDone: boolean`, `triesD
 - Bir kart ekranda en az yarısı görünür hâlde 1 sn kalınca `seenNew`'e eklenir. Bütün yeni öğeler görülünce noktalar kalkar.
 - Kartlardaki "YENİ" etiketi `newDays` gün ya da öğe alınana kadar kalır.
 
-### Kullanıcının seçecekleri
-1. Vitrin A mı B mi (önerim A).
-2. Hediye tema ve bölüm (önerim Gün Doğumu, 12).
-3. Deneme efektlere de açılsın mı, günlük hak (önerim evet, 3).
-4. Hatırlatma sıklığı (önerim 3 günde bir, ilk 10 bölümde yok).
-5. Öne çıkanda video mu, hareketli görsel mi (önerim video).
+### Kullanıcı kararları (16 Aralık)
+- Vitrin A (B seçilmedi, uygulanmaz). Hediye tema Gün Doğumu, 12. bölüm; oyuncuda varsa Tropik. Deneme efektlere de açık, günde 1 hak. Hatırlatma 3 günde bir, ilk 10 bölümde yok. Öne çıkan kart video. 1.2.0'da beşi de panelde kapalı gelir.
+- VIP Salon: 2.000 jeton.
 
-### Kullanıcı kararları (2026-12-16)
-- Kozmetik seti ve keşif 1.2.0'a girer; hepsi panelde kapalı (`off: true`, keşif özellikleri `on: false`) gelir.
-- Vitrin: **A** (sekmeli, ilk sekme Vitrin).
-- Hediye tema: **Gün Doğumu, 12. bölüm**. Oyuncuda varsa yedek (`theme:tropic`), o da varsa hediye çıkmaz.
-- Deneme: efektlere de açık, **günde 1 hak** (`tryIt.perDay: 1`).
-- Hatırlatma: en fazla 3 günde bir, ilk 10 bölümde yok.
-- Öne çıkan kart: video.
-- Hepsi panelden düzenlenebilir.
+### Deneme metinleri (11 dil)
+| dil | triesLeft | tryTomorrow |
+|---|---|---|
+| tr | Bugün 1 deneme hakkın var | Yarın yeniden dene |
+| en | 1 try left today | Try again tomorrow |
+| de | Heute noch 1 Test übrig | Morgen wieder testen |
+| es | Te queda 1 prueba hoy | Vuelve a probar mañana |
+| fr | Encore 1 essai aujourd’hui | Réessaie demain |
+| it | Ti resta 1 prova oggi | Riprova domani |
+| pt | Resta 1 teste hoje | Tente de novo amanhã |
+| ru | Сегодня осталась 1 попытка | Попробуй снова завтра |
+| ja | 今日はあと1回 | 明日また試せます |
+| ko | 오늘 1회 남음 | 내일 다시 써 보기 |
+| zh | 今天还剩 1 次 | 明天再试 |
