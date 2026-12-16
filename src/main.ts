@@ -14,7 +14,8 @@ import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
 import { commit, flush, loadSave, save } from './services/save.ts';
 import { setLang } from './ui/i18n.ts';
-import { flushEvents, initAnalytics, sessionEnd, sessionStart, track } from './services/analytics.ts';
+import { flushEvents, initAnalytics, listenErrors, sessionEnd, sessionStart, track } from './services/analytics.ts';
+import { initAttr } from './services/attr.ts';
 import { initUi, inLevel, onBack } from './ui/ui.ts';
 import { initRemoteLevels } from './services/remoteLevels.ts';
 import { initNotify, reschedule } from './services/notify.ts';
@@ -49,6 +50,7 @@ async function boot() {
   await loadSave();
   setLang(save.lang);
   await initAnalytics();
+  listenErrors();
   await initRemoteLevels();
   initNotify();
   track('app_open', { lv: save.level, wins: save.stats.wins });
@@ -97,6 +99,7 @@ async function boot() {
     // Consent / ATT prompts and store setup after the first screen is up.
     setTimeout(() => void initAds(), 800);
     void initIap();
+    initAttr();
   });
 
   if (IS_NATIVE) {

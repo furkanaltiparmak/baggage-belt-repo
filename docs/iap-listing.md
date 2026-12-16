@@ -15,12 +15,18 @@ Her ürün için ayrıca:
 | Coins Medium | `com.sixfin.bagajbandi.coins.medium` | Consumable | $4.99 | `iap-review-coins-medium.png` |
 | Coins Large | `com.sixfin.bagajbandi.coins.large` | Consumable | $9.99 | `iap-review-coins-large.png` |
 | Rescue Pack | `com.sixfin.bagajbandi.rescue` | Consumable | $2.99 | `iap-review-rescue.png` |
-| Remove Ads | `com.sixfin.bagajbandi.noads` | Non-Consumable | $3.99 | `iap-review-noads.png` |
+| Remove Ads Only (1.2.0 adı) | `com.sixfin.bagajbandi.noads` | Non-Consumable | $3.99 | `iap-review-noads.png` |
+| Rescue Pack (1.2.0) | `com.sixfin.bagajbandi.rescue2` | Consumable | $4.99 | `iap-review-rescue2.png` |
+| No-Ads Pack (1.2.0) | `com.sixfin.bagajbandi.noadsplus` | Non-Consumable | $4.99 | `iap-review-noadsplus.png` |
+
+1.2.0 ile kaybetme ekranı `rescue2`'yi sunar. Eski `rescue` mağazada kalır, çünkü 1.1.0 hâlâ onu gösteriyor. Silme ve satıştan kaldırma. Play Console'da aynı kimliklerle "Uygulama içi ürünler"e eklenir; Play'de ad en fazla 55, açıklama en fazla 200 karakter olduğundan aynı metinler sığar.
 
 ## Review Notes (İngilizce, her ürüne)
 
 - **Coins (3 ürün):** `Coins are spent in the in-game Shop (bottom tab "Shop") on boosters: Crane, Belt Sorter and Extra Dock. Medium and Large packs also add 2 / 5 of each booster. Purchases are delivered instantly.`
 - **Rescue Pack:** `Offered on the fail card when the player runs out of docks during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 1000 coins plus one of each booster. To see it: start any level and fill all docks.`
+- **Rescue Pack (rescue2):** `Offered on the fail card when the player runs out of moves during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 3000 coins plus 3 of each booster. To see it: start any level and fill all docks.`
+- **No-Ads Pack (noadsplus):** `Removes the interstitial ads shown between levels, permanently, and adds 1500 coins plus 2 of each booster once. Rewarded ads stay optional. Restoring on another device brings back the ad-free play only (the coins and boosters are a one-time bonus with the purchase). Not offered to players who already own Remove Ads. Shown in the Shop (bottom tab "Shop").`
 - **Remove Ads:** `Removes the interstitial ads shown between levels, permanently. Rewarded ads stay optional. Use "Restore purchases" in Settings to restore it on another device.`
 
 ## Coins Small (`coins.small`)
@@ -89,16 +95,54 @@ Her ürün için ayrıca:
 
 ## Remove Ads (`noads`)
 
+1.2.0 ile mağazadaki adı "Yalnızca reklamları kaldır" oldu; üstünde Reklamsız Paket duruyor. Display Name'i aşağıdaki gibi değiştir. Description değişmiyor: ürün aynı, yalnızca reklamları kaldırıyor. Ürün kimliği ve fiyat aynı kalıyor.
+
+Oyun ürün adını ve açıklamasını mağazadan almıyor; kendi dil dosyalarından gösteriyor (`noAdsOnly`, `noAdsDesc`). Mağazadan yalnızca fiyat geliyor. Bu yüzden buradaki ad yalnızca App Store'da görünüyor: satın alma onay penceresinde, makbuzda, uygulama sayfasındaki satın almalar listesinde. Oyundaki adla aynı tutmak için bu tablo oyunun metinleriyle aynı.
+
+| Dil | Display Name (1.2.0) | Description |
+|---|---|---|
+| Türkçe | Yalnızca Reklamları Kaldır | Bölüm aralarındaki reklamlar bir daha çıkmaz. |
+| English (U.S.) | Remove Ads Only | No more ads between levels. |
+| Deutsch | Nur Werbung entfernen | Keine Werbung mehr zwischen den Levels. |
+| Français | Supprimer les pubs seulement | Plus de pubs entre les niveaux. |
+| Español (España) | Solo quitar anuncios | No más anuncios entre niveles. |
+| Português (Brasil) | Remover só os anúncios | Sem anúncios entre os níveis. |
+| Italiano | Rimuovi solo la pubblicità | Niente più pubblicità tra i livelli. |
+| Русский | Только убрать рекламу | Больше никакой рекламы между уровнями. |
+| 日本語 | 広告の削除のみ | レベルの合間に広告が出なくなります。 |
+| 한국어 | 광고만 제거 | 레벨 사이에 광고가 나오지 않아요. |
+| 简体中文 | 仅移除广告 | 关卡之间不再出现广告。 |
+
+1.1.0'daki adlar (geri dönmek gerekirse): Reklamları Kaldır, Remove Ads, Werbung entfernen, Supprimer les pubs, Quitar anuncios, Remover anúncios, Rimuovi pubblicità, Убрать рекламу, 広告を削除, 광고 제거, 移除广告.
+
+## Rescue Pack 1.2.0 (`rescue2`)
+
 | Dil | Display Name | Description |
 |---|---|---|
-| Türkçe | Reklamları Kaldır | Bölüm aralarındaki reklamlar bir daha çıkmaz. |
-| English (U.S.) | Remove Ads | No more ads between levels. |
-| Deutsch | Werbung entfernen | Keine Werbung mehr zwischen den Levels. |
-| Français | Supprimer les pubs | Plus de pubs entre les niveaux. |
-| Español (España) | Quitar anuncios | No más anuncios entre niveles. |
-| Português (Brasil) | Remover anúncios | Sem anúncios entre os níveis. |
-| Italiano | Rimuovi pubblicità | Niente più pubblicità tra i livelli. |
-| Русский | Убрать рекламу | Больше никакой рекламы между уровнями. |
-| 日本語 | 広告を削除 | レベルの合間に広告が出なくなります。 |
-| 한국어 | 광고 제거 | 레벨 사이에 광고가 나오지 않아요. |
-| 简体中文 | 移除广告 | 关卡之间不再出现广告。 |
+| Türkçe | Kurtarma Paketi | Devam et, 3000 jeton ve her güçlendiriciden 3. |
+| English (U.S.) | Rescue Pack | Keep playing, plus 3000 coins and 3 of each booster. |
+| Deutsch | Rettungspaket | Weiterspielen, dazu 3000 Münzen und je 3 Booster. |
+| Français | Pack de secours | Continue, plus 3000 pièces et 3 bonus de chaque. |
+| Español (España) | Pack de rescate | Sigue jugando + 3000 monedas y 3 de cada potenciador. |
+| Português (Brasil) | Pacote de resgate | Continue jogando + 3000 moedas e 3 de cada reforço. |
+| Italiano | Pacchetto salvataggio | Continua + 3000 monete e 3 di ogni potenziamento. |
+| Русский | Набор спасения | Продолжи уровень + 3000 монет и по 3 каждого бустера. |
+| 日本語 | レスキューパック | レベル続行＋コイン3000枚、ブースター各3個。 |
+| 한국어 | 구조 패키지 | 레벨 계속 + 코인 3000개, 부스터 각 3개. |
+| 简体中文 | 救援礼包 | 继续关卡，另得3000金币和每种道具各3个。 |
+
+## No-Ads Pack (`noadsplus`)
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Türkçe | Reklamsız Paket | Reklamsız oyna, 1500 jeton ve her güçlendiriciden 2. |
+| English (U.S.) | No-Ads Pack | No ads, plus 1500 coins and 2 of each booster. |
+| Deutsch | Werbefrei-Paket | Werbefrei, dazu 1500 Münzen und je 2 Booster. |
+| Français | Pack sans pub | Sans pub, avec 1500 pièces et 2 bonus de chaque. |
+| Español (España) | Pack sin anuncios | Sin anuncios + 1500 monedas y 2 de cada potenciador. |
+| Português (Brasil) | Pacote sem anúncios | Sem anúncios + 1500 moedas e 2 de cada reforço. |
+| Italiano | Pacchetto senza pubblicità | Senza pubblicità + 1500 monete e 2 per potenziamento. |
+| Русский | Набор без рекламы | Без рекламы + 1500 монет и по 2 каждого бустера. |
+| 日本語 | 広告なしパック | 広告なし＋コイン1500枚、ブースター各2個。 |
+| 한국어 | 광고 제거 패키지 | 광고 제거 + 코인 1500개, 부스터 각 2개. |
+| 简体中文 | 免广告礼包 | 免广告，另得1500金币和每种道具各2个。 |
