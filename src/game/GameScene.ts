@@ -1476,12 +1476,19 @@ export class GameScene extends Phaser.Scene {
     this.liftCombo();
     // A departures-board stamp: yellow sign, dark condensed letters, the flight's code (as on the
     // board) and a tick. It is the only notice a flight gets during play; the sign fits the code.
-    const label = this.add.text(0, 2, `${this.flightCode(index)} ✓`, { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0.5);
-    const bw = label.width + 56, bh = 84;
+    // The tick is drawn, not typed: "✓" is not in the game's font, and the fallback font's glyph
+    // (iOS) left a wide gap after it. Code, gap and tick sit in the middle of the sign.
+    const label = this.add.text(0, 2, this.flightCode(index), { fontFamily: FONT, fontSize: '52px', color: '#111318', fontStyle: '700' }).setOrigin(0, 0.5);
+    const TICK = 34, GAP = 14;
+    const cw = label.width + GAP + TICK;
+    label.setX(-cw / 2);
+    const bw = cw + 56, bh = 84;
     const bg = this.add.graphics();
     bg.fillStyle(0x000000, 0.35).fillRoundedRect(-bw / 2 + 4, -bh / 2 + 8, bw, bh, 12);
     bg.fillStyle(0xffc72c, 1).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 12);
     bg.lineStyle(4, 0x111318, 1).strokeRoundedRect(-bw / 2 + 8, -bh / 2 + 8, bw - 16, bh - 16, 8);
+    const tx = cw / 2 - TICK;
+    bg.lineStyle(8, 0x111318, 1).beginPath().moveTo(tx + 2, 2).lineTo(tx + 12, 13).lineTo(tx + TICK - 1, -15).strokePath();
     const y = this.lay.dockY;
     const stamp = this.add.container(390, y, [bg, label]).setDepth(40).setAngle(-6).setScale(1.6).setAlpha(0);
     this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 240, ease: 'Back.out' });

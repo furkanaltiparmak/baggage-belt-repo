@@ -50,12 +50,15 @@ function checkDist(kind: string | undefined) {
     for (const p of pubs) if (p !== TEST_PUB) issues.push(`Gerçek reklam kimliği (ca-app-pub-${p.slice(0, 4)}…)`);
     if (testHost && !found(testHost).length) issues.push(`Test paneli adresi (${testHost}) yapıda yok`);
     if (!pubs.has(TEST_PUB)) issues.push('Google test reklam birimleri yapıda yok');
-    if (!found('test-build-badge').length) issues.push('TEST etiketi yapıda yok');
+    // A test build says so only in Settings ("1.2.0-b16 · TEST"); no badge on the screen.
+    if (!found('· TEST').length) issues.push('Ayarlar\'daki "· TEST" sürüm yazısı yapıda yok');
+    bad('Ekranda TEST etiketi', found('test-build-badge'));
   } else {
     bad('Google test reklam kimliği', found(TEST_PUB));
     if (testHost) bad(`Test paneli adresi (${testHost})`, found(testHost));
     bad('Test paneli (staging) izi', found(/analytics-staging/));
     bad('TEST etiketi', found('test-build-badge'));
+    bad('"· TEST" sürüm yazısı', found('· TEST'));
     if (liveHost && !found(liveHost).length) issues.push(`Canlı panel adresi (${liveHost}) yapıda yok`);
     if (![...pubs].some((p) => p !== TEST_PUB)) issues.push('Gerçek reklam birimleri yapıda yok');
   }

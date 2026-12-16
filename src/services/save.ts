@@ -87,6 +87,8 @@ export interface SaveData {
   giftDone: boolean;
   tried: string[];
   hintLast: number;
+  /** The daily puzzle (id) whose home row already glowed once (ui.ts glowPuzzleRow). */
+  dpGlow: number;
   /**
    * Ads consent (UMP canRequestAds) from the last successful consent request, null before the first.
    * Used when a later request fails (services/ads.ts). Kept when progress is reset: it is the
@@ -157,6 +159,7 @@ function fresh(): SaveData {
     giftDone: false,
     tried: [],
     hintLast: -1,
+    dpGlow: 0,
     adConsent: null,
     plusGranted: false,
     attr: freshAttr(),

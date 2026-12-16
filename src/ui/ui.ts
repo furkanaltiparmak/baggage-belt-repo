@@ -8,7 +8,7 @@ import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.t
 import type { LevelDef } from '../core/types.ts';
 import type { BoardInfo, Box, GameScene, SceneHooks } from '../game/GameScene.ts';
 import { adsHoldForLevel, adsRelease, maybeInterstitial, needsPrivacyOptions, rewardedAvailable, showPrivacyOptions, showRewarded, warmAds } from '../services/ads.ts';
-import { refreshAudio, sfx, unlockAudio } from '../services/audio.ts';
+import { refreshAudio, sfx, startAudioAtLaunch, unlockAudio } from '../services/audio.ts';
 import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pieceName, postcardSvg } from './postcard/postcard.ts';
 import {
   addCoins, bestStars, recordWin, spendCoins, unlockFor,
@@ -201,6 +201,7 @@ export function initUi(g: Phaser.Game) {
   game = g;
   initPressHit();
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
+  void startAudioAtLaunch();
   document.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (b && !b.disabled) sfx.ui();
@@ -338,7 +339,7 @@ export function showHome() {
   scr.className = 'home';
   const row = (n: number, i: number) => {
     const tier = tierOf(n);
-    const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' ? `<em class="tg">${esc(t('hard'))}</em>` : tier === 'super' ? `<em class="tg">${esc(t('super'))}</em>` : '';
+    const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' || tier === 'super' ? `<em class="tg ${tier}">${esc(t(tier))}</em>` : '';
     return `<div class="dep-row ${i === 0 ? 'now' : ''}"><span class="no">${n}</span><span class="to"><span>${esc(destOf(n))}</span>${tag}</span><span class="gate">${gateOf(n)}</span><span class="st">${esc(n > openLimit() ? t('stSoon') : i === 0 ? t('stBoarding') : t('stQueued'))}</span></div>`;
   };
   // A streak that can no longer be saved ends here (cheap: a few numbers), so the gift button shows 0.
@@ -374,6 +375,8 @@ export function showHome() {
     // The postcard and challenge titles first (two lines when long), then the board fills what is left.
     fitText(scr, '.cc-text b', { min: 0.8 });
     fitText(scr, DP_ROW_TITLE);
+    fitText(scr, '.dep-row.dp .st.go > span');
+    glowPuzzleRow(scr);
     fitDepRows(scr);
     fitText(scr, '.dep-row .st', { wrap: false, min: 0.6 });
     fitBoard(scr);
@@ -426,7 +429,32 @@ function refreshPuzzleRow() {
   if (html) head.insertAdjacentHTML('afterend', html);
   fitBoard(scr);
   fitText(scr, DP_ROW_TITLE);
+  fitText(scr, '.dep-row.dp .st.go > span');
+  glowPuzzleRow(scr);
   puzzleClock();
+}
+
+/** A puzzle ready to play glows once, the first time the home screen shows it (one short CSS pulse, never again that day). */
+function glowPuzzleRow(scr: HTMLElement) {
+  const p = puzzleToday();
+  const row = scr.querySelector<HTMLElement>('.dep-row.dp:not(.done)');
+  if (!p || !row || save.dpGlow === p.id) return;
+  const glow = () => {
+    if (!row.isConnected) return;
+    save.dpGlow = p.id;
+    commit();
+    row.classList.add('glow');
+    row.addEventListener('animationend', () => row.classList.remove('glow'), { once: true });
+  };
+  // Under a pop-up (the daily gift opens first on a new day) it waits until the pop-up is gone.
+  const pops = $('#modal');
+  if (!pops.childElementCount) return glow();
+  const mo = new MutationObserver(() => {
+    if (pops.childElementCount) return;
+    mo.disconnect();
+    glow();
+  });
+  mo.observe(pops, { childList: true });
 }
 
 /** Split-flap digits ("09:42"): static tiles, no animation. */
@@ -500,7 +528,7 @@ function puzzleRowHtml() {
   if (!p) return '';
   const pr = save.dp.id === p.id ? save.dp : null;
   const label = `<span class="to"><span>${esc(t('dpTitle'))}</span>${pr?.stars ? `<i class="dst">${[0, 1, 2].map((i) => (i < pr.stars ? icon.star : icon.starEmpty)).join('')}</i>` : ''}</span>`;
-  if (!pr?.stars) return `<button class="dep-row dp" data-go="dp"><span class="no">${icon.cal}</span>${label}<span class="st">${esc(t('dpReady'))}</span></button>`;
+  if (!pr?.stars) return `<button class="dep-row dp" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpReady')}`)}"><span class="no">${icon.cal}</span>${label}<span class="st go">${icon.play}<span>${esc(t('play'))}</span></span></button>`;
   const u = untilNext();
   return `<button class="dep-row dp done" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpTomorrow')} ${pad2(u.h)}:${pad2(u.m)}`)}"><span class="no">${icon.okc}</span>${label}<span class="cd" aria-hidden="true"><small>${esc(t('dpTomorrow'))}</small><span class="fl">${flaps(`${pad2(u.h)}:${pad2(u.m)}`)}</span></span></button>`;
 }
@@ -1460,11 +1488,13 @@ function showThemeGift(id: string): Promise<void> {
   track('cosm', { id, act: 'gift' });
   const k = id.split(':')[1] as ThemeId;
   const more = shopState().items.filter((i) => i.kind === 'theme' && i.on && i.isNew && !owns(i.id)).length;
-  const art = clipHtml(id) || `<img class="kzclip still" src="${THEME_ART[k]}" alt="">`;
+  // A theme with a clip shows its belt strip; one without shows its whole picture (all the screen, not a strip of it).
+  const clip = clipHtml(id);
+  const art = clip || `<img class="kzclip still" src="${THEME_ART[k]}" alt="">`;
   return new Promise((done) => {
     const m = modal(`<div class="cfall" aria-hidden="true"></div>
       <div class="hero kzgift"><small class="kzg-for">${esc(t('giftFor'))}</small><div class="ribbon gold">${esc(t('giftRibbon'))}</div>
-        <div class="kzg-art">${art}<i class="kzsweep" aria-hidden="true"></i></div><p>${esc(t('giftYours', { name: themeName(k) }))}</p></div>
+        <div class="kzg-art ${clip ? '' : 'still'}">${art}<i class="kzsweep" aria-hidden="true"></i></div><p>${esc(t('giftYours', { name: themeName(k) }))}</p></div>
       <div class="panel">
         <button class="btn green" data-a="use">${esc(t('useNow'))}</button>
         <button class="btn light" data-a="later">${esc(t('notNow'))}</button>
@@ -1522,7 +1552,7 @@ async function onWin() {
   const newCity = won.first && cityOf(nextN) !== prevCity;
   const nextTier = tierOf(nextN);
   const nextLine = won.first && canPlay(nextN)
-    ? `<p class="nextline"><i></i>${esc(t('nextUp', { what: newCity ? cityName(cityOf(nextN)) : `${t('level', { n: nextN })} · ${destOf(nextN)}` }))}${nextTier === 'hard' || nextTier === 'super' ? `<em class="tg">${esc(t(nextTier))}</em>` : ''}</p>`
+    ? `<p class="nextline"><i></i>${esc(t('nextUp', { what: newCity ? cityName(cityOf(nextN)) : `${t('level', { n: nextN })} · ${destOf(nextN)}` }))}${nextTier === 'hard' || nextTier === 'super' ? `<em class="tg ${nextTier}">${esc(t(nextTier))}</em>` : ''}</p>`
     : '';
   // End of the tutorial levels: one line on the same screen.
   const ready = won.first && lvl.id === 3
@@ -2351,11 +2381,10 @@ function dpFailCard(title: string, kind: 'crane' | 'dock' | 'sort' | null, hasAd
 }
 function dpFailSheet(title: string, kind: 'crane' | 'dock' | 'sort' | null, hasAd: boolean): ModalHandle {
   const u = untilNext();
-  const tries = dpPlay ? puzzleProgress(dpPlay).tries : 1;
   const adText = kind === 'dock' ? t('dpAdDock') : kind === 'crane' ? t('continueCraneAd') : t('continueSortAd');
   return modal(`<h2>${esc(title)}</h2>
     <p>${esc(t('dpFail1', { time: new Date(nextPuzzleAt()).toLocaleTimeString(intlLang(), { hour: '2-digit', minute: '2-digit' }) }))} <b>${esc(t('dpFail2'))}</b></p>
-    <div class="dptry">${icon.again}<span>${esc(t('dpTry', { n: tries }))}</span><span class="sp"></span>${icon.clock}<span>${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
+    <div class="dptry">${icon.clock}<span>${esc(t('hrsMins', { h: u.h, m: u.m }))}</span></div>
     ${hasAd ? `<button class="btn green" data-a="ad">${icon.ad}${esc(adText)}</button>` : ''}
     <button class="btn ${hasAd ? 'light' : 'green'}" data-a="retry">${icon.again}${esc(t('dpRetry'))}</button>
     <button class="link u" data-a="levels">${esc(t('dpBack'))}</button>`, false, () => Guide.clear('fail'), 'sheet', { cls: 'dpfail', x: false });
@@ -2853,10 +2882,12 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
     <p>${esc(t(DESC[kind]))}</p>
     ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
-    <button class="btn green ${short && cost > 0 ? 'short' : ''}" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>
-    ${short && cost > 0 ? `<button class="link" data-a="coins">${esc(t('notEnoughCoins'))} · ${esc(t('shopCoins'))}</button>` : ''}
-    ${tryState === 'yes' ? `<button class="btn light ${once ? 'kztry2' : ''}" data-a="try">${once ? `<span>${esc(t('tryIt'))}<small>${esc(t('tryOnce'))}</small></span>` : esc(t('tryIt'))}</button>` : ''}
+    ${short && cost > 0
+      ? `<button class="btn green" data-a="coins">${esc(t('buyShort', { n: num(cost - save.coins) }))}</button>`
+      : `<button class="btn green" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>`}
+    ${tryState === 'yes' ? `<button class="btn light kztry" data-a="try">${esc(t(once ? 'tryOnceBtn' : 'tryIt'))}</button>` : ''}
     ${tryState === 'used' ? `<button class="btn light kztried" disabled>${esc(t('tried'))}</button>` : ''}`, true, () => holdClips(under, false), 'sheet', { cls: 'cosmdetail' });
+  fitText(m.el, '.btn');
   startTrailPreviews(m.el);
   m.on('get', () => {
     if (owns(id)) return m.close();
@@ -3020,15 +3051,6 @@ const TICKET_ICON = { coins: icon.coin, crane: icon.crane, sorter: icon.sorter, 
 const TICKET_KEY = { crane: 'tkCrane', sorter: 'tkSorter', dock: 'tkDock' } as const;
 /** "80" for coins, else the item's name ("Vinç"). */
 const ticketText = (kind: keyof typeof TICKET_ICON, n: number) => (kind === 'coins' ? num(n) : `${t(TICKET_KEY[kind])}${n > 1 ? ` ×${n}` : ''}`);
-/** What a day gives, in words, for "Yarın 6. gün: ayırıcı." */
-function rewardWords(pos: number) {
-  const r = rewardOf(pos);
-  // Mid-sentence in lower case, except in German, where nouns keep their capital (Sortierer, Bronzetruhe).
-  const lower = (w: string) => (LANG === 'de' ? w : w.toLocaleLowerCase(LANG));
-  if (r.chest) return lower(chestName(r.chest));
-  const tk = r.ticket!;
-  return tk.kind === 'coins' ? t('coinPack', { n: num(tk.n) }) : lower(ticketText(tk.kind, tk.n));
-}
 
 /**
  * The daily ticket sheet: the streak, the week's six tickets and the 7th-day chest, tomorrow's
@@ -3060,7 +3082,6 @@ function showDaily() {
   const m = modal(`<h2>${esc(t('daily'))}</h2>${head}
     <div class="tks ${chest ? '' : 'six'}">${[1, 2, 3, 4, 5, 6].map(cell).join('')}
       ${chest ? `<div class="tk chest ${chest.tier} ${chestDone ? 'done' : cyc === 7 && can ? 'today' : ''}">${chestIcon(chest.tier)}<span><small>${esc(t('dailyDay', { n: 7 }))}</small><b>${esc(chestName(chest))}</b></span>${chestDone ? `<span class="ok">${icon.okc}</span>` : ''}</div>` : ''}</div>
-    <p class="tmr">${icon.clock}${esc(t('tomorrowDay', { n: rewardOf(pos + 1).day, what: rewardWords(pos + 1) }))}</p>
     <button class="btn green" data-a="claim" ${can ? '' : 'disabled'}>${esc(can ? label : t('claim'))}</button>`, true, undefined, 'sheet', { cls: 'daily12' });
   fitText(m.el, 'h2, .sk b, .tk b');
   const after = () => {
