@@ -2,6 +2,7 @@ import { Preferences } from '@capacitor/preferences';
 import { ECONOMY } from '../config.ts';
 import type { Lang } from '../ui/i18n.ts';
 import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
+import type { TriesDay } from '../core/discover.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -79,6 +80,14 @@ export interface SaveData {
   /** Panel gifts already taken on this device (ids; services/gifts.ts), so none is given twice. */
   giftsTaken: number[];
   /**
+   * 1.2.0 cosmetics discovery (core/discover.ts): new items seen in the shop (id -> day first seen,
+   * for the "NEW" label's days), the theme gift already given, today's tries, day of the last buy hint.
+   */
+  seenNew: Record<string, number>;
+  giftDone: boolean;
+  triesDay: TriesDay | null;
+  hintLast: number;
+  /**
    * Ads consent (UMP canRequestAds) from the last successful consent request, null before the first.
    * Used when a later request fails (services/ads.ts). Kept when progress is reset: it is the
    * player's choice about ads, not progress, and UMP keeps it on the device too.
@@ -137,6 +146,10 @@ function fresh(): SaveData {
     chal: null,
     notify: 'ask',
     giftsTaken: [],
+    seenNew: {},
+    giftDone: false,
+    triesDay: null,
+    hintLast: -1,
     adConsent: null,
   };
 }
@@ -178,6 +191,7 @@ export async function loadSave() {
       delete (save as unknown as Record<string, unknown>).dailyLast;
       save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
+      if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
     }
   } catch {
     save = fresh();
