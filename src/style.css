@@ -51,6 +51,9 @@
 @font-face { font-family: 'BB Ru Cond'; font-weight: 500 900; src: local('HelveticaNeue-CondensedBold'), local('Helvetica Neue Condensed Bold'); }
 /* Korean lines break between words, not between the syllables of one word. */
 html:lang(ko) { word-break: keep-all; }
+/* Japanese and Chinese have no spaces: there keep-all would never break a line, so a long title
+   wraps by their own rules instead, at a phrase boundary where the browser knows them (auto-phrase). */
+html:lang(ja) .fit2, html:lang(zh) .fit2 { word-break: normal !important; word-break: auto-phrase !important; }
 html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', system-ui, -apple-system, sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {

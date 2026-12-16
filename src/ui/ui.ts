@@ -409,7 +409,7 @@ function untilNext() {
  */
 /**
  * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО", "БОЛЬШОЙ ВЫЛЕТ") do not fit side by side:
- * the tag gets smaller, then (a tag of two words) stacks onto two lines, then the city gets smaller,
+ * the tag gets smaller, then (a tag of two words, or Japanese/Chinese) stacks onto two lines, then the city gets smaller,
  * each down to 55 % (never cut, never "…"). Once when the home screen is drawn.
  */
 function fitDepRows(scr: HTMLElement) {
@@ -432,7 +432,7 @@ function fitDepRows(scr: HTMLElement) {
       if (tag) {
         const full = parseFloat(getComputedStyle(tag).fontSize);
         shrink(tag, full, full * 0.8);
-        if (over() && /\s/.test(tag.textContent!.trim())) {
+        if (over() && (/\s/.test(tag.textContent!.trim()) || LANG === 'ja' || LANG === 'zh')) {
           tag.classList.add('fit2');
           shrink(tag, full, full * 0.55);
         } else if (over()) shrink(tag, full * 0.8, full * 0.55);
