@@ -73,7 +73,12 @@ eq('featured off', featuredId(null, items), null);
 eq('featured pick', featuredId({ featured: 'theme:vip', video: true }, items), 'theme:vip');
 eq('featured pick off -> dearest new', featuredId({ featured: 'theme:paris', video: true }, items), 'theme:istanbul');
 eq('featured auto', featuredId({ featured: null, video: true }, items), 'theme:istanbul');
-eq('featured none new', featuredId({ featured: null, video: true }, items.map((i) => ({ ...i, isNew: false }))), null);
+const old = items.map((i) => ({ ...i, isNew: false }));
+eq('featured none new -> dearest on sale', featuredId({ featured: null, video: true }, old), 'theme:istanbul');
+eq('featured none new, owned skipped', featuredId({ featured: null, video: true }, old, (id) => id === 'theme:istanbul'), 'theme:tropic');
+eq('featured none new, owns all', featuredId({ featured: null, video: true }, old, () => true), null);
+eq('featured none new, free skipped', featuredId({ featured: null, video: true }, [{ id: 'theme:apron', kind: 'theme', on: true, price: 0, isNew: false }]), null);
+eq('featured new set ignores owns', featuredId({ featured: null, video: true }, items, () => true), 'theme:istanbul');
 
 // Gift theme.
 const rule = { level: 12, theme: 'theme:sunrise', fallback: 'theme:tropic' };

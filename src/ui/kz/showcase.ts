@@ -28,7 +28,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** Featured card → new themes → new effects → all themes → two coin packs. */
 export function showcaseHtml(c: ShowcaseCtx): string {
   const on = c.items.filter((i) => i.on || c.owns(i.id));
-  const fid = featuredId(c.rules.showcase, c.items);
+  const fid = featuredId(c.rules.showcase, c.items, c.owns);
   const f = fid ? c.items.find((i) => i.id === fid) : undefined;
   const feat = f ? `<div class="kzfeat" data-item="${f.id}" role="group" aria-label="${esc(c.name(f.id))}">
       <div class="kzf-art">${clipHtml(f.id, c.rules.showcase?.video !== false) || c.art(f.id)}<span class="kzf-tag">${esc(c.tx.featured)}</span></div>
@@ -40,7 +40,7 @@ export function showcaseHtml(c: ShowcaseCtx): string {
   return `${feat}
     ${row(c.tx.newThemes, newOnes.filter((i) => i.kind === 'theme'))}
     ${row(c.tx.newEffects, newOnes.filter((i) => i.kind !== 'theme'))}
-    ${row(c.tx.allThemes, on.filter((i) => i.kind === 'theme' && !i.isNew), `<button class="kzmore" data-tab-s="themes">${esc(c.tx.seeAll)} ›</button>`)}
+    ${row(c.tx.allThemes, on.filter((i) => i.kind === 'theme' && !i.isNew && i.id !== fid), `<button class="kzmore" data-tab-s="themes">${esc(c.tx.seeAll)} ›</button>`)}
     <div class="kzsec"><h3 class="cs-sec">${esc(c.tx.coins)}</h3></div>
     <div class="shoplist">${c.coinRows}</div>
     <button class="link kzpacks" data-tab-s="coins">${esc(c.tx.allPacks)} ›</button>`;

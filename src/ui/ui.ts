@@ -1413,7 +1413,7 @@ function buyHintFor(level: number): string | null {
   const rules = discover();
   if (!rules.hint) return null;
   const items = shopState().items.map((i) => ({ ...i, price: i.sale ?? i.price }));
-  return hintTheme(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items), items, owns });
+  return hintTheme(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items, owns), items, owns });
 }
 
 function hintRowHtml(id: string) {

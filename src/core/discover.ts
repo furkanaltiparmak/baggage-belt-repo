@@ -63,14 +63,20 @@ export function parseDiscover(v: unknown, items: string[]): DiscoverRules {
 /** What the discovery rules need to know about a shop item. */
 export interface DiscItem { id: string; kind: string; on: boolean; price: number; isNew: boolean }
 
-/** The featured theme: the panel's pick when it is on sale, else the newest set's dearest theme. */
-export function featuredId(rule: DiscoverRules['showcase'], items: DiscItem[]): string | null {
+/**
+ * The featured theme: the panel's pick when it is on sale, else the newest set's dearest theme; with no
+ * new theme on sale, the dearest theme on sale the player does not own (none when they own them all).
+ */
+export function featuredId(rule: DiscoverRules['showcase'], items: DiscItem[], owns: (id: string) => boolean = () => false): string | null {
   if (!rule) return null;
   const pick = rule.featured && items.find((i) => i.id === rule.featured && i.on);
   if (pick) return pick.id;
-  let best: DiscItem | null = null;
-  for (const i of items) if (i.kind === 'theme' && i.on && i.isNew && (!best || i.price > best.price)) best = i;
-  return best?.id ?? null;
+  const dearest = (ok: (i: DiscItem) => boolean) => {
+    let best: DiscItem | null = null;
+    for (const i of items) if (i.kind === 'theme' && i.on && ok(i) && (!best || i.price > best.price)) best = i;
+    return best?.id ?? null;
+  };
+  return dearest((i) => i.isNew) ?? dearest((i) => i.price > 0 && !owns(i.id));
 }
 
 /** The gift theme for this player: the panel's theme, the fallback if they own it, else none. */
