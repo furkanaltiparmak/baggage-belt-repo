@@ -5,10 +5,11 @@ import { save } from './save.ts';
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 /** Why sound is held off right now: an ad on screen, the app in the background. Each ends on its own. */
-export type MuteReason = 'ad' | 'background';
+export type MuteReason = 'ad' | 'background' | 'check';
 const muteReasons = new Set<MuteReason>();
 
 export function unlockAudio() {
+  if (musicHold) armRecheck();
   if (!ctx) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
@@ -40,8 +41,8 @@ export function unlockAudio() {
  * Native helper BBAudio (iOS gorev/muzik-ios, Android gorev/muzik-android): `state()` says whether
  * another app is playing sound (`other`) and, on Android, whether the ringer is on silent or vibrate
  * (`silent`; always false on iOS, where the .ambient audio session obeys the silent switch itself).
- * Android counts the game's own sound as "other", so it is asked before the game makes any: at
- * launch and when the app comes back to the front.
+ * Asked with the game silent (check): at launch, back in front, when music is switched on, and
+ * now and then while the music is held.
  */
 interface AudioPlugin {
   state(): Promise<{ other?: boolean; silent?: boolean }>;
@@ -50,21 +51,59 @@ const Native = registerPlugin<AudioPlugin>('BBAudio');
 
 /** Music held off: another app is playing, or the Android ringer is silent. Sound effects still play. */
 let musicHold = false;
-/** A state() question is out: no music until it is answered. */
-let asking = false;
+/** When the game last made a sound (performance.now()); a question asked right after could count it. */
+let lastSound = -1e9;
+let checking: Promise<boolean> | null = null;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Asks BBAudio; null without the plugin (web, an older app). */
-async function askNative(): Promise<{ other: boolean; silent: boolean } | null> {
-  if (!Capacitor.isNativePlatform()) return null;
-  asking = true;
-  try {
-    const s = await Native.state();
-    return { other: !!s?.other, silent: !!s?.silent };
-  } catch {
-    return null;
-  } finally {
-    asking = false;
-  }
+/**
+ * Asks BBAudio with the game silent: its audio context is suspended for the question ('check' mute),
+ * since Android may count the game's own sound as another app's. Music and effects come back with the
+ * answer (setMuted below), the music only without a hold. False without the plugin (web, an older app).
+ */
+function check(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return Promise.resolve(false);
+  if (checking) return checking;
+  checking = (async () => {
+    const wasRunning = ctx?.state === 'running';
+    setMuted(true, 'check');
+    if (wasRunning) await wait(250);
+    let known = false;
+    try {
+      const st = await Native.state();
+      musicHold = !!st?.other || !!st?.silent;
+      known = true;
+    } catch {
+      musicHold = false;
+    }
+    checking = null;
+    setMuted(false, 'check');
+    if (musicHold) armRecheck();
+    return known;
+  })();
+  return checking;
+}
+
+/**
+ * While the music is held, asks again now and then (every 5 s, for a minute after the hold or the
+ * last tap), only when the game has been silent a moment, so the music starts once the other app's
+ * sound ends. A tap opens a new minute (unlockAudio); nothing runs once the hold is over.
+ */
+let recheckTimer: ReturnType<typeof setInterval> | null = null;
+let recheckUntil = 0;
+function armRecheck() {
+  recheckUntil = Date.now() + 60_000;
+  if (recheckTimer) return;
+  recheckTimer = setInterval(() => {
+    if (!musicHold || Date.now() > recheckUntil) {
+      clearInterval(recheckTimer!);
+      recheckTimer = null;
+      return;
+    }
+    // Away, under an ad, sound off or music off: nothing to start; a sound just played: next time.
+    if (muteReasons.size || !save.sound || !save.music || checking || performance.now() - lastSound < 1500) return;
+    void check();
+  }, 5000);
 }
 
 /**
@@ -75,23 +114,14 @@ async function askNative(): Promise<{ other: boolean; silent: boolean } | null> 
  * timer is stopped again and the first tap starts it (unlockAudio, ui.ts).
  */
 export async function startAudioAtLaunch() {
-  const st = await askNative();
-  musicHold = !!st && (st.other || st.silent);
-  if (!st) return;
-  if (musicHold) return setMusic(false);
+  const known = await check();
+  if (!known || musicHold) return;
   if (!save.sound || !save.music || quiet()) return;
-  if (ctx) return setMusic(true); // a tap came first
+  if (ctx) return setMusic(true); // a tap came first (setMuted has resumed it)
   unlockAudio();
   setTimeout(() => {
     if (ctx && ctx.state !== 'running') setMusic(false);
   }, 800);
-}
-
-/** Back in front: ask again before the music comes back (another app may have started or stopped). */
-async function recheckFront() {
-  const st = await askNative();
-  musicHold = !!st && (st.other || st.silent);
-  setMusic(save.music && !quiet());
 }
 
 let retry: ReturnType<typeof setTimeout> | null = null;
@@ -117,6 +147,8 @@ export function refreshAudio() {
     void ctx.suspend().catch(() => {});
   } else resumeSoon();
   setMusic(save.sound && save.music);
+  // Music switched on again in the settings: ask afresh (another app's sound may have ended).
+  if (save.sound && save.music && Capacitor.isNativePlatform()) void check();
 }
 
 /**
@@ -128,10 +160,11 @@ export function refreshAudio() {
 export function setMuted(m: boolean, why: MuteReason) {
   if (m) muteReasons.add(why);
   else muteReasons.delete(why);
-  // Coming back to the front: no music until BBAudio has answered (recheckFront starts it).
+  // Coming back to the front: the context stays suspended until BBAudio has answered (check), so
+  // the question never hears the game's own sound and the music only comes back without a hold.
   if (!m && why === 'background' && Capacitor.isNativePlatform()) {
-    asking = true;
-    void recheckFront();
+    muteReasons.add('check');
+    void check();
   }
   if (!ctx) return;
   if (quiet()) {
@@ -142,7 +175,9 @@ export function setMuted(m: boolean, why: MuteReason) {
 }
 
 function ready() {
-  return ctx && master && !quiet();
+  const ok = !!(ctx && master && !quiet());
+  if (ok) lastSound = performance.now();
+  return ok;
 }
 
 function tone(freq: number, dur: number, type: OscillatorType = 'sine', vol = 0.3, delay = 0, slideTo?: number) {
@@ -266,7 +301,7 @@ function schedule() {
 }
 
 export function setMusic(on: boolean) {
-  if (musicHold || asking) on = false;
+  if (musicHold) on = false;
   if (on && !musicTimer && ctx && master) {
     musicGain = ctx.createGain();
     musicGain.gain.value = 0.18;
