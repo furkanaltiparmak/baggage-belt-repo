@@ -2682,6 +2682,17 @@ function showDaily() {
  * The 7th day: the chest opens, full screen. Its tier grows with the streak's week (bronze, silver,
  * gold) and then stays gold. Already given when this shows; "2 KATI AL" adds it once more.
  */
+// Development only: open the full-screen moments straight away, for the text-fit check of every language.
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    __moments: {
+      chest: (tier: ChestDef['tier']) => showChest(7, { tier, from: 1, coins: 150, crane: 1, sorter: 1, dock: 1 }, () => {}),
+      gifts: () => showGifts([{ id: 1, coins: 1500, crane: 2, sorter: 1, dock: 1, note: '' }, { id: 2, coins: 500, crane: 0, sorter: 0, dock: 0, note: '' }]),
+      city: (g: number) => cityBoard(g),
+    },
+  });
+}
+
 function showChest(pos: number, c: ChestDef, then: () => void) {
   const r: Reward = c;
   let x2 = false;
@@ -2709,7 +2720,6 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
     chestClaimed(x2);
     then();
   }, 'moment', { cls: 'chestm' });
-  fitText(m.el, '.ribbon, .cdays');
   confetti(m.el.querySelector('.cfall') as HTMLElement);
   sfx.star(2);
   setTimeout(() => haptic.medium(), 600);
@@ -2859,6 +2869,8 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
     if (b && !b.disabled) handlers.get(b.dataset.a!)?.(b);
   });
   if (kind === 'sheet' && closable) dragToClose(wrap.firstElementChild as HTMLElement, close);
+  // Full-screen moments: the big title shrinks or wraps between words, never runs off the screen.
+  if (kind === 'moment') fitText(wrap, '.hero .ribbon, .pcm h3, .pcm .lbl, .cdays');
   return { el: wrap, close, on: (a, fn) => handlers.set(a, fn) };
 }
 

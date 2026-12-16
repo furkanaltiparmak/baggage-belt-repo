@@ -561,7 +561,10 @@ svg { width: 1em; height: 1em; flex: none; }
 .mwrap.moment.in { background: rgba(8, 10, 15, .8); }
 .mcard.moment { position: absolute; inset: 0; width: auto; max-height: none; padding: 0; background: none; border: 0; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; transform: none; opacity: 1; }
 .moment .hero { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(10 * var(--p)); padding: var(--top) calc(18 * var(--p)) 0; }
-.moment .hero .ribbon { margin: 0; font-size: 3.3em; animation: starIn .5s var(--spring) .15s both; }
+.moment .hero .ribbon { margin: 0; max-width: 100%; text-align: center; font-size: 3.3em; animation: ribbonIn .5s var(--out) .15s both; }
+/* A title as wide as the screen grows in from small and never past 1.04 (the hero's side padding
+   holds the extra 2 % a side), so the "shrink, never cut" fit also holds during the animation. */
+@keyframes ribbonIn { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
 .moment .hero p { margin: 0; animation: riseIn .4s var(--out) .9s both; }
 .moment .starrow { gap: calc(10 * var(--p)); align-items: flex-end; }
 .moment .starrow .st { font-size: 3.7em; }
@@ -623,7 +626,7 @@ svg { width: 1em; height: 1em; flex: none; }
   transform: rotate(-8deg); animation: stampIn .5s var(--spring) .85s both; }
 .pmark b { font-size: 1.7em; } .pmark span { font-size: .8em; letter-spacing: .1em; } .pmark small { margin: 0 !important; color: inherit !important; font-size: .7em !important; letter-spacing: .14em; }
 @keyframes stampIn { 0% { opacity: 0; transform: scale(2.3) rotate(-16deg); } 60% { opacity: 1; transform: scale(.9) rotate(-8deg); } 100% { opacity: 1; transform: scale(1) rotate(-8deg); } }
-.pcm h3 { margin: calc(18 * var(--p)) 0 0; font-family: var(--cond); font-weight: 700; font-size: 2.3em; line-height: 1.05; text-align: center; text-transform: uppercase; color: var(--sign); animation: riseIn .4s var(--out) 1.3s both; }
+.pcm h3 { max-width: 100%; margin: calc(18 * var(--p)) 0 0; font-family: var(--cond); font-weight: 700; font-size: 2.3em; line-height: 1.05; text-align: center; text-transform: uppercase; color: var(--sign); animation: riseIn .4s var(--out) 1.3s both; }
 .pcm .hero p { animation-delay: 1.45s; text-align: center; color: var(--muted-2); }
 .pcm .panel { transition-delay: 1.6s; }
 /* Panel gifts (ui.ts showGifts): full screen like a win; several gifts page through on the panel. */
@@ -955,7 +958,7 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 /* 7th-day chest: full-screen moment */
 .chestm .hero { gap: calc(8 * var(--p)); justify-content: flex-start; padding-top: calc(var(--top) + 70 * var(--p)); }
 .chestm .cdays { margin: 0; font-family: var(--cond); font-weight: 700; font-size: calc(22 * var(--p)); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); animation: riseIn .4s var(--out) .2s both; }
-.chestm .ribbon { font-size: calc(48 * var(--p)) !important; white-space: nowrap; color: #D9A066; }
+.chestm .hero .ribbon { font-size: calc(48 * var(--p)); white-space: nowrap; color: #D9A066; }
 .chesthero.silver .ribbon { color: #C9D0DC; }
 .chesthero.gold .ribbon { color: var(--sign); }
 .chestart { position: relative; width: calc(160 * var(--p)); height: calc(160 * var(--p)); margin-top: calc(10 * var(--p)); animation: starIn .5s var(--spring) .4s both; }
