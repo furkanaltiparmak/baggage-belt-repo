@@ -19,7 +19,7 @@
 .kzmore { color: var(--sign); font-weight: 700; font-size: .9em; padding: calc(6 * var(--p)) 0 calc(6 * var(--p)) calc(8 * var(--p)); white-space: nowrap; }
 /* The row runs to the sheet's sides, but not into Android's back-swipe zones at the screen's edges
    (--bb-gesture-left/right, set by the app; a sideways drag that starts there goes back). */
-.kzrow { display: flex; gap: calc(10 * var(--p)); overflow-x: auto; margin: calc(8 * var(--p)) calc(-16 * var(--p) + max(0px, var(--bb-gesture-right, 0px) - var(--gr) - 4 * var(--p))) 0 calc(-16 * var(--p) + max(0px, var(--bb-gesture-left, 0px) - var(--gl) - 4 * var(--p))); padding: 0 calc(16 * var(--p)) calc(4 * var(--p)); scroll-snap-type: x proximity; scrollbar-width: none; }
+.kzrow { display: flex; gap: calc(10 * var(--p)); overflow-x: auto; margin: calc(8 * var(--p)) calc(-16 * var(--p) + max(0px, var(--bb-gesture-right, 0px) - var(--gr))) 0 calc(-16 * var(--p) + max(0px, var(--bb-gesture-left, 0px) - var(--gl))); padding: 0 calc(16 * var(--p)) calc(4 * var(--p)); scroll-snap-type: x proximity; scrollbar-width: none; }
 .kzrow::-webkit-scrollbar { display: none; }
 .kzrow .cosm { flex: 0 0 calc(150 * var(--p)); scroll-snap-align: start; }
 .kzpacks { display: block; margin: calc(8 * var(--p)) auto 0; }
