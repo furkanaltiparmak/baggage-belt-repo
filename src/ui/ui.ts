@@ -3269,6 +3269,8 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   };
   wrap.addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
+    // Not yet in (its first frame) or closing: the backdrop only stops taps (style.css), it closes nothing.
+    if (!wrap.classList.contains('in')) return;
     if (target.closest('.mclose')) return close();
     if (closable && target === wrap) return close();
     const b = target.closest('[data-a]') as HTMLButtonElement | null;
