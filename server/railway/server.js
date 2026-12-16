@@ -29,9 +29,10 @@ import { alertsJson, autoOpen } from './alerts.js';
 import { difficultyPage } from './difficultypage.js';
 import { autoFillDaily, dailyAction, dailyPage, DAILY_SCHEMA, streakPage } from './dailypage.js';
 import { loginPage } from './ui.js';
+import { cleanEvent, errorsPage, pruneSummaries, REVENUE_SCHEMA, revenuePage, summarize } from './revenue.js';
 import pg from 'pg';
 
-const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal', 'gift', 'streak', 'dp', 'record']);
+const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal', 'gift', 'streak', 'dp', 'record', 'attr', 'ad_rev', 'err']);
 const MAX_BODY = 64 * 1024;
 const MAX_EVENTS = 50;
 const KEEP_SECONDS = 730 * 86400;
@@ -114,12 +115,17 @@ async function ingest(req, res) {
   const now = Math.floor(Date.now() / 1000);
   const cols = [];
   const vals = [];
+  const kept = [];
   for (const e of events.slice(0, MAX_EVENTS)) {
     if (!e || !NAMES.has(e.e)) continue;
-    const { e: name, ts, v, lang, os, inst, day, lv, tier, try: tr, res: result, pid, ...rest } = e;
+    const { e: name, ts, v, lang, os, inst, day, lv, tier, try: tr, res: result, pid, ...raw } = e;
+    // attr, ad_rev and err: only their known fields, within limits (revenue.js); a bad one is dropped.
+    const rest = cleanEvent(name, raw);
+    if (!rest) continue;
     const tsOk = int(ts) && Math.abs(int(ts) - now) < 60 * 86400 ? int(ts) : now;
     const pidOk = typeof pid === 'string' && /^[0-9a-f-]{36}$/i.test(pid) ? pid.toLowerCase() : null;
     const row = [name, tsOk, now, str(v), str(lang, 8), str(os, 8), str(inst, 10), int(day), int(lv), str(tier, 8), int(tr), str(result, 8), JSON.stringify(rest).slice(0, 2000), pidOk];
+    kept.push({ name, ts: tsOk, v: row[3], os: row[5], inst: row[6], day: row[7], pid: pidOk, data: rest });
     const base = vals.length;
     cols.push(`(${row.map((_, i) => `$${base + i + 1}`).join(',')})`);
     vals.push(...row);
@@ -128,6 +134,8 @@ async function ingest(req, res) {
     await gameDb.query(`INSERT INTO events (name, ts, received, v, lang, os, inst, day, lv, tier, try, res, data, pid) VALUES ${cols.join(',')}`, vals);
   }
   send(res, 200, 'ok');
+  // Summary tables for the revenue and error pages, after the answer: the events are already stored.
+  if (kept.length) summarize(gameDb, kept).catch((e) => console.error('summary failed:', e?.message ?? e));
 }
 
 // ---------------------------------------------------------------- panel login
@@ -187,7 +195,7 @@ async function login(req, res) {
 }
 
 const OS_PAGES = new Set(['/overview', '/players', '/levels', '/funnels', '/sessions', '/economy']);
-const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/difficulty': difficultyPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage, '/daily': dailyPage, '/streak': streakPage };
+const PAGES = { '/overview': overview, '/players': players, '/levels': levels, '/funnels': funnels, '/sessions': sessions, '/economy': economy, '/cards': postcards, '/editor': editor, '/releases': releases, '/groups': citiesPage, '/difficulty': difficultyPage, '/privacy': privacy, '/ads': adsPage, '/bots': botsPage, '/version': versionPage, '/notices': noticesPage, '/notify': notifyPage, '/shop': shopPage, '/challenge': challengePage, '/gifts': giftPage, '/daily': dailyPage, '/streak': streakPage, '/revenue': revenuePage, '/errors': errorsPage };
 
 // ---------------------------------------------------------------- server
 
@@ -274,9 +282,14 @@ async function prune() {
   } catch (e) {
     console.error('gift prune failed:', e?.message ?? e);
   }
+  try {
+    await pruneSummaries(untimed, before);
+  } catch (e) {
+    console.error('summary prune failed:', e?.message ?? e);
+  }
 }
 
-for (const sql of [readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'), SCHEMA, CITY_SCHEMA, ADS_SCHEMA, BOTS_SCHEMA, NOTICES_SCHEMA, SHOP_SCHEMA, CHALLENGE_SCHEMA, GIFTS_SCHEMA, DAILY_SCHEMA]) await untimed(sql);
+for (const sql of [readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'), SCHEMA, CITY_SCHEMA, ADS_SCHEMA, BOTS_SCHEMA, NOTICES_SCHEMA, SHOP_SCHEMA, CHALLENGE_SCHEMA, GIFTS_SCHEMA, DAILY_SCHEMA, REVENUE_SCHEMA]) await untimed(sql);
 const maxConn = Number((await db.query('SHOW max_connections')).rows[0].max_connections);
 console.log(`database connections: game ${GAME_MAX} + panel ${PANEL_MAX} of max_connections ${maxConn}`);
 if (GAME_MAX + PANEL_MAX > maxConn - 10) console.error('warning: the two pools may use up the database connections');

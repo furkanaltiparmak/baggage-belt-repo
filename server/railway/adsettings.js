@@ -6,6 +6,12 @@ import { esc, page } from './ui.js';
 /** Same as the game's built-in ECONOMY values (src/config.ts). */
 export const AD_DEFAULTS = { on: true, from: 8, every: 2, gap: 120 };
 export const AD_LIMITS = { from: [1, 500], every: [1, 20], gap: [0, 3600] };
+/**
+ * Continue with an ad on the fail card (1.2.0, docs/GELIR-OLCUM.md section 2): from which level, and at
+ * most how many times in one attempt (0 = never). Sent as ads.cont; 1.1.0 ignores it.
+ */
+export const CONT_DEFAULTS = { from: 1, max: 2 };
+export const CONT_LIMITS = { from: [1, 500], max: [0, 5] };
 
 /**
  * Help pack: after this many starts of the same level in a row through the fail card's "start over",
@@ -30,7 +36,9 @@ export function cleanRules(v) {
     const [lo, hi] = AD_LIMITS[k];
     return Number.isInteger(o[k]) && o[k] >= lo && o[k] <= hi ? o[k] : AD_DEFAULTS[k];
   };
-  return { on: typeof o.on === 'boolean' ? o.on : AD_DEFAULTS.on, from: int('from'), every: int('every'), gap: int('gap') };
+  const c = o.cont && typeof o.cont === 'object' ? o.cont : {};
+  const ci = (k) => (Number.isInteger(c[k]) && c[k] >= CONT_LIMITS[k][0] && c[k] <= CONT_LIMITS[k][1] ? c[k] : CONT_DEFAULTS[k]);
+  return { on: typeof o.on === 'boolean' ? o.on : AD_DEFAULTS.on, from: int('from'), every: int('every'), gap: int('gap'), cont: { from: ci('from'), max: ci('max') } };
 }
 
 export async function adRules(db) {
@@ -42,8 +50,8 @@ export async function adRules(db) {
 
 /** What the game gets: the rules only. */
 export async function adRulesForGame(db) {
-  const { on, from, every, gap } = await adRules(db);
-  return { on, from, every, gap };
+  const { on, from, every, gap, cont } = await adRules(db);
+  return { on, from, every, gap, cont };
 }
 
 let helpCache = null;
@@ -104,6 +112,15 @@ export async function adsPage(db, url) {
         ${num('gap', 'En az aralık', `İki reklam arasında en az bu kadar süre geçer (${AD_LIMITS.gap[0]}–${AD_LIMITS.gap[1]}).`, 'saniye')}
         <div class="setfoot"><button type="button" class="link" id="adreset">Varsayılana dön (${AD_DEFAULTS.from} / ${AD_DEFAULTS.every} / ${AD_DEFAULTS.gap})</button><button class="primary">Kaydet</button></div>
       </form>
+      <form method="post" action="/ads/cont" class="panel setcard" id="contform">
+        <div class="card-h"><h2>Reklamla devam</h2><span class="tag">1.2</span></div>
+        <p class="muted small" style="margin:0;padding:0 20px 16px">Kaybetme ekranında ödüllü reklam izleyip kaldığı yerden devam etme. Geçiş reklamı kapalıyken de geçerli; oyuncu kendisi seçer.</p>
+        <div class="setrow"><div><b>İlk bölüm</b><span>Bu bölümden önce çıkmaz (${CONT_LIMITS.from[0]}–${CONT_LIMITS.from[1]}).</span></div>
+          <div class="unit"><input type="number" name="cont_from" value="${a.cont.from}" inputmode="numeric" min="${CONT_LIMITS.from[0]}" max="${CONT_LIMITS.from[1]}" step="1" required aria-label="Reklamla devam: ilk bölüm"><em>bölüm</em></div></div>
+        <div class="setrow"><div><b>Bir denemede en fazla</b><span>Aynı denemede kaç kez (${CONT_LIMITS.max[0]}–${CONT_LIMITS.max[1]}; 0 = hiç çıkmaz).</span></div>
+          <div class="unit"><input type="number" name="cont_max" value="${a.cont.max}" inputmode="numeric" min="${CONT_LIMITS.max[0]}" max="${CONT_LIMITS.max[1]}" step="1" required aria-label="Reklamla devam: en fazla"><em>kez</em></div></div>
+        <div class="setfoot"><span class="muted small">Varsayılan: ${CONT_DEFAULTS.from}. bölümden, en fazla ${CONT_DEFAULTS.max} kez (1.1.0'ın davranışı).</span><button class="primary">Kaydet</button></div>
+      </form>
       <form method="post" action="/ads/help" class="panel setcard" id="helpform">
         <div class="card-h"><h2>Yardım paketi</h2>${h.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
         <p class="muted small" style="margin:0;padding:0 20px 16px">Aynı bölüme kaybetme ekranındaki "Baştan dene" ile üst üste bu kadar kez başlayan oyuncu, o denemeye ücretsiz +1 rampayla başlar. Başka bölüme geçince sayaç sıfırlanır.</p>
@@ -139,7 +156,33 @@ export async function adsPage(db, url) {
   return page('/ads', 'Reklam ayarları', body, { flash: url.searchParams.get('msg') ?? '' });
 }
 
+async function saveAds(db, rules) {
+  await db.query(
+    "INSERT INTO app_settings (key, value, updated) VALUES ('ads', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
+    [JSON.stringify(rules), Math.floor(Date.now() / 1000)],
+  );
+  cache = null;
+}
+
 export async function adsAction(db, path, form) {
+  if (path === '/ads/cont') {
+    const names = { from: 'İlk bölüm', max: 'Bir denemede en fazla' };
+    const cont = {};
+    const bad = [];
+    for (const k of ['from', 'max']) {
+      const s = String(form.get(`cont_${k}`) ?? '').trim();
+      const [lo, hi] = CONT_LIMITS[k];
+      if (/^\d{1,3}$/.test(s) && Number(s) >= lo && Number(s) <= hi) cont[k] = Number(s);
+      else bad.push(k);
+    }
+    if (bad.length) {
+      const what = bad.map((k) => `"${names[k]}" ${CONT_LIMITS[k][0]}–${CONT_LIMITS[k][1]} arası olmalı`).join(', ');
+      return `/ads?bad=${bad.map((k) => `cont_${k}`).join(',')}&msg=${encodeURIComponent(`Reklamla devam kaydedilmedi: ${what}.`)}`;
+    }
+    const { on, from, every, gap } = await adRules(db);
+    await saveAds(db, { on, from, every, gap, cont });
+    return `/ads?msg=${encodeURIComponent(`Reklamla devam kaydedildi: ${cont.from}. bölümden, ${cont.max ? `bir denemede en fazla ${cont.max} kez` : 'kapalı (0)'}. Oyuncular bir sonraki açılışta alır.`)}`;
+  }
   if (path === '/ads/help') {
     const s = String(form.get('run') ?? '').trim();
     const [lo, hi] = HELP_LIMITS.run;
@@ -164,10 +207,7 @@ export async function adsAction(db, path, form) {
     const what = bad.map((k) => `"${names[k]}" ${AD_LIMITS[k][0]}–${AD_LIMITS[k][1]} arası olmalı`).join(', ');
     return `/ads?bad=${bad.join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${what}.`)}`;
   }
-  await db.query(
-    "INSERT INTO app_settings (key, value, updated) VALUES ('ads', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
-    [JSON.stringify(rules), Math.floor(Date.now() / 1000)],
-  );
-  cache = null;
+  // The continue settings have their own form: kept as they are.
+  await saveAds(db, { ...rules, cont: (await adRules(db)).cont });
   return `/ads?msg=${encodeURIComponent('Kaydedildi. Oyuncular bir sonraki açılışta alır.')}`;
 }

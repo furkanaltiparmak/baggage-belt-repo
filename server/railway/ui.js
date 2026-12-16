@@ -12,6 +12,8 @@ export const NAV_GROUPS = [
     ['/funnels', 'Huniler', 'M3 4h18l-7 8v6l-4 2v-8z'],
     ['/sessions', 'Oturumlar', 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
     ['/economy', 'Ekonomi', 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+    ['/revenue', 'Gelir ve kaynak', 'M3 3v18h18M7 15l4-4 3 3 6-6M20 8v4M20 8h-4'],
+    ['/errors', 'Hatalar', 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
   ]],
   ['İçerik', [
     ['/bots', 'Botlar', 'M12 2v3M8 9h.01M16 9h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 14h6'],
