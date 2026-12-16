@@ -13,6 +13,8 @@ import amsterdamV from './media/theme-amsterdam.mp4';
 import amsterdamP from './media/theme-amsterdam.jpg';
 import cappadociaV from './media/theme-cappadocia.mp4';
 import cappadociaP from './media/theme-cappadocia.jpg';
+import { isV3 } from '../../game/v3/svg.ts';
+import type { ThemeId } from '../../game/themes.ts';
 
 /** Clip and poster of an item ("theme:vip"), when it has one. */
 export const KZ_CLIPS: Record<string, { src: string; poster: string }> = {
@@ -28,7 +30,8 @@ const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduce
 /** Markup of an item's clip (poster only when `play` is false). Start it with `startClips`. */
 export function clipHtml(id: string, play = true, cls = 'kzclip'): string {
   const c = KZ_CLIPS[id];
-  if (!c) return '';
+  // A theme redrawn for the board (game/v3) no longer looks like its clip: its shop picture shows instead.
+  if (!c || (id.startsWith('theme:') && isV3(id.slice(6) as ThemeId))) return '';
   if (!play || REDUCED) return `<img class="${cls}" src="${c.poster}" alt="">`;
   return `<video class="${cls}" data-clip="${c.src}" poster="${c.poster}" muted playsinline loop preload="none" disablepictureinpicture aria-hidden="true"></video>`;
 }
