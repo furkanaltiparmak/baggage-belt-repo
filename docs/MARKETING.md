@@ -199,7 +199,7 @@ Gelen geri bildirimleri `PLAYTEST.md`'ye not et.
 
 Ayrıntılar `LAUNCH_CHECKLIST.md` → "Dünya geneline açılıştan önce". Pazarlama tarafı:
 - **Featuring Nomination** (App Store Connect → Featuring): açılış tarihinden en az 3 hafta önce.
-- **Basın kiti:** Tek sayfa tanıtım, 5 ekran görüntüsü, önizleme videosu, ikon. TouchArcade, Pocket Gamer ve Türk oyun siteleri.
+- **Basın kiti:** Tek sayfa tanıtım, 5 ekran görüntüsü, önizleme videosu, ikon. Pocket Gamer ve Türk oyun siteleri (TouchArcade kapandı).
 - **Ölçüm SDK'sı** (attribution) ve ardından Meta / TikTok reklamları.
 - **Product Page Optimization:** 2–3 ikon veya ilk ekran görüntüsünü A/B testi (dünya açılışı trafiğiyle daha hızlı sonuç verir; deneme açılışında da başlatılabilir).
 - **Custom Product Pages:** Her reklam kanalının görseline uyan ayrı mağaza sayfası.
