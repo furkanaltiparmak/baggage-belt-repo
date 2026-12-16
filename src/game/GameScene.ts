@@ -1589,7 +1589,9 @@ export class GameScene extends Phaser.Scene {
   setDockOffer(count: number, lockedAt: number) {
     if (count === this.dockOffer.count && lockedAt === this.dockOffer.lockedAt) return;
     this.dockOffer = { count, lockedAt };
-    if (this.dockLayer) this.drawDocks(false);
+    // While a level is still loading (a theme's pictures not cached yet) the layer is the last level's,
+    // already destroyed: create() draws the docks with this offer then.
+    if (this.dockLayer && this.sys.settings.status === Phaser.Scenes.RUNNING) this.drawDocks(false);
   }
 
   /** The + bay that adds a dock, in game coordinates (null when all docks are open). */
