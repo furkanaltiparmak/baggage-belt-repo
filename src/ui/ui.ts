@@ -336,10 +336,12 @@ export function showHome() {
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
   requestAnimationFrame(() => {
-    fitBoard(scr);
+    // The postcard and challenge titles first (two lines when long), then the board fills what is left.
+    fitText(scr, '.cc-text b', { min: 0.8 });
     fitText(scr, DP_ROW_TITLE);
     fitDepRows(scr);
-    fitText(scr, '.dep-row .st, .cc-text b', { wrap: false, min: 0.6 });
+    fitText(scr, '.dep-row .st', { wrap: false, min: 0.6 });
+    fitBoard(scr);
   });
   scr.onclick = (e) => {
     if (onTab(e)) return;
@@ -406,30 +408,47 @@ function untilNext() {
  * once a minute.
  */
 /**
- * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО") do not fit side by side: the tag gets
- * smaller first, then the city, each down to 55 % (never cut, never "…"). Once when the home
- * screen is drawn.
+ * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО", "БОЛЬШОЙ ВЫЛЕТ") do not fit side by side:
+ * the tag gets a little smaller; if that is not enough it moves under the city at its own size
+ * (the row grows a little), and a city still too wide alone gets smaller, down to 55 %. Never cut,
+ * never "…". Once when the home screen is drawn, before fitBoard counts the rows that fit.
  */
 function fitDepRows(scr: HTMLElement) {
   const run = () => {
+    // Measured with every row shown (fitBoard hides those that do not fit afterwards).
+    scr.querySelectorAll<HTMLElement>('.dep-row').forEach((r) => (r.hidden = false));
     for (const to of scr.querySelectorAll<HTMLElement>('.dep-row:not(.dp) .to')) {
       const city = to.querySelector<HTMLElement>(':scope > span');
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
       for (const el of [city, tag]) if (el) el.style.fontSize = '';
-      const over = () => to.scrollWidth > to.clientWidth + 0.5 || (!!city && city.scrollWidth > city.clientWidth + 0.5);
-      for (const el of [tag, city]) {
-        if (!el || !over()) continue;
+      to.classList.remove('stack');
+      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && el.scrollWidth > el.clientWidth + 0.5);
+      const shrink = (el: HTMLElement, min: number) => {
         const full = parseFloat(getComputedStyle(el).fontSize);
         let size = full;
-        while (over() && size > full * 0.55) {
-          size -= 0.5;
+        while (over() && size > full * min) {
+          size = Math.max(full * min, size - 0.5);
           el.style.fontSize = `${size}px`;
         }
+      };
+      if (!over()) continue;
+      if (tag) {
+        shrink(tag, 0.8);
+        if (over()) {
+          tag.style.fontSize = '';
+          to.classList.add('stack');
+        }
       }
+      if (city && over()) shrink(city, 0.55);
+      if (tag && over()) shrink(tag, 0.7);
     }
   };
   run();
-  void document.fonts?.ready.then(() => scr.isConnected && run());
+  void document.fonts?.ready.then(() => {
+    if (!scr.isConnected) return;
+    run();
+    fitBoard(scr);
+  });
 }
 
 const DP_ROW_TITLE = '.dep-row.dp .to > span:first-child';
@@ -2682,6 +2701,17 @@ function showDaily() {
  * The 7th day: the chest opens, full screen. Its tier grows with the streak's week (bronze, silver,
  * gold) and then stays gold. Already given when this shows; "2 KATI AL" adds it once more.
  */
+// Development only: open the full-screen moments straight away, for the text-fit check of every language.
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    __moments: {
+      chest: (tier: ChestDef['tier']) => showChest(7, { tier, from: 1, coins: 150, crane: 1, sorter: 1, dock: 1 }, () => {}),
+      gifts: () => showGifts([{ id: 1, coins: 1500, crane: 2, sorter: 1, dock: 1, note: '' }, { id: 2, coins: 500, crane: 0, sorter: 0, dock: 0, note: '' }]),
+      city: (g: number) => cityBoard(g),
+    },
+  });
+}
+
 function showChest(pos: number, c: ChestDef, then: () => void) {
   const r: Reward = c;
   let x2 = false;
@@ -2709,7 +2739,6 @@ function showChest(pos: number, c: ChestDef, then: () => void) {
     chestClaimed(x2);
     then();
   }, 'moment', { cls: 'chestm' });
-  fitText(m.el, '.ribbon, .cdays');
   confetti(m.el.querySelector('.cfall') as HTMLElement);
   sfx.star(2);
   setTimeout(() => haptic.medium(), 600);
@@ -2859,6 +2888,8 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
     if (b && !b.disabled) handlers.get(b.dataset.a!)?.(b);
   });
   if (kind === 'sheet' && closable) dragToClose(wrap.firstElementChild as HTMLElement, close);
+  // Full-screen moments: the big title shrinks or wraps between words, never runs off the screen.
+  if (kind === 'moment') fitText(wrap, '.hero .ribbon, .pcm h3, .pcm .lbl, .cdays');
   return { el: wrap, close, on: (a, fn) => handlers.set(a, fn) };
 }
 
