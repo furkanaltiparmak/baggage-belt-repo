@@ -1,4 +1,5 @@
 import { Browser } from '@capacitor/browser';
+import { initPressHit } from './presshit.ts';
 import type Phaser from 'phaser';
 import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, NOADS_PLUS, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL, type ProductDef } from '../config.ts';
 import { contAllowed } from '../core/revenue.ts';
@@ -62,7 +63,7 @@ import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
 import { dayIso, dayNum, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
 import { fxCanvas, startTrailPreviews, wakePreviews } from './trailPreview.ts';
-import { boxOf, dottedPath, grow, Guide } from './guide.ts';
+import { boardFrame, boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -198,6 +199,7 @@ const canPlay = (n: number) => n < save.level || (n === save.level && n <= openL
 
 export function initUi(g: Phaser.Game) {
   game = g;
+  initPressHit();
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   document.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
@@ -458,7 +460,7 @@ function fitDepRows(scr: HTMLElement) {
       const tag = to.querySelector<HTMLElement>(':scope > .tg');
       for (const el of [city, tag]) if (el) el.style.fontSize = '';
       to.classList.remove('stack');
-      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && el.scrollWidth > el.clientWidth + 0.5);
+      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && (el.scrollWidth > el.clientWidth + 0.5 || inkOver(el)));
       const shrink = (el: HTMLElement, min: number) => {
         const full = parseFloat(getComputedStyle(el).fontSize);
         let size = full;
@@ -1191,7 +1193,7 @@ function renderFlight(info: BoardInfo) {
     requestAnimationFrame(() => {
       if (!dest.isConnected) return;
       fitText(f, '.dest', { wrap: false, min: 0.7 });
-      if (dest.scrollWidth <= dest.clientWidth + 0.5) return;
+      if (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest)) return;
       flight.short = true;
       write();
       fitText(f, '.dest', { wrap: false, min: 0.7 });
@@ -1346,12 +1348,13 @@ function buyBooster(id: BoosterId) {
   // Point the card's tail at what opened it: the booster button below, or the + bay up by the docks.
   const card = m.el.firstElementChild as HTMLElement;
   const st = $('#stage').getBoundingClientRect();
-  const k = st.width / 780;
   const plus = id === 'dock' ? scene?.plusBox() : null;
   if (plus) {
+    // The board's stage is centred on a wider screen: game units to css px from its frame.
+    const f = boardFrame();
     card.classList.add('below');
-    card.style.setProperty('--pt', `${(plus.y + plus.h) * k + 14}px`);
-    card.style.setProperty('--ax', `${(plus.x + plus.w / 2) * k - card.offsetLeft}px`);
+    card.style.setProperty('--pt', `${f.top - st.top + (plus.y + plus.h) * f.k + 14}px`);
+    card.style.setProperty('--ax', `${f.left - st.left + (plus.x + plus.w / 2) * f.k - card.offsetLeft}px`);
   } else {
     const btn = document.querySelector(`#boosters [data-b="${id}"]`);
     if (btn) {
@@ -2126,10 +2129,24 @@ function cjkBreaks(root: ParentNode, sel: string) {
  * again, down to `floor` of its size. Measured once when shown and once more after the condensed
  * font has loaded; nothing runs while the screen stays open.
  */
+/**
+ * Whether a box's text is wider than its content box, to the fraction of a pixel. scrollWidth and
+ * clientWidth are whole pixels: text 0.4 px too wide passed as fitting, and text-overflow then cut it
+ * to "NEW YO…" (seen in the level's flight panel).
+ */
+function inkOver(el: HTMLElement): boolean {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const ink = range.getBoundingClientRect().width;
+  const cs = getComputedStyle(el);
+  const box = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  return ink > box + 0.05;
+}
+
 function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number } = {}) {
   const els = [...root.querySelectorAll<HTMLElement>(sel)];
   if (!els.length) return;
-  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5;
+  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el);
   const shrink = (el: HTMLElement, from: number, to: number) => {
     let size = from;
     el.style.fontSize = `${size}px`;
@@ -2167,7 +2184,7 @@ function fitTitle(el: HTMLElement) {
     el.style.fontSize = '';
     let size = parseFloat(getComputedStyle(el).fontSize);
     const min = size * 0.6;
-    while (el.scrollWidth > el.clientWidth && size > min) {
+    while ((el.scrollWidth > el.clientWidth || inkOver(el)) && size > min) {
       size -= 0.5;
       el.style.fontSize = `${size}px`;
     }

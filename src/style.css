@@ -4,11 +4,23 @@
    one thing to do next, cream for paper (postcards, boarding passes) and
    eight bag colours that always come with a symbol.
    Type: Barlow for reading, Barlow Condensed for signage.
-   The stage keeps the 780 × 1688 game aspect; --p is one design pixel
-   (the design is drawn at 390 px wide), so every size scales with it.
+   The stage is the whole screen. --sw is the width of the design's
+   780 × 1688 frame that fits it (the game board's stage is that frame,
+   centred, from the top); --p is one design pixel (the design is drawn
+   at 390 px wide), so every size scales with it. Screens and pop-ups
+   span the whole width; on a screen much wider than a phone their
+   content keeps to --cw, centred.
    ===================================================================== */
 :root {
   --sw: min(100vw, calc(100dvh * 780 / 1688));
+  /* Widest content column: a phone's whole width (up to ~0.62 of the height), centred beyond. */
+  --cw: min(100vw, calc(var(--sw) * 1.34));
+  /* Room left at each side of that column (0 on a phone). */
+  --gut: max(0px, calc((100vw - var(--cw)) / 2));
+  /* Left and right edges of what can be read or tapped: the column's sides, and never under a
+     notch or camera hole at the side (only the ground reaches the screen's edges). */
+  --gl: max(var(--gut), env(safe-area-inset-left, 0px));
+  --gr: max(var(--gut), env(safe-area-inset-right, 0px));
   --u: calc(var(--sw) / 780);
   --p: calc(var(--u) * 2);
 
@@ -42,6 +54,8 @@
   --font: 'Barlow', system-ui, -apple-system, 'Hiragino Sans', 'Apple SD Gothic Neo', 'PingFang SC', sans-serif;
   --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'Hiragino Sans', 'Apple SD Gothic Neo', 'PingFang SC', sans-serif;
   --sat: env(safe-area-inset-top, 0px);
+  /* Bottom safe area: iOS home bar 34, Android gesture bar 24, three-button bar 48, tablet task bar
+     56. Everything that is read or tapped stays above all of it (only the ground goes under). */
   --sab: env(safe-area-inset-bottom, 0px);
   --top: max(var(--sat), calc(16 * var(--p)));
 }
@@ -71,9 +85,8 @@ svg { width: 1em; height: 1em; flex: none; }
 [hidden] { display: none !important; }
 
 #stage {
-  position: relative; margin: 0 auto; overflow: hidden;
-  width: var(--sw); height: min(100dvh, calc(100vw * 1688 / 780));
-  top: 50%; transform: translateY(-50%);
+  position: relative; overflow: hidden;
+  width: 100vw; height: 100dvh;
   font-size: calc(15 * var(--p));
 }
 #game, #game canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
@@ -129,9 +142,9 @@ svg { width: 1em; height: 1em; flex: none; }
 .link.danger { color: #FF9C8A; }
 
 /* ---------- full screens ---------- */
-#screen { position: absolute; inset: 0; z-index: 10; overflow: hidden; background: var(--asphalt); }
+#screen { position: absolute; inset: 0 var(--gr) 0 var(--gl); z-index: 10; overflow: hidden; background: var(--asphalt); }
 .tabbar {
-  position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); bottom: max(calc(var(--sab) * .7), calc(14 * var(--p))); z-index: 6;
+  position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); bottom: max(var(--sab), calc(14 * var(--p))); z-index: 6;
   height: calc(64 * var(--p)); padding: 0 calc(4 * var(--p)); display: flex; background: var(--panel); border-radius: calc(16 * var(--p));
   box-shadow: 0 calc(-12 * var(--p)) calc(24 * var(--p)) var(--asphalt);
 }
@@ -145,7 +158,7 @@ svg { width: 1em; height: 1em; flex: none; }
 /* ---------- home: departures board ---------- */
 .home-body {
   position: absolute; left: calc(16 * var(--p)); right: calc(16 * var(--p));
-  top: calc(var(--top) + 60 * var(--p)); bottom: calc(max(calc(var(--sab) * .7), calc(14 * var(--p))) + 80 * var(--p));
+  top: calc(var(--top) + 60 * var(--p)); bottom: calc(max(var(--sab), calc(14 * var(--p))) + 80 * var(--p));
   display: flex; flex-direction: column; gap: calc(14 * var(--p)); min-height: 0;
 }
 .brand { font-family: var(--cond); font-weight: 700; font-size: 2em; letter-spacing: .04em; line-height: 1; padding-left: calc(4 * var(--p)); }
@@ -212,7 +225,7 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 @keyframes pcPop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
 .cards-scroll, .lvscroll {
   position: absolute; left: 0; right: 0; top: calc(var(--top) + 60 * var(--p)); bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: calc(4 * var(--p)) calc(20 * var(--p)) calc(max(calc(var(--sab) * .7), calc(14 * var(--p))) + 96 * var(--p));
+  padding: calc(4 * var(--p)) calc(20 * var(--p)) calc(max(var(--sab), calc(14 * var(--p))) + 96 * var(--p));
 }
 .pcframe { position: relative; display: block; background: var(--paper); padding: calc(6 * var(--p)); border-radius: calc(6 * var(--p)); box-shadow: 0 calc(6 * var(--p)) calc(18 * var(--p)) rgba(0, 0, 0, .35); }
 .pcframe svg { border-radius: calc(2 * var(--p)); }
@@ -282,7 +295,7 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .pill.stars b { color: var(--text); }
 
 /* ---------- in game ---------- */
-#hud { position: absolute; inset: 0 0 auto 0; z-index: 4; pointer-events: none; }
+#hud { position: absolute; inset: 0 var(--gr) auto var(--gl); z-index: 4; pointer-events: none; }
 #hud > * { pointer-events: auto; }
 #hud .topbar { padding-left: calc(12 * var(--p)); padding-right: calc(12 * var(--p)); }
 /* Flight panel: level number block, destination, bags still to come, a segment per flight. */
@@ -309,8 +322,8 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .ghost { min-height: calc(40 * var(--p)); background: var(--ink); color: var(--text); padding: 0 calc(14 * var(--p)); border-radius: var(--r-s); font-weight: 700; }
 
 #boosters {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 4;
-  padding: 0 calc(12 * var(--p)) max(calc(var(--sab) * .6), calc(12 * var(--p)));
+  position: absolute; left: var(--gl); right: var(--gr); bottom: 0; z-index: 4;
+  padding: 0 calc(12 * var(--p)) max(var(--sab), calc(12 * var(--p)));
   display: flex; gap: calc(8 * var(--p));
 }
 .booster {
@@ -353,7 +366,7 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 
 /* ---------- dialogs ---------- */
 #modal { position: absolute; inset: 0; z-index: 50; pointer-events: none; }
-.mwrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 calc(16 * var(--p)); background: rgba(8, 10, 15, 0); transition: background .2s; pointer-events: auto; }
+.mwrap { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--sat) calc(16 * var(--p) + var(--gr)) var(--sab) calc(16 * var(--p) + var(--gl)); background: rgba(8, 10, 15, 0); transition: background .2s; pointer-events: auto; }
 .mwrap.in { background: rgba(8, 10, 15, .7); }
 .mcard {
   position: relative; width: 100%; max-height: 86%; overflow-y: auto; overflow-x: hidden; text-align: center;
@@ -458,9 +471,11 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 @keyframes slidein { from { transform: translateX(calc(-16 * var(--p))); opacity: 0; } }
 
 /* ---------- guidance: spotlight, labels and tips over the game ---------- */
-.spot-layer { position: absolute; inset: 0; z-index: 15; pointer-events: none; }
+/* Over the board's 780 × 1688 stage, which the game keeps centred and at the top (GameScene.view):
+   guide.ts places marks in percentages of it; the dim reaches the rest of the screen. */
+.spot-layer { position: absolute; top: 0; left: calc(50% - var(--sw) / 2); width: var(--sw); height: calc(var(--sw) * 1688 / 780); z-index: 15; pointer-events: none; }
 .spot { position: absolute; inset: 0; pointer-events: none; }
-.spot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ring { position: absolute; border: calc(3 * var(--p)) solid var(--sign); border-radius: calc(12 * var(--p)); pointer-events: none; z-index: 16; animation: ring 1.4s ease-in-out infinite; }
 .ring.circle { border-radius: 50%; }
 .ring.red { border-color: var(--red); animation-iteration-count: 4; } /* fail card: replayed now and then (ui.ts replayWhile) */
@@ -487,19 +502,19 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .tipx { position: absolute; top: calc(4 * var(--p)); right: calc(4 * var(--p)); width: calc(32 * var(--p)); height: calc(32 * var(--p)); border-radius: 50%;
   display: grid; place-items: center; font-size: 1.25em; line-height: 1; color: var(--muted-2); background: rgba(255, 255, 255, .06); }
 /* Level 1 coach card, under the garage, above the boosters. */
-.coach { position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); bottom: calc(max(calc(var(--sab) * .6), calc(12 * var(--p))) + 66 * var(--p)); z-index: 20;
+.coach { position: absolute; left: calc(12 * var(--p) + var(--gl)); right: calc(12 * var(--p) + var(--gr)); bottom: calc(max(var(--sab), calc(12 * var(--p))) + 66 * var(--p)); z-index: 20;
   display: flex; align-items: center; gap: calc(10 * var(--p)); padding: calc(10 * var(--p)) calc(14 * var(--p)); border-radius: var(--r-m); background: var(--ink); border: calc(2 * var(--p)) solid var(--sign);
   font-size: 1.05em; line-height: 1.35; pointer-events: none; }
 .coach b { flex: none; font-family: var(--cond); font-weight: 700; font-size: 1em; letter-spacing: .1em; color: var(--sign); }
 .coach.bump { animation: pop .3s var(--out); }
 /* Fail card: the problem and the help together, over a dimmed board. */
 .mwrap.edge, .mwrap.edge.in { background: transparent; padding: 0; display: block; }
-.mcard.failcard.bottom { top: auto; bottom: calc(max(calc(var(--sab) * .6), calc(12 * var(--p))) + 68 * var(--p)); }
+.mcard.failcard.bottom { top: auto; bottom: calc(max(var(--sab), calc(12 * var(--p))) + 68 * var(--p)); }
 .mcard.failcard { width: auto; max-height: none; text-align: left; }
 .failcard .acts { flex-direction: column; }
 .failcard .offer { margin-top: 0; }
 .ring.soft { border-style: dashed; animation: none; opacity: .8; }
-.failcard { position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); top: calc(var(--top) + 56 * var(--p)); z-index: 22; background: var(--panel); border: calc(2 * var(--p)) solid var(--line);
+.failcard { position: absolute; left: calc(12 * var(--p) + var(--gl)); right: calc(12 * var(--p) + var(--gr)); top: calc(var(--top) + 56 * var(--p)); z-index: 22; background: var(--panel); border: calc(2 * var(--p)) solid var(--line);
   border-radius: calc(16 * var(--p)); padding: calc(16 * var(--p)); display: flex; flex-direction: column; gap: calc(10 * var(--p)); animation: pop .25s var(--out); }
 .failcard h2 { margin: 0; font-family: var(--cond); font-weight: 700; font-size: 2em; letter-spacing: .03em; line-height: 1; text-transform: uppercase; }
 .failcard p { margin: 0; color: var(--muted-2); line-height: 1.4; }
@@ -525,7 +540,9 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .warnic { width: calc(52 * var(--p)); height: calc(52 * var(--p)); margin: 0 auto calc(8 * var(--p)); border-radius: 50%; display: grid; place-items: center; background: rgba(229, 83, 60, .16); color: var(--red); font-size: 1.6em; }
 
 /* bottom sheet: springs up, drag down to close */
-.mwrap.sheet { display: flex; align-items: flex-end; padding: 0; }
+.mwrap.sheet { display: flex; align-items: flex-end; padding: var(--sat) var(--gr) 0 var(--gl); }
+/* Wider than a phone (--gut above 0): the sheet stands in the middle with its sides drawn. */
+@media (min-aspect-ratio: 619/1000) { .mcard.sheet { border-width: calc(2 * var(--p)) calc(2 * var(--p)) 0; } }
 .mcard.sheet { border-radius: calc(22 * var(--p)) calc(22 * var(--p)) 0 0; border-width: calc(2 * var(--p)) 0 0; max-height: 90%; text-align: left;
   padding: calc(10 * var(--p)) calc(18 * var(--p)) calc(max(var(--sab), calc(14 * var(--p))) + 10 * var(--p));
   transform: translateY(100%); opacity: 1; transition: transform .4s cubic-bezier(.2, 1.15, .3, 1); }
@@ -587,6 +604,8 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
   padding: calc(18 * var(--p)) calc(18 * var(--p)) calc(max(var(--sab), calc(14 * var(--p))) + 10 * var(--p)); background: var(--panel); border-radius: calc(22 * var(--p)) calc(22 * var(--p)) 0 0;
   transform: translateY(105%); transition: transform .5s cubic-bezier(.2, 1.1, .3, 1) .55s; }
 .mwrap.in .moment .panel { transform: none; }
+/* Wider than a phone: the panel keeps to the content column (the moment's backdrop stays full width). */
+.moment .panel { margin: 0 var(--gr) 0 var(--gl); }
 .moment .panel.bare { background: none; }
 .moment .panel .btn { margin: 0; }
 .moment .panel p { margin: 0; }
@@ -715,7 +734,7 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 @keyframes swing { 0% { opacity: 0; transform: translateY(-120%) rotate(-30deg); } 35% { opacity: 1; transform: translateY(0) rotate(14deg); } 52% { transform: rotate(-9deg); } 68% { transform: rotate(5deg); } 84% { transform: rotate(-2deg); } 100% { opacity: 1; transform: none; } }
 
 /* help pack: a green strip slides down and back up; the gifted boosters glow */
-.strip { position: absolute; left: calc(14 * var(--p)); right: calc(14 * var(--p)); top: calc(var(--top) + 60 * var(--p)); z-index: 44; display: flex; align-items: center; gap: calc(12 * var(--p));
+.strip { position: absolute; left: calc(14 * var(--p) + var(--gl)); right: calc(14 * var(--p) + var(--gr)); top: calc(var(--top) + 60 * var(--p)); z-index: 44; display: flex; align-items: center; gap: calc(12 * var(--p));
   padding: calc(10 * var(--p)) calc(14 * var(--p)); border-radius: var(--r-l); background: var(--green); color: #fff; box-shadow: 0 calc(8 * var(--p)) calc(20 * var(--p)) rgba(0, 0, 0, .35); text-align: left;
   animation: stripIn .45s var(--spring) both; }
 .strip.out { transform: translateY(-170%); opacity: 0; transition: transform .35s ease-in, opacity .35s; }

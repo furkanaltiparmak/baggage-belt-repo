@@ -249,10 +249,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload() {
+    this.layH = H;
+    this.fitView();
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.fitView, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.fitView, this));
     // The layout is known before the level's art loads: some theme art is drawn to fit it (kz/themes.ts).
     this.lay = this.layout();
     this.layoutGarage();
     preloadDecor(this, this.themeId, this.decorGeo());
+    this.layH = this.view.H;
     if (!this.textures.exists('bag-0')) makeTextures(this);
   }
 
@@ -293,6 +298,27 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- Layout helpers ----------
 
+  /**
+   * What the screen shows, in game units. The board is laid out on the W × H stage; a screen wider than
+   * that shows more ground on both sides (the stage stays in the middle: x from L to R), a taller one
+   * more below (down to H of the view). The camera scrolls so that game x 0 sits L units from the left.
+   */
+  view = { L: 0, R: W, H };
+
+  /** Height of the world the level was laid out in (layout() uses the whole view's height). */
+  private layH = H;
+
+  private fitView() {
+    // A big screen's canvas is drawn at a lower resolution (main.ts gameSize): zoom out to match. A
+    // screen that changes during a level (turned, or a foldable opened) keeps the level's layout:
+    // the camera shows all of it, with more ground round it.
+    const k = Math.min(1, this.scale.width / W, this.scale.height / this.layH);
+    const vw = this.scale.width / k, vh = this.scale.height / k;
+    const ox = Math.max(0, (vw - W) / 2);
+    this.view = { L: -ox, R: W + ox, H: Math.max(this.layH, vh) };
+    this.cameras.main.setSize(this.scale.width, this.scale.height).setOrigin(0, 0).setZoom(k).setScroll(-ox, 0);
+  }
+
   /** Safe-area inset (css px) at the top or bottom of the screen. */
   private inset(side: 'top' | 'bottom') {
     const probe = document.createElement('div');
@@ -306,7 +332,7 @@ export class GameScene extends Phaser.Scene {
   /** Places the belt, docks, road and garage for this screen (see Layout). */
   private layout(): Layout {
     const canvas = this.game.canvas.getBoundingClientRect();
-    const u = canvas.width / W || 0.5;
+    const u = canvas.height / this.view.H || 0.5;
     // Bottom of the HUD flight panel: keep in step with .topbar in style.css
     // (top: max(safe area, 16 px) + 6 px, 44 px tall; one design px = 2 game units).
     const hudBottom = Math.max(this.inset('top') / u, 32) + 12 + 88;
@@ -317,8 +343,9 @@ export class GameScene extends Phaser.Scene {
     const garageTop = roadY + 20 + 24;
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
-    const barTop = H + below - Math.max((this.inset('bottom') * 0.6) / u, 24) - 112;
-    return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(H - 140, barTop - 18), barTop };
+    // (padding below them: the whole bottom safe area, at least 12 px; nothing tappable goes under it).
+    const barTop = this.view.H + below - Math.max(this.inset('bottom') / u, 24) - 112;
+    return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(this.view.H - 140, barTop - 18), barTop };
   }
 
   /** Point `u` (0..1) along the belt: up the left leg, across the top, down the right leg. */
@@ -385,7 +412,7 @@ export class GameScene extends Phaser.Scene {
     const { cols, rows } = this.lvl;
     const pad = this.cs * GameScene.FRAME;
     return {
-      W, H, barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
+      L: this.view.L, W: this.view.R, H: this.view.H, barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
       belt: { x0: BELT_X0, x1: BELT_X1, w: BELT_W, r: BELT_R },
       garage: { x: this.gx0 - pad, y: this.gy0 - pad, w: cols * this.cs + pad * 2, h: rows * this.cs + pad * 2 },
     };
@@ -446,12 +473,14 @@ export class GameScene extends Phaser.Scene {
 
   private drawBackground() {
     const g = this.add.graphics();
-    g.fillStyle(this.pal.ground, 1).fillRect(0, 0, W, H);
-    // Service road between the docks and the garage, with a dashed centre line.
+    const { L, R, H: vh } = this.view;
+    g.fillStyle(this.pal.ground, 1).fillRect(L, 0, R - L, vh);
+    // Service road between the docks and the garage, with a dashed centre line (in step with the
+    // stage's own dashes, which start at x = 6 every 68 units).
     const y = this.lay.roadY;
-    g.fillStyle(this.pal.road, 1).fillRect(0, y - 20, W, 40);
+    g.fillStyle(this.pal.road, 1).fillRect(L, y - 20, R - L, 40);
     g.fillStyle(this.pal.roadLine, 1);
-    for (let x = 6; x < W; x += 68) g.fillRect(x, y - 3, 36, 6);
+    for (let x = 6 - Math.ceil((6 - L) / 68) * 68; x < R; x += 68) g.fillRect(x, y - 3, 36, 6);
     if (this.finale) {
       // Big departure: a few gold lights along the road.
       for (let i = 0; i < 12; i++) {
@@ -1261,7 +1290,7 @@ export class GameScene extends Phaser.Scene {
     const road = this.lay.roadY;
     const right = c.x >= 390;
     const turn = right ? Math.PI / 2 : -Math.PI / 2;
-    const offX = right ? W + 140 : -140;
+    const offX = right ? this.view.R + 140 : this.view.L - 140;
     const keepSeatsUpright = () => q.setRotation(-c.rotation);
     // The shop trail also follows the cart off the map: the longest drive the player sees.
     let trail: ReturnType<typeof makeTrail> | undefined;
@@ -1459,8 +1488,8 @@ export class GameScene extends Phaser.Scene {
     this.sparkle(390, y, [0xffc72c, 0xffffff], 12);
     this.tweens.add({ targets: stamp, alpha: 0, delay: 1100, duration: 300, onComplete: () => stamp.destroy() });
     if (!REDUCED_MOTION) {
-      const plane = this.add.image(-120, this.lay.dockTop + 30, 'plane').setDepth(50).setScale(1.1);
-      this.tweens.add({ targets: plane, x: W + 160, y: this.lay.beltTop - 40, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
+      const plane = this.add.image(this.view.L - 120, this.lay.dockTop + 30, 'plane').setDepth(50).setScale(1.1);
+      this.tweens.add({ targets: plane, x: this.view.R + 160, y: this.lay.beltTop - 40, duration: 1500, ease: 'Sine.in', onComplete: () => plane.destroy() });
     }
   }
 
@@ -1469,7 +1498,7 @@ export class GameScene extends Phaser.Scene {
     sfx.win();
     haptic.success();
     const emitter = this.confettiFx = this.add.particles(0, 0, 'confetti', {
-      x: { min: 0, max: W },
+      x: { min: this.view.L, max: this.view.R },
       y: -20,
       lifespan: 2600,
       speedY: { min: 300, max: 600 },

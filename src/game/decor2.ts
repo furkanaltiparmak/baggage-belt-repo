@@ -18,13 +18,13 @@ const img = (s: Phaser.Scene, key: string, x: number, y: number, scale: number, 
 
 /** Faint wallpaper over the whole ground. */
 function wallpaper(s: Phaser.Scene, geo: DecorGeo, key: string, alpha: number) {
-  s.add.tileSprite(0, 0, geo.W, geo.H, key).setOrigin(0).setTileScale(0.5).setAlpha(alpha).setDepth(0);
+  s.add.tileSprite(geo.L, 0, geo.W - geo.L, geo.H, key).setOrigin(0).setTileScale(0.5).setAlpha(alpha).setDepth(0);
 }
 
 /** A tiling row across the screen (road edges). */
 function row(s: Phaser.Scene, geo: DecorGeo, key: string, y: number, height: number, depth = 0, alpha = 1) {
   const a = DECOR_ART2[key];
-  const t = s.add.tileSprite(0, y, geo.W, height, key).setOrigin(0, 0.5).setDepth(depth).setAlpha(alpha);
+  const t = s.add.tileSprite(geo.L, y, geo.W - geo.L, height, key).setOrigin(0, 0.5).setDepth(depth).setAlpha(alpha);
   t.setTileScale(height / (a.h * 2));
   return t;
 }
@@ -40,9 +40,9 @@ function falling(s: Phaser.Scene, geo: DecorGeo, key: string, tints: number[], e
       rotate: { start: 0, end: 360 }, scale: { min: size[0], max: size[1] }, alpha: { start: 0.95, end: 0.6 }, tint: tints,
       frequency: every, quantity: 1, advance: 12000,
     }).setDepth(40);
-  make(-10, 70);
+  make(geo.L - 10, geo.L + 70);
   make(geo.W - 70, geo.W + 10);
-  make(80, geo.W - 80).frequency = every * 3;
+  make(geo.L + 80, geo.W - 80).frequency = every * 3;
 }
 
 /** Twinkling points at the given spots. */
@@ -55,47 +55,49 @@ function twinkles(s: Phaser.Scene, pts: [number, number][], tint: number, size =
 
 /** Under the belt, garage and carts: wallpaper, road edges, corner pieces. */
 export function decorBelow2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
-  const { W, roadY } = geo;
+  // Things placed from the left edge are at L + x (the screen's edge; L < 0 on a wide screen), and
+  // from the right edge at W - x.
+  const { L, W, roadY } = geo;
   const gr = geo.garage;
   const by = bottom(geo);
   const mirror = (key: string, x: number, y: number, scale: number, depth = 0) => {
-    img(s, key, x, y, scale, depth);
+    img(s, key, L + x, y, scale, depth);
     img(s, key, W - x, y, scale, depth).setFlipX(true);
   };
   if (theme === 'lunar') {
     wallpaper(s, geo, 'd2-tile-coins', 0.12);
-    for (const x of [34, 86]) { img(s, 'd2-coin', x, roadY - 34, 1.2, 0); img(s, 'd2-coin', W - x, roadY - 34, 1.2, 0); }
+    for (const x of [34, 86]) { img(s, 'd2-coin', L + x, roadY - 34, 1.2, 0); img(s, 'd2-coin', W - x, roadY - 34, 1.2, 0); }
     const br = (x: number, y: number, flip: boolean, sc: number) => img(s, 'd2-plum', x, y, sc, 0).setOrigin(0, 0.67).setFlipX(flip);
-    br(-6, gr.y + 120, false, 0.9); br(W + 6, gr.y + 120, true, 0.9).setOrigin(1, 0.67);
-    br(-6, by + 30, false, 1.0); br(W + 6, by + 30, true, 1.0).setOrigin(1, 0.67);
+    br(L - 6, gr.y + 120, false, 0.9); br(W + 6, gr.y + 120, true, 0.9).setOrigin(1, 0.67);
+    br(L - 6, by + 30, false, 1.0); br(W + 6, by + 30, true, 1.0).setOrigin(1, 0.67);
   } else if (theme === 'valentine') {
     wallpaper(s, geo, 'd2-tile-hearts', 0.1);
     mirror('d2-rose', 34, gr.y + 34, 1.4);
     mirror('d2-rose', 40, by + 6, 1.7);
     mirror('d2-rose', 92, by + 30, 1.3);
-    for (const x of [60, 180, 300]) { img(s, 'd2-petal', x, roadY - 30, 1.3, 0).setTint(0xe8336e).setAngle(x); img(s, 'd2-petal', W - x, roadY + 30, 1.3, 0).setTint(0xe8336e).setAngle(-x); }
+    for (const x of [60, 180, 300]) { img(s, 'd2-petal', L + x, roadY - 30, 1.3, 0).setTint(0xe8336e).setAngle(x); img(s, 'd2-petal', W - x, roadY + 30, 1.3, 0).setTint(0xe8336e).setAngle(-x); }
   } else if (theme === 'ramadan') {
     wallpaper(s, geo, 'd2-tile-star8', 0.28);
     row(s, geo, 'd2-lights', roadY + 34, 24, 0);
     img(s, 'd2-crescent', W - 70, by + 10, 1.3, 0);
   } else if (theme === 'sakura') {
     const br = (x: number, y: number, flip: boolean) => img(s, 'd2-sakura', x, y, 1.1, 0).setOrigin(flip ? 1 : 0, 0.67).setFlipX(flip);
-    br(-4, gr.y + 70, false); br(W + 4, gr.y + 70, true);
-    br(-4, by + 40, false); br(W + 4, by + 40, true);
+    br(L - 4, gr.y + 70, false); br(W + 4, gr.y + 70, true);
+    br(L - 4, by + 40, false); br(W + 4, by + 40, true);
   } else if (theme === 'spring') {
     row(s, geo, 'd2-flowerrow', roadY - 30, 24, 0);
     row(s, geo, 'd2-flowerrow', roadY + 30, 24, 0).tilePositionX = 42;
     mirror('d2-nest', 92, by + 14, 1.5);
     const cols = ['d2-tulip-a', 'd2-tulip-b', 'd2-tulip-c'];
-    cols.forEach((k, j) => { img(s, k, 200 + j * 46, by, 1.4, 0); img(s, k, W - 200 - j * 46, by, 1.4, 0); });
+    cols.forEach((k, j) => { img(s, k, L + 200 + j * 46, by, 1.4, 0); img(s, k, W - 200 - j * 46, by, 1.4, 0); });
   } else if (theme === 'beach') {
     row(s, geo, 'd2-sand', roadY - 24, 18, 0);
     row(s, geo, 'd2-sand', roadY + 24, 18, 0).setFlipY(true);
     mirror('d2-starfish', 36, gr.y + gr.h * 0.38, 1.3);
-    img(s, 'd2-ball', 150, by + 6, 1.4, 0);
+    img(s, 'd2-ball', L + 150, by + 6, 1.4, 0);
     img(s, 'd2-ball', W - 150, by + 6, 1.4, 0);
     mirror('d2-umbrella-a', 60, by - 6, 1.3);
-    const w = s.add.tileSprite(0, by + 46, W, 50, 'dc-waves').setOrigin(0, 0.5).setDepth(0);
+    const w = s.add.tileSprite(L, by + 46, W - L, 50, 'dc-waves').setOrigin(0, 0.5).setDepth(0);
     w.setTileScale(50 / (34 * 2));
     s.tweens.add({ targets: w, tilePositionX: 160 * 2, duration: 9000, repeat: -1 });
   } else if (theme === 'autumn') {
@@ -105,44 +107,44 @@ export function decorBelow2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
       [[-34, 0, 20], [-16, -10, 80], [4, -2, 150], [22, -12, 220], [38, 2, 300], [-24, -22, 40], [8, -24, 260], [-6, -14, 330]].forEach(([dx, dy, r], k) =>
         img(s, 'd2-maple', cx + dx * flip, by + 10 + dy, 1.7, 0).setTint(cols[k % 4]).setAngle(r));
     };
-    pile(70, 1);
+    pile(L + 70, 1);
     pile(W - 70, -1);
   } else if (theme === 'halloween') {
     // Cobwebs on the garage's outer corners (under the garage, so they never cross a cart).
     img(s, 'd2-cobweb', gr.x + 14, gr.y + 14, 1.0, 0).setOrigin(0, 0).setFlip(true, true).setPosition(gr.x + 14 - 120, gr.y + 14 - 120);
     img(s, 'd2-cobweb', gr.x + gr.w - 14, gr.y + 14, 1.0, 0).setOrigin(0, 0).setFlipY(true).setPosition(gr.x + gr.w - 14, gr.y + 14 - 120);
     img(s, 'd2-moon', W - 76, by, 1.2, 0);
-    img(s, 'd2-pumpkin', 52, by + 8, 1.9, 0);
-    img(s, 'd2-pumpkin', 116, by + 22, 1.3, 0);
+    img(s, 'd2-pumpkin', L + 52, by + 8, 1.9, 0);
+    img(s, 'd2-pumpkin', L + 116, by + 22, 1.3, 0);
   } else if (theme === 'aurora') {
     wallpaper(s, geo, 'd2-tile-stars', 0.7);
-    const band = s.add.tileSprite(-20, by - 10, W + 40, 150, 'd2-aurora').setOrigin(0, 0.5).setDepth(0).setTileScale(0.75);
+    const band = s.add.tileSprite(L - 20, by - 10, W - L + 40, 150, 'd2-aurora').setOrigin(0, 0.5).setDepth(0).setTileScale(0.75);
     s.tweens.add({ targets: band, tilePositionX: 800, duration: 30000, repeat: -1 });
     s.tweens.add({ targets: band, alpha: 0.5, duration: 4000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    const top = s.add.tileSprite(-20, roadY, W + 40, 110, 'd2-aurora').setOrigin(0, 0.5).setDepth(0).setTileScale(0.55).setAlpha(0.45);
+    const top = s.add.tileSprite(L - 20, roadY, W - L + 40, 110, 'd2-aurora').setOrigin(0, 0.5).setDepth(0).setTileScale(0.55).setAlpha(0.45);
     s.tweens.add({ targets: top, tilePositionX: -800, duration: 40000, repeat: -1 });
-    [[14, 1.6], [50, 1.2], [W - 14, 1.7], [W - 52, 1.3], [96, 0.9], [W - 98, 1.0]].forEach(([x, sc]) => img(s, 'd2-pine', x, by + 40, sc, 0).setOrigin(0.5, 1));
+    [[L + 14, 1.6], [L + 50, 1.2], [W - 14, 1.7], [W - 52, 1.3], [L + 96, 0.9], [W - 98, 1.0]].forEach(([x, sc]) => img(s, 'd2-pine', x, by + 40, sc, 0).setOrigin(0.5, 1));
   } else if (theme === 'space') {
     wallpaper(s, geo, 'd2-tile-stars', 1);
     img(s, 'd2-planet', W - 110, by + 4, 1.3, 0);
-    s.add.circle(96, by + 10, 22, 0x7fa8ff).setDepth(0);
-    s.add.circle(88, by + 2, 7, 0xb8d0ff).setDepth(0);
-    img(s, 'd2-rocket', 30, gr.y + gr.h * 0.3, 1.1, 0).setAngle(-40);
+    s.add.circle(L + 96, by + 10, 22, 0x7fa8ff).setDepth(0);
+    s.add.circle(L + 88, by + 2, 7, 0xb8d0ff).setDepth(0);
+    img(s, 'd2-rocket', L + 30, gr.y + gr.h * 0.3, 1.1, 0).setAngle(-40);
     const g = s.add.graphics().setDepth(0);
     g.lineStyle(1, 0x2a3150, 1);
-    for (let x = 0; x < W; x += 26) g.strokeRect(x, roadY - 20, 26, 40);
+    for (let x = -Math.max(0, Math.ceil(-L / 26)) * 26; x < W; x += 26) g.strokeRect(x, roadY - 20, 26, 40);
     bake(s, g);
   }
 }
 
 /** Above the garage and carts: things in the air (petals, hearts, bats), corner trims, twinkles. */
 export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
-  const { W, roadY } = geo;
+  const { L, W, roadY } = geo;
   const gr = geo.garage;
   const by = bottom(geo);
   if (theme === 'lunar') {
     falling(s, geo, 'd2-petal', [0xff9bb3, 0xffb3c6], 1600, [0.5, 0.8]);
-    twinkles(s, [[150, by + 20], [W / 2, by + 40], [W - 150, by + 20], [W / 2, roadY - 34]], 0xffe08a);
+    twinkles(s, [[L + 150, by + 20], [390, by + 40], [W - 150, by + 20], [390, roadY - 34]], 0xffe08a);
   } else if (theme === 'valentine') {
     img(s, 'd2-bow', gr.x + 10, gr.y + 4, 1.3, 1);
     img(s, 'd2-bow', gr.x + gr.w - 10, gr.y + 4, 1.3, 1);
@@ -151,12 +153,12 @@ export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
         x: { min: x0, max: x1 }, y: by + 60, lifespan: 6000, speedY: { min: -60, max: -36 }, speedX: { min: -8, max: 8 },
         scale: { start: 0.5, end: 0.9 }, alpha: { start: 0.95, end: 0 }, tint: [0xff5e9c, 0xff8ac2, 0xffd1e6], frequency: every, advance: 5000,
       }).setDepth(40);
-    up(0, 70, 1100);
+    up(L, L + 70, 1100);
     up(W - 70, W, 1100);
-    up(140, W - 140, 2600);
+    up(L + 140, W - 140, 2600);
   } else if (theme === 'ramadan') {
     const pts: [number, number][] = [];
-    for (let x = 30; x < W; x += 60) pts.push([x, roadY + 40]);
+    for (let x = 30 - Math.max(0, Math.ceil((30 - L) / 60)) * 60; x < W; x += 60) pts.push([x, roadY + 40]);
     twinkles(s, pts, 0xffd36b, 0.7);
     twinkles(s, [[80, by], [220, by + 30], [360, by - 4], [500, by + 34]], 0xffffff, 0.6);
   } else if (theme === 'sakura') {
@@ -179,7 +181,7 @@ export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
       bake(s, g);
     };
     flagRow(gr.y - 6);
-    [[24, gr.y + gr.h * 0.3], [W - 24, gr.y + gr.h * 0.6], [W / 2 + 120, by]].forEach(([x, y], k) => {
+    [[L + 24, gr.y + gr.h * 0.3], [W - 24, gr.y + gr.h * 0.6], [510, by]].forEach(([x, y], k) => {
       const b = img(s, 'd2-butterfly', x, y, 1.2, 40);
       s.tweens.add({ targets: b, scaleX: 0.15, duration: 160, yoyo: true, repeat: -1 });
       s.tweens.add({ targets: b, x: x + (k % 2 ? -50 : 50), y: y - 60, duration: 4200 + k * 600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
@@ -191,15 +193,15 @@ export function decorAbove2(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
   } else if (theme === 'halloween') {
     [[by - 20, 0], [by + 20, 5200], [gr.y + gr.h * 0.5, 9800]].forEach(([y, delay], k) => {
       const ltr = k % 2 === 0;
-      const b = img(s, 'd2-bat', ltr ? -50 : W + 50, y, 1.3, 40).setFlipX(!ltr);
+      const b = img(s, 'd2-bat', ltr ? L - 50 : W + 50, y, 1.3, 40).setFlipX(!ltr);
       s.tweens.add({ targets: b, scaleY: 0.25, duration: 140, yoyo: true, repeat: -1 });
-      s.tweens.add({ targets: b, x: ltr ? W + 50 : -50, y: y - 40, duration: 6500, delay, repeat: -1, repeatDelay: 8000 });
+      s.tweens.add({ targets: b, x: ltr ? W + 50 : L - 50, y: y - 40, duration: 6500, delay, repeat: -1, repeatDelay: 8000 });
     });
   } else if (theme === 'aurora') {
-    twinkles(s, [[60, by - 30], [180, by - 10], [300, by - 34], [480, by - 6], [620, by - 28], [24, gr.y + gr.h * 0.4], [W - 24, gr.y + gr.h * 0.7]], 0xffffff, 0.7);
+    twinkles(s, [[60, by - 30], [180, by - 10], [300, by - 34], [480, by - 6], [620, by - 28], [L + 24, gr.y + gr.h * 0.4], [W - 24, gr.y + gr.h * 0.7]], 0xffffff, 0.7);
   } else if (theme === 'space') {
-    twinkles(s, [[50, by - 20], [200, by + 30], [340, by - 10], [470, by + 20], [20, gr.y + 120], [W - 20, gr.y + gr.h * 0.6]], 0xffffff, 0.7);
-    const sat = img(s, 'd2-satellite', -40, by + 30, 1.2, 1).setAngle(-20);
+    twinkles(s, [[L + 50, by - 20], [200, by + 30], [340, by - 10], [470, by + 20], [L + 20, gr.y + 120], [W - 20, gr.y + gr.h * 0.6]], 0xffffff, 0.7);
+    const sat = img(s, 'd2-satellite', L - 40, by + 30, 1.2, 1).setAngle(-20);
     s.tweens.add({ targets: sat, x: W + 40, y: by - 10, duration: 22000, repeat: -1, repeatDelay: 3000 });
   }
 }
