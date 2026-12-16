@@ -97,7 +97,7 @@ export async function notifyForGame(db) {
 }
 
 const hours = (sel) => Array.from({ length: 17 }, (_, i) => i + 6).map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
-const textTable = (k, texts) => `<details><summary class="small">Metinler (11 dil)</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="${k}_${l}" value="${esc(texts[l])}" maxlength="120"></label>`).join('')}</div></details>`;
+const textTable = (k, texts) => `<details><summary class="small">Metinler (11 dil)</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="${k}_${l}" value="${esc(texts[l])}" maxlength="${TEXT_MAX}" required></label>`).join('')}</div></details>`;
 
 export async function notifyPage(db, url) {
   const n = await notifyRules(db);
@@ -139,6 +139,10 @@ export async function notifyPage(db, url) {
   return page('/notify', 'Bildirimler', body, { flash: url.searchParams.get('msg') ?? '' });
 }
 
+/** Longest notification text the panel saves (the game cuts at 160). */
+const TEXT_MAX = 120;
+const TEXT_PARTS = [['daily', 'Günlük hediye'], ['missed', 'Seni özledik'], ['puzzle', 'Günün bulmacası'], ['streak', 'Seri hatırlatması']];
+
 export async function notifyAction(db, path, f) {
   if (path !== '/notify/save') return null;
   const texts = (k) => Object.fromEntries(LANGS.map((l) => [l, String(f.get(`${k}_${l}`) ?? '').trim()]));
@@ -152,7 +156,16 @@ export async function notifyAction(db, path, f) {
     const h = Number(f.get(k));
     if (!Number.isInteger(h) || h < 6 || h > 22) bad.push([k, `${l} 06:00–22:00 arası olmalı`]);
   }
-  if (bad.length) return `/notify?bad=${bad.map((b) => b[0]).join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${bad.map((b) => b[1]).join('; ')}.`)}`;
+  // Texts: none empty, none over TEXT_MAX; each part's bad languages named in one line.
+  for (const [k, l] of TEXT_PARTS) {
+    const t = texts(k);
+    const empty = LANGS.filter((x) => !t[x]);
+    const long = LANGS.filter((x) => t[x] && t[x].length > TEXT_MAX);
+    if (empty.length) bad.push(...empty.map((x, i) => [`${k}_${x}`, i ? null : `"${l}" metni boş: ${empty.map((y) => LANG_TR[y]).join(', ')}`]));
+    if (long.length) bad.push(...long.map((x, i) => [`${k}_${x}`, i ? null : `"${l}" metni en çok ${TEXT_MAX} karakter olmalı: ${long.map((y) => `${LANG_TR[y]} (${t[y].length})`).join(', ')}`]));
+  }
+  if (bad.length) return `/notify?bad=${bad.map((b) => b[0]).join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${bad.map((b) => b[1]).filter(Boolean).join('; ')}.`)}`;
+  const noN = LANGS.filter((x) => !texts('streak')[x].includes('{n}'));
   const value = clean({
     on: f.get('on') === '1',
     daily: { on: f.get('daily_on') !== '0', hour: Number(f.get('daily_hour')), texts: texts('daily') },
@@ -163,5 +176,6 @@ export async function notifyAction(db, path, f) {
   await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('notify', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
     [JSON.stringify(value), Math.floor(Date.now() / 1000)]);
   cache = null;
-  return `/notify?msg=${encodeURIComponent(value.on ? 'Kaydedildi: bildirimler açık. Oyuncular bir sonraki açılışta alır.' : 'Kaydedildi: bildirimler kapalı.')}`;
+  const warn = noN.length ? ` Uyarı: seri hatırlatması metninde {n} (seri günü) yok: ${noN.map((y) => LANG_TR[y]).join(', ')}. Bilerek değilse ekleyin.` : '';
+  return `/notify?msg=${encodeURIComponent((value.on ? 'Kaydedildi: bildirimler açık. Oyuncular bir sonraki açılışta alır.' : 'Kaydedildi: bildirimler kapalı.') + warn)}`;
 }
