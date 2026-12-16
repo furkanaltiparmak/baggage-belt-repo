@@ -70,7 +70,8 @@ const CLEAN = {
       campaignId: idv(a.campaignId), adGroupId: idv(a.adGroupId), keywordId: idv(a.keywordId), adId: idv(a.adId),
       countryOrRegion: typeof a.countryOrRegion === 'string' && /^[A-Za-z]{2,3}$/.test(a.countryOrRegion) ? a.countryOrRegion.toUpperCase() : undefined,
     }) : undefined;
-    const out = drop({ plat, asa, ref: s(o.ref, 200), it: i(o.it, 0, 1e13), ct: i(o.ct, 0, 1e13) });
+    // it, ct: Play install referrer times in Unix seconds (Android only; not sent when 0).
+    const out = drop({ plat, asa, ref: s(o.ref, 200), it: i(o.it, 1, 1e10), ct: i(o.ct, 1, 1e10) });
     return out.asa || out.ref ? out : null;
   },
   ad_rev(o) {

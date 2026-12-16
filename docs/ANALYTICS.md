@@ -30,7 +30,7 @@ Her olayda ortak alanlar: olay adı, zaman, uygulama sürümü, dil, platform, o
 | `streak` (1.2) | Seri sayılınca, bilet ya da sandık alınınca, seri kurtarılınca ya da bozulunca | seri günü `n`, `act` (`count`, `claim`, `save_ad`, `save_coin`, `break`), `k` (`ticket`/`chest`), `x2` (sandık reklamla 2 kat), `was` |
 | `dp` (1.2) | Günün bulmacası başlayınca, kazanılınca, kaybedilince | gün `id` (YYYYMMDD), `act` (`start`, `win`, `fail`); kazanınca `clean`, `tries`, `moves`, `stars` |
 | `record` (1.2) | Kişisel rekor kırılınca | rekor `k`, yeni değer `val` |
-| `attr` (1.2) | Kurulum başına bir kez, kaynak bulununca | `plat`; iOS: `asa` (`attribution`, `campaignId`, `adGroupId`, `keywordId`, `adId`, `countryOrRegion`); Android: `ref` (Play kurulum referrer'ı, ≤200), `it`, `ct`; bulunamazsa `none: true` |
+| `attr` (1.2) | Kurulum başına bir kez, kaynak bulununca | `plat`; iOS: `asa` (`attribution`, `campaignId`, `adGroupId`, `keywordId`, `adId`, `countryOrRegion`); Android: `ref` (Play kurulum referrer'ı, ≤200), `it`, `ct` (kurulum ve tıklama zamanı, Unix saniye; 0 ise gelmez); bulunamazsa `none: true` |
 | `ad_rev` (1.2) | Her reklam gösteriminde, AdMob'un tahmini geliri | `fmt` (`rew` / `int`), `place`, `micros`, `cur`, `prec`, `net` (geliri getiren ağ), `lv` |
 | `err` (1.2) | Yakalanmamış betik hatası, oturumda en fazla 5 | `msg` (≤200), `src` (yalnızca dosya adı), `line`, `col` |
 
