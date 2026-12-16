@@ -542,11 +542,35 @@ const io = typeof IntersectionObserver !== 'undefined'
     wake();
   }, { threshold: [0, 0.25, 0.5, 0.75, 1] })
   : null;
-const onScreen = (p: Live) => p.canvas.isConnected && (!io || ratio.has(p.canvas));
+/**
+ * The page on top: the newest open pop-up (#modal > .mwrap.in), or none. The observer cannot see that
+ * a pop-up covers a canvas, so a preview under the top pop-up (the Effects tab under an item's own
+ * page) counts as off screen and the one the player looks at keeps playing.
+ */
+let top: Element | null | undefined;
+function topLayer() {
+  if (top === undefined) {
+    const open = document.querySelectorAll('#modal > .mwrap.in');
+    top = open.length ? open[open.length - 1] : null;
+  }
+  return top;
+}
+const onScreen = (p: Live) => {
+  if (!p.canvas.isConnected || (io && !ratio.has(p.canvas))) return false;
+  const layer = topLayer();
+  return !layer || layer.contains(p.canvas);
+};
+/** Call when a pop-up opens or closes: the previews on the new top page start, the others stop. */
+export function wakePreviews() {
+  top = undefined;
+  turnLeft = 0;
+  wake();
+}
 const canPlay = (p: Live) => onScreen(p) && (!p.limit || p.left > 0);
 /** Something to do now: a first frame to draw, or a preview that may move. */
 const busy = () => live.some((p) => onScreen(p) && (!p.drawn || canPlay(p)));
 function wake() {
+  top = undefined;
   if (!raf && busy()) raf = requestAnimationFrame(frame);
 }
 function frame(now: number) {
@@ -554,6 +578,7 @@ function frame(now: number) {
   if (last && now - last < FRAME_MS) return;
   const dt = Math.min(50, last ? now - last : 16);
   last = now;
+  top = undefined;
   live = live.filter((p) => p.canvas.isConnected || (io?.unobserve(p.canvas), ratio.delete(p.canvas), false));
   // Who moves: the same ones for a turn, unless one left the screen or ran out of time.
   turnLeft -= dt;

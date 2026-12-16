@@ -61,7 +61,7 @@ import {
 import { settings12, type Puzzle } from '../services/live12.ts';
 import { onDaysChange } from '../services/dpDays.ts';
 import { dayIso, dayNum, type ChestDef, type RecordHit, type Reward } from '../core/streak.ts';
-import { fxCanvas, startTrailPreviews } from './trailPreview.ts';
+import { fxCanvas, startTrailPreviews, wakePreviews } from './trailPreview.ts';
 import { boxOf, dottedPath, grow, Guide } from './guide.ts';
 
 
@@ -3218,7 +3218,10 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
   wrap.innerHTML = `<div class="mcard ${cardCls}" role="dialog" aria-modal="true">${kind === 'sheet' ? '<i class="grab" aria-hidden="true"></i>' : ''}${x ? `<button class="mclose" aria-label="${t('close')}">${icon.close}</button>` : ''}${inner}</div>`;
   root.appendChild(wrap);
   document.body.classList.add('modal-open');
-  requestAnimationFrame(() => wrap.classList.add('in'));
+  requestAnimationFrame(() => {
+    wrap.classList.add('in');
+    wakePreviews();
+  });
   const handlers = new Map<string, (btn: HTMLButtonElement) => void>();
   let closed = false;
   const entry = {
@@ -3236,6 +3239,7 @@ function modal(inner: string, closable: boolean, onClose?: () => void, kind: Mod
     openModals.splice(openModals.indexOf(entry), 1);
     if (!openModals.length) resumeBoard();
     wrap.classList.remove('in');
+    wakePreviews();
     setTimeout(() => {
       wrap.remove();
       if (!root.childElementCount) document.body.classList.remove('modal-open');
