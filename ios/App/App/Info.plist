@@ -734,6 +734,30 @@
 			<key>SKAdNetworkIdentifier</key>
 			<string>z959bm4gru.skadnetwork</string>
 		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>thzdn4h5nc.adattributionkit</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>raa6f494kr.adattributionkit</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>6lz2ygh3q6.adattributionkit</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>m2jqnlggk3.adattributionkit</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>pg7ctvrt6f.adattributionkit</string>
+		</dict>
+		<dict>
+			<key>SKAdNetworkIdentifier</key>
+			<string>77y3x8wds4.adattributionkit</string>
+		</dict>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

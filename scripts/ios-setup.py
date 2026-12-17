@@ -47,6 +47,9 @@ xy9t38ct57 y45688jllp zmvfpc5aq8 zq492l623r 5f5u5tfb26 6yxyv74ff7 77y3x8wds4 k6y
 # 2026-12-17). 155 ids; these are the ones not already above.
 SKAN_LIFTOFF = """6rd35atwn8 87u5trcl3r apzhy3va96 bvpn9ufa9b cwn433xbcr f2zub97jtl fq6vru337s fz2k2k5tej ln5gz23vtd qwpu75vrh2
 sczv5946wb t6d3zquu66 tmhh9296z4 z959bm4gru""".split()
+# The same Liftoff list also names AdAttributionKit ids (suffix .adattributionkit); Apple reads them from
+# SKAdNetworkItems too.
+AAK_LIFTOFF = "thzdn4h5nc raa6f494kr 6lz2ygh3q6 m2jqnlggk3 pg7ctvrt6f 77y3x8wds4".split()
 
 # Google's mediation adapters (Swift packages added to the App target). Each needs GoogleMobileAds >= 13.0 / 13.3,
 # so the 13.11.0 that the AdMob plugin pins is kept. Versions are exact: raise them on purpose, after a test.
@@ -110,7 +113,8 @@ def info_plist():
     d['ITSAppUsesNonExemptEncryption'] = False
     d['NSUserTrackingUsageDescription'] = STRINGS['en'][1]
     d['GADApplicationIdentifier'] = GAD_APP_ID
-    d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': f'{s}.skadnetwork'} for s in dict.fromkeys(SKAN + SKAN_PARTNERS + SKAN_LIFTOFF)]
+    ids = [f'{s}.skadnetwork' for s in SKAN + SKAN_PARTNERS + SKAN_LIFTOFF] + [f'{s}.adattributionkit' for s in AAK_LIFTOFF]
+    d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': i} for i in dict.fromkeys(ids)]
     p.write_bytes(plistlib.dumps(d))
 
 def resources():
