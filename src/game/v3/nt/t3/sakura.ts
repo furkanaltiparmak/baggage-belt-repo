@@ -56,10 +56,12 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#c9dcec'], [0.5, '#9fbcd6'], [1, '#7a9cbc']])}"/>`;
       for (let i = 0; i < 24; i++) o += `<rect x="${f1(Z.L + r() * Z.W)}" y="${f1(hz + 10 + r() * (Z.gb - hz))}" width="${f1(20 + r() * 50)}" height="1.4" fill="#ffffff" opacity="${(0.2 + r() * 0.3).toFixed(2)}">${i % 5 === 0 ? K.twinkle(0.1, 0.6, 3 + r() * 2, r() * 3) : ''}</rect>`;
       // the red arched bridge over the river, behind the board, slightly right of centre
+      o += '<g opacity=".3">'; // behind the cells: kept quiet so the bags read first
       const bx = Z.L + Z.W * 0.42, bw = Z.W * 0.46, by = hz + (Z.gb - hz) * 0.42;
       o += `<path d="M${bx} ${f1(by + 20)} Q${f1(bx + bw / 2)} ${f1(by - 50)} ${f1(bx + bw)} ${f1(by + 20)}" stroke="#c8402e" stroke-width="8" fill="none"/><path d="M${bx} ${f1(by + 4)} Q${f1(bx + bw / 2)} ${f1(by - 66)} ${f1(bx + bw)} ${f1(by + 4)}" stroke="#d9503a" stroke-width="3" fill="none"/>`;
       for (let k = 1; k < 10; k++) { const t = k / 10, px = bx + bw * t, py1 = (1 - t) * (1 - t) * (by + 4) + 2 * (1 - t) * t * (by - 66) + t * t * (by + 4), py2 = (1 - t) * (1 - t) * (by + 20) + 2 * (1 - t) * t * (by - 50) + t * t * (by + 20); o += `<path d="M${f1(px)} ${f1(py1)} V${f1(py2)}" stroke="#c8402e" stroke-width="2"/>`; }
       o += `<path d="M${bx} ${f1(by + 26)} Q${f1(bx + bw / 2)} ${f1(by + 90)} ${f1(bx + bw)} ${f1(by + 26)}" stroke="#c8402e" stroke-width="3" fill="none" opacity=".25"/>`; // reflection
+      o += '</g>';
       // NEAR: grassy bank along the bottom, petals on the grass
       const top = Math.max(Z.gb + 40, G - 70);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top + 12} ${Z.R + 20} ${top - 6} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#9cc48a'], [1, '#6a9a5e']])}"/>`;

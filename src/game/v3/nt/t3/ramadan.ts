@@ -67,10 +67,6 @@ import { NT3_THEMES } from '../registry.ts';
       // the lane: cobbles in perspective, warm light spilling from doors
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#3a3050'], [1, '#1a1428']])}"/>`;
       for (let i = 1; i < 14; i++) { const t = Math.pow(i / 14, 1.5), y = hz + (BZ - hz) * t; for (let k = -12; k <= 12; k++) o += `<ellipse cx="${f1(Z.cx + k * (8 + t * 40))}" cy="${f1(y)}" rx="${f1(3 + t * 16)}" ry="${f1(1 + t * 5)}" fill="#4a3e5e" opacity=".5"/>`; }
-      // a string of fanus lanterns across the lane, behind the board's lower half
-      const sy = hz + (Z.gb - hz) * 0.35;
-      o += `<path d="M${Z.L} ${f1(sy - 30)} Q${Z.cx} ${f1(sy + 30)} ${Z.R} ${f1(sy - 40)}" stroke="#2a1a14" stroke-width="1" fill="none"/>`;
-      for (let i = 1; i < 9; i++) { const t = i / 9, xx = Z.L + Z.W * t, yy = sy - 30 + (sy + 30 - sy + 30) * Math.sin(t * Math.PI) * 0.5 - t * 10; o += fanus(K, xx, yy + 26, 0.8, i); }
       // LEFT: wooden houses with cumba
       const top = Math.max(Z.gb + 40, G - 30);
       const hh = clamp(top - Z.gb - 10, 110, 300);
@@ -82,6 +78,10 @@ import { NT3_THEMES } from '../registry.ts';
       o += m.svg;
       const cx = Z.R - clamp(Z.gutR * 0.5, 26, 100), cy = Math.max(Z.roadY + 90, g.y + 60);
       o += K.glow(cx, cy, 120, '#fff1c4', 0.25) + `<g transform="translate(${cx} ${cy}) rotate(-25)"><circle r="22" fill="#fff1c4"/><circle cx="9" cy="-6" r="19" fill="#141a40"/></g>`;
+      // a short string of fanus lanterns across the lane below the board (never behind the cells)
+      const sy = Z.gb + 26, sx0 = Z.L + Z.W * 0.3, sx1 = Z.R - Z.W * 0.34;
+      o += `<path d="M${f1(sx0)} ${f1(sy)} Q${f1((sx0 + sx1) / 2)} ${f1(sy + 26)} ${f1(sx1)} ${f1(sy - 4)}" stroke="#2a1a14" stroke-width="1" fill="none"/>`;
+      for (let i = 1; i < 5; i++) { const t = i / 5, xx = sx0 + (sx1 - sx0) * t, yy = sy + Math.sin(t * Math.PI) * 13 - t * 4; o += fanus(K, xx, yy + 26, 0.9, i); }
       // NEAR: the lane's near edge, a cat on a step (small, by the house door)
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#1a1428"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="3" fill="#4a3e5e"/>`;
       const catx = Z.L + clamp(Z.W * 0.2, 80, 150) * 0.7, caty = top;

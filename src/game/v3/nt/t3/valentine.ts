@@ -45,11 +45,13 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz - 70}" width="${Z.W}" height="80" fill="${K.lin([[0, '#f6a49a', 0], [1, '#f6a49a', 0.3]])}"/>`;
       // the lawn, with a heart-shaped hedge parterre and a fountain in the middle (behind the board)
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#5a3a4a'], [0.4, '#3a2a36'], [1, '#2a1a26']])}"/>`;
+      o += '<g opacity=".3">'; // behind the cells: kept quiet so the bags read first
       const fx = Z.cx, fy = hz + (Z.gb - hz) * 0.45, fs = Math.min(g.w * 0.3, (Z.gb - hz) * 0.4);
       o += `<path d="M${fx} ${f1(fy + fs * 0.75)} C${f1(fx - fs * 1.4)} ${f1(fy - fs * 0.1)} ${f1(fx - fs * 0.8)} ${f1(fy - fs * 0.9)} ${fx} ${f1(fy - fs * 0.35)} C${f1(fx + fs * 0.8)} ${f1(fy - fs * 0.9)} ${f1(fx + fs * 1.4)} ${f1(fy - fs * 0.1)} ${fx} ${f1(fy + fs * 0.75)} Z" fill="none" stroke="#2a4a34" stroke-width="${f1(fs * 0.12)}" stroke-linejoin="round"/>`;
       o += `<ellipse cx="${fx}" cy="${fy}" rx="${f1(fs * 0.3)}" ry="${f1(fs * 0.1)}" fill="#c9b8c8"/><ellipse cx="${fx}" cy="${f1(fy - 2)}" rx="${f1(fs * 0.24)}" ry="${f1(fs * 0.07)}" fill="#8fb6d9"/><rect x="${fx - 3}" y="${f1(fy - fs * 0.3)}" width="6" height="${f1(fs * 0.3)}" fill="#c9b8c8"/>`;
       o += `<path d="M${fx} ${f1(fy - fs * 0.32)} q-${f1(fs * 0.14)} -${f1(fs * 0.1)} -${f1(fs * 0.22)} ${f1(fs * 0.28)} M${fx} ${f1(fy - fs * 0.32)} q${f1(fs * 0.14)} -${f1(fs * 0.1)} ${f1(fs * 0.22)} ${f1(fs * 0.28)}" stroke="#cfe6ff" stroke-width="1.4" fill="none" opacity=".7"><animate attributeName="opacity" values=".7;.35;.7" dur="2.4s" repeatCount="indefinite"/></path>`;
       // path of pale stones toward the gazebo
+      o += '</g>';
       for (let i = 0; i < 9; i++) { const t = i / 8; o += `<ellipse cx="${f1(fx - t * Z.W * 0.35)}" cy="${f1(fy + fs * 0.9 + t * (G - fy - fs))}" rx="${f1(8 + t * 14)}" ry="${f1(3 + t * 4)}" fill="#c9b0b8" opacity=".45"/>`; }
       // NEAR: rose beds along the bottom
       const top = Math.max(Z.gb + 40, G - 60);

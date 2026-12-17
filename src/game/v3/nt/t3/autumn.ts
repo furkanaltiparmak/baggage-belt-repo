@@ -34,7 +34,9 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz - 200}" width="${Z.W}" height="220" fill="${K.lin([[0, '#f2b45a', 0], [1, '#f2b45a', 0.35]])}"/>`;
       // forest floor and the path winding back behind the board
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#8a4a22'], [1, '#4a2410']])}"/>`;
+      o += '<g opacity=".5">'; // behind the cells: kept quiet so the bags read first
       o += `<path d="M${Z.cx + 10} ${hz} C${Z.cx - 40} ${hz + 80} ${Z.cx + Z.W * 0.25} ${hz + 180} ${Z.cx - Z.W * 0.05} ${BZ} L${Z.cx + Z.W * 0.32} ${BZ} C${Z.cx + Z.W * 0.4} ${hz + 200} ${Z.cx} ${hz + 90} ${Z.cx + 22} ${hz} Z" fill="${K.lin([[0, '#c89a5a'], [1, '#a8784a']])}"/>`;
+      o += '</g>';
       for (let i = 0; i < 70; i++) o += maple(Z.L + r() * Z.W, hz + 10 + r() * (BZ - hz), 3 + r() * 3, r() * 360, ['#e5533a', '#f2a03a', '#c8402e', '#ffd23f'][i % 4]);
       // light shafts from the upper left, slanting right, over the whole scene (soft, additive)
       for (let i = 0; i < 4; i++) { const x = Z.L + Z.W * (0.05 + i * 0.22); o += `<path d="M${f1(x)} ${Z.roadY} L${f1(x + 60)} ${Z.roadY} L${f1(x + Z.W * 0.5 + 90)} ${BZ} L${f1(x + Z.W * 0.5)} ${BZ} Z" fill="#fff6d0" opacity="${(0.06 + (i % 2) * 0.03).toFixed(2)}"><animate attributeName="opacity" values="${(0.06 + (i % 2) * 0.03).toFixed(2)};${(0.11 + (i % 2) * 0.03).toFixed(2)};${(0.06 + (i % 2) * 0.03).toFixed(2)}" dur="${7 + i}s" repeatCount="indefinite"/></path>`; }

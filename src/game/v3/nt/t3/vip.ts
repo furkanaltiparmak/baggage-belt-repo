@@ -24,7 +24,9 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${wx0}" y="${wy0}" width="${wx1 - wx0}" height="${wy1 - wy0}" fill="${K.lin([[0, '#0a1430'], [0.6, '#1a2a5a'], [1, '#3a2a5a']])}"/>`;
       const sky = wy0 + (wy1 - wy0) * 0.55;
       let x = wx0;
-      while (x < wx1) { const w = 14 + r() * 30, h = 30 + r() * (sky - wy0) * 0.7; o += `<rect x="${f1(x)}" y="${f1(sky - h)}" width="${f1(w)}" height="${f1(h)}" fill="#0a0e1e"/>` + windows(r, x + 2, sky - h + 4, w - 4, h - 8, 3, 3, 3, 4, '#ffd88a', 0.35); x += w + 2; }
+      o += '<g opacity=".55">'; // skyline behind the cells: lit windows kept sparse and dim so they don't read as a dot pattern between the bags
+      while (x < wx1) { const w = 14 + r() * 30, h = 30 + r() * (sky - wy0) * 0.7; o += `<rect x="${f1(x)}" y="${f1(sky - h)}" width="${f1(w)}" height="${f1(h)}" fill="#0a0e1e"/>` + windows(r, x + 2, sky - h + 4, w - 4, h - 8, 3, 3, 5, 7, '#ffd88a', 0.18); x += w + 2; }
+      o += '</g>';
       o += `<rect x="${wx0}" y="${sky}" width="${wx1 - wx0}" height="${wy1 - sky}" fill="#0a0c18"/>`;
       for (let i = 0; i < 2; i++) { const yy = sky + 20 + i * 30; for (let k = 0; k < 24; k++) o += `<circle cx="${f1(wx0 + ((wx1 - wx0) * k) / 24)}" cy="${yy + k * 0.6}" r="1.4" fill="${i ? '#3aa0ff' : '#ffd23f'}" opacity=".8"/>`; }
       o += `<circle cx="${f1(wx0 + (wx1 - wx0) * 0.3)}" cy="${f1(sky + 20)}" r="2" fill="#fff"><animate attributeName="cx" values="${f1(wx0 + (wx1 - wx0) * 0.1)};${f1(wx1)}" dur="12s" repeatCount="indefinite"/></circle>`;
