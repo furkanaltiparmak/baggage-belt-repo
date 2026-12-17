@@ -177,6 +177,8 @@ What is new and where to find it:
 Ads: Google AdMob with mediation (Unity Ads, Liftoff, Mintegral). The App Tracking Transparency prompt is shown before personalized ads; the game works the same if the player declines. Rewarded ads are always optional.
 
 Level data, daily puzzles, prices of cosmetic items and short in-game messages are plain data downloaded from our server; no executable code is downloaded.
+
+The build also contains more coin-bought cosmetics (themes, trails, tap effects, celebrations) that we will switch on later from our server; they appear in the same Shop tabs and nothing else changes.
 ```
 
 - ⚠ **Kontrol et:** Ödüllü reklamla seriyi kurtarma panelde açık (`streak.save.ad`). Kapatırsan 1. maddedeki "by watching an optional rewarded ad or" kısmını sil.
