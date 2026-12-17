@@ -157,9 +157,9 @@ Sürüm sayfasının altında **Uygulama İnceleme Bilgileri** bölümü:
 - **İletişim bilgileri:** ad, telefon, e-posta. Önceki sürümdeki bilgiler duruyorsa değiştirme.
 - **Notlar:** Aşağıdaki İngilizce taslak.
 
-⚠ **Karar:** Günün bulmacası, oyuncu 10. bölümü geçince açılır (panel: `daily.from`, varsayılan 10). İncelemeci büyük olasılıkla o kadar oynamaz.
-- **Önerim:** İnceleme süresince panelde günün bulmacasının açılış bölümünü **0** yap. 0 olunca ilk açılıştan görünür; onaydan sonra 10'a geri al.
-- Notun ikinci maddesi bunu varsayıyor. Değiştirmeyeceksen o maddedeki "During review…" cümlesini sil, yerine "It opens after level 10." yaz.
+**Günün bulmacası:** Oyuncu 10. bölümü geçince açılır (panel: `daily.from`, varsayılan 10). İncelemeci büyük olasılıkla o kadar oynamaz.
+- **Karar verildi:** İnceleme süresince panelde günün bulmacasının açılış bölümü (`daily.from`) **1** olacak (panel 0 kabul etmiyor). 1 olunca bulmaca ilk bölüm kazanılınca açılır; onaydan sonra 10'a geri al.
+- Notun ikinci maddesi bunu varsayıyor ("During review it opens after the first level is won.").
 
 ```
 Thank you for reviewing Baggage Belt 1.2.
@@ -168,12 +168,11 @@ No account or login is needed.
 
 What is new and where to find it:
 1. Daily streak: winning a level (or the daily puzzle) on consecutive days builds a streak shown on the home screen. Every day gives a small reward; on every 7th day the player opens a chest with a fixed, listed content (coins and boosters). Chests are earned by playing only; nothing random is sold. If a day is missed, the streak can be kept once by watching an optional rewarded ad or spending in-game coins.
-2. Daily puzzle: every day all players get the same puzzle, delivered from our server as level data (no executable code). It is on the home screen. During review it is open from the first launch. A records screen shows the player's own results.
-3. Five new shop themes (VIP Lounge, Istanbul, Cappadocia, Paris, Amsterdam): cosmetic, bought with in-game coins in Shop → Themes.
-4. New in-app purchases, both included with this version:
+2. Daily puzzle: every day all players get the same puzzle, delivered from our server as level data (no executable code). It is on the home screen. During review it opens after the first level is won. A records screen shows the player's own results.
+3. New in-app purchases, both included with this version:
    - Rescue Pack (com.sixfin.bagajbandi.rescue2, consumable): offered on the fail card when all docks are full. It continues the level and adds 3000 coins plus 3 of each booster. To see it: start any level and fill all docks.
    - No-Ads Pack (com.sixfin.bagajbandi.noadsplus, non-consumable): in the Shop tab. It removes the interstitial ads between levels and adds 1500 coins plus 2 of each booster once. Restore purchases (Settings) brings back the ad-free play on another device. It is not offered to players who already own Remove Ads.
-5. Music and sound fixes: the game's music no longer starts over audio from another app, and it resumes correctly after the app returns from the background.
+4. Music and sound fixes: the game's music no longer starts over audio from another app, and it resumes correctly after the app returns from the background.
 
 Ads: Google AdMob with mediation (Unity Ads, Liftoff, Mintegral). The App Tracking Transparency prompt is shown before personalized ads; the game works the same if the player declines. Rewarded ads are always optional.
 
@@ -201,4 +200,4 @@ Level data, daily puzzles, prices of cosmetic items and short in-game messages a
 - [ ] `rescue2` ve `noadsplus` sürüme eklenmiş, ikisi de "Göndermeye Hazır".
 - [ ] Uygulama Gizliliği yayımlandı: Cihaz Kimliği izleme ve ilişkili, oyunun kendi verisi ilişkisiz.
 - [ ] "Oturum açma gerekli" işaretsiz, inceleme notu yapıştırıldı.
-- [ ] Panelde: sürüm kontrolündeki "en düşük sürüm" 1.1.0'ın üstüne çıkmadı (incelemeci "güncelle" ekranında kalmasın); günün bulmacası açılışı 0 (öneriyi aldıysan).
+- [ ] Panelde: sürüm kontrolündeki "en düşük sürüm" 1.1.0'ın üstüne çıkmadı (incelemeci "güncelle" ekranında kalmasın); günün bulmacası açılışı (`daily.from`) 1.
