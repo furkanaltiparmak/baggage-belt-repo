@@ -3,7 +3,7 @@
 // {notice: {id, title, body, button, url, minV, maxV}}; the game reports "notice" events
 // ({id, act: "show" | "tap"}) so the panel can count views and button taps.
 import { LANG_TR, LANGS } from './editor.js';
-import { esc, page, flashOf } from './ui.js';
+import { badge, empty, esc, flashOf, header, page, settingRow, toggle } from './ui.js';
 import { cmpVersion } from './versionpage.js';
 
 export const NOTICES_SCHEMA = `
@@ -57,16 +57,17 @@ function form(n) {
     <input name="t_${l}" value="${esc(tx[l]?.t ?? '')}" maxlength="60" placeholder="Başlık" ${req ? 'required' : ''} data-l="${l}" data-k="t">
     <textarea name="b_${l}" maxlength="400" rows="3" placeholder="Metin" ${req ? 'required' : ''} data-l="${l}" data-k="b">${esc(tx[l]?.b ?? '')}</textarea>
     <input name="k_${l}" value="${esc(tx[l]?.k ?? '')}" maxlength="24" placeholder="Buton yazısı (boş: Tamam / OK)" data-l="${l}" data-k="k"></div>`;
-  return `<form method="post" action="/notices/save" class="panel setcard noticeform">
+  return `<form method="post" action="/notices/save" class="panel setcard noticeform" id="yeni">
     <input type="hidden" name="id" value="${n?.id ?? ''}">
-    <div class="card-h"><h2>${n ? `Duyuru #${n.id}` : 'Yeni duyuru'}</h2><span class="muted small">* zorunlu; boş diller İngilizce metni gösterir</span></div>
+    <div class="card-h"><h2>${n ? `Duyuru #${n.id}` : 'Yeni duyuru'}</h2>${n ? '<a class="btn" href="/notices#yeni">+ Yeni duyuru</a>' : ''}</div>
+    ${settingRow({ label: 'Durum', help: 'Açık duyuru oyuna gider. Açınca diğer açık duyuru kapanır.', control: toggle('active', !!n?.active) })}
+    <p class="muted small" style="padding:10px 20px 0;margin:0">* zorunlu; boş diller İngilizce metni gösterir.</p>
     <div class="nf-body"><div>${field('tr', true)}${field('en', true)}
       <details><summary class="small">Diğer diller (${LANGS.length - 2})</summary>${LANGS.slice(2).map((l) => field(l, false)).join('')}</details></div>
       <div class="nf-side">
         <label>Buton linki (boş: buton sadece kapatır)<input name="url" value="${esc(n?.url ?? '')}" placeholder="https://…" class="mono"></label>
         <div class="row"><label>Başlangıç (İstanbul saati)<input type="datetime-local" name="starts" value="${toInput(n?.starts)}"></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(n?.ends)}"></label></div>
-        <div class="row"><label>En düşük sürüm<input name="min_v" value="${esc(n?.min_v ?? '')}" placeholder="ör. 1.1.0"></label><label>En yüksek sürüm<input name="max_v" value="${esc(n?.max_v ?? '')}" placeholder="boş: hepsi"></label></div>
-        <label class="tick"><input type="checkbox" name="active" value="1" ${n?.active ? 'checked' : ''}>Yayında (açılınca diğer duyuru kapanır)</label>
+        <div><span class="small" style="display:block;margin-bottom:4px">Hangi sürümler görsün</span><div class="row" style="align-items:center;gap:6px;flex-wrap:nowrap"><input name="min_v" value="${esc(n?.min_v ?? '')}" placeholder="1.1.0" aria-label="En düşük sürüm" style="width:110px">–<input name="max_v" value="${esc(n?.max_v ?? '')}" placeholder="boş = hepsi" aria-label="En yüksek sürüm" style="width:130px"></div></div>
         <div class="phone" aria-label="Önizleme"><div class="phone-in"><div class="pv-card"><b data-pv="t">Başlık</b><p data-pv="b">Metin</p><span class="pv-btn" data-pv="k">Tamam</span></div></div>
           <div class="seg pv-lang"><label><input type="radio" name="pvl" value="tr" checked><span>TR</span></label><label><input type="radio" name="pvl" value="en"><span>EN</span></label></div></div>
       </div></div>
@@ -88,20 +89,21 @@ export async function noticesPage(db, url) {
   ]);
   const st = new Map(stats.rows.map((r) => [r.id, r]));
   const edit = url.searchParams.get('id') ? list.rows.find((n) => n.id === Number(url.searchParams.get('id'))) : null;
+  const on = list.rows.find((n) => n.active);
   const rows = list.rows.map((n) => {
     const s = state(n);
     const x = st.get(n.id);
-    return `<tr><td><a href="/notices?id=${n.id}">#${n.id}</a> ${esc(n.texts?.tr?.t ?? '')}</td><td><span class="tag ${TAG[s]}">${s}</span></td>
-      <td>${n.starts ? esc(fmt(n.starts)) : '–'} → ${n.ends ? esc(fmt(n.ends)) : '–'}</td><td>${esc([n.min_v, n.max_v].filter(Boolean).join(' – ') || 'hepsi')}</td>
-      <td>${x?.shown ?? 0}</td><td>${n.url ? (x?.tapped ?? 0) : '<span class="muted">–</span>'}</td>
-      <td><form method="post" action="/notices/toggle" class="inline"><input type="hidden" name="id" value="${n.id}"><button>${n.active ? 'Kapat' : 'Yayına al'}</button></form>
-        <form method="post" action="/notices/delete" class="inline" data-confirm="Duyuru #${n.id} silinsin mi? Oyunda gösteriliyorsa bir sonraki açılışta kalkar. Geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Duyuruyu sil"><input type="hidden" name="id" value="${n.id}"><button class="danger">Sil</button></form></td></tr>`;
+    const title = n.texts?.tr?.t ?? '';
+    const ask = n.active ? `“${title}” duyurusu oyundan kalkacak.` : `“${title}” duyurusu oyuna alınacak${on && on.id !== n.id ? `; açık olan “${on.texts?.tr?.t ?? `#${on.id}`}” duyurusu kapanacak` : ''}. Oyuncular bir sonraki açılışta görür.`;
+    return `<tr${edit?.id === n.id ? ' class="sel"' : ''}><td data-label="Duyuru"><a href="/notices?id=${n.id}#yeni">#${n.id}</a> ${esc(title)}</td><td data-label="Durum">${badge(s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : '', s === 'yayında' ? 'oyunda' : s)}</td>
+      <td data-label="Oyunda"><form method="post" action="/notices/toggle" class="inline" data-confirm="${esc(ask)}" data-confirm-tone="calm" data-confirm-ok="${n.active ? 'Kapat' : 'Oyuna al'}"><input type="hidden" name="id" value="${n.id}"><span class="seg sm"><label><input type="radio" ${n.active ? 'checked' : ''} onclick="${n.active ? 'return false' : 'event.preventDefault();this.form.requestSubmit()'}"><span>Açık</span></label><label><input type="radio" ${n.active ? '' : 'checked'} onclick="${n.active ? 'event.preventDefault();this.form.requestSubmit()' : 'return false'}"><span>Kapalı</span></label></span></form></td>
+      <td data-label="Tarih">${n.starts ? esc(fmt(n.starts)) : '–'} → ${n.ends ? esc(fmt(n.ends)) : '–'}</td><td data-label="Sürüm">${esc([n.min_v, n.max_v].filter(Boolean).join(' – ') || 'hepsi')}</td>
+      <td data-label="Gören">${x?.shown ?? 0}</td><td data-label="Butona basan">${n.url ? (x?.tapped ?? 0) : '<span class="muted">–</span>'}</td>
+      <td><form method="post" action="/notices/delete" class="inline" data-confirm="Duyuru #${n.id} silinsin mi? Oyunda gösteriliyorsa bir sonraki açılışta kalkar. Geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Duyuruyu sil"><input type="hidden" name="id" value="${n.id}"><button class="iconb red" aria-label="Duyuru #${n.id} sil">✕</button></form></td></tr>`;
   }).join('');
-  const body = `<div class="top"><div><h1>Duyurular</h1><p class="muted" style="margin:0">Oyuncular oyunu açınca bir kez gördüğü mesaj. Ayda birkaç kezden fazla kullanma; her açılışta pencere oyuncuyu bıktırır.</p></div>
-      ${edit ? '<a class="btn" href="/notices">+ Yeni duyuru</a>' : ''}</div>
-    ${form(edit)}
-    <h2>Duyurular</h2>
-    ${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Duyuru</th><th>Durum</th><th>Tarih</th><th>Sürüm</th><th>Gören</th><th>Butona basan</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Henüz duyuru yok.</p>'}`;
+  const body = `${header('Duyurular', 'Oyuncular oyunu açınca bir kez gördüğü mesaj. Ayda birkaç kezden fazla kullanma; her açılışta pencere oyuncuyu bıktırır.', { actions: '<a class="btn primary" href="/notices#yeni">+ Yeni duyuru</a>' })}
+    ${list.rows.length ? `<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="scroll flat cardable"><table><thead><tr><th>Duyuru</th><th>Durum</th><th>Oyunda</th><th>Tarih (İstanbul)</th><th>Sürüm</th><th>Gören</th><th>Butona basan</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>` : `<div class="panel">${empty({ title: 'Henüz duyuru yok', why: 'Aşağıdan ilk duyuruyu yaz.' })}</div>`}
+    ${form(edit)}`;
   return page('/notices', 'Duyurular', body + SCRIPT, flashOf(url));
 }
 

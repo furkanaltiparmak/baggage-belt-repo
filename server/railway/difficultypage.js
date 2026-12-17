@@ -15,8 +15,8 @@ import { tierFor } from './core/tier.ts';
 import { PRESETS, presetsFor, TIER_KEYS } from './difficulty.js';
 import { active } from './editor.js';
 import { loadPlan } from './citiespage.js';
-import { esc, page, flashOf } from './ui.js';
-import { botName, botShort } from './terms.js';
+import { attention, badge, esc, flashOf, header, more, page } from './ui.js';
+import { botName, STATE } from './terms.js';
 
 /** Upper edge of each step on the difficulty scale (step 10 has no upper edge). */
 // Cut where the measured settings fall (difficulty-scale.json, 2026-12-13): B0 ×0.5–0.9 · B0 ×1–1.1 ·
@@ -120,7 +120,7 @@ export async function difficultyPage(db, url) {
     const x = LEFT + i * (W + GAP);
     if (gr.d === null) return `<rect x="${x}" y="${y(100)}" width="${W}" height="${H}" class="dnone"/>`;
     const top = y(gr.d), h = Math.max(2, TOP + H - top);
-    const tip = `${gr.c.name} ${gr.lo}–${gr.hi} · ${botShort(gr.g.bot)} ${multText(gr.g)} · zorluk ${r1(gr.d)} · basamak ${gr.step} (${stepName(gr.step)}) · ${gr.measured ? `ölçüldü (${gr.count} bölüm)` : 'tahmini'}${gr.delta ? ` · önceki gruba göre ${gr.delta > 0 ? '+' : ''}${gr.delta}` : ''}`;
+    const tip = `${gr.c.name} ${gr.lo}–${gr.hi} · ${botName(gr.g.bot)} ${multText(gr.g)} · zorluk ${r1(gr.d)} · basamak ${gr.step} (${stepName(gr.step)}) · ${gr.measured ? `ölçüldü (${gr.count} bölüm)` : 'tahmini'}${gr.delta ? ` · önceki gruba göre ${gr.delta > 0 ? '+' : ''}${gr.delta}` : ''}`;
     return `<g class="dbar ${gr.measured ? '' : 'est'} ${flagged.has(gr) ? 'warn' : ''}" data-tip="${esc(tip)}"><rect x="${x - GAP / 2}" y="${TOP}" width="${W + GAP}" height="${H}" class="dhit"/><path d="M${x},${TOP + H} V${top + 4} q0,-4 4,-4 h${W - 8} q4,0 4,4 V${TOP + H} Z" class="dfill"/>${flagged.has(gr) ? `<text x="${x + W / 2}" y="${top - 6}" class="dwarn">!</text>` : ''}</g>`;
   }).join('');
   let k = 0;
@@ -137,36 +137,41 @@ export async function difficultyPage(db, url) {
     const gs = groups.filter((x) => x.c.idx === c.idx);
     const st = gs.filter((x) => x.step !== null);
     const avg = st.length ? st.reduce((s, x) => s + x.step, 0) / st.length : null;
-    const state = gs.every((x) => x.state === 'open') ? '<span class="tag green">açık</span>' : gs.some((x) => x.state === 'open') ? '<span class="tag yellow">kısmen açık</span>' : gs.every((x) => x.state === 'pub') ? '<span class="tag">yayında</span>' : gs.some((x) => x.state === 'draft') ? '<span class="tag yellow">taslak</span>' : '<span class="tag red">üretilmedi</span>';
-    const chips = gs.map((x) => `<span class="dchip s${x.step ?? 0} ${x.measured ? '' : 'est'} ${flagged.has(x) ? 'warn' : ''}" title="${x.lo}–${x.hi} · ${x.measured ? 'ölçüldü' : 'tahmini'}">${x.lo}–${x.hi} · ${botShort(x.g.bot)} ${multText(x.g)} · <b>${x.step ?? '–'}</b></span>`).join('');
+    const state = gs.every((x) => x.state === 'open') ? badge('green', STATE.live) : gs.some((x) => x.state === 'open') ? badge('yellow', `kısmen ${STATE.live}`) : gs.every((x) => x.state === 'pub') ? badge('info', STATE.ready) : gs.some((x) => x.state === 'draft') ? badge('yellow', 'taslak') : badge('', 'üretilmedi');
+    // One small bar per ten-level group: height = step (1–10), the label on hover.
+    const chips = `<div class="dmini">${gs.map((x) => `<i class="${x.measured ? '' : 'est'} ${flagged.has(x) ? 'warn' : ''}" style="height:${x.step ? x.step * 10 : 4}%" title="${x.lo}–${x.hi} · ${esc(botName(x.g.bot))} ${multText(x.g)} · basamak ${x.step ?? '–'} · ${x.measured ? 'ölçüldü' : 'tahmini'}"></i>`).join('')}</div>`;
     // Change against the city before, in steps (the city-to-city wave).
     const diff = avg !== null && prevAvg !== null ? r1(avg - prevAvg) : null;
     if (avg !== null) prevAvg = avg;
     const diffHtml = diff === null ? '<span class="muted">–</span>' : `<b class="${Math.abs(diff) >= STEP_WARN ? 'bad' : ''}">${diff > 0 ? '+' : ''}${diff}</b> <span class="muted small">${diff > 0.4 ? 'daha zor' : diff < -0.4 ? 'daha kolay' : 'benzer'}</span>`;
-    return `<tr><td><a href="/groups?c=${c.idx}"><b>${esc(c.name)}</b></a><div class="muted small">${c.start}–${c.end}</div></td><td>${state}</td><td><div class="dchips">${chips}</div></td><td>${avg === null ? '–' : `<b>${r1(avg)}</b> <span class="muted small">${stepName(Math.round(avg))}</span>`}</td><td>${diffHtml}</td></tr>`;
+    return `<tr><td data-label="Şehir"><a href="/groups?c=${c.idx}"><b>${esc(c.name)}</b></a><div class="muted small">${c.start}–${c.end}</div></td><td data-label="Durum">${state}</td><td data-label="10'luk gruplar">${chips}</td><td data-label="Ortalama basamak">${avg === null ? '–' : `<b>${r1(avg)}</b> <span class="muted small">${stepName(Math.round(avg))}</span>`}</td><td data-label="Önceki şehre göre">${diffHtml}</td></tr>`;
   }).join('');
 
   // ---- scale reference
   const scaleRows = BOTS.map((b) => `<tr><td><b>${esc(botName(b.id))}</b></td>${PRESETS.map((m) => {
     const v = scale?.scale?.[`${b.id}|${m}`];
     const off = !presetsFor(b.id).includes(m);
-    return v ? `<td class="${off ? 'off' : ''}" title="B0 %${v.b0} · B3 %${v.b3} · H10 %${v.h10} (${v.n} bölüm)${off ? ' · panelde sunulmuyor: daha basit bir bot aynı zorluğu veriyor' : ''}"><b>${stepOf(v.d)}</b> <span class="muted small">${r1(v.d)}</span></td>` : '<td class="muted">–</td>';
+    return v ? `<td class="${off ? 'off' : ''}" title="${esc(botName('b0'))} %${v.b0} · ${esc(botName('b3'))} %${v.b3} · ${esc(botName('h10'))} %${v.h10} (${v.n} bölüm)${off ? ' · panelde sunulmuyor: daha basit bir bot aynı zorluğu veriyor' : ''}"><b>${stepOf(v.d)}</b> <span class="muted small">${r1(v.d)}</span></td>` : '<td class="muted">–</td>';
   }).join('')}</tr>`).join('');
 
   const measuredN = groups.filter((x) => x.measured).length;
-  const body = `<div class="top"><div><h1>Zorluk haritası</h1><p class="muted" style="margin:0">Planlanan bütün şehirlerin her 10'luk grubu, oyun sırasıyla ve aynı ölçekte. Zorluk = 100 − üç botun (B0, B3, H10) ortalama kazanma oranı; böylece farklı hakem bot ve çarpanlar karşılaştırılabilir. Şehirler arası dalga istenir; art arda iki grup arasında ${STEP_WARN} basamak ya da daha büyük fark uyarılır.</p></div></div>
-    <div class="cards">${[['10\'luk grup', groups.length], ['Ölçülen', `${measuredN} / ${groups.length}`], ['Sert geçiş', warns.length]].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
+  const warnItems = warns.map((w) => ({
+    level: w.q.hi <= a.open ? 'info' : 'red',
+    title: `${w.p.c.name} ${w.p.lo}–${w.p.hi} → ${w.q.c.name === w.p.c.name ? '' : `${w.q.c.name} `}${w.q.lo}–${w.q.hi} arasında zorluk birden ${Math.abs(w.delta)} basamak ${w.delta > 0 ? 'artıyor' : 'düşüyor'}`,
+    text: w.q.hi <= a.open ? 'Bu bölümler oyunda, değişmez.' : `Basamak ${w.p.step} → ${w.q.step}.`,
+    href: w.q.hi <= a.open ? '' : `/groups?c=${w.q.c.idx}`, link: 'Ayarla',
+  }));
+  const body = `${header('Zorluk haritası', `Her 10 bölümün ne kadar zor olduğu. Çubuk ne kadar yüksekse o kadar zor. Şehirler arası dalga istenir; art arda iki grup arasında ${STEP_WARN} basamak ya da daha büyük fark uyarılır.`)}
+    ${warnItems.length ? attention(warnItems, 'Sert geçişler') : ''}
     ${scale ? '' : '<p class="flash">Ölçek dosyası (difficulty-scale.json) yok: üretilmemiş grupların zorluğu tahmin edilemiyor.</p>'}
-    <h2>Gruplar</h2>
     <div class="panel">${chart}<p class="dlegend"><span><i class="lg m"></i>Ölçüldü (bölümlerin kendi bot sonuçları)</span><span><i class="lg e"></i>Tahmini (plan ayarından)</span><span><b class="dwarn">!</b> Sert geçiş</span><span class="muted">Soldaki sayılar basamak (1 Çok rahat … 10 Tepe)</span></p></div>
-    <h2>Sert geçişler</h2>
-    ${warns.length ? `<div class="panel"><ul class="dwarns">${warns.map((w) => `<li><b>${esc(w.p.c.name)} ${w.p.lo}–${w.p.hi}</b> (basamak ${w.p.step}) → <b>${esc(w.q.c.name)} ${w.q.lo}–${w.q.hi}</b> (basamak ${w.q.step}): <span class="${w.delta > 0 ? 'bad' : ''}">${w.delta > 0 ? '+' : ''}${w.delta} basamak</span>${w.q.hi <= a.open ? ' <span class="muted small">açık, değişmez</span>' : ` <a href="/groups?c=${w.q.c.idx}">ayarla</a>`}</li>`).join('')}</ul></div>` : '<p class="muted">Sert geçiş yok.</p>'}
+    <div class="cards">${[['10\'luk grup', groups.length], ['Ölçülen', `${measuredN} / ${groups.length}`], ['Sert geçiş', warns.length]].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
     <h2>Şehirler</h2>
-    <div class="scroll"><table><thead><tr><th>Şehir</th><th>Durum</th><th>10'luk gruplar (hakem, çarpan, basamak)</th><th>Ortalama basamak</th><th>Önceki şehre göre</th></tr></thead><tbody>${cityRows}</tbody></table></div>
-    <h2>Basamak cetveli</h2>
-    <p class="muted small">Her hakem bot ve çarpanın basamağı (küçük sayı: ölçekteki zorluk). ${scale ? `Bu bilgisayarda ölçüldü (${esc(scale.made)}, bölüm ${esc(scale.levels)}); üstüne gelince botların kazanma oranları görünür. Soluk hücreler panelde sunulmuyor: aynı zorluğu daha basit bir bot zaten veriyor.` : ''}</p>
+    <style>.dmini{display:flex;align-items:flex-end;gap:3px;height:34px;min-width:60px}.dmini i{display:block;width:10px;background:var(--yellow);border-radius:3px 3px 1px 1px;min-height:3px}.dmini i.est{background:rgba(255,199,44,.35)}.dmini i.warn{background:var(--red)}</style>
+    <div class="scroll cardable"><table><thead><tr><th>Şehir</th><th>Durum</th><th>10'luk gruplar</th><th>Ortalama basamak</th><th>Önceki şehre göre</th></tr></thead><tbody>${cityRows}</tbody></table></div>
+    ${more('Gelişmiş: basamak cetveli', `<p class="muted small">Her hakem bot ve çarpanın basamağı (küçük sayı: ölçekteki zorluk). Zorluk = 100 − üç botun ortalama kazanma oranı. ${scale ? `Bu bilgisayarda ölçüldü (${esc(scale.made)}, bölüm ${esc(scale.levels)}); üstüne gelince botların kazanma oranları görünür. Soluk hücreler panelde sunulmuyor: aynı zorluğu daha basit bir bot zaten veriyor.` : ''}</p>
     <div class="scroll"><table class="dscale"><thead><tr><th>Hakem</th>${PRESETS.map((m) => `<th>×${m}</th>`).join('')}</tr></thead><tbody>${scaleRows}</tbody></table></div>
-    <p class="muted small">Basamaklar: ${STEPS.map(([hi, n], i) => `${i + 1} ${n}${hi < Infinity ? ` (<${hi})` : ''}`).join(' · ')}.</p>
+    <p class="muted small">Basamaklar: ${STEPS.map(([hi, n], i) => `${i + 1} ${n}${hi < Infinity ? ` (<${hi})` : ''}`).join(' · ')}.</p>`)}
     <script>(function(){var box=document.querySelector('.dchart'),tip=box&&box.querySelector('.dtip');if(!box)return;
       box.querySelectorAll('.dbar').forEach(function(g){g.addEventListener('mouseenter',function(){tip.textContent=g.dataset.tip;tip.hidden=false});
         g.addEventListener('mousemove',function(e){var r=box.getBoundingClientRect();tip.style.left=Math.min(e.clientX-r.left+box.scrollLeft+12,box.scrollWidth-260)+'px';tip.style.top=(e.clientY-r.top+12)+'px'});

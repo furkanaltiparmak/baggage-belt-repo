@@ -71,3 +71,13 @@ export const NAV_GROUPS = [
 
 /** The phone's bottom bar (2.5): four pages, then "Menü". [href, short label]. */
 export const PHONE_TABS = [['/overview', 'Bugün'], ['/players', 'Oyuncular'], ['/groups', 'Şehirler'], ['/daily', 'Bulmaca']];
+
+/** Product names for the panel (store products, src/config.ts PRODUCTS); the code stays in the row's detail. */
+export const PRODUCT_NAMES = {
+  'coins.small': 'Jeton paketi 1.000', 'coins.medium': 'Jeton paketi 3.000', 'coins.large': 'Jeton paketi 7.000',
+  rescue: 'Kurtarma paketi (1.1)', rescue2: 'Kurtarma paketi', noads: 'Reklamsız', noadsplus: 'Reklamsız artı',
+};
+export const productName = (k) => PRODUCT_NAMES[k] ?? String(k ?? '–');
+/** Boosters (jokers) by their event id. */
+export const BOOSTER_NAMES = { crane: 'Vinç', sorter: 'Ayırıcı', sort: 'Ayırıcı', dock: 'Rampa' };
+export const boosterName = (k) => BOOSTER_NAMES[k] ?? String(k ?? '–');

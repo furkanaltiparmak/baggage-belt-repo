@@ -2,7 +2,7 @@
 // the version players are told about (suggested update, can be dismissed). Sent to the game with
 // /levels.json as {update: {min, latest, url}}; the game (1.1 and later) shows its own screens in
 // the player's language. Version 1.0 ignores it: it has no update screen.
-import { esc, page, flashOf } from './ui.js';
+import { badge, esc, flashOf, fmt, header, helpBox, page, saveBar, setCard, settingRow } from './ui.js';
 
 export const STORE_URL = 'https://apps.apple.com/app/id6840464543';
 const SEMVER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -48,35 +48,29 @@ export async function versionPage(db, url) {
   const reach = (min) => seen.filter((r) => min && cmpVersion(r.ver, min) < 0);
   const blocked = reach(v.min).filter((r) => cmpVersion(r.ver, FIRST_AWARE) >= 0).reduce((t, r) => t + Number(r.players), 0);
   const tooOld = reach(v.min).filter((r) => cmpVersion(r.ver, FIRST_AWARE) < 0).reduce((t, r) => t + Number(r.players), 0);
-  const when = v.updated ? new Date(v.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
   const status = v.min
     ? `<b>${esc(v.min)}</b> altındaki sürümler oyunu açınca <b>güncellemeden devam edemez</b>.`
     : 'Zorunlu güncelleme yok.';
   const suggest = v.latest ? `<b>${esc(v.latest)}</b> altındakilere "Yeni sürüm var" uyarısı (kapatılabilir) gösterilir.` : 'Güncelleme uyarısı yok.';
   const rows = seen.length
-    ? seen.map((r) => `<tr><td><code>${esc(r.ver)}</code>${cmpVersion(r.ver, FIRST_AWARE) < 0 ? ' <span class="tag">ayarı tanımaz</span>' : ''}</td><td>${esc(r.players)}</td><td>${v.min && cmpVersion(r.ver, v.min) < 0 ? (cmpVersion(r.ver, FIRST_AWARE) < 0 ? '<span class="muted">etkilenmez</span>' : '<span class="tag red">zorunlu güncelleme</span>') : v.latest && cmpVersion(r.ver, v.latest) < 0 ? '<span class="tag yellow">uyarı</span>' : '<span class="muted">–</span>'}</td></tr>`).join('')
+    ? seen.map((r) => `<tr><td><code>${esc(r.ver)}</code>${cmpVersion(r.ver, FIRST_AWARE) < 0 ? ` ${badge('', 'ayarı tanımaz')}` : ''}</td><td>${esc(r.players)}</td><td>${v.min && cmpVersion(r.ver, v.min) < 0 ? (cmpVersion(r.ver, FIRST_AWARE) < 0 ? '<span class="muted">etkilenmez</span>' : badge('red', 'zorunlu güncelleme')) : v.latest && cmpVersion(r.ver, v.latest) < 0 ? badge('yellow', 'uyarı') : '<span class="muted">–</span>'}</td></tr>`).join('')
     : '<tr><td colspan="3" class="muted">Son 7 günde veri yok.</td></tr>';
-  const body = `<div class="top"><div><h1>Sürüm kontrolü</h1><p class="muted" style="margin:0">Oyuncuları yeni sürüme yönlendirmek için. Oyun, mesajları oyuncunun dilinde kendisi gösterir.</p></div></div>
+  const body = `${header('Sürüm kontrolü', 'Oyuncuları yeni sürüme yönlendirmek için. Oyun, mesajları oyuncunun dilinde kendisi gösterir.')}
     <div class="settings-grid">
-      <form method="post" action="/version/save" class="panel setcard" data-confirm-if="min" data-confirm="Zorunlu güncelleme: {v} altındaki sürümler oyunu güncellemeden açamaz. Oyuncuların bir kısmı mağazadan güncelleyene kadar oynayamaz." data-confirm-word="GÜNCELLE" data-confirm-ok="Zorunlu yap" data-confirm-title="Zorunlu güncelleme">
-        <div class="card-h"><h2>Ayarlar</h2><span class="muted small">Oyuncular bir sonraki açılışta alır</span></div>
-        <div class="setrow"><div><b>Zorunlu güncelleme: en düşük sürüm</b><span>Bunun altındaki sürümler oyunu açınca sadece "Güncelle" ekranını görür. Boş: kapalı.</span></div>
-          <div class="unit"><input name="min" value="${esc(v.min)}" placeholder="ör. 1.1.0" pattern="\\d+\\.\\d+\\.\\d+" aria-label="En düşük sürüm"><em>sürüm</em></div></div>
-        <div class="setrow"><div><b>Önerilen sürüm</b><span>Bunun altındakilere bir kez "Yeni sürüm var" uyarısı çıkar, kapatıp oynamaya devam edebilirler. Boş: kapalı.</span></div>
-          <div class="unit"><input name="latest" value="${esc(v.latest)}" placeholder="ör. 1.1.0" pattern="\\d+\\.\\d+\\.\\d+" aria-label="Önerilen sürüm"><em>sürüm</em></div></div>
-        <div class="setrow"><div><b>App Store linki</b><span>"Güncelle" butonunun açtığı sayfa.</span></div>
-          <input name="url" value="${esc(v.url)}" class="mono" style="width:min(360px,100%)" aria-label="App Store linki"></div>
-        <div class="setfoot"><span class="muted small">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz ayarlanmadı.'}</span><button class="primary">Kaydet</button></div>
+      <form method="post" action="/version/save" id="vform" data-savebar data-confirm-if="min" data-confirm="Zorunlu güncelleme: {v} altındaki sürümler oyunu güncellemeden açamaz. Oyuncular mağazadan güncelleyene kadar oynayamaz." data-confirm-word="{v}" data-confirm-ok="Zorunlu yap" data-confirm-title="Zorunlu güncelleme">
+        ${setCard('Önerilen güncelleme', `${settingRow({ label: 'Önerilen sürüm', help: 'Bunun altındakilere bir kez "Yeni sürüm var" uyarısı çıkar; kapatıp oynamaya devam edebilirler. Boş: kapalı.', control: `<input name="latest" value="${esc(v.latest)}" placeholder="ör. 1.2.0" pattern="\\d+\\.\\d+\\.\\d+" aria-label="Önerilen sürüm" style="width:130px">` })}
+          ${settingRow({ label: 'App Store linki', help: '"Güncelle" butonunun açtığı sayfa.', control: `<input name="url" value="${esc(v.url)}" class="mono" style="width:min(360px,100%)" aria-label="App Store linki">` })}`)}
+        <section class="panel setcard danger-zone dz"><div class="card-h"><h2>Zorunlu güncelleme</h2>${v.min ? badge('red', 'açık') : badge('', 'kapalı')}</div>
+          ${settingRow({ label: 'En düşük sürüm', help: 'Bunun altındaki sürümler oyunu açınca yalnızca "Güncelle" ekranını görür. Boş: kapalı. Kaydederken sürüm numarasını yazarak onaylarsın.', control: `<input name="min" value="${esc(v.min)}" placeholder="boş = kapalı" pattern="\\d+\\.\\d+\\.\\d+" aria-label="En düşük sürüm" style="width:130px">` })}
+        </section>
+        ${saveBar({ note: v.updated ? `Son değişiklik: ${fmt.dateTime(v.updated)}` : 'Henüz ayarlanmadı.' })}
       </form>
       <div class="side-stack">
-        <div class="panel"><div class="card-h"><h2>Şu an</h2></div><p class="big" style="font-size:15px">${status}<br>${suggest}</p>
+        <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2></div><p class="big" style="font-size:15px">${status}<br>${suggest}</p>
           ${v.min ? `<p class="muted small" style="margin:0">Son 7 günde bu ayarla güncellemeye zorlanacak oyuncu: <b>${blocked}</b>${tooOld ? ` · ${tooOld} oyuncu ${FIRST_AWARE} öncesi sürümde (ayarı tanımaz, etkilenmez)` : ''}.</p>` : ''}</div>
         <div class="panel"><div class="card-h"><h2>Son 7 günde sürümler</h2><span class="muted small">${total} oyuncu</span></div>
           <div class="scroll flat"><table><thead><tr><th>Sürüm</th><th>Oyuncu</th><th>Bu ayarla</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-        <div class="panel"><div class="card-h"><h2>Bilmen gerekenler</h2></div><ul class="notes">
-          <li>Bu ayarı oyunun <b>${FIRST_AWARE}</b> ve sonraki sürümleri tanır. 1.0 kullananlar etkilenmez; onları güncellemeye zorlamanın yolu yok.</li>
-          <li>Zorunlu güncellemeyi ancak yeni sürüm <b>App Store'da yayına girdikten sonra</b> aç; yoksa oyuncular güncelleyemeden kilitli kalır.</li>
-          <li>İnternet yokken oyun son bildiği ayarla çalışır.</li></ul></div>
+        ${helpBox([`Bu ayarı oyunun <b>${FIRST_AWARE}</b> ve sonraki sürümleri tanır. 1.0 kullananlar etkilenmez; onları güncellemeye zorlamanın yolu yok.`, 'Zorunlu güncellemeyi ancak yeni sürüm <b>App Store\'da yayına girdikten sonra</b> aç; yoksa oyuncular güncelleyemeden kilitli kalır.', 'İnternet yokken oyun son bildiği ayarla çalışır.'])}
       </div>
     </div>`;
   return page('/version', 'Sürüm kontrolü', body, flashOf(url));

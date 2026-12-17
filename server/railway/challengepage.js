@@ -7,7 +7,7 @@ import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { LANG_TR, LANGS, work } from './editor.js';
-import { esc, page, flashOf } from './ui.js';
+import { badge, empty, esc, flashOf, header, numField, page, setCard, settingRow } from './ui.js';
 import { botName } from './terms.js';
 
 export const CHALLENGE_SCHEMA = `
@@ -96,23 +96,20 @@ function form(c) {
   const locked = c && stateOf(c) !== 'zamanlandı';
   const dis = locked ? 'disabled' : '';
   const start = c?.starts ?? nextMonday();
-  return `<form method="post" action="/challenge/save" class="panel setcard">
+  const multSel = `<select name="mult" data-plain ${dis}>${[...new Set([...presetsFor(c?.bot ?? 'b3'), one])].sort((a, b) => a - b).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${String(p).replace('.', ',')}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('')}</select>`;
+  const botSel = `<select name="bot" data-bot-for="mult" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(botName(b.id))}</option>`).join('')}</select>`;
+  return `<form method="post" action="/challenge/save" id="yeni">
     <input type="hidden" name="id" value="${c?.id ?? ''}">
-    <div class="card-h"><h2>${c ? `Paket #${c.id}` : 'Yeni meydan okuma paketi'}</h2>${c ? '<a class="btn" href="/challenge">+ Yeni</a>' : ''}</div>
-    <div class="setrow notifrow"><div><b>Başlık</b><span>Ana ekrandaki kartta görünür. Türkçe ve İngilizce zorunlu.</span>
-      <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(t[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
-      <div class="nctl"><label>Türkçe<input name="t_tr" value="${esc(t.tr ?? '')}" required maxlength="40" placeholder="Kış maratonu"></label><label>İngilizce<input name="t_en" value="${esc(t.en ?? '')}" required maxlength="40" placeholder="Winter marathon"></label></div></div>
-    <div class="setrow"><div><b>Tarih</b><span>İstanbul saati. Varsayılan: önümüzdeki Pazartesi 00:00'dan bir hafta.</span></div>
-      <div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div></div>
-    <div class="setrow"><div><b>Paket</b><span>Bölüm sayısı, hakem bot ve çarpan (şehirlerdeki gibi). Paket başlayınca bölümler kilitlenir.</span></div>
-      <div class="nctl"><label>Bölüm<input name="len" value="${c?.len ?? 10}" inputmode="numeric" style="width:80px" ${dis}></label>
-        <label>Hakem bot<select name="bot" data-bot-for="mult" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(botName(b.id))}</option>`).join('')}</select></label>
-        <label>Çarpan<select name="mult" data-plain ${dis}>${[...new Set([...presetsFor(c?.bot ?? 'b3'), one])].sort((a, b) => a - b).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}</option>`).join('')}</select></label></div></div>
-    <div class="setrow"><div><b>Ödül</b><span>Her bölüm normal ödülünü verir; jokersiz ve reklamsız geçilen bölüm 2 katını. Paketin hepsini bitirene ek bonus.</span></div>
-      <div class="unit"><input name="bonus" value="${c?.bonus ?? 500}" inputmode="numeric"><em>jeton bonus</em></div></div>
-    <div class="setrow"><div><b>Açılış bölümü</b><span>Kart, ana yolda bu bölüme gelmiş oyunculara görünür (21: ilk şehri bitirenler; 1: herkes). Paket yayındayken de değiştirilebilir; oyunlara en geç 1 dakikada ulaşır.</span></div>
-      <div class="unit"><input name="from" value="${c?.from_level ?? 21}" inputmode="numeric"><em>. bölümden itibaren</em></div></div>
-    <div class="setfoot"><span class="muted small">${locked ? 'Paket başladı: bölümler ve ayarları kilitli; başlık, bitiş, bonus ve açılış bölümü değişebilir.' : 'Kaydedince eksik bölümler arka planda üretilir.'}</span><button class="primary">Kaydet${locked ? '' : ' ve üret'}</button></div>
+    ${setCard(c ? `Paket #${c.id}` : 'Yeni meydan okuma paketi', `
+    ${settingRow({ label: 'Başlık', help: 'Ana ekrandaki kartta görünür. Türkçe ve İngilizce zorunlu.', wide: true, control: `<div class="nctl"><label>Türkçe<input name="t_tr" value="${esc(t.tr ?? '')}" required maxlength="40" placeholder="Kış maratonu"></label><label>İngilizce<input name="t_en" value="${esc(t.en ?? '')}" required maxlength="40" placeholder="Winter marathon"></label></div>
+      <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(t[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details>` })}
+    ${settingRow({ label: 'Tarih', help: 'İstanbul saati. Varsayılan: önümüzdeki Pazartesi 00:00\'dan bir hafta.', wide: true, control: `<div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div>` })}
+    ${settingRow({ label: 'Bölüm sayısı', def: 'Varsayılan 10 · 1–30 arası', control: numField({ name: 'len', value: c?.len ?? 10, unit: 'bölüm', min: 1, max: 30, disabled: locked }) })}
+    ${settingRow({ label: 'Zorluk', help: 'Hakem bot ve zorluk ayarı, şehirlerdeki gibi. Paket başlayınca bölümler kilitlenir.', wide: true, control: `<div class="nctl"><label>Hakem bot${botSel}</label><label>Zorluk ayarı${multSel}</label></div>` })}
+    ${settingRow({ label: 'Ödül', help: 'Paketi bitirene ek ödül. Her bölüm ayrıca normal ödülünü verir; jokersiz ve reklamsız geçilen bölüm 2 katını.', def: 'Varsayılan 500 · 0–100.000 arası', control: numField({ name: 'bonus', value: c?.bonus ?? 500, unit: 'jeton', min: 0, max: 100000 }) })}
+    ${settingRow({ label: 'Açılış bölümü', help: 'Ana yolda bu bölüme gelmiş oyuncular görür (21: ilk şehri bitirenler; 1: herkes). Paket oyundayken de değiştirilebilir; oyunlara en geç 1 dakikada ulaşır.', def: 'Varsayılan 21 · 1–10.000 arası', control: numField({ name: 'from', value: c?.from_level ?? 21, unit: 'bölüm', min: 1, max: 10000 }) })}
+    <div class="setfoot"><span class="muted small">${locked ? 'Paket başladı: bölümler ve ayarları kilitli; başlık, bitiş, ödül ve açılış bölümü değişebilir.' : 'Kaydedince eksik bölümler arka planda üretilir.'}</span><button class="primary">Kaydet${locked ? '' : ' ve üret'}</button></div>`,
+    { badge: c ? '<a class="btn" href="/challenge?new=1#yeni">+ Yeni paket</a>' : '' })}
   </form>`;
 }
 
@@ -151,14 +148,18 @@ export async function challengePage(db, url) {
   }
   const rows = list.rows.map((c) => {
     const s = stateOf(c);
-    return `<tr><td><a href="/challenge?c=${c.id}#paket">#${c.id} ${esc(c.title?.tr ?? '')}</a></td><td><span class="tag ${s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : ''}">${s}</span></td>
-      <td>${esc(fmt(c.starts))} → ${esc(fmt(c.ends))}</td><td>${c.made} / ${c.len}</td><td>${esc(botName(c.bot))}</td><td>${c.bonus}</td><td>${c.from_level ?? 21}. bölüm</td>
-      <td>${s === 'zamanlandı' ? `<form method="post" action="/challenge/delete" class="inline" data-confirm="Bu zamanlanmış paket silinsin mi? Henüz oyuncuya gitmedi; geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Paketi sil"><input type="hidden" name="id" value="${c.id}"><button class="danger">Sil</button></form>` : ''}</td></tr>`;
+    const short = Number(c.made) < c.len;
+    return `<tr${edit?.id === c.id ? ' class="sel"' : ''}><td data-label="Paket"><a href="/challenge?c=${c.id}#paket">#${c.id} ${esc(c.title?.tr ?? '')}</a></td><td data-label="Durum">${badge(s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : '', s === 'yayında' ? 'oyunda' : s)}</td>
+      <td data-label="Tarih">${esc(fmt(c.starts))} → ${esc(fmt(c.ends))}</td>
+      <td data-label="Bölüm">${short ? `${badge('red', `${c.made}/${c.len} hazır`)}${running?.cid === c.id ? ' <span class="muted small">üretiliyor</span>' : ` <form method="post" action="/challenge/fill" class="inline"><input type="hidden" name="id" value="${c.id}"><button class="sm">Eksikleri üret</button></form>`}` : `${c.len} bölüm`}</td>
+      <td data-label="Hakem">${esc(botName(c.bot))}</td><td data-label="Ödül">${c.bonus} jeton</td><td data-label="Açılış">${c.from_level ?? 21}. bölümden itibaren</td>
+      <td>${s === 'zamanlandı' ? `<form method="post" action="/challenge/delete" class="inline" data-confirm="Bu zamanlanmış paket silinsin mi? Henüz oyuncuya gitmedi; geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Paketi sil"><input type="hidden" name="id" value="${c.id}"><button class="iconb red" aria-label="Paket #${c.id} sil">✕</button></form>` : ''}</td></tr>`;
   }).join('');
-  const body = `<div class="top"><div><h1>Meydan okuma</h1><p class="muted" style="margin:0">Belirli tarihlerde açık özel bölüm paketleri. Ana ekranda bir kartla görünür (oyunun 1.1.0 ve sonraki sürümleri).</p></div></div>
-    ${form(edit)}
+  const showForm = edit || url.searchParams.get('new') === '1' || !list.rows.length;
+  const body = `${header('Meydan okuma', 'Belirli tarihlerde açık özel bölüm paketleri. Ana ekranda bir kartla görünür (oyunun 1.1.0 ve sonraki sürümleri).', { actions: '<a class="btn primary" href="/challenge?new=1#yeni">+ Yeni paket</a>' })}
+    ${list.rows.length ? `<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="scroll flat cardable"><table><thead><tr><th>Paket</th><th>Durum</th><th>Tarih (İstanbul)</th><th>Bölüm</th><th>Hakem</th><th>Ödül</th><th>Açılış</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>` : `<div class="panel">${empty({ title: 'Henüz paket yok', why: 'Aşağıdan ilk paketi oluştur.' })}</div>`}
     ${detail}
-    <h2>Paketler</h2>${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Paket</th><th>Durum</th><th>Tarih</th><th>Bölüm</th><th>Hakem</th><th>Bonus</th><th>Açılış</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Henüz paket yok.</p>'}`;
+    ${showForm ? form(edit) : ''}`;
   return page('/challenge', 'Meydan okuma', body + MULT_FIT_SCRIPT, flashOf(url));
 }
 

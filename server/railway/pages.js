@@ -1,8 +1,10 @@
 // Data pages of the admin panel. Every page can be narrowed to one app version (?v=1.0.4) and to
 // one platform (?os=ios / android; server.js keeps that choice in a cookie).
 import { readFileSync } from 'node:fs';
-import { bars, cards, esc, page, pct, table } from './ui.js';
-import { buyPlaceLabel } from './revenue.js';
+import { attention, badge, bars, cards, esc, filterBar, fmt, header, more, page, pct, table } from './ui.js';
+import { alerts } from './alerts.js';
+import { boosterName, productName } from './terms.js';
+import { productKey } from './revenue.js';
 
 const REPORT = readFileSync(new URL('./report.sql', import.meta.url), 'utf8');
 /** Bot win-rate bands per tier (src/core/generator.ts), in %; real players are compared to them loosely. */
@@ -48,12 +50,9 @@ async function versions(db) {
   return r.rows;
 }
 
-async function head(db, url, title, sub) {
+async function head(db, url, title, sub, opts = {}) {
   const vs = await versions(db);
-  const cur = url.searchParams.get('v') ?? '';
-  const opts = [`<option value="">Tüm sürümler</option>`, ...vs.map((r) => `<option value="${esc(r.v)}" ${r.v === cur ? 'selected' : ''}>${esc(r.v)} (${r.n} olay)</option>`)].join('');
-  return `<div class="top"><div><h1>${esc(title)}</h1>${sub ? `<p class="muted" style="margin:0">${esc(sub)}</p>` : ''}</div>
-    <div class="row">${osSwitch(url)}<form method="get" class="row">${osOf(url) ? `<input type="hidden" name="os" value="${osOf(url)}">` : ''}<label>Sürüm<select name="v" onchange="this.form.submit()">${opts}</select></label></form></div></div>`;
+  return `${header(title, sub ? esc(sub) : '', opts)}${filterBar(url, { os: osOf(url), versions: vs })}`;
 }
 
 const day = (ts) => new Date(ts * 1000).toISOString().slice(5, 10);
@@ -69,7 +68,7 @@ export async function overview(db, url) {
   const vOnly = new URL(url);
   vOnly.searchParams.delete('os');
   const fv = vf(vOnly, pp);
-  const [t, daily, cohorts, ret, plat] = await Promise.all([
+  const [t, daily, cohorts, ret, plat, money, errs, warn] = await Promise.all([
     db.query(`SELECT
         COUNT(*) FILTER (WHERE received > $1) AS events_24h,
         COUNT(*) FILTER (WHERE name = 'app_open' AND ts > $1) AS opens_24h,
@@ -107,25 +106,46 @@ export async function overview(db, url) {
     db.query(`WITH s AS (SELECT pid, (ARRAY_AGG(os ORDER BY ts DESC))[1] AS os, MAX(ts) AS last FROM events WHERE pid IS NOT NULL${fv} GROUP BY pid)
       SELECT COALESCE(os, '–') AS os, COUNT(*) FILTER (WHERE last > $1) AS d1, COUNT(*) FILTER (WHERE last > $1 - 6 * 86400) AS d7, COUNT(*) AS total
       FROM s GROUP BY 1 ORDER BY total DESC`, pp),
+    // Yesterday's revenue (a whole day, USD) and today's errors: the summary tables, no event scan.
+    db.query(`SELECT COALESCE(SUM(micros) FILTER (WHERE cur = 'USD'), 0) AS usd FROM money_daily WHERE day = CURRENT_DATE - 1${osOf(url) ? ' AND plat = $1' : ''}`, osOf(url) ? [osOf(url)] : []).catch(() => ({ rows: [{ usd: null }] })),
+    db.query(`SELECT COALESCE(SUM(n), 0) AS n FROM err_daily WHERE day = CURRENT_DATE${osOf(url) ? ' AND plat = $1' : ''}`, osOf(url) ? [osOf(url)] : []).catch(() => ({ rows: [{ n: null }] })),
+    alerts(db).catch(() => []),
   ]);
   const r = t.rows[0];
-  const ratio = (a, b) => (Number(b) ? `${Math.round((100 * Number(a)) / Number(b))}%` : '–');
-  return page('/overview', 'Genel bakış', `${await head(db, url, 'Genel bakış', 'Son 24 saat ve son 14 gün. Oyuncu sayıları rastgele oyuncu kimliğiyle (build 5 ve sonrası); diğerleri olay sayısıdır.')}
-    ${cards([['Oyuncu, 24 saat', r.players_24h], ['Oyuncu, 7 gün', r.players_7d], ['Oyuncu, toplam', r.players_total], ['Açılış, 24 saat', r.opens_24h], ['İlk gün açılışı, 24 saat', r.new_24h], ['Bölüm başlangıcı, 24 saat', r.starts_24h], ['Kazanma, 24 saat', r.wins_24h], ['Kaybetme, 24 saat', r.fails_24h], ['Ort. oturum (dk)', r.session_min ?? '–'], ['Ulaşılan en ileri bölüm', r.max_lv ?? '–'], ['Toplam olay', r.events_total]])}
+  const ratio = (a, b) => (Number(b) ? fmt.pct(Math.round((100 * Number(a)) / Number(b))) : '–');
+  const big = (label, v, sub, href) => `<a class="card big"${href ? ` href="${href}"` : ''}><span>${esc(label)}</span><b>${v}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</a>`;
+  const winRate = Number(r.starts_24h) ? fmt.pct((100 * Number(r.wins_24h)) / Number(r.starts_24h)) : '–';
+  const top = warn.filter((i) => i.level === 'red' || i.level === 'yellow').slice(0, 3);
+  const maxD = Math.max(1, ...daily.rows.map((d) => Number(d.opens)));
+  const chart = daily.rows.length ? `<div class="panel"><div class="lc">${daily.rows.map((d) => `<div class="lcol" title="${esc(fmt.date(Number(d.d)))}: ${fmt.num(d.opens)} açılış, ${fmt.num(d.starts)} bölüm başlangıcı"><i style="height:${Math.round((100 * Number(d.opens)) / maxD)}%"></i><em>${esc(fmt.date(Number(d.d)))}</em><small>${fmt.num(d.opens)}</small></div>`).join('')}</div>
+    <p class="muted small" style="margin:8px 0 0">Günlük açılış. Çubuğun üzerine gelince o günün bölüm başlangıcı da görünür.</p></div>` : `<p class="muted">Son 14 günde kayıt yok.</p>`;
+  return page('/overview', 'Genel bakış', `<style>
+.cards.k4{grid-template-columns:repeat(4,minmax(0,1fr))}.cards a.card{text-decoration:none;color:inherit}.cards a.card[href]:hover{border-color:var(--line2)}
+.cards .card.big b{font-size:34px}.cards.sm .card b{font-size:22px}
+.lc{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;align-items:end;height:180px}
+.lcol{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
+.lcol i{display:block;width:100%;background:linear-gradient(180deg,var(--yellow),rgba(255,199,44,.35));border-radius:6px 6px 2px 2px;min-height:2px}
+.lcol em{font-style:normal;font-size:10.5px;color:var(--muted);white-space:nowrap}.lcol small{font-size:10.5px;color:var(--soft)}
+@media (max-width:720px){.cards.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.lcol em{display:none}.lc{height:140px;gap:3px}}
+</style>${await head(db, url, 'Bugün', 'Son 24 saat ve son 14 gün. Oyuncu sayıları rastgele oyuncu kimliğiyle sayılır.')}
+    ${attention(top)}
+    <div class="cards k4">${big('Oyuncu, 24 sa', fmt.num(r.players_24h), '', '/players')}${big('Yeni oyuncu, 24 sa', fmt.num(r.new_24h), 'ilk gün açılışı')}${big('Kazanma oranı, 24 sa', winRate, `${fmt.num(r.wins_24h)} kazanma / ${fmt.num(r.starts_24h)} başlangıç`, '/levels')}${big('Gelir, dün', money.rows[0].usd === null ? '–' : fmt.usd(Number(money.rows[0].usd) / 1e6), 'reklam + satın alma', '/revenue')}</div>
+    <div class="cards k4 sm">${big('Oyuncu, 7 gün', fmt.num(r.players_7d))}${big('Ortalama oturum', r.session_min == null ? '–' : `${String(r.session_min).replace('.', ',')} dk`, '', '/sessions')}${big('Ulaşılan en ileri bölüm', fmt.num(r.max_lv))}${big('Hata, bugün', errs.rows[0].n === null ? '–' : fmt.num(errs.rows[0].n), '', '/errors')}</div>
+    <h2>Son 14 gün: açılış</h2>${chart}
+    <h2>Geri dönüş</h2><p class="muted small">O gün ilk kez görülen oyunculardan kaçı 1, 3 ve 7 gün sonra yeniden oynadı.</p>
+    ${table(ret.rows, [['day', 'İlk gün', (v) => esc(fmt.date(Number(v), true))], ['n', 'Yeni oyuncu', (v) => fmt.num(v)], ['d1', '1. gün dönen', (v, row) => ratio(v, row.n)], ['d3', '3. gün dönen', (v, row) => ratio(v, row.n)], ['d7', '7. gün dönen', (v, row) => ratio(v, row.n)]], { empty: 'Henüz kimlikli kayıt yok.' })}
     <h2>Platformlar</h2><p class="muted small">Oyuncunun son kullandığı platforma göre, yukarıdaki platform seçiminden bağımsız. Büyük sayı son 24 saatte oynayanlar.</p>
     ${platformCards(plat.rows)}
-    <h2>Son 14 gün: açılış</h2><div class="panel">${bars(daily.rows.map((d) => [day(d.d), d.opens]))}</div>
-    <h2>Son 14 gün: bölüm başlangıcı ve kazanma</h2>${table(daily.rows, [['d', 'Gün', (v) => day(v)], ['opens', 'Açılış'], ['starts', 'Başlangıç'], ['wins', 'Kazanma'], ['wins', 'Kazanma / başlangıç', (v, row) => ratio(v, row.starts)]])}
-    <h2>Geri dönüş (oyuncu kimliğiyle)</h2><p class="muted small">O gün ilk kez görülen oyunculardan kaçı 1, 3 ve 7 gün sonra yeniden oynadı. Kimlik build 5 ile geldi; öncekiler burada sayılmaz.</p>
-    ${table(ret.rows, [['day', 'İlk gün', (v) => new Date(v * 1000).toISOString().slice(0, 10)], ['n', 'Yeni oyuncu'], ['d1', '1. gün', (v, row) => ratio(v, row.n)], ['d3', '3. gün', (v, row) => ratio(v, row.n)], ['d7', '7. gün', (v, row) => ratio(v, row.n)]])}
-    <h2>Kurulum gününe göre açılışlar</h2><p class="muted small">Kimliksiz eski yöntem: aynı gün kuranların sonraki günlerdeki açılışları.</p>
-    ${table(cohorts.rows, [['inst', 'Kurulum günü'], ['d0', '0. gün'], ['d1', '1. gün'], ['d1', '1. gün / 0. gün', (v, row) => ratio(v, row.d0)], ['d2_6', '2–6. gün'], ['d7', '7. gün +'], ['max_lv', 'En ileri bölüm']])}`);
+    ${more('Gelişmiş: kurulum gününe göre açılışlar ve günlük sayılar', `<p class="muted small">Kimliksiz eski yöntem: aynı gün kuranların sonraki günlerdeki açılışları.</p>
+    ${table(cohorts.rows, [['inst', 'Kurulum günü', (v) => esc(fmt.day(v, true))], ['d0', '0. gün'], ['d1', '1. gün'], ['d1', '1. gün / 0. gün', (v, row) => ratio(v, row.d0)], ['d2_6', '2–6. gün'], ['d7', '7. gün +'], ['max_lv', 'En ileri bölüm']])}
+    <h3>Son 14 gün</h3>${table(daily.rows, [['d', 'Gün', (v) => esc(fmt.date(Number(v)))], ['opens', 'Açılış', (v) => fmt.num(v)], ['starts', 'Bölüm başlangıcı', (v) => fmt.num(v)], ['wins', 'Kazanma', (v) => fmt.num(v)], ['wins', 'Kazanma / başlangıç', (v, row) => ratio(v, row.starts)]])}
+    ${cards([['Oyuncu, toplam', fmt.num(r.players_total)], ['Açılış, 24 sa', fmt.num(r.opens_24h)], ['Kaybetme, 24 sa', fmt.num(r.fails_24h)], ['Toplam kayıt', fmt.num(r.events_total)]])}`)}`);
 }
 
 /** One card per platform: players active in 24 hours, 7 days and in all. */
 function platformCards(rows) {
   if (!rows.length) return '<p class="muted">Henüz kimlikli olay yok.</p>';
-  return `<div class="cards">${rows.map((r) => `<div class="card"><span>${esc(OS_NAME[r.os] ?? r.os)}</span><b>${esc(r.d1)}</b><small class="muted">7 gün ${esc(r.d7)} · toplam ${esc(r.total)}</small></div>`).join('')}</div>`;
+  return `<div class="cards">${rows.map((r) => `<div class="card"><span>${esc(OS_NAME[r.os] ?? r.os)}</span><b>${fmt.num(r.d1)}</b><small class="muted">7 gün ${fmt.num(r.d7)} · toplam ${fmt.num(r.total)}</small></div>`).join('')}</div>`;
 }
 
 export async function levels(db, url) {
@@ -147,22 +167,32 @@ export async function levels(db, url) {
   const ex = new Map(extra.rows.map((r) => [r.lv, r]));
   const un = new Map(uniq.rows.map((r) => [r.lv, r]));
   const rows = rep.rows.map((r) => ({ ...r, ...(ex.get(r.lv) ?? {}), ...(un.get(r.lv) ?? {}) }));
-  const flag = (v, r) => {
+  // Players are not the bot: allow 10 points either way before calling a level off; fewer than 20 players say nothing.
+  const verdict = (r) => {
     const b = BANDS[r.tier];
-    if (v === null || v === undefined || !b) return '–';
-    if (Number(r.reached) < 20) return `<span class="muted">${v}%</span>`;
-    // Players are not the bot: allow 10 points either way before calling it off.
-    if (Number(v) < b[0] - 10) return `<span class="bad" title="Hedef ${b[0]}–${b[1]}%">${v}% · zor</span>`;
-    if (Number(v) > b[1] + 10) return `<span class="bad" title="Hedef ${b[0]}–${b[1]}%">${v}% · kolay</span>`;
-    return `<span class="good">${v}%</span>`;
+    if (r.win_first === null || r.win_first === undefined || !b || Number(r.reached) < 20) return 'few';
+    if (Number(r.win_first) < b[0] - 10) return 'hard';
+    if (Number(r.win_first) > b[1] + 10) return 'easy';
+    return 'ok';
   };
-  return page('/levels', 'Bölüm sağlığı', `${await head(db, url, 'Bölüm sağlığı', 'İlk denemede yardımsız kazanma oranı zorluk bandının çok dışındaysa kırmızı. En az 20 oyuncu ulaşan bölümler işaretlenir.')}
-    <p class="muted small">Bant (bot): kolay ${BANDS.easy.join('–')}%, normal ${BANDS.normal.join('–')}%, zor ${BANDS.hard.join('–')}%, çok zor ${BANDS.super.join('–')}%. Bölüm numarasına tıklayınca düzenleyici açılır.</p>
-    ${table(rows, [
-      ['lv', 'Bölüm', (v) => `<a href="/editor?lv=${esc(v)}">${esc(v)}</a>`], ['tier', 'Zorluk', (v) => esc(TIER_TR[v] ?? v)], ['lvv', 'Yayın', (v) => (Number(v) ? `<span class="tag yellow">v${esc(v)}</span>` : '<span class="muted">paket</span>')],
-      ['reached', 'Ulaşan'], ['players', 'Oyuncu'], ['winners', 'Geçen oyuncu'], ['win_first', 'İlk deneme %', flag], ['avg_tries_to_win', 'Kazanana kadar deneme'], ['quit_pct', 'Bırakma %', (v) => pct(v)],
-      ['win_sec', 'Kazanma süresi (sn)'], ['first_tap', 'İlk dokunuş (sn)'], ['blocked_pct', 'Önü kapalı dokunuş %', (v) => pct(v)], ['fails', 'Kayıp'], ['ad_continues', 'Reklamla devam'],
-    ])}`);
+  rows.forEach((r) => { r.verdict = verdict(r); });
+  const off = rows.filter((r) => r.verdict === 'hard' || r.verdict === 'easy');
+  const mostQuit = rows.filter((r) => Number(r.reached) >= 20).sort((x, y) => Number(y.quit_pct ?? 0) - Number(x.quit_pct ?? 0))[0];
+  const firstAvg = (() => { const w = rows.filter((r) => r.win_first != null && Number(r.reached) >= 20); return w.length ? w.reduce((t, r) => t + Number(r.win_first), 0) / w.length : null; })();
+  const onlyOff = url.searchParams.get('off') === '1';
+  const shown = onlyOff ? off : rows;
+  const q = new URLSearchParams(url.searchParams);
+  if (onlyOff) q.delete('off'); else q.set('off', '1');
+  const STATUS = { ok: ['green', 'hedefte'], hard: ['red', 'çok zor'], easy: ['yellow', 'çok kolay'], few: ['', 'az oyuncu'] };
+  return page('/levels', 'Bölüm sağlığı', `${await head(db, url, 'Bölüm sağlığı', 'Oyuncuların ilk denemede yardımsız kazanma oranı, bölümün zorluk hedefinden çok uzaksa işaretlenir. En az 20 oyuncunun ulaştığı bölümler değerlendirilir.')}
+    ${cards([['Hedef dışı bölüm', fmt.num(off.length), `${fmt.num(off.filter((r) => r.verdict === 'hard').length)} çok zor · ${fmt.num(off.filter((r) => r.verdict === 'easy').length)} çok kolay`], ['En çok bırakılan bölüm', mostQuit ? `${mostQuit.lv}` : '–', mostQuit ? `${fmt.pct(mostQuit.quit_pct)} bıraktı` : ''], ['Ortalama ilk deneme kazanma', firstAvg === null ? '–' : fmt.pct(Math.round(firstAvg))]])}
+    <div class="row" style="justify-content:space-between;align-items:center;margin:6px 0 10px"><a class="btn${onlyOff ? ' primary' : ''}" href="/levels?${q}">${onlyOff ? '✓ ' : ''}Yalnızca hedef dışı</a><span class="muted small">Hedef (bot): kolay %${BANDS.easy.join('–')}, normal %${BANDS.normal.join('–')}, zor %${BANDS.hard.join('–')}, çok zor %${BANDS.super.join('–')}. Bölüme tıklayınca bölüm sayfası açılır.</span></div>
+    ${table(shown, [
+      ['lv', 'Bölüm', (v, r) => `<a href="/editor?lv=${esc(v)}">${esc(v)}</a>${Number(r.lvv) ? ` <span class="muted small">v${esc(r.lvv)}</span>` : ''}`], ['tier', 'Zorluk', (v) => esc(TIER_TR[v] ?? v)],
+      ['reached', 'Ulaşan', (v) => fmt.num(v)], ['win_first', 'İlk denemede kazanma', (v) => (v == null ? '–' : fmt.pct(v))], ['quit_pct', 'Bırakma', (v) => (v == null ? '–' : fmt.pct(v))],
+      ['avg_tries_to_win', 'Kazanana kadar deneme', (v) => (v == null ? '–' : String(v).replace('.', ','))], ['verdict', 'Durum', (v) => badge(...STATUS[v])],
+    ], { empty: onlyOff ? 'Hedef dışı bölüm yok.' : 'Henüz kayıt yok.' })}
+    ${more('Diğer sütunlar', table(shown, [['lv', 'Bölüm'], ['players', 'Oyuncu', (v) => fmt.num(v)], ['winners', 'Geçen oyuncu', (v) => fmt.num(v)], ['win_sec', 'Kazanma süresi (sn)'], ['first_tap', 'İlk dokunuş (sn)'], ['blocked_pct', 'Önü kapalı dokunuş', (v) => (v == null ? '–' : fmt.pct(v))], ['fails', 'Kayıp', (v) => fmt.num(v)], ['ad_continues', 'Reklamla devam', (v) => fmt.num(v)]]))}`);
 }
 
 export async function funnels(db, url) {
@@ -175,13 +205,16 @@ export async function funnels(db, url) {
     db.query(`SELECT data->>'act' AS act, data->>'r' AS r, COUNT(*) AS n FROM events WHERE name = 'shop'${f} GROUP BY 1, 2 ORDER BY 1, 2`, p),
   ]);
   const first = Number(reach.rows[0]?.n ?? 0);
+  const SHOP_ACT = { open: 'Mağaza açıldı', buy: 'Satın almaya bastı' };
+  const SHOP_RES = { ok: 'Satın aldı', cancel: 'Vazgeçti', error: 'Hata' };
+  const TUT = { 1: 'Hedef araca dokun', 2: 'Valizler biner', 3: 'Dolan araç gider', 4: 'Rampaları boş tut' };
   return page('/funnels', 'Huniler', `${await head(db, url, 'Huniler', 'Oyuncuların nerede kaldığı.')}
-    <h2>İlk bölüm anlatımı</h2><p class="muted small">Adım 1: hedef araca dokun · 2: valizler biner · 3: dolan araç gider · 4: rampaları boş tut. Süre, bölüm başından itibaren.</p>
-    ${table(tut.rows, [['step', 'Adım'], ['n', 'Gösterilen'], ['sec', 'Ortalama saniye']])}
+    <h2>İlk bölüm anlatımı</h2><p class="muted small">Süre, bölüm başından itibaren.</p>
+    ${table(tut.rows, [['step', 'Adım', (v) => `${esc(v)}. ${esc(TUT[v] ?? '')}`], ['n', 'Gösterilen', (v) => fmt.num(v)], ['sec', 'Ortalama saniye', (v) => (v == null ? '–' : String(v).replace('.', ','))]])}
     <h2>İlk 30 bölüme ulaşma</h2><div class="panel">${bars(reach.rows.map((r) => [r.lv, r.n]))}</div>
-    ${table(reach.rows, [['lv', 'Bölüm'], ['n', 'İlk kez başlayan'], ['n', '1. bölüme göre', (v) => (first ? `${Math.round((100 * Number(v)) / first)}%` : '–')]])}
-    <h2>Mağaza</h2><p class="muted small">open: mağaza açıldı · buy: ürüne dokunuldu (r: ok = satın alındı, cancel = vazgeçildi, error = hata).</p>
-    ${table(shop.rows, [['act', 'Olay'], ['r', 'Sonuç'], ['n', 'Sayı']])}`);
+    ${more('Tablo olarak göster', table(reach.rows, [['lv', 'Bölüm'], ['n', 'İlk kez başlayan', (v) => fmt.num(v)], ['n', '1. bölüme göre', (v) => (first ? fmt.pct(Math.round((100 * Number(v)) / first)) : '–')]]))}
+    <h2>Mağaza</h2><p class="muted small">Mağaza açıldı → Satın almaya bastı → Satın aldı / Vazgeçti / Hata.</p>
+    ${table(shop.rows, [['act', 'Adım', (v) => esc(SHOP_ACT[v] ?? v)], ['r', 'Sonuç', (v) => (v ? esc(SHOP_RES[v] ?? v) : '–')], ['n', 'Sayı', (v) => fmt.num(v)]])}`);
 }
 
 export async function sessions(db, url) {
@@ -196,11 +229,11 @@ export async function sessions(db, url) {
     db.query(`SELECT data->>'k' AS k, COUNT(*) AS n, COUNT(*) FILTER (WHERE data->>'how' = 'tap') AS tapped, ROUND(AVG((data->>'sec')::numeric), 1) AS sec
       FROM events WHERE name = 'tip'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
   ]);
-  const SCREEN = { home: 'Ana ekran', cards: 'Kartpostal', levels: 'Bölümler', game: 'Oyun' };
+  const SCREEN = { home: 'Ana ekran', cards: 'Kartpostal', levels: 'Bölümler', game: 'Oyun', shop: 'Mağaza', settings: 'Ayarlar', daily: 'Günün bulmacası', streak: 'Günlük seri', records: 'Rekorlar' };
   return page('/sessions', 'Oturumlar', `${await head(db, url, 'Oturumlar', 'Uygulama açıkken geçen süre ve gezilen ekranlar.')}
     <h2>Oturum süresi</h2><div class="panel">${bars(len.rows.map((r) => [r.b, r.n]))}</div>
-    ${table(len.rows, [['b', 'Süre'], ['n', 'Oturum'], ['levels', 'Ort. oynanan bölüm'], ['wins', 'Ort. kazanılan']])}
-    <h2>Ekranlar</h2>${table(screens.rows, [['s', 'Ekran', (v) => esc(SCREEN[v] ?? v)], ['n', 'Açılma']])}
+    ${table(len.rows, [['b', 'Süre'], ['n', 'Oturum', (v) => fmt.num(v)], ['levels', 'Ortalama oynanan bölüm', (v) => (v == null ? '–' : String(v).replace('.', ','))], ['wins', 'Ortalama kazanılan', (v) => (v == null ? '–' : String(v).replace('.', ','))]])}
+    <h2>Ekranlar</h2>${table(screens.rows, [['s', 'Ekran', (v) => esc(SCREEN[v] ?? v)], ['n', 'Açılma', (v) => fmt.num(v)]])}
     <h2>Yeni mekanik ipuçları</h2><p class="muted small">Dokunarak kapatılan ipucu okunmuş sayılabilir; araç çıkınca kendiliğinden kapananlar belki okunmadı.</p>
     ${table(tips.rows, [['k', 'İpucu'], ['n', 'Gösterilen'], ['tapped', 'Dokunarak kapatılan'], ['sec', 'Açık kaldığı sn']])}`);
 }
@@ -208,18 +241,12 @@ export async function sessions(db, url) {
 export async function economy(db, url) {
   const p = [];
   const f = vf(url, p);
-  // Purchase place: the summary table, last 30 days (no scan of the events).
-  const bp = [];
-  let bf = '';
-  if (url.searchParams.get('v')) { bp.push(url.searchParams.get('v')); bf += ` AND v = $${bp.length}`; }
-  if (osOf(url)) { bp.push(osOf(url)); bf += ` AND plat = $${bp.length}`; }
-  const [ads, boosters, packs, buys, fails, places] = await Promise.all([
+  const [ads, boosters, packs, buys, fails] = await Promise.all([
     db.query(`SELECT data->>'place' AS place, COUNT(*) AS shown, COUNT(*) FILTER (WHERE (data->>'ok')::boolean) AS watched FROM events WHERE name = 'ad_reward'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
     db.query(`SELECT data->>'id' AS id, data->>'src' AS src, COALESCE(data->>'place', '') AS place, COUNT(*) AS n FROM events WHERE name = 'booster'${f} GROUP BY 1, 2, 3 ORDER BY 1, 4 DESC`, p),
     db.query(`SELECT (data->>'stage')::int AS stage, COUNT(*) AS n FROM events WHERE name = 'help_pack'${f} GROUP BY 1 ORDER BY 1`, p),
     db.query(`SELECT data->>'id' AS id, COUNT(*) FILTER (WHERE data->>'r' = 'ok') AS ok, COUNT(*) AS tapped FROM events WHERE name = 'shop' AND data->>'act' = 'buy'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
     db.query(`SELECT data->>'help' AS help, COUNT(*) AS n FROM events WHERE name = 'level_fail'${f} GROUP BY 1 ORDER BY 2 DESC`, p),
-    db.query(`SELECT key, place, SUM(tapped) AS tapped, SUM(ok) AS ok FROM buy_place_daily WHERE day >= CURRENT_DATE - 29${bf} GROUP BY 1, 2 ORDER BY 1, 4 DESC`, bp),
   ]);
   const PLACE = { continue: 'Kaybedince devam', double: 'Ödülü 2 katı', booster: 'Joker' };
   const BOOST_PLACE = { fail: 'Kaybedince', '': 'belirtilmemiş' };
@@ -228,10 +255,9 @@ export async function economy(db, url) {
   return page('/economy', 'Ekonomi', `${await head(db, url, 'Ekonomi', 'Reklamlar, jokerler, satın almalar.')}
     <h2>Ödüllü reklamlar</h2>${table(ads.rows, [['place', 'Yer', (v) => esc(PLACE[v] ?? v)], ['shown', 'Gösterildi'], ['watched', 'İzlendi']])}
     <h2>Joker kullanımı</h2><p class="muted small">Yer: Kaybedince = kayıp ekranındaki "Güçlendiricini kullan" düğmesi; bölüm içinden kullanılanlar "belirtilmemiş".</p>
-    ${table(boosters.rows, [['id', 'Joker'], ['src', 'Kaynak', (v) => esc(SRC[v] ?? v)], ['place', 'Yer', (v) => esc(BOOST_PLACE[v] ?? v)], ['n', 'Kullanım']])}
-    <h2>Satın almalar</h2>${table(buys.rows, [['id', 'Ürün'], ['tapped', 'Dokunuldu'], ['ok', 'Satın alındı']])}
-    <h2>Satın alma yeri</h2><p class="muted small">Son 30 gün, ürün ve yere göre: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Yeri bildirmeyen ürünler "belirtilmemiş". Tarih seçmek ve gelir için Gelir ve kaynak sayfası.</p>
-    ${table(places.rows, [['key', 'Ürün'], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu'], ['ok', 'Satın alındı'], ['ok', 'Dönüşüm', (v, r) => (Number(r.tapped) ? `%${Math.round((100 * Number(v)) / Number(r.tapped))}` : '–')]], { empty: 'Son 30 günde satın alma dokunuşu yok. Bu tablo 1.2 panel sürümüyle başladı.' })}
+    ${table(boosters.rows, [['id', 'Joker', (v) => esc(boosterName(v))], ['src', 'Kaynak', (v) => esc(SRC[v] ?? v)], ['place', 'Yer', (v) => esc(BOOST_PLACE[v] ?? v)], ['n', 'Kullanım', (v) => fmt.num(v)]])}
+    <h2>Satın almalar</h2>${table(buys.rows, [['id', 'Ürün', (v) => `${esc(productName(productKey(v)))} <span class="muted small">${esc(v)}</span>`], ['tapped', 'Dokunuldu', (v) => fmt.num(v)], ['ok', 'Satın alındı', (v) => fmt.num(v)]])}
+    <p class="muted small">Satın almanın nereden yapıldığı (Jeton kartı, Vitrin, Kaybedince) <a href="/revenue?tab=satin">Gelir → Satın almalar</a> sekmesinde.</p>
     <h2>Yardım paketi</h2>${table(packs.rows, [['stage', 'Aşama'], ['n', 'Gösterildi']])}
     <h2>Kaybedince ne işe yarardı</h2>${table(fails.rows, [['help', 'Durum', (v) => esc(HELP[v] ?? v ?? '–')], ['n', 'Kayıp']])}`);
 }

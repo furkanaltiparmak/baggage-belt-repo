@@ -429,6 +429,7 @@ main .top{padding-right:56px}
 .stack{display:flex;flex-direction:column}
 .unit.sm input{width:76px;min-height:34px;padding:4px 10px}.unit.sm em{min-width:0;font-size:12px;padding:0 8px}
 .seg.sm span{padding:3px 10px;font-size:12.5px}
+button.sm,.btn.sm{min-height:32px;padding:4px 12px;font-size:12.5px}
 .seg.danger input:checked+span{background:var(--red);color:#1A0B08}
 .savebar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:12px 16px;background:#11161F;border:1px solid var(--line2);border-radius:var(--r);margin-top:16px;position:sticky;bottom:12px;z-index:20;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
 .savebar .msg{flex:1 1 240px;color:var(--muted);font-size:13.5px}
@@ -499,9 +500,16 @@ tr.grp td small{color:var(--faint);font-family:Barlow,system-ui,sans-serif;lette
 .attn .it p{margin:0;flex:1 1 260px;font-size:14px}
 .attn .it p b{display:block}
 .attn .it p span{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+.fbar3{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 18px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.fbar3 .fb{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fbar3 .fl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.fbar3 .fb.off{opacity:.45}.fbar3 .fb.off .fv{font-size:13px;color:var(--soft)}.fbar3 .fb.off small{font-size:11px;color:var(--muted)}
+.fbar3 select{min-height:34px;padding:4px 28px 4px 10px;font-size:13px}.fbar3 .fdates{gap:6px;align-items:center}.fbar3 .fdates input{min-height:34px;padding:4px 8px;font-size:13px;width:auto}
+.ossw.sm a{padding:5px 11px;font-size:12.5px}
 .steps3{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
 .steps3>*{padding:14px 18px;background:var(--surface);text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}
 .steps3>*+*{border-left:1px solid var(--line)}
+.steps3 button{border:0;border-radius:0;text-align:left;cursor:pointer;min-height:0;font:inherit;box-shadow:none}.steps3 button:hover{background:var(--hover)}.steps3 button.has b{color:var(--yellow)}.steps3 button span{font-size:12.5px;color:var(--muted)}
 .steps3>a:hover{background:var(--hover)}
 .steps3>.on{box-shadow:inset 0 -3px 0 var(--yellow)}
 .steps3 b{display:flex;align-items:center;gap:8px;font-family:var(--cond);font-size:17px;letter-spacing:.05em;text-transform:uppercase}
@@ -601,6 +609,7 @@ qa('#toasts .toast').forEach(function(t){var x=q('button',t);if(x)x.addEventList
 // asks only when that field is filled and changed, and puts its value in place of {v}.
 var scrim=q('#modal'),box=scrim&&q('.modal',scrim),pending=null;
 function ask(el,go){var t=(el.getAttribute('data-confirm')||'Emin misin?').replace('{v}',el._v||''),w=el.getAttribute('data-confirm-word'),ok=el.getAttribute('data-confirm-ok')||'Evet, devam et',title=el.getAttribute('data-confirm-title')||'Onay';
+  if(w==='{v}')w=el._v||'';else if(w==='{v4}')w=(el._v||'').slice(0,4).toLocaleUpperCase('tr-TR');
   box.className='modal'+(el.getAttribute('data-confirm-tone')==='calm'?' calm':'');
   q('h3',box).textContent=title;q('p',box).textContent=t;var lab=q('label',box),inp=q('input',box),btn=q('[data-ok]',box);
   btn.textContent=ok;btn.className=el.getAttribute('data-confirm-tone')==='calm'?'primary':'danger';
@@ -805,6 +814,36 @@ export const shortId = (id, n = 8) => (id ? `<span class="idc" title="${esc(id)}
 
 /** A collapsed "Gelişmiş" block. */
 export const more = (summary, inner, open = false) => `<details class="more"${open ? ' open' : ''}><summary>${esc(summary)}</summary>${inner}</details>`;
+
+/**
+ * The filter bar of the analysis pages (3.13): date · platform · version, always in this order. A filter
+ * the page does not use stays visible but faded. date: {from, to} or null; os: '' | 'ios' | 'android' or
+ * null; versions: [{v, n}] or null.
+ */
+export function filterBar(url, { date = null, os = null, versions = null } = {}) {
+  const keep = (drop) => { const q = new URLSearchParams(url.searchParams); drop.forEach((k) => q.delete(k)); return q; };
+  const off = (label, what) => `<span class="fb off" title="Bu sayfada kullanılmaz"><span class="fl">${esc(label)}</span><span class="fv">${esc(what)}</span><small>bu sayfada kullanılmaz</small></span>`;
+  const iso = (d) => d.toISOString().slice(0, 10);
+  let dateHtml = off('Tarih', 'Son 24 saat ve 14 gün');
+  if (date) {
+    const t = iso(new Date());
+    const quick = [7, 14, 30, 90].map((n) => { const f = iso(new Date(Date.now() - (n - 1) * 86400000)); const q = keep(['from', 'to']); q.set('from', f); q.set('to', t); return `<a class="${f === date.from && t === date.to ? 'on' : ''}" href="${url.pathname}?${q}">${n} gün</a>`; }).join('');
+    const hidden = [...keep(['from', 'to']).entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+    dateHtml = `<span class="fb"><span class="fl">Tarih</span><span class="ossw sm">${quick}</span><form method="get" class="row fdates">${hidden}<input type="date" name="from" value="${esc(date.from)}" aria-label="Başlangıç"><span>–</span><input type="date" name="to" value="${esc(date.to)}" aria-label="Bitiş"><button class="sm">Göster</button></form></span>`;
+  }
+  let osHtml = off('Platform', 'Tümü');
+  if (os !== null) {
+    const link = (k) => { const q = keep(['p']); q.set('os', k); return `${url.pathname}?${q}`; };
+    osHtml = `<span class="fb"><span class="fl">Platform</span><nav class="ossw sm" aria-label="Platform">${[['', 'Tümü'], ['ios', 'iOS'], ['android', 'Android']].map(([k, l]) => `<a href="${esc(link(k))}" class="${k === os ? 'on' : ''}"${k === os ? ' aria-current="true"' : ''}>${esc(l)}</a>`).join('')}</nav></span>`;
+  }
+  let vHtml = off('Sürüm', 'Tümü');
+  if (versions) {
+    const cur = url.searchParams.get('v') ?? '';
+    const hidden = [...keep(['v']).entries()].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('');
+    vHtml = `<span class="fb"><span class="fl">Sürüm</span><form method="get">${hidden}<select name="v" onchange="this.form.submit()" aria-label="Sürüm"><option value="">Tümü</option>${versions.map((r) => `<option value="${esc(r.v)}"${r.v === cur ? ' selected' : ''}>${esc(r.v)} (${fmt.num(r.n)} kayıt)</option>`).join('')}</select></form></span>`;
+  }
+  return `<div class="fbar fbar3" role="group" aria-label="Süzgeç">${dateHtml}${osHtml}${vHtml}</div>`;
+}
 
 /** The attention box at the top of a page: items = [{title, text, href, link, level}]. */
 export const attention = (items, title = 'Dikkat') => (items.length ? `<div class="attn${items.some((i) => i.level === 'red') ? ' red' : ''}"><h2 class="small" style="margin:6px 0 0;font-size:12px;color:var(--yellow)">${esc(title)}</h2>${items.map((i) => `<div class="it"><p><b>${esc(i.title)}</b>${i.text ? `<span>${esc(i.text)}</span>` : ''}</p>${i.href ? `<a class="btn" href="${esc(i.href)}">${esc(i.link || 'Git')} →</a>` : ''}</div>`).join('')}</div>` : '');
