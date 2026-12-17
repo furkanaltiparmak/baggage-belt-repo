@@ -22,6 +22,13 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
   - Eski parçacıklardan yalnızca kar yağışı kalır; tasarımcı onu Kar ve Yılbaşı'nda koruyor.
   - Ay Yeni Yılı, Sevgililer, Sakura ve Sonbahar'ın eski düşen parçaları ve Kuzey Işıkları'nın eski bandı kaldırıldı; v3 resmi bunları kendisi çiziyor.
 
+## Hareket sistemleri
+
+Yalnızca yanıp sönen parçalar (opaklık döngüsü; yıldız, LED, pencere ışığı) katman başına evrelerine göre en fazla 3 grupta toplanır. Her grup tek bir Blitter nesnesidir: tek çizim, tek alfa eğrisi (`smil.systems`, `motion.addLayer`).
+- Kayan, düşen ve sallanan parçalar tek tek kalır.
+- `themes-v3` testi, gruplama sonrasında tema başına hareketli nesne sayısının ≤ 80 olduğunu ve katman başına en fazla 3 grup bulunduğunu denetler.
+- Ölçüm: Uzay yatayda 85 parçayı 9 nesneyle çiziyor. Bütün temalarda en çok 30 nesne var.
+
 ## Yeni tema eklemek
 
 1. Tasarımcı `kaynak/t3/<tema>.js` dosyasını bıraktığında: `node scripts/v3-import.mjs "<kaynak klasörü>"`.

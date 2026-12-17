@@ -6,6 +6,7 @@ import { V3_THEMES, v3Picture } from '../src/game/v3/svg.ts';
 import { THEMES } from '../src/game/themes.ts';
 import type { Zone } from '../src/game/v3/zone.ts';
 import { FADED, isFaded, topLevel } from '../src/game/v3/clip.ts';
+import { systems } from '../src/game/v3/smil.ts';
 
 let checks = 0, failures = 0;
 const ok = (c: boolean, msg: string) => { checks++; if (!c) { failures++; console.log('FAIL', msg); } };
@@ -49,7 +50,11 @@ for (const th of V3_THEMES) {
     const loose = front.filter((el) => !el.startsWith('<g clip-path="url(#ntOffB)">') && !isFaded(el) && !el.startsWith('<!--') && !el.startsWith('<defs'));
     ok(!loose.length, `${tag}: front piece not clipped off the board: ${loose[0]?.slice(0, 80)}`);
     ok(front.filter(isFaded).every((el) => Number(el.match(/opacity="([\d.]+)"/)![1]) <= FADED), `${tag}: faded group too strong`);
-    ok(s.pieces.length <= 100, `${tag}: too many moving pieces (${s.pieces.length})`);
+    // Motion objects in the scene: twinkle groups count once (one Blitter each, at most 3 per layer).
+    const sys = systems(s.pieces);
+    const objects = sys.singles.length + sys.groups.length;
+    ok(objects <= 80, `${tag}: too many moving objects (${objects})`);
+    ok([0, 1].every((l) => sys.groups.filter((g) => g.layer === l).length <= 3), `${tag}: more than 3 twinkle groups in a layer`);
     ok((s.wall.match(/<svg/g) || []).length === 1 && s.wall.endsWith('</svg>'), `${tag}: not one SVG document`);
   }
 }

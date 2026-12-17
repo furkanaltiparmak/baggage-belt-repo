@@ -5,8 +5,8 @@
 // ornaments, road verges, falling snow, the booster bar's CSS ornaments); the rest is removed (v3Prune).
 import Phaser from 'phaser';
 import type { Palette, ThemeId } from '../themes.ts';
-import { addPieces, playPieces, stillOld, type PieceTex } from './motion.ts';
-import type { Anim } from './smil.ts';
+import { addLayer, playPieces, stillOld, type PieceTex } from './motion.ts';
+import { systems, type Anim } from './smil.ts';
 import { v3Picture, v3Spec, type KzArt } from './svg.ts';
 import type { Zone } from './zone.ts';
 
@@ -131,9 +131,10 @@ export function v3Background(s: Phaser.Scene, theme: ThemeId): number {
     const tex = s.textures.get(ak);
     b.atlas!.frames.forEach((f, i) => { if (!tex.has(String(i))) tex.add(String(i), 0, f[0], f[1], f[2], f[3]); });
   }
-  let live = hasAtlas ? addPieces(s, ak, b.pieces.filter((p) => p.layer === 0)) : [];
+  const sys = systems(b.pieces);
+  let live = hasAtlas ? addLayer(s, ak, b.pieces, sys, 0) : [];
   if (s.textures.exists(`${b.key}-b`)) s.add.image(b.box[0], b.box[1], `${b.key}-b`).setOrigin(0).setDepth(0);
-  if (hasAtlas) live = live.concat(addPieces(s, ak, b.pieces.filter((p) => p.layer === 1)));
+  if (hasAtlas) live = live.concat(addLayer(s, ak, b.pieces, sys, 1));
   playPieces(s, live);
   return v3Spec(theme).roadAlpha ?? 0.92;
 }
