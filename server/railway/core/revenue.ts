@@ -116,7 +116,6 @@ export const cutRef = (r: string) => r.slice(0, 200);
 export function netName(cls: string): string {
   const c = (cls || '').toLowerCase();
   if (!c) return 'unknown';
-  if (c.includes('applovin')) return 'applovin';
   if (c.includes('unity')) return 'unity';
   if (c.includes('vungle') || c.includes('liftoff')) return 'liftoff';
   if (c.includes('mintegral')) return 'mintegral';
