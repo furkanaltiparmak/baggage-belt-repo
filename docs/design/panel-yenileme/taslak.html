@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel yenileme · taslak ekranlar</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#0E121A;--surface:#161C27;--raised:#1D2431;--hover:#232C3B;--line:#283142;--line2:#34405A;
+  --text:#F4F1E8;--soft:#C9D0DC;--muted:#929CAE;--faint:#677186;
+  --yellow:#FFC72C;--yellow-ink:#16130A;--red:#FF7360;--green:#43D693;--blue:#6CB4FF;
+  --r:14px;--r-sm:10px;--cond:'Barlow Condensed',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Barlow,system-ui,sans-serif;background:#07090D;color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--yellow);text-decoration:none}
+.doc{max-width:1360px;margin:0 auto;padding:40px 32px 120px}
+.doc>header h1{font-family:var(--cond);font-size:44px;letter-spacing:.02em;text-transform:uppercase;margin:0}
+.doc>header p{color:var(--muted);max-width:80ch;margin:6px 0 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}
+.toc a{border:1px solid var(--line2);border-radius:20px;padding:4px 12px;font-weight:600;font-size:13px;color:var(--soft)}
+.sec{margin-top:64px}
+.sec>h2{font-family:var(--cond);font-size:26px;letter-spacing:.05em;text-transform:uppercase;margin:0 0 4px;color:var(--yellow)}
+.sec>p.note{color:var(--muted);margin:0 0 16px;max-width:90ch}
+.frame{border:1px solid var(--line2);border-radius:18px;overflow:hidden;background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+
+/* shell */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:640px}
+.side{background:#0A0D13;border-right:1px solid var(--line);padding-bottom:16px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--cond);font-weight:700;font-size:21px;letter-spacing:.05em;padding:20px 18px 10px}
+.brand i{width:28px;height:28px;border-radius:8px;background:var(--yellow);display:block}
+.brand span{color:var(--yellow)}
+.navg{padding:4px 10px}
+.navg p{margin:12px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+.navg a{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;border-radius:var(--r-sm);color:var(--soft);font-weight:600;font-size:14px}
+.navg a.on{background:rgba(255,199,44,.12);color:var(--yellow)}
+.navg a .dot{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#1a0b08;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.navg a .dot.y{background:var(--yellow);color:var(--yellow-ink)}
+main{padding:28px 32px 40px;min-width:0}
+
+/* type */
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.ph h1{font-family:var(--cond);font-weight:700;font-size:32px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;margin:0 0 4px}
+.ph p{margin:0;color:var(--muted);font-size:14px;max-width:70ch}
+h3.sub{font-family:var(--cond);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:26px 0 10px}
+
+/* tabs */
+.tabsbar{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 20px}
+.tabsbar a{padding:10px 14px;color:var(--muted);font-weight:700;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabsbar a.on{color:var(--text);border-bottom-color:var(--yellow)}
+.tabsbar a small{color:var(--faint);font-weight:600;margin-left:4px}
+
+/* filter bar */
+.fbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:16px}
+.fbar .lbl{font-size:12px;color:var(--muted);font-weight:700;margin-right:-4px}
+.fbar .sp{flex:1}
+
+/* controls */
+.btn{font:inherit;font-weight:700;border:1px solid var(--line2);border-radius:var(--r-sm);padding:8px 16px;min-height:40px;background:var(--raised);color:var(--text);display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--yellow);border-color:var(--yellow);color:var(--yellow-ink)}
+.btn.ghost{background:transparent}
+.btn.danger{background:rgba(255,115,96,.14);border-color:rgba(255,115,96,.5);color:var(--red)}
+.btn.sm{min-height:32px;padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.icon{width:32px;height:32px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--muted);display:inline-grid;place-items:center;font-weight:700}
+.icon.red{color:var(--red);border-color:rgba(255,115,96,.4)}
+input,select{font:inherit;color:var(--text);background:#0B0F16;border:1px solid var(--line2);border-radius:var(--r-sm);padding:8px 12px;min-height:40px}
+select{padding-right:30px;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+input.err{border-color:var(--red);box-shadow:0 0 0 3px rgba(255,115,96,.18)}
+.seg{display:inline-flex;background:#0B0F16;border:1px solid var(--line2);border-radius:var(--r-sm);padding:3px;flex:none}
+.seg span{padding:6px 16px;border-radius:7px;color:var(--soft);font-weight:700;font-size:14px}
+.seg span.on{background:var(--yellow);color:var(--yellow-ink)}
+.seg.sm span{padding:3px 10px;font-size:12.5px}
+.seg.off span.on{background:var(--line2);color:var(--text)}
+.unit{display:flex;flex:none}
+.unit input{width:92px;text-align:right;border-radius:var(--r-sm) 0 0 var(--r-sm);font-weight:700;font-variant-numeric:tabular-nums}
+.unit em{font-style:normal;display:flex;align-items:center;padding:0 12px;background:var(--raised);border:1px solid var(--line2);border-left:0;border-radius:0 var(--r-sm) var(--r-sm) 0;color:var(--muted);font-size:13px;font-weight:600;min-width:84px}
+.unit.sm input{width:76px;min-height:34px;padding:4px 10px}.unit.sm em{min-width:0;font-size:12px;padding:0 8px}
+.unit.dim{opacity:.45}
+
+/* badges */
+.b{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--raised);color:var(--soft);border:1px solid var(--line2);line-height:1.6;white-space:nowrap}
+.b.g{background:rgba(67,214,147,.14);border-color:rgba(67,214,147,.4);color:var(--green)}
+.b.y{background:rgba(255,199,44,.14);border-color:rgba(255,199,44,.45);color:var(--yellow)}
+.b.r{background:rgba(255,115,96,.15);border-color:rgba(255,115,96,.4);color:var(--red)}
+.b.i{background:transparent;border-color:rgba(108,180,255,.5);color:var(--blue)}
+
+/* cards & setcards */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.card span{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+.card b{display:block;font-family:var(--cond);font-size:32px;line-height:1.1}
+.card small{color:var(--muted);font-size:12px}
+.card small.up{color:var(--green)}.card small.down{color:var(--red)}
+.cards.big .card b{font-size:38px}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px}
+.setcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.setcard>.h{display:flex;align-items:center;gap:10px;padding:16px 20px}
+.setcard>.h h4{margin:0;font-family:var(--cond);font-size:19px;letter-spacing:.05em;text-transform:uppercase}
+.setcard>.h .b{margin-left:auto}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 20px;border-top:1px solid var(--line)}
+.srow>div:first-child{flex:1 1 55%;min-width:0}
+.srow b{font-size:15px;display:flex;align-items:center;gap:6px}
+.srow b .chg{width:7px;height:7px;border-radius:50%;background:var(--yellow)}
+.srow .help{color:var(--muted);font-size:13px;display:block}
+.srow .def{color:var(--faint);font-size:12px;display:block;margin-top:2px}
+.srow.dim>div:first-child{opacity:.5}
+.srow .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.srow .fe{color:var(--red);font-size:12.5px;font-weight:600;display:block;margin-top:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.panel h4{margin:0 0 8px;font-family:var(--cond);font-size:17px;letter-spacing:.05em;text-transform:uppercase;color:var(--soft)}
+.panel ul{margin:0;padding-left:18px;color:var(--soft);font-size:13.5px}
+.panel li{margin:4px 0}
+.big{font-size:17px;font-weight:600}
+.big em{font-style:normal;color:var(--yellow)}
+
+/* save bar */
+.savebar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#11161F;border:1px solid var(--line2);border-radius:var(--r);margin-top:16px;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+.savebar .msg{flex:1;color:var(--muted);font-size:13.5px}
+.savebar .msg b{color:var(--yellow)}
+.savebar.sticky{position:sticky;bottom:12px}
+
+/* table */
+.tbl{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 14px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--muted);font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:var(--raised)}
+td:first-child,th:first-child{text-align:left}
+td.l,th.l{text-align:left}
+tr:last-child td{border-bottom:0}
+td .nm{font-weight:700;color:var(--text)}
+td .nm::after{content:" ›";color:var(--yellow)}
+td .k{color:var(--muted);font-size:12.5px;margin-left:6px}
+td s{color:var(--faint)}
+tr.grp td{background:#121823;color:var(--soft);font-family:var(--cond);font-size:15px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;padding:8px 14px}
+tr.grp td small{color:var(--faint);font-family:Barlow;letter-spacing:0;text-transform:none;font-weight:600;margin-left:6px}
+.tfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
+
+/* alert box */
+.attn{border:1px solid rgba(255,199,44,.45);background:linear-gradient(180deg,rgba(255,199,44,.08),rgba(255,199,44,.02));border-radius:var(--r);padding:6px 6px 6px 16px;margin-bottom:16px}
+.attn .it{display:flex;align-items:center;gap:12px;padding:8px 0}
+.attn .it+.it{border-top:1px solid rgba(255,199,44,.18)}
+.attn .it p{margin:0;flex:1;font-size:14px}
+.attn .it p b{display:block}
+.attn .it p span{color:var(--muted);font-size:13px}
+.attn h5{margin:6px 0 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--yellow)}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.steps div{padding:14px 18px;background:var(--surface);position:relative}
+.steps div+div{border-left:1px solid var(--line)}
+.steps b{display:flex;align-items:center;gap:8px;font-family:var(--cond);font-size:17px;letter-spacing:.05em;text-transform:uppercase}
+.steps b i{width:22px;height:22px;border-radius:50%;background:var(--yellow);color:var(--yellow-ink);font-style:normal;display:grid;place-items:center;font-size:13px}
+.steps span{color:var(--muted);font-size:13px}
+.steps a{font-size:13px;font-weight:700}
+
+/* chart */
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px;padding:14px 16px 8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.chart i{flex:1;background:linear-gradient(180deg,#FFD45C,#E0A400);border-radius:4px 4px 0 0;display:block}
+.chart i.b2{background:linear-gradient(180deg,#8EC6FF,#4D8FD6)}
+
+/* streak strip */
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;padding:14px 20px 18px;border-top:1px solid var(--line)}
+.day{background:#11161F;border:1px solid var(--line2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.day .t{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
+.day select{min-height:34px;padding:4px 26px 4px 8px;font-size:13px}
+.day .unit input{width:100%;min-width:0}
+.day .unit{display:grid;grid-template-columns:1fr auto}
+.day.chest{border-color:rgba(255,199,44,.45);background:linear-gradient(180deg,rgba(255,199,44,.1),#11161F)}
+.day.chest .c{font-family:var(--cond);font-size:20px;text-align:center;color:var(--yellow)}
+.day.chest a{font-size:12px;text-align:center;font-weight:700}
+
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal .wd{font-size:11px;color:var(--faint);font-weight:700;letter-spacing:.1em;text-align:center;padding:4px}
+.cal .c{min-height:70px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--surface);display:flex;flex-direction:column;justify-content:space-between}
+.cal .c b{font-family:var(--cond);font-size:18px}
+.cal .c small{font-size:12px;color:var(--muted)}
+.cal .c.past{opacity:.6}
+.cal .c.today{border-color:var(--yellow);box-shadow:inset 0 0 0 1px var(--yellow)}
+.cal .c.sel{background:var(--hover);border-color:var(--line2)}
+.cal .c.empty{background:transparent;border-style:dashed}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:10px}
+.daypanel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+
+/* toasts / modal */
+.toasts{display:flex;flex-direction:column;gap:10px;max-width:420px}
+.toast{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;background:#141A24;border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14px}
+.toast i{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}
+.toast.ok{border-left:4px solid var(--green)}.toast.ok i{background:var(--green);color:#06140d}
+.toast.err{border-left:4px solid var(--red)}.toast.err i{background:var(--red);color:#1a0b08}
+.toast.info{border-left:4px solid var(--blue)}.toast.info i{background:var(--blue);color:#06111f}
+.toast p{margin:0;flex:1}.toast p span{display:block;color:var(--muted);font-size:13px}
+.toast a{font-weight:700;font-size:13px}
+.modal{width:460px;max-width:100%;background:#141A24;border:1px solid var(--line2);border-top:3px solid var(--red);border-radius:16px;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modal h4{margin:0 0 8px;font-family:var(--cond);font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+.modal p{margin:0 0 14px;color:var(--soft);font-size:14px}
+.modal label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.modal input{width:100%}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.emptyst{border:1px dashed var(--line2);border-radius:var(--r);padding:28px;text-align:center;color:var(--muted)}
+.emptyst b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+.emptyst p{margin:0 0 14px;font-size:14px}
+.danger{border:1px solid rgba(255,115,96,.35);background:linear-gradient(180deg,rgba(255,115,96,.06),rgba(255,115,96,0) 120px),var(--surface);border-radius:var(--r);overflow:hidden}
+.danger>.h{padding:14px 20px;color:var(--red);font-family:var(--cond);font-size:18px;letter-spacing:.05em;text-transform:uppercase;font-weight:700}
+.kit{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.kit .panel>h4{color:var(--yellow)}
+.kit .demo{display:flex;flex-direction:column;gap:12px}
+.qq{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--muted);font-size:11px;font-weight:700;margin-left:4px}
+
+/* phone */
+.phones{display:flex;gap:24px;flex-wrap:wrap}
+.phone{width:375px;border:1px solid var(--line2);border-radius:30px;overflow:hidden;background:var(--bg);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.phone .top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);background:#0A0D13;font-weight:700}
+.phone .top i{width:24px;height:24px;border-radius:7px;background:var(--yellow);display:block}
+.phone .body{padding:16px}
+.phone h1{font-family:var(--cond);font-size:28px;text-transform:uppercase;margin:0 0 10px}
+.mrow{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
+.mrow .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mrow .t b{font-size:15px}
+.mrow .kv{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px;font-size:12px;color:var(--muted)}
+.mrow .kv b{display:block;color:var(--text);font-size:14px}
+.mrow .sw{display:flex;gap:8px;margin-top:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--soft)}
+.ptabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:#0A0D13}
+.ptabs a{padding:10px 0 12px;text-align:center;font-size:11.5px;font-weight:700;color:var(--muted)}
+.ptabs a.on{color:var(--yellow)}
+.ptabs a::before{content:"";display:block;width:20px;height:20px;border-radius:6px;border:2px solid currentColor;margin:0 auto 4px;opacity:.8}
+.chips{display:flex;gap:6px;overflow:auto;margin-bottom:12px}
+.chips span{border:1px solid var(--line2);border-radius:20px;padding:4px 12px;font-size:13px;font-weight:700;color:var(--soft);white-space:nowrap}
+.chips span.on{background:var(--yellow);color:var(--yellow-ink);border-color:var(--yellow)}
+</style>
+</head>
+<body>
+<div class="doc">
+<header>
+  <h1>Panel yenileme · taslak ekranlar</h1>
+  <p>Bu dosya <code>docs/design/panel-yenileme.md</code> belgesinin çizimleri. Renkler, yazı tipleri ve ölçüler panelin kendisinden (<code>server/railway/ui.js</code>) alındı. Sayılar örnektir; gerçek oyuncu verisi yoktur. Bot adları (Acemi / Dikkatli / Usta) öneridir, kullanıcı onayı bekliyor.</p>
+  <nav class="toc">
+    <a href="#menu">1 · Menü + Bugün</a><a href="#kit">2 · Bileşenler</a><a href="#ads">3 · Reklamlar</a><a href="#streak">4 · Günlük seri</a><a href="#shop">5 · Mağaza</a><a href="#cities">6 · Şehirler</a><a href="#daily">7 · Günün bulmacası</a><a href="#phone">8 · Telefon</a>
+  </nav>
+</header>
+
+<!-- 1 -->
+<section class="sec" id="menu">
+  <h2>1 · Yeni menü ve Bugün sayfası</h2>
+  <p class="note">Menü işe göre yedi grup. Kırmızı/sarı sayı, o sayfada bekleyen uyarıyı gösterir. Bugün sayfası önce "dikkat" kutusunu, sonra 8 kartı gösterir (şimdi 11).</p>
+  <div class="frame"><div class="shell" data-on="Bugün">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Bugün</h1><p>Son 24 saat. Uyarılar ve en önemli sayılar.</p></div></div>
+      <div class="fbar"><span class="lbl">Tarih</span><select><option>Son 24 saat</option></select><span class="lbl">Platform</span><span class="seg sm"><span class="on">Tümü</span><span>iOS</span><span>Android</span></span><span class="lbl">Sürüm</span><select><option>Tüm sürümler</option></select></div>
+      <div class="attn"><h5>Dikkat · 2</h5>
+        <div class="it"><span class="b y">yakında</span><p><b>Kış Maratonu 2 gün sonra başlıyor, 9/10 bölüm hazır</b><span>Hazır olmayan paket oyunculara görünmez.</span></p><a class="btn sm" href="#">Meydan okuma →</a></div>
+        <div class="it"><span class="b y">yakında</span><p><b>Oyuncular son açık şehre yaklaşıyor</b><span>En ileri oyuncu 141. bölümde, son açık bölüm 150.</span></p><a class="btn sm" href="#">Şehirler →</a></div>
+      </div>
+      <div class="cards big">
+        <div class="card"><span>Oyuncu, 24 sa</span><b>1.284</b><small class="up">▲ %6 dünden</small></div>
+        <div class="card"><span>Yeni oyuncu, 24 sa</span><b>212</b><small class="down">▼ %3 dünden</small></div>
+        <div class="card"><span>Kazanma oranı</span><b>%62</b><small>başlanan bölümlerde</small></div>
+        <div class="card"><span>Gelir, 24 sa</span><b>$48,20</b><small>reklam + satın alma</small></div>
+      </div>
+      <div class="cards" style="margin-top:12px">
+        <div class="card"><span>Oyuncu, 7 gün</span><b>5.930</b></div>
+        <div class="card"><span>Ortalama oturum</span><b>7,4 dk</b></div>
+        <div class="card"><span>En ileri bölüm</span><b>147</b></div>
+        <div class="card"><span>Hata, 24 sa</span><b>3</b><small><a href="#">Hatalar ›</a></small></div>
+      </div>
+      <h3 class="sub">Son 14 gün</h3>
+      <div class="chart"><i style="height:40%"></i><i style="height:52%"></i><i style="height:48%"></i><i style="height:60%"></i><i style="height:66%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:74%"></i><i style="height:69%"></i><i style="height:80%"></i><i style="height:84%"></i><i style="height:78%"></i><i style="height:90%"></i><i style="height:95%"></i></div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 2 -->
+<section class="sec" id="kit">
+  <h2>2 · Ortak bileşenler</h2>
+  <p class="note">Her sayfa bu parçalarla çizilir. Belgedeki bölüm 3 kurallarının görseli.</p>
+  <div class="kit">
+    <div class="panel"><h4>Ayar satırı + sayı/birim</h4><div class="demo">
+      <div class="setcard">
+        <div class="srow"><div><b>En az aralık <span class="chg" title="Varsayılandan farklı"></span></b><span class="help">İki geçiş reklamı arasında geçmesi gereken süre.</span><span class="def">Varsayılan 120 · 0–3600 arası</span></div><div class="ctl"><span class="unit"><input value="90"><em>saniye</em></span></div></div>
+        <div class="srow"><div><b>Kaç galibiyette bir</b><span class="help">Bu kadar bölüm kazanınca bir reklam.</span><span class="def">Varsayılan 2 · 1–20 arası</span><span class="fe">1–20 arası olmalı.</span></div><div class="ctl"><span class="unit"><input class="err" value="0"><em>galibiyet</em></span></div></div>
+        <div class="srow dim"><div><b>İlk reklam bölümü</b><span class="help">Reklam kapalıyken kullanılmaz.</span><span class="def">Varsayılan 8 · 1–500 arası</span></div><div class="ctl"><span class="unit dim"><input value="8" disabled><em>bölüm</em></span></div></div>
+      </div></div></div>
+    <div class="panel"><h4>Açık / kapalı · rozet · yardım</h4><div class="demo">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span><span class="seg off"><span>Açık</span><span class="on">Kapalı</span></span><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span><span class="muted" style="color:var(--muted);font-size:13px">tabloda küçük boy, anında kaydeder</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="b g">oyunda</span><span class="b y">zamanlandı</span><span class="b y">bekliyor</span><span class="b r">üretilmedi</span><span class="b">hazır</span><span class="b">bitti</span><span class="b">🔒 kilitli</span><span class="b i" title="Yalnızca oyunun 1.2 ve sonraki sürümleri kullanır">1.2+</span></div>
+      <div style="font-size:14px">Hakem bot<span class="qq">?</span> <span style="color:var(--muted);font-size:13px">— terim açıklaması yalnızca "?" içinde; fareye bağlı title yok.</span></div>
+    </div></div>
+    <div class="panel"><h4>Kaydet çubuğu</h4><div class="demo">
+      <div class="savebar" style="margin:0"><span class="msg">Değişiklik yok. Oyuncular bir sonraki açılışta alır.</span><button class="btn ghost">Varsayılana dön</button><button class="btn primary" disabled>Kaydet</button></div>
+      <div class="savebar" style="margin:0"><span class="msg"><b>2 değişiklik</b> kaydedilmedi.</span><button class="btn ghost">Vazgeç</button><button class="btn primary">Kaydet</button></div>
+    </div></div>
+    <div class="panel"><h4>Bildirim (toast)</h4><div class="toasts">
+      <div class="toast ok"><i>✓</i><p>Kaydedildi.<span>Oyuncular bir sonraki açılışta alır.</span></p></div>
+      <div class="toast err"><i>!</i><p>Kaydedilmedi.<span>"Kaç galibiyette bir" 1–20 arası olmalı. Yazdıkların duruyor.</span></p></div>
+      <div class="toast info"><i>i</i><p>Taslak silindi.</p><a href="#">Geri al</a></div>
+    </div></div>
+    <div class="panel"><h4>Tehlikeli işlem onayı</h4>
+      <div class="modal"><h4>Kapadokya oyunculara açılsın mı?</h4><p>121–150. bölümler oyunculara açılacak. Açılan bölümler bir daha kapanmaz.</p><label>Onaylamak için şehrin adını yaz: <b style="color:var(--text)">Kapadokya</b></label><input value="Kapad"><div class="acts"><button class="btn ghost">Vazgeç</button><button class="btn danger" disabled>Oyunculara aç</button></div></div>
+    </div>
+    <div class="panel"><h4>Boş durum · tablo satırı</h4><div class="demo">
+      <div class="emptyst"><b>Henüz duyuru yok</b><p>Bir sorun olduğunda ya da yeni bir şey duyurmak istediğinde buradan yazabilirsin.</p><button class="btn primary">+ Yeni duyuru</button></div>
+      <div class="tbl"><table><tr><th>Paket</th><th class="l">Durum</th><th>Bölüm</th><th></th></tr><tr><td><span class="nm">Kış Maratonu</span></td><td class="l"><span class="b r">9/10 hazır</span></td><td>9 / 10</td><td><button class="btn sm">Eksikleri üret</button> <span class="icon red">✕</span></td></tr></table></div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="sec" id="ads">
+  <h2>3 · Reklamlar</h2>
+  <p class="note">Üç form yerine tek form, tek yapışık Kaydet çubuğu. Yardım paketi kendi kartında, açıklayıcı adla. Her satırda varsayılan ve sınır.</p>
+  <div class="frame"><div class="shell" data-on="Reklamlar">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Reklamlar</h1><p>Geçiş reklamı, reklamla devam ve zorlanan oyuncuya yardım.</p></div></div>
+      <div class="grid">
+        <div class="stack">
+          <div class="setcard"><div class="h"><h4>Geçiş reklamı</h4><span class="b g">oyunda</span></div>
+            <div class="srow"><div><b>Durum</b><span class="help">Kapalıyken hiç geçiş reklamı gösterilmez.</span></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+            <div class="srow"><div><b>İlk reklam bölümü</b><span class="help">Bu bölümden önce reklam yok.</span><span class="def">Varsayılan 8 · 1–500 arası</span></div><div class="ctl"><span class="unit"><input value="8"><em>bölüm</em></span></div></div>
+            <div class="srow"><div><b>Kaç galibiyette bir</b><span class="help">Bu kadar bölüm kazanınca bir reklam.</span><span class="def">Varsayılan 2 · 1–20 arası</span></div><div class="ctl"><span class="unit"><input value="2"><em>galibiyet</em></span></div></div>
+            <div class="srow"><div><b>En az aralık <span class="chg"></span></b><span class="help">İki reklam arasında en az bu kadar süre geçer.</span><span class="def">Varsayılan 120 · 0–3600 arası</span></div><div class="ctl"><span class="unit"><input value="90"><em>saniye</em></span></div></div>
+          </div>
+          <div class="setcard"><div class="h"><h4>Reklamla devam</h4><span class="b i">1.2+</span></div>
+            <div class="srow"><div><b>İlk bölüm</b><span class="help">Kaybeden oyuncu bu bölümden itibaren reklam izleyip devam edebilir.</span><span class="def">Varsayılan 1 · 1–500 arası</span></div><div class="ctl"><span class="unit"><input value="1"><em>bölüm</em></span></div></div>
+            <div class="srow"><div><b>Bir denemede en fazla</b><span class="help">0 yazarsan reklamla devam kapanır.</span><span class="def">Varsayılan 2 · 0–5 arası</span></div><div class="ctl"><span class="unit"><input value="2"><em>kez</em></span></div></div>
+          </div>
+          <div class="setcard"><div class="h"><h4>Zorlanan oyuncuya yardım</h4><span class="b g">oyunda</span></div>
+            <div class="srow"><div><b>Yardım paketi</b><span class="help">Aynı bölümde çok kaybeden oyuncuya yardım teklif edilir.</span></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+            <div class="srow"><div><b>Kaçıncı denemede</b><span class="help">Bu kadar kaybettikten sonra çıkar.</span><span class="def">Varsayılan 8 · 2–50 arası</span></div><div class="ctl"><span class="unit"><input value="8"><em>deneme</em></span></div></div>
+          </div>
+          <div class="savebar sticky"><span class="msg"><b>1 değişiklik</b> kaydedilmedi. Oyuncular bir sonraki açılışta alır.</span><button class="btn ghost">Varsayılana dön</button><button class="btn primary">Kaydet</button></div>
+        </div>
+        <div class="stack">
+          <div class="panel"><h4>Şu an oyunda</h4><p class="big" style="margin:0">8. bölümden sonra her <em>2 galibiyette</em> bir reklam; iki reklam arası en az <em>2 dakika</em>.</p></div>
+          <div class="panel"><h4>Önizleme</h4><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px">
+            <script>document.write(Array.from({length:24},(_,i)=>{const n=i+1,ad=n>=8&&(n-8)%2===0;return `<div style="height:30px;border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700;background:${ad?'rgba(255,199,44,.2)':'#11161F'};border:1px solid ${ad?'rgba(255,199,44,.5)':'var(--line)'};color:${ad?'var(--yellow)':'var(--muted)'}">${n}</div>`}).join(''))</script>
+          </div><p style="margin:8px 0 0;color:var(--muted);font-size:12.5px">Sarı: bu bölümden sonra reklam çıkar (her bölüm kazanılırsa).</p></div>
+          <div class="panel"><h4>Bilmen gerekenler</h4><ul><li>Değişiklik oyuncuya bir sonraki açılışta ulaşır.</li><li>Bir sorun çıkarsa Durum'u Kapalı yapıp kaydetmek yeterli; güncelleme gerekmez.</li><li>"1.2+" yazan ayarı eski sürümler tanımaz.</li></ul></div>
+        </div>
+      </div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 4 -->
+<section class="sec" id="streak">
+  <h2>4 · Günlük seri</h2>
+  <p class="note">Altı büyük kutu yerine 7 günlük şerit. Formül yerine düz cümle. Bulmaca ayarları Günün bulmacası sayfasına taşındı. Düğmeler normal harf.</p>
+  <div class="frame"><div class="shell" data-on="Günlük seri">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Günlük seri</h1><p>Her gün oyuna giren oyuncunun aldığı ödüller ve seriyi kurtarma.</p></div></div>
+      <div class="stack">
+        <div class="setcard"><div class="h"><h4>Günlük seri</h4><span class="b g">oyunda</span></div>
+          <div class="srow"><div><b>Seri özelliği</b><span class="help">Kapalıyken seri, günlük ödül, sandık ve kurtarma oyunda görünmez. Sorun çıkarsa güncelleme beklemeden kapatmak için.</span></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+        </div>
+        <div class="setcard"><div class="h"><h4>Günlük ödül</h4></div>
+          <div class="week">
+            <script>const R=[['Jeton',30,'jeton'],['Jeton',40,'jeton'],['Jeton',60,'jeton'],['Vinç',1,'adet'],['Jeton',80,'jeton'],['Ayırıcı',1,'adet']];document.write(R.map((r,i)=>`<div class="day"><div class="t">${i+1}. gün</div><select><option>${r[0]}</option></select><span class="unit sm"><input value="${r[1]}"><em>${r[2]}</em></span></div>`).join('')+`<div class="day chest"><div class="t">7. gün</div><div class="c">Sandık</div><a href="#chest">Sandık ayarı ↓</a></div>`)</script>
+          </div>
+          <div class="srow"><div><b>Sandığı reklamla 2 katı al</b><span class="help">7. gün sandığını açarken reklam izleyen oyuncu iki katını alır.</span></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+        </div>
+        <div class="setcard" id="chest"><div class="h"><h4>7. gün sandığı</h4></div>
+          <div class="srow" style="display:block"><span class="help">Oyuncu 1. hafta bronz, 2. hafta gümüş, 3. haftadan sonra hep altın sandık alır.</span></div>
+          <div style="padding:0 20px 18px"><div class="tbl"><table><tr><th>Kademe</th><th>Hangi haftadan</th><th>Jeton</th><th>Vinç</th><th>Ayırıcı</th><th>Rampa</th></tr>
+            <tr><td><b>Bronz</b></td><td>1. hafta</td><td><span class="unit sm" style="justify-content:flex-end"><input value="150"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="0"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="0"></span></td></tr>
+            <tr><td><b>Gümüş</b></td><td><select><option>2. hafta</option></select></td><td><span class="unit sm" style="justify-content:flex-end"><input value="250"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="0"></span></td></tr>
+            <tr><td><b>Altın</b></td><td><select><option>3. hafta ve sonrası</option></select></td><td><span class="unit sm" style="justify-content:flex-end"><input value="400"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1"></span></td></tr>
+          </table></div><p style="margin:8px 0 0;color:var(--faint);font-size:12px">Sayılar adet. Jeton sütunu jeton.</p></div>
+        </div>
+        <div class="setcard"><div class="h"><h4>Seriyi kurtarma</h4></div>
+          <div class="srow" style="display:block"><span class="help">Yalnızca 1 gün kaçıran oyuncuya çıkar.</span></div>
+          <div class="srow"><div><b>Jetonla kurtarma</b></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+          <div class="srow"><div><b>Kurtarma fiyatı</b><span class="def">Varsayılan ve sınır burada yazar</span></div><div class="ctl"><span class="unit"><input value="200"><em>jeton</em></span></div></div>
+          <div class="srow"><div><b>Reklamla kurtarma</b></div><div class="ctl"><span class="seg"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+        </div>
+        <div class="setcard"><div class="h"><h4>Kişisel rekorlar</h4></div>
+          <div class="srow"><div><b>Açıldığı bölüm</b><span class="help">Oyuncu bu bölümü geçince Rekorlarım görünür.</span></div><div class="ctl"><span class="unit"><input value="12"><em>bölüm</em></span></div></div>
+        </div>
+        <div class="savebar sticky"><span class="msg">Değişiklik yok. Oyuncular bir sonraki açılışta alır.</span><button class="btn ghost">Varsayılana dön</button><button class="btn primary" disabled>Kaydet</button></div>
+      </div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 5 -->
+<section class="sec" id="shop">
+  <h2>5 · Mağaza → Ürünler</h2>
+  <p class="note">Sekmeler (Ürünler · Keşif · Kampanyalar), süzgeç, türe göre gruplar, 6 sütun. Satış ve Yeni küçük Açık/Kapalı. Kampanya fiyatı satır içinde.</p>
+  <div class="frame"><div class="shell" data-on="Mağaza">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Mağaza</h1><p>Jetonla satılan temalar, izler ve efektler.</p></div></div>
+      <div class="tabsbar"><a class="on" href="#">Ürünler <small>64</small></a><a href="#">Keşif</a><a href="#">Kampanyalar <small>1 oyunda</small></a></div>
+      <div class="fbar"><span class="lbl">Tür</span><span class="seg sm"><span class="on">Tümü</span><span>Tema</span><span>Sürüş izi</span><span>Dokunuş</span><span>Kutlama</span></span><span class="lbl">Durum</span><select><option>Hepsi</option><option>Satışta</option><option>Satışta değil</option><option>Yeni</option></select><span class="sp"></span><input placeholder="Ürün ara" style="width:200px"></div>
+      <div class="tbl"><table>
+        <tr><th>Ürün</th><th class="l">Satışta</th><th>Fiyat</th><th class="l">Yeni</th><th>Satın alan</th><th>Harcanan</th></tr>
+        <tr class="grp"><td colspan="6">Temalar <small>22 ürün · 19 satışta</small></td></tr>
+        <tr><td><span class="nm">Gece Apronu</span></td><td class="l"><span class="b">her zaman</span></td><td>—</td><td class="l"></td><td>—</td><td>—</td></tr>
+        <tr><td><span class="nm">Gün Doğumu</span></td><td class="l"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1500"><em>jeton</em></span></td><td class="l"><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></td><td>412</td><td>618.000</td></tr>
+        <tr><td><span class="nm">Neon Şehir</span> <span class="b g">kampanya</span></td><td class="l"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></td><td><s>3000</s> <b>2000</b> <span class="k">jeton</span></td><td class="l"><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></td><td>188</td><td>451.000</td></tr>
+        <tr><td><span class="nm">Kuzey Işıkları</span> <span class="b i">yeni set</span></td><td class="l"><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="3000"><em>jeton</em></span></td><td class="l"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></td><td>—</td><td>—</td></tr>
+        <tr class="grp"><td colspan="6">Sürüş izleri <small>12 ürün · 10 satışta</small></td></tr>
+        <tr><td><span class="nm">Konfeti</span></td><td class="l"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="800"><em>jeton</em></span></td><td class="l"><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></td><td>530</td><td>424.000</td></tr>
+        <tr><td><span class="nm">Uçak izi</span></td><td class="l"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></td><td><span class="unit sm" style="justify-content:flex-end"><input value="1200"><em>jeton</em></span></td><td class="l"><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></td><td>301</td><td>361.200</td></tr>
+      </table><div class="tfoot"><span>7 / 64 ürün gösteriliyor</span><a href="#">Hepsini göster</a></div></div>
+      <div class="savebar sticky"><span class="msg"><b>3 ürün</b> değişti, kaydedilmedi.</span><button class="btn ghost">Vazgeç</button><button class="btn primary">Kaydet</button></div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 6 -->
+<section class="sec" id="cities">
+  <h2>6 · Şehirler → Liste</h2>
+  <p class="note">Üç adım şeridi süzgeç işi de görür. Zorluk tek rozet; ayrıntısı şehir sayfasında. Otomatik açma ve tehlikeli ayarlar "Ayarlar" sekmesinde.</p>
+  <div class="frame"><div class="shell" data-on="Şehirler">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Şehirler</h1><p>Her şehir 10'lu bölüm gruplarından oluşur ve üç adımdan geçer.</p></div><button class="btn primary">+ Yeni şehir</button></div>
+      <div class="tabsbar"><a class="on" href="#">Liste <small>10</small></a><a href="#">Ayarlar</a></div>
+      <div class="cards" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
+        <div class="card"><span>Oyunculara açık son bölüm</span><b>150</b></div>
+        <div class="card"><span>Plandaki son bölüm</span><b>220</b></div>
+        <div class="card"><span>Bölüm yayını</span><b>v1</b></div>
+      </div>
+      <div class="steps">
+        <div><b><i>1</i>Üret</b><span>3 şehir üretilmeyi bekliyor</span><br><a href="#">Göster ›</a></div>
+        <div><b><i>2</i>Yayınla</b><span>Bekleyen yok</span></div>
+        <div><b><i>3</i>Oyunculara aç</b><span>Bekleyen yok · otomatik açma kapalı</span></div>
+      </div>
+      <div class="tbl"><table>
+        <tr><th>Şehir</th><th>Bölümler</th><th class="l">Zorluk</th><th class="l">Durum</th><th>Ulaşan</th><th>Sıradaki adım</th></tr>
+        <tr><td><span class="nm">İstanbul</span><span class="k">IST</span></td><td>1–20</td><td class="l"><span class="b">kolay</span></td><td class="l"><span class="b g">oyunda</span></td><td>1.284</td><td><span style="color:var(--faint)">—</span></td></tr>
+        <tr><td><span class="nm">Rio</span><span class="k">RIO</span></td><td>81–100</td><td class="l"><span class="b">daha zor</span></td><td class="l"><span class="b g">oyunda</span></td><td>342</td><td><span style="color:var(--faint)">—</span></td></tr>
+        <tr><td><span class="nm">Kapadokya</span><span class="k">NAV</span></td><td>121–150</td><td class="l"><span class="b">karışık</span></td><td class="l"><span class="b g">oyunda</span></td><td>58</td><td><span style="color:var(--faint)">—</span></td></tr>
+        <tr><td><span class="nm">Londra</span><span class="k">LON</span></td><td>151–170</td><td class="l"><span class="b">karışık</span></td><td class="l"><span class="b r">üretilmedi</span></td><td>—</td><td><button class="btn sm primary">Üret</button></td></tr>
+        <tr><td><span class="nm">Roma</span><span class="k">FCO</span></td><td>171–190</td><td class="l"><span class="b">normal</span></td><td class="l"><span class="b r">üretilmedi</span></td><td>—</td><td><button class="btn sm primary">Üret</button></td></tr>
+      </table></div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 7 -->
+<section class="sec" id="daily">
+  <h2>7 · Günün bulmacası → Takvim</h2>
+  <p class="note">Hücrede yalnız gün ve tek rozet. Ayrıntı sağdaki gün panelinde. Seri sayfasındaki bulmaca ayarları "Ayarlar" sekmesine taşındı.</p>
+  <div class="frame"><div class="shell" data-on="Günün bulmacası">
+    <aside class="side"></aside>
+    <main>
+      <div class="ph"><div><h1>Günün bulmacası</h1><p>Herkes aynı gün aynı bulmacayı oynar (oyuncunun yerel günü). Bulmacalar 24 Aralık'a kadar hazır.</p></div></div>
+      <div class="tabsbar"><a class="on" href="#">Takvim</a><a href="#">Üretim listesi <small>8 gün</small></a><a href="#">Ayarlar</a><a href="#">Özet</a></div>
+      <div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:var(--cond);font-size:22px;letter-spacing:.05em;text-transform:uppercase;flex:1">Aralık 2026</b><button class="btn sm">‹</button><button class="btn sm">Bugün</button><button class="btn sm">›</button></div>
+          <div class="cal">
+            <div class="wd">PZT</div><div class="wd">SAL</div><div class="wd">ÇAR</div><div class="wd">PER</div><div class="wd">CUM</div><div class="wd">CMT</div><div class="wd">PAZ</div>
+            <script>let h='<div></div>';for(let d=1;d<=31;d++){let cls='c',lab='';if(d<14){cls+=' past';lab='<small>bulmaca yoktu</small>'}else if(d<17){cls+=' past';lab='<small>%'+(38+d)+' çözdü</small>'}else if(d===17){cls+=' today';lab='<span class="b g">oyunda</span>'}else if(d===18){cls+=' sel';lab='<span class="b">hazır</span>'}else if(d<=24){lab=d===22?'<span class="b r">hedef dışı</span>':'<span class="b">hazır</span>'}else{cls+=' empty';lab='<small>otomatik</small>'}h+=`<div class="${cls}"><b>${d}</b>${lab}</div>`}document.write(h)</script>
+          </div>
+          <div class="legend"><span><span class="b g">oyunda</span> bugün oynanıyor</span><span><span class="b">hazır</span> üretildi</span><span><span class="b r">hedef dışı</span> yeniden üret</span><span>Kesik çizgi: otomatik ayar 2 gün kala üretir</span></div>
+        </div>
+        <div class="daypanel">
+          <div class="setcard" style="border:0;border-radius:0"><div class="h"><h4>18 Aralık, Cuma</h4><span class="b">hazır</span></div>
+            <div class="srow"><div><b>Zorluk</b><span class="help">Normal · Dikkatli bot · zorluk ayarı normal</span></div><div class="ctl"><button class="btn sm">▶ Önizle</button></div></div>
+            <div class="srow"><div><b>Hakem sonucu</b><span class="help">Dikkatli bot %52 kazandı (hedef %45–60).</span></div><div class="ctl"><span class="b g">hedefte</span></div></div>
+            <div class="srow"><div><b>Başlık</b><span class="help">Türkçe: Cuma Kuyruğu · İngilizce: Friday Queue</span></div><div class="ctl"><a href="#" style="font-weight:700;font-size:13px">11 dil ›</a></div></div>
+          </div>
+          <div class="savebar" style="margin:0;border-radius:0;border-width:1px 0 0"><span class="msg"></span><button class="btn ghost">Yeniden üret</button><button class="btn primary" disabled>Kaydet</button></div>
+        </div>
+      </div>
+    </main>
+  </div></div>
+</section>
+
+<!-- 8 -->
+<section class="sec" id="phone">
+  <h2>8 · Telefon genişliği</h2>
+  <p class="note">Telefonda tablolar kart listesine döner; yatay kaydırma yok. Alt çubuk: Bugün · Oyuncular · Şehirler · Bulmaca · Menü. Kaydet çubuğu ekranın altına yapışık.</p>
+  <div class="phones">
+    <div class="phone"><div class="top"><i></i>Mağaza</div><div class="body">
+      <h1>Mağaza</h1>
+      <div class="chips"><span class="on">Ürünler</span><span>Keşif</span><span>Kampanyalar</span></div>
+      <div class="chips"><span class="on">Tümü</span><span>Tema</span><span>Sürüş izi</span><span>Dokunuş</span><span>Kutlama</span></div>
+      <div class="mrow"><div class="t"><b>Gün Doğumu</b><span class="unit sm"><input value="1500"><em>jeton</em></span></div><div class="sw"><span>Satışta</span><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></div><div class="kv"><div>Satın alan<b>412</b></div><div>Harcanan<b>618.000</b></div><div>Yeni<b>hayır</b></div></div></div>
+      <div class="mrow"><div class="t"><b>Neon Şehir <span class="b g">kampanya</span></b><span><s style="color:var(--faint)">3000</s> <b>2000</b></span></div><div class="sw"><span>Satışta</span><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></div><div class="kv"><div>Satın alan<b>188</b></div><div>Harcanan<b>451.000</b></div><div>Yeni<b>hayır</b></div></div></div>
+      <div class="mrow"><div class="t"><b>Kuzey Işıkları <span class="b i">yeni set</span></b><span class="unit sm"><input value="3000"><em>jeton</em></span></div><div class="sw"><span>Satışta</span><span class="seg sm off"><span>Açık</span><span class="on">Kapalı</span></span></div></div>
+      <div class="savebar" style="margin-top:12px;padding:10px 12px"><span class="msg"><b>1 ürün</b> değişti</span><button class="btn primary sm">Kaydet</button></div>
+    </div><div class="ptabs"><a>Bugün</a><a>Oyuncular</a><a>Şehirler</a><a>Bulmaca</a><a>Menü</a></div></div>
+
+    <div class="phone"><div class="top"><i></i>Günlük seri</div><div class="body">
+      <h1>Günlük seri</h1>
+      <div class="setcard"><div class="h"><h4>Günlük ödül</h4></div>
+        <div style="display:flex;gap:8px;overflow:auto;padding:12px 14px;border-top:1px solid var(--line)">
+          <script>document.write(R.map((r,i)=>`<div class="day" style="min-width:104px"><div class="t">${i+1}. gün</div><select><option>${r[0]}</option></select><span class="unit sm"><input value="${r[1]}"><em>${r[2]}</em></span></div>`).join(''))</script>
+        </div>
+        <div class="srow" style="flex-wrap:wrap"><div><b>Sandığı reklamla 2 katı al</b></div><div class="ctl"><span class="seg sm"><span class="on">Açık</span><span>Kapalı</span></span></div></div>
+      </div>
+      <div class="setcard" style="margin-top:12px"><div class="h"><h4>Seriyi kurtarma</h4></div>
+        <div class="srow" style="flex-wrap:wrap"><div><b>Kurtarma fiyatı</b></div><div class="ctl"><span class="unit sm"><input value="200"><em>jeton</em></span></div></div>
+      </div>
+      <div class="savebar" style="margin-top:12px;padding:10px 12px"><span class="msg">Değişiklik yok</span><button class="btn primary sm" disabled>Kaydet</button></div>
+    </div><div class="ptabs"><a>Bugün</a><a>Oyuncular</a><a>Şehirler</a><a>Bulmaca</a><a class="on">Menü</a></div></div>
+  </div>
+</section>
+</div>
+
+<script>
+const NAV=[["Bugün",[["Bugün",2]]],["Oyuncular",[["Oyuncular"],["Hediye gönder"],["Veri silme"]]],["Bölümler",[["Şehirler",1],["Yayınlar"],["Bölüm sağlığı"],["Zorluk haritası"],["Kartpostallar"],["Botlar"]]],["Etkinlikler",[["Günün bulmacası"],["Günlük seri"],["Meydan okuma",1],["Duyurular"],["Bildirimler"]]],["Para",[["Mağaza"],["Reklamlar"],["Gelir"]]],["Analiz",[["Huniler"],["Oturumlar"],["Ekonomi"],["Hatalar"]]],["Sistem",[["Sürüm kontrolü"]]]];
+document.querySelectorAll('.shell').forEach(s=>{const on=s.dataset.on;s.querySelector('.side').innerHTML='<div class="brand"><i></i>BAGGAGE <span>BELT</span></div>'+NAV.map(([g,items])=>`<div class="navg"><p>${g}</p>${items.map(([n,c])=>`<a class="${n===on?'on':''}">${n}${c?`<span class="dot${n==='Meydan okuma'||n==='Şehirler'?' y':''}">${c}</span>`:''}</a>`).join('')}</div>`).join('')});
+</script>
+</body>
+</html>

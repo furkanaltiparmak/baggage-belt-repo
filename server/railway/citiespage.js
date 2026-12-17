@@ -8,7 +8,8 @@ import { CITY_CODES, CITY_POOL, cityCodeFallback } from './citypool.js';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
-import { esc, page, table } from './ui.js';
+import { attention, badge, cards, dangerZone, esc, flashOf, fmt, header, numField, page, settingRow, table, tabOf, tabs, toggle } from './ui.js';
+import { botName, botShort, STATE } from './terms.js';
 
 export const CITY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS city_plan (
@@ -203,7 +204,7 @@ export async function runQueue(db) {
       // "Durdur" while this level was being made takes it off the queue: then it is not kept either.
       const still = (await db.query('SELECT 1 FROM gen_queue WHERE lv = $1 AND NOT done', [next.lv])).rows.length;
       if (!still) continue;
-      if (r.solvable) await saveDraft(db, next.lv, r, `${next.label} · ${botById(bot).name} ×${mult}`);
+      if (r.solvable) await saveDraft(db, next.lv, r, `${next.label} · ${botName(bot)} ×${mult}`);
       await db.query('UPDATE gen_queue SET done = true, inband = $2 WHERE lv = $1', [next.lv, r.solvable ? r.inBand !== false : false]);
     }
   } catch (e) {
@@ -250,12 +251,11 @@ function progressBox(j, link = '', ci = null) {
   return `<div class="gprog ${cls}" data-progress data-live="${live}" data-stopping="${j.stopping ? 1 : 0}"><div class="gbar"><i style="width:${pct}%"></i></div><div class="gtext"><span data-ptext>${text}</span>${link}${btns}</div></div>`;
 }
 
-const BOT_SHORT = { b0: 'B0', b3: 'B3', h10: 'H10' };
 const multLabel = (g) => {
   const v = TIER_KEYS.map((t) => g.mult?.[t] ?? 1);
   return v.every((x) => x === v[0]) ? `×${v[0]}` : `×${Math.min(...v)}–${Math.max(...v)}`;
 };
-const groupLabel = (g) => `${BOT_SHORT[g.bot] ?? g.bot} ${multLabel(g)}`;
+const groupLabel = (g) => `${botShort(g.bot)} ${multLabel(g)}`;
 const sameGroup = (x, y) => x.bot === y.bot && TIER_KEYS.every((t) => (x.mult?.[t] ?? 1) === (y.mult?.[t] ?? 1));
 const uniform = (g) => TIER_KEYS.every((t) => (g.mult?.[t] ?? 1) === (g.mult?.easy ?? 1));
 
@@ -267,7 +267,7 @@ const groupEditable = (c, gi, open, rb) => {
 };
 
 const multOptions = (one, bot) => [...new Set([...presetsFor(bot), one])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('');
-const botOptions = (id) => /* judge list */ BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+const botOptions = (id) => /* judge list */ BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(botName(x.id))}</option>`).join('');
 const preview = (multOf) => TIER_KEYS.map((t) => {
   const [lo, hi] = bandFor(t, multOf(t));
   return `<span data-t="${t}">${TIER_NAMES[t]} <b>%${Math.round(lo * 100)}–${Math.round(hi * 100)}</b></span>`;
@@ -276,7 +276,7 @@ const preview = (multOf) => TIER_KEYS.map((t) => {
 function groupRow(c, gi, g, editable, busy) {
   const a = c.start + gi * 10, b = Math.min(c.end, a + 9);
   const one = uniform(g) ? g.mult?.easy ?? 1 : 1;
-  if (!editable) return `<div class="grow locked"><div class="ghead"><b>Bölüm ${a}–${b}</b><span class="tag green">açık · değişmez</span><span class="muted small">${esc(botById(g.bot).name)} ${multLabel(g)}</span></div></div>`;
+  if (!editable) return `<div class="grow locked"><div class="ghead"><b>Bölüm ${a}–${b}</b><span class="tag green">açık · değişmez</span><span class="muted small">${esc(botName(g.bot))} ${multLabel(g)}</span></div></div>`;
   return `<div class="grow" data-g="${gi}">
     <div class="ghead"><b>Bölüm ${a}–${b}</b></div>
     <div class="gctl">
@@ -293,15 +293,23 @@ function groupRow(c, gi, g, editable, busy) {
 
 /** One status tag for the list of cities. */
 function statusTag(s, len, generating) {
-  if (generating) return '<span class="tag yellow">üretiliyor</span>';
-  if (s.openN === len) return '<span class="tag green">açık</span>';
+  if (generating) return badge('yellow', 'üretiliyor');
+  if (s.openN === len) return badge('green', 'oyunda');
   const parts = [];
-  if (s.openN) parts.push(`${s.openN}/${len} açık`);
+  if (s.openN) parts.push(`${s.openN}/${len} oyunda`);
   if (s.dr) parts.push(`${s.dr} taslak`);
-  if (parts.length) return `<span class="tag yellow">${parts.join(' · ')}</span>`;
-  if (s.pub === len) return '<span class="tag">yayında, kapalı</span>';
-  if (s.pub) return `<span class="tag yellow">${s.pub}/${len} yayında</span>`;
-  return '<span class="tag red">üretilmedi</span>';
+  if (parts.length) return badge('yellow', parts.join(' · '));
+  if (s.pub === len) return badge('info', 'hazır', 'Yayınlandı; oyunculara henüz açılmadı');
+  if (s.pub) return badge('yellow', `${s.pub}/${len} hazır`);
+  return badge('red', 'üretilmedi');
+}
+
+/** One badge for a city's difficulty: normal, easier, harder or mixed (the detail in its title). */
+function diffBadge(groups) {
+  const ms = groups.flatMap((g) => TIER_KEYS.map((t) => g.mult?.[t] ?? 1));
+  const kind = ms.every((m) => m === 1) ? ['', 'normal'] : ms.every((m) => m <= 1) ? ['info', 'daha kolay'] : ms.every((m) => m >= 1) ? ['yellow', 'daha zor'] : ['', 'karışık'];
+  const detail = [...new Set(groups.map((g) => `${botName(g.bot)} ${multLabel(g)}`))].join(' · ');
+  return badge(kind[0], kind[1], detail);
 }
 
 /** Status as a filter key (same order of checks as statusTag). */
@@ -318,7 +326,7 @@ function stateKey(s, len, generating) {
 function stepper(s, len) {
   const made = Math.min(len, s.pub + s.dr);
   const step = (label, n) => `<span class="cstep ${n >= len ? 'on' : n > 0 ? 'half' : ''}" title="${label}: ${n}/${len}"><i></i>${label}</span>`;
-  return `<span class="csteps">${step('Üretildi', made)}${step('Yayında', s.pub)}${step('Açık', s.openN)}</span>`;
+  return `<span class="csteps">${step('Üretildi', made)}${step('Hazır', s.pub)}${step('Oyunda', s.openN)}</span>`;
 }
 
 /**
@@ -351,7 +359,7 @@ document.querySelectorAll('[data-all]').forEach(function(all){var f=all.closest(
   upd();});
 document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(ev){var b=ev.submitter;
   if(f.dataset.sent){ev.preventDefault();return}
-  var msg=b&&b.dataset.confirm;if(msg&&!confirm(msg)){ev.preventDefault();return}
+  var msg=b&&b.dataset.confirm;
   if(msg){var c=f.querySelector('input[name=confirm]');if(c)c.value='1'}
   if(f.dataset.once!==undefined||b&&b.dataset.gen!==undefined||b&&b.value==='gen'){f.dataset.sent='1';setTimeout(function(){f.querySelectorAll('button').forEach(function(x){x.disabled=true})},0)}
 })});
@@ -361,7 +369,7 @@ if(fl){var F=function(k){return fl.querySelector('[data-f='+k+']')},rows=[].slic
   function run(){var q=F('q').value.trim().toLocaleLowerCase('tr-TR'),st=F('state').value,bot=F('bot').value,mu=F('mult').value,num=/^[0-9]+$/.test(q)?Number(q):null,shown=0;
     rows.forEach(function(r){var ok=true;
       if(num!==null)ok=num>=+r.dataset.start&&num<=+r.dataset.end;else if(q)ok=r.dataset.name.indexOf(q)>=0;
-      if(ok&&st)ok=r.dataset.state===st;if(ok&&bot)ok=r.dataset.bot.split(' ').indexOf(bot)>=0;if(ok&&mu)ok=r.dataset.mult.split(' ').indexOf(mu)>=0;
+      if(ok&&st)ok=r.dataset.state.split(' ').indexOf(st)>=0;if(ok&&bot)ok=r.dataset.bot.split(' ').indexOf(bot)>=0;if(ok&&mu)ok=r.dataset.mult.split(' ').indexOf(mu)>=0;
       r.hidden=!ok;if(ok)shown++;
       var j=r.querySelector('.lvjump');if(num!==null&&ok){j.hidden=false;j.href='/editor?lv='+num;j.textContent='Bölüm '+num+' →'}else j.hidden=true});
     none.hidden=shown>0;cnt.textContent=shown===rows.length?rows.length+' şehir':rows.length+' şehirden '+shown+' tanesi';
@@ -423,7 +431,7 @@ function nextStep(c, s, ctx, here = false) {
     return { key: 'make', text: `${c.len - s.pub} bölüm henüz üretilmedi.`, html: here ? '' : cityLink(busy ? 'Ayarla' : 'Üret', busy ? '' : 'primary') };
   }
   if (a.open < c.start - 1) return { key: 'wait', text: 'Hazır. Önceki şehir açılınca açılabilir.', html: '' };
-  return { key: 'ready', text: 'Bütün bölümler yayında. Oyunculara açılabilir.', html: `<form method="post" action="/groups/open" class="inline" data-once><input type="hidden" name="open" value="${c.end}"><input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="note" value="${esc(c.name)} açıldı"><button class="primary" data-confirm="${esc(c.name)} oyunculara açılacak (${c.end}. bölüme kadar). Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Oyunculara aç</button></form>` };
+  return { key: 'ready', text: 'Bütün bölümler hazır. Oyunculara açılabilir.', html: `<form method="post" action="/groups/open" class="inline" data-once><input type="hidden" name="open" value="${c.end}"><input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="note" value="${esc(c.name)} açıldı"><button class="primary" data-confirm="${esc(c.name)} oyunculara açılacak (${c.end}. bölüme kadar). Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Oyunculara aç</button></form>` };
 }
 
 export async function citiesPage(db, url) {
@@ -445,42 +453,59 @@ function listPage(ctx, url) {
     const reached = Math.max(0, ...Array.from({ length: c.len }, (_, k) => players.get(c.start + k) ?? 0));
     return { ...c, s, reached, next: nextStep(c, s, ctx) };
   });
-  const body = `<div class="top"><div><h1>Şehirler</h1><p class="muted" style="margin:0">Her şehir üç adımdan geçer: <b>üret</b> → <b>yayınla</b> (Yayınlar sayfası) → <b>oyunculara aç</b>. Her satırın sonunda sıradaki adımın düğmesi var.</p></div>
-      <a class="btn primary" href="/groups?new=1">+ Yeni şehir</a></div>
-    ${j ? progressBox(j, jc ? `<a href="/groups?c=${jc.idx}">Şehre git</a>` : '') : ''}
-    ${pubCities && planUnpublished(a, plan) ? '<p class="flash">Şehir planında yayınlanmamış değişiklik var (isim, uzunluk ya da uçuş kodu). Yayınlar sayfasından yayınlayınca oyuna gider. <a href="/releases">Yayınlar</a></p>' : ''}
-    <div class="panel autoopen"><div><b>Otomatik açma</b> ${ctx.autoOn ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}
-        <p class="muted small" style="margin:4px 0 0">${ctx.autoOn ? 'Açık' : 'Açılırsa'}: en ileri oyuncunun önünde yalnızca bir açık şehir kaldığında, yayınlanmış ama kapalı sıradaki şehir kendiliğinden oyunculara açılır ve Uyarılar'a yazılır. Kapalıyken yalnızca uyarı verilir. Henüz yayınlanmamış şehir hiçbir zaman açılmaz.${ctx.lastAuto ? ` Son otomatik açma: ${esc(ctx.lastAuto.city)} (${ctx.lastAuto.lo}–${ctx.lastAuto.hi}), ${new Date(Number(ctx.lastAuto.ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : ''}</p></div>
-      <form method="post" action="/cities/autoopen" class="inline"><input type="hidden" name="on" value="${ctx.autoOn ? '0' : '1'}"><button class="${ctx.autoOn ? '' : 'primary'}" ${ctx.autoOn ? '' : 'data-confirm="Otomatik açma açılsın mı? Koşul sağlanınca yayınlanmış sıradaki şehir sen onaylamadan oyunculara açılır; açılan bölümler bir daha kapanmaz."'}>${ctx.autoOn ? 'Kapat' : 'Aç'}</button></form></div>
-    <div class="panel cfilter" data-cfilter>
-      <label style="flex:2 1 220px">Ara<input type="search" data-f="q" placeholder="Şehir adı ya da bölüm numarası (ör. Paris, 145)" autocomplete="off"></label>
-      <label>Durum<select data-f="state"><option value="">Hepsi</option><option value="open">Açık</option><option value="draft">Taslak bekliyor</option><option value="pub">Yayında, kapalı</option><option value="partial">Kısmen hazır</option><option value="none">Üretilmedi</option><option value="gen">Üretiliyor</option></select></label>
-      <label>Hakem bot<select data-f="bot"><option value="">Hepsi</option>${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>
-      <label>Çarpan<select data-f="mult"><option value="">Hepsi</option><option value="eq">×1 (normal)</option><option value="lt">1'den küçük (kolay)</option><option value="gt">1'den büyük (zor)</option></select></label>
-      <span class="muted small" data-fcount></span>
+  const tab = tabOf(url, ['', 'ayarlar']);
+  const cnt = (k) => rows.filter((r) => r.next.key === k).length;
+  const head = header('Şehirler', 'Her şehir üç adımdan geçer: üret → yayınla → oyunculara aç. Her satırın sonunda sıradaki adımın düğmesi var.', {
+    actions: '<a class="btn primary" href="/groups?new=1">+ Yeni şehir</a>', tabs: tabs('/groups', [['', 'Liste'], ['ayarlar', 'Ayarlar']], tab),
+  });
+  const statCards = cards([['Oyunculara açık son bölüm', fmt.num(a.open)], ['Plandaki son bölüm', fmt.num(last.end)], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok']]);
+  const lastAuto = ctx.lastAuto ? ` Son otomatik açma: ${esc(ctx.lastAuto.city)} (${ctx.lastAuto.lo}–${ctx.lastAuto.hi}), ${fmt.dateTime(Number(ctx.lastAuto.ts))}.` : '';
+  let body;
+  if (tab === 'ayarlar') {
+    body = `${head}
+    <div class="panel setcard"><div class="card-h"><h2>Otomatik açma</h2>${ctx.autoOn ? badge('green', 'açık') : badge('', 'kapalı')}</div>
+      ${settingRow({ label: 'Durum', help: `En ileri oyuncunun önünde yalnızca bir açık şehir kaldığında, yayınlanmış ama kapalı sıradaki şehir kendiliğinden oyunculara açılır ve Uyarılar'a yazılır. Kapalıyken yalnızca uyarı verilir. Henüz yayınlanmamış şehir hiçbir zaman açılmaz.${lastAuto}`,
+        control: `<form method="post" action="/cities/autoopen" class="inline"><input type="hidden" name="on" value="${ctx.autoOn ? '0' : '1'}"><span class="seg"><label><input type="radio" ${ctx.autoOn ? 'checked' : ''} onclick="event.preventDefault();${ctx.autoOn ? '' : 'this.form.lastElementChild.click()'}"><span>Açık</span></label><label><input type="radio" ${ctx.autoOn ? '' : 'checked'} onclick="event.preventDefault();${ctx.autoOn ? 'this.form.lastElementChild.click()' : ''}"><span>Kapalı</span></label></span>
+          <button hidden ${ctx.autoOn ? 'data-confirm="Otomatik açma kapanacak: sıradaki şehri elle açman gerekecek." data-confirm-tone="calm" data-confirm-ok="Kapat"' : 'data-confirm="Koşul sağlanınca yayınlanmış sıradaki şehir sen onaylamadan oyunculara açılır; açılan bölümler bir daha kapanmaz." data-confirm-word="AÇ" data-confirm-ok="Otomatik açmayı aç" data-confirm-title="Otomatik açma"'}>Kaydet</button></form>` })}
     </div>
-    <div class="scroll"><table class="clist"><thead><tr><th>Şehir</th><th>Bölümler</th><th>Zorluk</th><th>Durum</th><th>Ulaşan</th><th>Sıradaki adım</th></tr></thead><tbody>${rows.map((r) => {
-      const gen = ctx.jobIn(r);
-      const mults = new Set(r.groups.flatMap((g) => TIER_KEYS.map((t) => { const m = g.mult?.[t] ?? 1; return m === 1 ? 'eq' : m < 1 ? 'lt' : 'gt'; })));
-      const u = r.groups.every((g) => sameGroup(g, r.groups[0]));
-      return `<tr data-name="${esc([r.name, ...(r.names ?? '').split('|')].join(' ').toLocaleLowerCase('tr-TR'))}" data-start="${r.start}" data-end="${r.end}" data-state="${stateKey(r.s, r.len, gen)}" data-bot="${[...new Set(r.groups.map((g) => g.bot))].join(' ')}" data-mult="${[...mults].join(' ')}">
-        <td><span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(r.name)}</b></a> <span class="tag" title="Uçuş kodu">${esc(r.code)}</span> <a class="tag yellow lvjump" hidden></a></td>
-        <td>${r.start}–${r.end} <span class="muted small">(${r.len})</span></td>
-        <td>${u ? `<span class="tag">${esc(groupLabel(r.groups[0]))}</span>` : r.groups.map((g) => `<span class="tag">${esc(groupLabel(g))}</span>`).join(' ')}</td>
-        <td>${statusTag(r.s, r.len, gen)}</td>
-        <td>${r.reached}</td>
-        <td>${r.next.html ? `<div class="nextcell">${r.next.html}</div>` : `<span class="muted small nexttext">${r.next.key === 'open' ? '–' : esc(r.next.text)}</span>`}</td></tr>`;
-    }).join('')}<tr class="noresult" hidden><td colspan="6" class="muted">Filtreye uyan şehir yok.</td></tr></tbody></table></div>
-    <div class="cards" style="margin-top:16px">${[['Oyunculara açık son bölüm', a.open], ['Plandaki son bölüm', last.end], ['Şu anki yayın', a.v ? `v${a.v}` : 'yok']].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
-    <details class="panel"><summary><b>Gelişmiş</b><span class="muted small">açık bölüm sınırını elle değiştirmek, açık bölümleri yeniden üretme izni</span></summary>
-      <form method="post" action="/groups/open" class="row" data-once><label>Açık bölüm sınırı (yalnızca artar)<input type="number" name="open" min="${a.open + 1}" max="${last.end}" value="${a.open}"></label><label style="flex:1">Not<input name="note" placeholder="ör. Paris açıldı"></label><button class="primary" data-confirm="Açık bölüm sınırı değişecek. Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Uygula</button></form>
-      <p class="muted small" style="margin:8px 0 18px">Normalde her şehrin satırındaki "Oyunculara aç" düğmesi yeterli. 100. bölümden sonrası açılmadan önce panelde üretilip yayınlanmış olmalı. Oyunun 1.0 sürümü şehirleri 20'şer sayar; 1.1 yaygınlaşana kadar 100'den sonraki şehirleri 20 bölüm tutmak en sorunsuzu.</p>
+    ${dangerZone(`<div style="padding:0 20px 18px">
+      <b>Açık bölüm sınırı</b>
+      <p class="muted small" style="margin:4px 0 10px">Normalde her şehrin satırındaki "Oyunculara aç" düğmesi yeterli. 100. bölümden sonrası açılmadan önce panelde üretilip yayınlanmış olmalı. Oyunun 1.0 sürümü şehirleri 20'şer sayar; 1.1 yaygınlaşana kadar 100'den sonraki şehirleri 20 bölüm tutmak en sorunsuzu.</p>
+      <form method="post" action="/groups/open" class="row" style="align-items:flex-end" data-once data-confirm="Açık bölüm sınırı {v}. bölüme çıkacak. Açılan bölümler bir daha kapanmaz." data-confirm-if="open" data-confirm-word="{v}" data-confirm-ok="Sınırı yükselt" data-confirm-title="Açık bölüm sınırı"><input type="hidden" name="tab" value="ayarlar"><label>Açık bölüm sınırı (yalnızca artar)${numField({ name: 'open', value: a.open, unit: 'bölüm', min: a.open + 1, max: last.end })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Paris açıldı"></label><button class="danger">Uygula</button></form>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <b>Yeniden yapılandırma izni (tek seferlik)</b>
       <p class="muted small" style="margin:4px 0 12px">Açık bölümler normalde değişmez. Bu izinle verilen aralıktaki açık bölümler yeniden üretilebilir; taslaklar Yayınlar'da ayrıca işaretlenmeden oyunculara gitmez.</p>
       ${rb ? `<div class="row" style="align-items:center"><span>Şu an izinli: <b>${rb[0]}–${rb[1]}</b></span><form method="post" action="/cities/rebuild-clear" class="inline"><button>İzni kaldır</button></form></div>`
-        : `<form method="post" action="/cities/rebuild" class="row"><label>İlk bölüm<input type="number" name="from" min="2" max="${a.open}" required></label><label>Son bölüm<input type="number" name="to" min="2" max="${a.open}" required></label><label>Onay için <b>İZİN</b> yaz<input name="confirm" required autocomplete="off" size="6"></label><button class="danger">İzin ver</button></form>`}
-    </details>`;
-  return page('/groups', 'Şehirler', body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+        : `<form method="post" action="/cities/rebuild" class="row" style="align-items:flex-end"><label>İlk bölüm${numField({ name: 'from', value: '', unit: 'bölüm', min: 2, max: a.open, required: true })}</label><label>Son bölüm${numField({ name: 'to', value: '', unit: 'bölüm', min: 2, max: a.open, required: true })}</label><label>Onay için <b>İZİN</b> yaz<input name="confirm" required autocomplete="off" size="6"></label><button class="danger">İzin ver</button></form>`}
+    </div>`)}`;
+  } else {
+    const steps = [['step-make', '① Üret', cnt('make'), 'üretilmeyi bekliyor'], ['step-publish', '② Yayınla', cnt('publish'), 'yayınlanmayı bekliyor'], ['step-ready', '③ Oyunculara aç', cnt('ready'), 'açılmayı bekliyor']];
+    body = `${head}
+    ${statCards}
+    ${j ? progressBox(j, jc ? `<a href="/groups?c=${jc.idx}">Şehre git</a>` : '') : ''}
+    ${pubCities && planUnpublished(a, plan) ? attention([{ title: 'Şehir planında yayınlanmamış değişiklik var', text: 'İsim, uzunluk ya da uçuş kodu. Yayınlar sayfasından yayınlayınca oyuna gider.', href: '/releases', link: 'Yayınlar', level: 'yellow' }]) : ''}
+    <div class="steps3">${steps.map(([k, l, n, t]) => `<button type="button" data-step="${k}" class="${n ? 'has' : ''}"><b>${l}</b><span>${n ? `${n} şehir ${t}` : 'bekleyen yok'}</span></button>`).join('')}</div>
+    <div class="fbar cfilter" data-cfilter>
+      <label style="flex:2 1 220px">Ara<input type="search" data-f="q" placeholder="Şehir adı ya da bölüm numarası (ör. Paris, 145)" autocomplete="off"></label>
+      <label>Durum<select data-f="state"><option value="">Hepsi</option><option value="step-make">① Üretilecek</option><option value="step-publish">② Yayınlanacak</option><option value="step-ready">③ Açılacak</option><option value="open">Oyunda</option><option value="draft">Taslak bekliyor</option><option value="pub">Hazır, kapalı</option><option value="partial">Kısmen hazır</option><option value="none">Üretilmedi</option><option value="gen">Üretiliyor</option></select></label>
+      <label>Hakem bot<select data-f="bot"><option value="">Hepsi</option>${BOTS.map((b) => `<option value="${b.id}">${esc(botName(b.id))}</option>`).join('')}</select></label>
+      <label>Zorluk<select data-f="mult"><option value="">Hepsi</option><option value="eq">Normal (×1)</option><option value="lt">Daha kolay</option><option value="gt">Daha zor</option></select></label>
+      <span class="muted small" data-fcount></span>
+    </div>
+    <div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="clist"><thead><tr><th>Şehir</th><th>Bölümler</th><th>Zorluk</th><th>Durum</th><th>Ulaşan</th><th>Sıradaki adım</th></tr></thead><tbody>${rows.map((r) => {
+      const gen = ctx.jobIn(r);
+      const mults = new Set(r.groups.flatMap((g) => TIER_KEYS.map((t) => { const m = g.mult?.[t] ?? 1; return m === 1 ? 'eq' : m < 1 ? 'lt' : 'gt'; })));
+      return `<tr data-name="${esc([r.name, ...(r.names ?? '').split('|')].join(' ').toLocaleLowerCase('tr-TR'))}" data-start="${r.start}" data-end="${r.end}" data-state="${stateKey(r.s, r.len, gen)} step-${r.next.key}" data-bot="${[...new Set(r.groups.map((g) => g.bot))].join(' ')}" data-mult="${[...mults].join(' ')}">
+        <td data-label="Şehir"><span class="muted">${r.idx + 1}.</span> <a href="/groups?c=${r.idx}"><b>${esc(r.name)}</b></a> <span class="tag" title="Uçuş kodu">${esc(r.code)}</span> <a class="tag yellow lvjump" hidden></a></td>
+        <td data-label="Bölümler">${r.start}–${r.end} <span class="muted small">(${r.len})</span></td>
+        <td data-label="Zorluk">${diffBadge(r.groups)}</td>
+        <td data-label="Durum">${statusTag(r.s, r.len, gen)}</td>
+        <td data-label="Ulaşan">${fmt.num(r.reached)}</td>
+        <td data-label="Sıradaki adım">${r.next.html ? `<div class="nextcell">${r.next.html}</div>` : `<span class="muted small nexttext">${r.next.key === 'open' ? '–' : esc(r.next.text)}</span>`}</td></tr>`;
+    }).join('')}<tr class="noresult" hidden><td colspan="6" class="muted">Süzgece uyan şehir yok.</td></tr></tbody></table></div></div>
+    <script>(function(){var sel=document.querySelector('[data-f=state]');document.querySelectorAll('[data-step]').forEach(function(b){b.addEventListener('click',function(){sel.value=sel.value===b.dataset.step?'':b.dataset.step;sel.dispatchEvent(new Event('change',{bubbles:true}));sel.dispatchEvent(new Event('input',{bubbles:true}))})})})();</script>`;
+  }
+  return page('/groups', 'Şehirler', body + SCRIPT, flashOf(url));
 }
 
 function newCityPage(ctx, url) {
@@ -503,10 +528,10 @@ function newCityPage(ctx, url) {
       <div class="setrow" data-all><div><b>Zorluk</b><span>Bütün şehir için. Varsayılan: bir önceki şehrin ayarı. Sonradan şehir sayfasında her 10 bölüme ayrı ayar verebilirsin.</span></div>
         <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
-      <div class="setfoot"><span class="muted small">${busy ? 'Şu an başka bir üretim sürüyor: şehri şimdi oluşturup üretimi o bitince başlatabilirsin.' : 'Bakış 3 ile 20 bölüm yaklaşık 20–30 dakika sürer.'}</span>
+      <div class="setfoot"><span class="muted small">${busy ? 'Şu an başka bir üretim sürüyor: şehri şimdi oluşturup üretimi o bitince başlatabilirsin.' : 'Dikkatli bot ile 20 bölüm yaklaşık 20–30 dakika sürer.'}</span>
         <button name="do" value="save">Sadece oluştur</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''}>Oluştur ve üret</button></div>
     </form>`;
-  return page('/groups', 'Yeni şehir', body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/groups', 'Yeni şehir', body + SCRIPT, flashOf(url));
 }
 
 function cityPage(db, ctx, c, url) {
@@ -530,7 +555,7 @@ function cityPage(db, ctx, c, url) {
     const st = c.start + gi * 10;
     for (let n = st; n <= Math.min(c.end, st + 9); n++) if (published(n) && n > BUNDLED) pubClosed.push(n);
   });
-  const confirmAll = pubClosed.length ? `data-confirm="${pubClosed[0]}–${pubClosed.at(-1)} arası zaten yayında. Yeniden üretirsen yeni hallerini tekrar yayınlaman gerekir; o zamana kadar şehir açılamaz. Devam edilsin mi?"` : '';
+  const confirmAll = pubClosed.length ? `data-confirm="${pubClosed[0]}–${pubClosed.at(-1)} arası zaten yayınlandı. Yeniden üretirsen yeni hallerini tekrar yayınlaman gerekir; o zamana kadar şehir açılamaz. Devam edilsin mi?"` : '';
   const next = nextStep(c, s, ctx, true);
   const lvRows = Array.from({ length: c.len }, (_, k) => {
     const n = c.start + k;
@@ -538,51 +563,57 @@ function cityPage(db, ctx, c, url) {
   });
   const pct = (v) => (v === undefined || v === null ? '–' : `%${Math.round(Number(v))}`);
   const bots3 = (b) => (b ? `<span class="bots3">${pct(b.b0)} · ${pct(b.b3)} · ${pct(b.h10)}</span>` : '<span class="muted">–</span>');
-  const lvState = (r) => r.open ? '<span class="tag green">açık</span>' : r.d ? '<span class="tag yellow">taslak</span>' : r.pub ? '<span class="tag">yayında, kapalı</span>' : '<span class="tag red">yok</span>';
+  const lvState = (r) => r.open ? badge('green', STATE.live) : r.d ? badge('yellow', 'taslak') : r.pub ? badge('info', STATE.ready) : badge('red', 'yok');
 
   const stepMake = anyEditable ? `<form method="post" action="/cities/save" class="panel setcard cityform">
       <input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="confirm" value="">
-      <div class="setrow${split ? ' off' : ''}" data-all><div><b>Zorluk</b><span>Bütün şehir için hakem bot ve çarpan. Çarpan 1'den küçükse bölümler kolaylaşır, büyükse zorlaşır.</span></div>
+      <div class="setrow"><div><b>Uzunluk</b><span>${canLen ? 'Son bölümü büyük kalkıştır.' : lockedCity ? 'Şehir açık: uzunluğu değişmez.' : 'Sonraki şehirlerde bölüm var: uzunluk değişirse onlar kayar, bu yüzden kilitli.'}</span></div>
+        <div class="nctl">${canLen ? `<label>Bölüm sayısı<select name="len">${LENGTHS.map((l) => `<option value="${l}" ${l === c.len ? 'selected' : ''}>${l} bölüm</option>`).join('')}</select></label>` : `<label>Bölüm sayısı<input value="${c.len} bölüm" disabled></label>`}</div></div>
+      <div class="setrow"><div><b>Her 10 bölüme ayrı ayar ver</b><span>Açıkken aşağıda her 10 bölümün hakem botunu ve zorluk ayarını ayrı seçersin.</span></div>
+        ${toggle('split_ui', split, { cls: 'splitsw' })}</div>
+      <div class="setrow${split ? ' off' : ''}" data-all><div><b>Zorluk</b><span>Bütün şehir için hakem bot ve zorluk ayarı. Ayar 1'den küçükse bölümler kolaylaşır, büyükse zorlaşır.</span></div>
         <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g0.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g0.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
-      <details data-split ${split ? 'open' : ''}><summary class="small">Her 10 bölüme ayrı ayar ver</summary>
+      <details data-split class="nosum" ${split ? 'open' : ''}><summary>Her 10 bölüme ayrı ayar</summary>
         <input type="hidden" name="split" value="${split ? '1' : '0'}">
-        <p class="muted small" style="margin:8px 0 0">Bu bölüm açıkken yukarıdaki "Zorluk" ayarı kullanılmaz.</p>
         <div class="groups">${c.groups.map((g, gi) => groupRow(c, gi, g, editable[gi], busy)).join('')}</div>
         ${c.groups.length > 1 ? `<label class="tick"><input type="checkbox" name="points" value="1" ${c.points ? 'checked' : ''}>Bagaj Puanı, grubun çarpanı kadar artsın</label>` : ''}
       </details>
-      <div class="setrow"><div><b>Uzunluk</b><span>${canLen ? 'Son bölümü büyük kalkıştır.' : lockedCity ? 'Şehir açık: uzunluğu değişmez.' : 'Sonraki şehirlerde bölüm var: uzunluk değişirse onlar kayar, bu yüzden kilitli.'}</span></div>
-        <div class="nctl">${canLen ? `<label>Bölüm sayısı<select name="len">${LENGTHS.map((l) => `<option value="${l}" ${l === c.len ? 'selected' : ''}>${l} bölüm</option>`).join('')}</select></label>` : `<label>Bölüm sayısı<input value="${c.len} bölüm" disabled></label>`}</div></div>
       ${rb && c.start <= rb[1] && c.end >= rb[0] ? `<p class="muted small">Yeniden yapılandırma izni: ${rb[0]}–${rb[1]} arası açık olsa da yeniden üretilebilir (tek seferlik).</p>` : ''}
-      <div class="setfoot"><span class="muted small">${busy ? 'Bir üretim sürüyor; bitince ya da durdurunca üretebilirsin.' : 'Bakış 0 ile bölüm başına birkaç saniye, Bakış 3 ile yarım dakika ile iki dakika arası sürer.'}</span>
+      <div class="setfoot"><span class="muted small">${busy ? 'Bir üretim sürüyor; bitince ya da durdurunca üretebilirsin.' : `${botName('b0')} ile bölüm başına birkaç saniye, ${botName('b3')} ile yarım–iki dakika.`}</span>
         <button name="do" value="save">Sadece kaydet</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''} ${confirmAll}>${s.pub + s.dr >= c.len ? 'Kaydet ve yeniden üret' : 'Kaydet ve üret'}</button></div>
     </form>` : `<div class="panel"><p class="muted" style="margin:0">Şehrin bütün bölümleri açık; ayarları ve bölümleri artık değişmez.</p></div>`;
 
-  const stepPublish = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.dr ? `<b>${s.dr} bölüm taslakta</b>, yayınlanmayı bekliyor. Yayınlanınca oyunun sunucudaki bölümleri güncellenir; şehir kapalıysa oyuncular henüz görmez.` : s.pub >= c.len ? `Bütün bölümler yayında (${c.len}/${c.len}).` : `Yayında: ${s.pub}/${c.len}. Önce bölümleri üret.`}</span>${s.dr ? '<a class="btn primary" href="/releases">Yayınlar\'a git</a>' : ''}</div>`;
-  const stepOpen = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.openN === c.len ? `Şehir oyunculara açık (${c.end}. bölüme kadar).` : next.key === 'ready' ? next.text : next.key === 'wait' ? next.text : s.dr ? 'Önce taslakları yayınla.' : `Önce bütün bölümleri üretip yayınla (${s.pub}/${c.len} yayında).`}${s.openN > 0 && s.openN < c.len ? ` Şu an ${s.openN}/${c.len} bölüm açık.` : ''}</span>${next.key === 'ready' ? next.html : ''}</div>`;
+  const stepPublish = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.dr ? `<b>${s.dr} bölüm taslakta</b>, yayınlanmayı bekliyor. Yayınlanınca oyunun sunucudaki bölümleri güncellenir; şehir kapalıysa oyuncular henüz görmez.` : s.pub >= c.len ? `Bütün bölümler hazır (${c.len}/${c.len}).` : `Hazır: ${s.pub}/${c.len}. Önce bölümleri üret.`}</span>${s.dr ? '<a class="btn primary" href="/releases">Yayınlar\'a git</a>' : ''}</div>`;
+  const stepOpen = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.openN === c.len ? `Şehir oyunda (${c.end}. bölüme kadar).` : next.key === 'ready' ? next.text : next.key === 'wait' ? next.text : s.dr ? 'Önce taslakları yayınla.' : `Önce bütün bölümleri üretip yayınla (${s.pub}/${c.len} hazır).`}${s.openN > 0 && s.openN < c.len ? ` Şu an ${s.openN}/${c.len} bölüm oyunda.` : ''}</span>${next.key === 'ready' ? next.html : ''}</div>`;
 
-  const body = `<p style="margin:0 0 6px"><a href="/groups">← Tüm şehirler</a></p>
+  const madeDone = s.pub + s.dr >= c.len, pubDone = s.pub >= c.len && !s.dr, openDone = s.openN === c.len;
+  const cstep = (n, title, done, line, inner, open) => `<details class="citystep${done ? ' done' : ''}"${open ? ' open' : ''}><summary><span class="stepno">${done ? '✓' : n}</span><b>${esc(title)}</b><span class="muted small">${esc(line)}</span></summary>${inner}</details>`;
+  const body = `<style>.citystep{margin:14px 0}.citystep>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:10px 0;font-size:17px}.citystep>summary::-webkit-details-marker{display:none}.citystep.done .stepno{background:var(--green);color:#06170F}.citystep>summary .muted{margin-left:auto}.citystep>summary .stepno{margin-right:0}
+.cityform [data-all].off{display:none}details.nosum>summary{display:none}</style>
+    <script>document.addEventListener('change',function(e){var t=e.target;if(t.name==='split_ui'){var d=t.form.querySelector('details[data-split]');if(d)d.open=t.value==='1'}});</script>
+    <p style="margin:0 0 6px"><a href="/groups">← Tüm şehirler</a></p>
     <div class="top"><div><h1>${esc(c.name)}</h1><p class="muted" style="margin:0">Bölüm ${c.start}–${c.end} · ${c.len} bölüm · ${stepper(s, c.len)}</p></div></div>
     ${j && (ctx.jobIn(c) || (!j.pending && !j.running && j.lo >= c.start && j.lo <= c.end)) ? progressBox(j, '', c.idx) : j && busy ? `<p class="flash">Başka bir şehirde üretim sürüyor. <a href="/groups">Göster</a></p>` : ''}
     ${next.key !== 'gen' ? `<div class="nextbox"><span class="muted small">Sıradaki adım</span><b>${esc(next.text)}</b></div>` : ''}
-    <h2><span class="stepno">1</span>Üret</h2>${stepMake}
-    <h2><span class="stepno">2</span>Yayınla</h2>${stepPublish}
-    <h2><span class="stepno">3</span>Oyunculara aç</h2>${stepOpen}
+    ${cstep(1, 'Üret', madeDone, madeDone ? `✓ ${c.len} bölüm üretildi` : `${s.pub + s.dr}/${c.len} bölüm üretildi`, stepMake, !madeDone || anyEditable && !pubDone)}
+    ${cstep(2, 'Yayınla', pubDone, pubDone ? `✓ ${c.len} bölüm hazır` : s.dr ? `${s.dr} taslak bekliyor` : `${s.pub}/${c.len} hazır`, stepPublish, madeDone && !pubDone)}
+    ${cstep(3, 'Oyunculara aç', openDone, openDone ? `✓ ${c.end}. bölüme kadar oyunda` : s.openN ? `${s.openN}/${c.len} oyunda` : 'henüz oyunda değil', stepOpen, pubDone && !openDone)}
     <details class="panel"><summary><b>Şehrin adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}
       <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: şehrin kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
-      <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (B0 · B3 · H10)</label>
+      <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (Acemi · Dikkatli · Usta)</label>
       <div class="lvtable">${table(lvRows, [
         ['n', 'Bölüm', (v, r) => `<a href="/editor?lv=${v}">${v}</a>${r.finale ? ' <span class="tag yellow">büyük kalkış</span>' : ''}`],
         ['tier', 'Tür', (v) => esc(TIER_NAMES[v] ?? v)],
         ['open', 'Durum', (v, r) => lvState(r)],
-        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botById(v.info.bot ?? 'b0').name)} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
-        ['d', 'Taslak: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
-        ['m', 'Yayındaki: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
-        ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Yayındaki hali">▶</a>` : '<button class="btn" disabled title="Henüz yayında bir düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
+        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botName(v.info.bot ?? 'b0'))} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
+        ['d', 'Taslak: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
+        ['m', 'Hazır hali: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
+        ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Sunucudaki hali">▶</a>` : '<button class="btn" disabled title="Henüz sunucuda düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
       ])}</div></details>
-    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `<form method="post" action="/cities/remove" style="margin-top:18px" onsubmit="return confirm('Bu şehir plandan silinecek. Emin misin?')"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil</button></form>` : ''}`;
-  return page('/groups', c.name, body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `${dangerZone(`<div class="setrow"><div><b>Şehri plandan sil</b><span>Henüz yayınlanmış bölümü olmayan son şehir plandan çıkarılabilir. Geri alınamaz.</span></div><form method="post" action="/cities/remove" data-confirm="${esc(c.name)} plandan silinecek. Henüz yayınlanmış bölümü yok; geri alınamaz." data-confirm-word="${esc(c.name)}" data-confirm-ok="Şehri sil" data-confirm-title="Şehri plandan sil"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil…</button></form></div>`)}` : ''}`;
+  return page('/groups', c.name, body + SCRIPT, flashOf(url));
 }
 
 // ---------------------------------------------------------------- actions
@@ -609,6 +640,8 @@ export async function citiesAction(db, path, form) {
     if (msg) q.push(`msg=${encodeURIComponent(msg)}`);
     return `/groups${q.length ? `?${q.join('&')}` : ''}`;
   };
+  /** The Ayarlar tab's actions come back to that tab; bad names the refused fields (red toast). */
+  const settingsBack = (msg, bad) => `/groups?tab=ayarlar&msg=${encodeURIComponent(msg)}${bad ? `&bad=${bad}` : ''}`;
   const busyNow = async () => { const q = await queueState(db); return !!q && (q.pending || q.running); };
   /** Levels of these groups that can be made now (not open, or covered by the rebuild permission). */
   const levelsOf = (city, gis) => {
@@ -646,18 +679,18 @@ export async function citiesAction(db, path, form) {
   if (path === '/cities/autoopen') {
     const on = form.get('on') === '1';
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('autoopen', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ on }), now()]);
-    return back(on ? 'Otomatik açma açıldı. Koşul sağlanınca sıradaki yayınlanmış şehir kendiliğinden açılır.' : 'Otomatik açma kapatıldı. Yalnızca uyarı verilecek.', null);
+    return settingsBack(on ? 'Otomatik açma açıldı. Koşul sağlanınca sıradaki hazır şehir kendiliğinden açılır.' : 'Otomatik açma kapatıldı. Yalnızca uyarı verilecek.');
   }
   if (path === '/cities/rebuild') {
     const from = num(form.get('from'), 2, a.open), to = num(form.get('to'), 2, a.open);
-    if (String(form.get('confirm') ?? '').trim().toLocaleUpperCase('tr-TR') !== 'İZİN') return back('Onay için İZİN yazılmadı.', null);
-    if (!from || !to || to < from) return back('Aralık geçersiz.', null);
+    if (String(form.get('confirm') ?? '').trim().toLocaleUpperCase('tr-TR') !== 'İZİN') return settingsBack('Onay için İZİN yazılmadı.', 'confirm');
+    if (!from || !to || to < from) return settingsBack('Aralık geçersiz.', 'from,to');
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('rebuild', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ from, to }), now()]);
-    return back(`Yeniden yapılandırma izni: ${from}–${to}.`, null);
+    return settingsBack(`Yeniden yapılandırma izni: ${from}–${to}.`);
   }
   if (path === '/cities/rebuild-clear') {
     await db.query("DELETE FROM app_settings WHERE key = 'rebuild'");
-    return back('Yeniden yapılandırma izni kaldırıldı.', null);
+    return settingsBack('Yeniden yapılandırma izni kaldırıldı.');
   }
   const from = form.get('c') ? c?.idx : null;
   if (path === '/cities/stop') {
@@ -697,7 +730,7 @@ export async function citiesAction(db, path, form) {
     if (c.idx !== plan.at(-1).idx || c.idx < SHIPPED_CITIES || openN > 0) return back('Bu şehir silinemez.');
     if (await busyNow()) return back('Üretim sürerken şehir silinemez; önce durdur.');
     const busy = (await db.query('SELECT 1 FROM level_drafts WHERE lv BETWEEN $1 AND $2 LIMIT 1', [c.start, c.end])).rows.length;
-    if (busy || Array.from({ length: c.len }, (_, k) => c.start + k).some((n) => a.levels[String(n)])) return back('Şehrin taslak ya da yayında bölümü var; silinemez.');
+    if (busy || Array.from({ length: c.len }, (_, k) => c.start + k).some((n) => a.levels[String(n)])) return back('Şehrin taslak ya da yayınlanmış bölümü var; silinemez.');
     await db.query('DELETE FROM city_plan WHERE idx = $1', [c.idx]);
     return back('Şehir plandan silindi.', null);
   }
@@ -737,7 +770,7 @@ export async function citiesAction(db, path, form) {
       if (await busyNow()) return back('Bir üretim sürüyor ya da yarıda kaldı; önce bitmesini bekle ya da durdur. Ayarlar kaydedilmedi.');
       if (!levels.length) return back('Üretilecek bölüm yok (hepsi açık ve kilitli).');
       const pub = levels.filter((n) => n > BUNDLED && a.levels[String(n)]);
-      if (pub.length && form.get('confirm') !== '1') return back(`${pub[0]}–${pub.at(-1)} arası zaten yayında. Yeniden üretmek için düğmeye tekrar basıp onay ver. Ayarlar kaydedilmedi.`);
+      if (pub.length && form.get('confirm') !== '1') return back(`${pub[0]}–${pub.at(-1)} arası zaten yayınlandı. Yeniden üretmek için düğmeye tekrar basıp onay ver. Ayarlar kaydedilmedi.`);
     }
     await db.query('UPDATE city_plan SET len = $1, groups = $2, points = $3, updated = $4 WHERE idx = $5', [len, JSON.stringify(groups), points, now(), c.idx]);
     if (doIt === 'save') return back('Kaydedildi. Bölümler değişmedi; değiştirmek için "Kaydet ve üret".');

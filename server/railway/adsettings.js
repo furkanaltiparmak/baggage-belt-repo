@@ -1,7 +1,8 @@
-// Interstitial pacing, set from the panel ("Reklam ayarları") and sent to the game with
+// Interstitial pacing, set from the panel ("Reklamlar") and sent to the game with
 // /levels.json. The game keeps the last copy; without one it uses its built-in rules (the same
 // numbers as DEFAULTS here). Changes reach players at their next launch, with no app update.
-import { esc, page } from './ui.js';
+import { badge, defLine, esc, flashOf, fmt, header, helpBox, numField, page, resetButton, saveBar, setCard, settingRow, since, toggle } from './ui.js';
+import { HELP_PACK_TITLE } from './terms.js';
 
 /** Same as the game's built-in ECONOMY values (src/config.ts). */
 export const AD_DEFAULTS = { on: true, from: 8, every: 2, gap: 120 };
@@ -93,67 +94,52 @@ const human = (sec) => (sec % 60 === 0 && sec >= 60 ? `${sec / 60} dk` : `${sec}
 export async function adsPage(db, url) {
   const a = await adRules(db);
   const h = await helpRules(db);
-  const helpWhen = h.updated ? new Date(h.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
-  const when = a.updated ? new Date(a.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
-  const num = (k, title, hint, unit) => `<div class="setrow"><div><b>${title}</b><span>${hint}</span></div>
-    <div class="unit"><input type="number" name="${k}" value="${a[k]}" inputmode="numeric" min="${AD_LIMITS[k][0]}" max="${AD_LIMITS[k][1]}" step="1" required data-k="${k}" aria-label="${title}"><em>${unit}</em></div></div>`;
+  const when = a.updated ? fmt.dateTime(a.updated * 1000) : null;
+  const helpWhen = h.updated ? fmt.dateTime(h.updated * 1000) : null;
+  const num = (name, value, [lo, hi], unit, def) => numField({ name, value, unit, min: lo, max: hi, required: true, extra: { 'data-k': name } });
+  const row = (label, help, name, value, limits, unit, def, o = {}) => settingRow({ label, help, def: defLine(def, ...limits, unit), control: num(name, value, limits, unit, def), changed: value !== def, ...o });
   const summary = a.on
     ? `<b>${a.from}.</b> bölümden itibaren, her <b>${a.every}</b> galibiyette bir, iki reklam arasında en az <b>${human(a.gap)}</b>.`
     : 'Geçiş reklamı <b>kapalı</b>. Oyuncular yalnızca kendi seçtikleri ödüllü reklamları görür.';
-  const body = `<div class="top"><div><h1>Reklam ayarları</h1><p class="muted" style="margin:0">Bölüm aralarındaki geçiş reklamının sıklığı. Uygulama güncellemesi gerekmez.</p></div></div>
+  const defaults = { on: '1', from: AD_DEFAULTS.from, every: AD_DEFAULTS.every, gap: AD_DEFAULTS.gap, cont_from: CONT_DEFAULTS.from, cont_max: CONT_DEFAULTS.max, help_on: '1', run: HELP_DEFAULTS.run };
+  const body = `${header('Reklamlar', 'Bölüm aralarındaki geçiş reklamı, kaybedince reklamla devam ve zorlanan oyuncuya yardım. Uygulama güncellemesi gerekmez.')}
     <div class="settings-grid">
+      <form method="post" action="/ads/save" id="adform" data-savebar>
+        ${setCard('Geçiş reklamı', `
+          ${settingRow({ label: 'Durum', help: 'Kapalıyken hiç geçiş reklamı çıkmaz.', def: 'Varsayılan Açık', control: toggle('on', a.on), changed: !a.on })}
+          ${row('İlk reklam bölümü', 'Bu bölümden önce hiç çıkmaz.', 'from', a.from, AD_LIMITS.from, 'bölüm', AD_DEFAULTS.from, { dimWhen: 'on=0', dimNote: 'Geçiş reklamı kapalıyken kullanılmaz.' })}
+          ${row('Kaç galibiyette bir', 'Kazanılan her bu kadar bölümden sonra bir reklam.', 'every', a.every, AD_LIMITS.every, 'galibiyet', AD_DEFAULTS.every, { dimWhen: 'on=0', dimNote: 'Geçiş reklamı kapalıyken kullanılmaz.' })}
+          ${row('En az aralık', 'İki reklam arasında en az bu kadar süre geçer.', 'gap', a.gap, AD_LIMITS.gap, 'saniye', AD_DEFAULTS.gap, { dimWhen: 'on=0', dimNote: 'Geçiş reklamı kapalıyken kullanılmaz.' })}`, { badge: a.on ? badge('green', 'oyunda') : badge('', 'kapalı') })}
+        ${setCard('Reklamla devam', `
+          ${row('İlk bölüm', 'Kaybetme ekranında ödüllü reklam izleyip kaldığı yerden devam etme bu bölümden itibaren çıkar. Geçiş reklamı kapalıyken de geçerli; oyuncu kendisi seçer.', 'cont_from', a.cont.from, CONT_LIMITS.from, 'bölüm', CONT_DEFAULTS.from)}
+          ${row('Bir denemede en fazla', 'Aynı denemede kaç kez reklamla devam edilebilir. 0 yazarsan hiç çıkmaz.', 'cont_max', a.cont.max, CONT_LIMITS.max, 'kez', CONT_DEFAULTS.max)}`, { badge: since('1.2') })}
+        ${setCard(HELP_PACK_TITLE, `
+          ${settingRow({ label: 'Yardım paketi', help: 'Aynı bölüme kaybetme ekranındaki "Baştan dene" ile üst üste başlayan oyuncu, o denemeye ücretsiz +1 rampayla başlar. Başka bölüme geçince sayaç sıfırlanır.', def: 'Varsayılan Açık', control: toggle('help_on', h.on), changed: !h.on })}
+          ${row('Kaçıncı denemede', 'Aynı bölüme üst üste kaçıncı başlayışta çıksın.', 'run', h.run, HELP_LIMITS.run, 'deneme', HELP_DEFAULTS.run, { dimWhen: 'help_on=0', dimNote: 'Yardım paketi kapalıyken kullanılmaz.' })}`, { badge: h.on ? badge('green', 'oyunda') : badge('', 'kapalı') })}
+        ${saveBar({ extra: resetButton(defaults) })}
+      </form>
       <div class="side-stack">
-      <form method="post" action="/ads/save" class="panel setcard" id="adform">
-        <div class="card-h"><h2>Geçiş reklamı</h2><span class="muted small">Kaydedince oyuncular bir sonraki açılışta alır</span></div>
-        <div class="setrow"><div><b>Durum</b><span>Kapalıyken hiç geçiş reklamı çıkmaz.</span></div>
-          <div class="seg" role="radiogroup" aria-label="Geçiş reklamı"><label><input type="radio" name="on" value="1" ${a.on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="on" value="0" ${a.on ? '' : 'checked'}><span>Kapalı</span></label></div></div>
-        ${num('from', 'İlk reklam bölümü', `Bu bölümden önce hiç çıkmaz (${AD_LIMITS.from[0]}–${AD_LIMITS.from[1]}).`, 'bölüm')}
-        ${num('every', 'Kaç galibiyette bir', `Kazanılan her bu kadar bölümden sonra (${AD_LIMITS.every[0]}–${AD_LIMITS.every[1]}).`, 'galibiyet')}
-        ${num('gap', 'En az aralık', `İki reklam arasında en az bu kadar süre geçer (${AD_LIMITS.gap[0]}–${AD_LIMITS.gap[1]}).`, 'saniye')}
-        <div class="setfoot"><button type="button" class="link" id="adreset">Varsayılana dön (${AD_DEFAULTS.from} / ${AD_DEFAULTS.every} / ${AD_DEFAULTS.gap})</button><button class="primary">Kaydet</button></div>
-      </form>
-      <form method="post" action="/ads/cont" class="panel setcard" id="contform">
-        <div class="card-h"><h2>Reklamla devam</h2><span class="tag">1.2</span></div>
-        <p class="muted small" style="margin:0;padding:0 20px 16px">Kaybetme ekranında ödüllü reklam izleyip kaldığı yerden devam etme. Geçiş reklamı kapalıyken de geçerli; oyuncu kendisi seçer.</p>
-        <div class="setrow"><div><b>İlk bölüm</b><span>Bu bölümden önce çıkmaz (${CONT_LIMITS.from[0]}–${CONT_LIMITS.from[1]}).</span></div>
-          <div class="unit"><input type="number" name="cont_from" value="${a.cont.from}" inputmode="numeric" min="${CONT_LIMITS.from[0]}" max="${CONT_LIMITS.from[1]}" step="1" required aria-label="Reklamla devam: ilk bölüm"><em>bölüm</em></div></div>
-        <div class="setrow"><div><b>Bir denemede en fazla</b><span>Aynı denemede kaç kez (${CONT_LIMITS.max[0]}–${CONT_LIMITS.max[1]}; 0 = hiç çıkmaz).</span></div>
-          <div class="unit"><input type="number" name="cont_max" value="${a.cont.max}" inputmode="numeric" min="${CONT_LIMITS.max[0]}" max="${CONT_LIMITS.max[1]}" step="1" required aria-label="Reklamla devam: en fazla"><em>kez</em></div></div>
-        <div class="setfoot"><span class="muted small">Varsayılan: ${CONT_DEFAULTS.from}. bölümden, en fazla ${CONT_DEFAULTS.max} kez (1.1.0'ın davranışı).</span><button class="primary">Kaydet</button></div>
-      </form>
-      <form method="post" action="/ads/help" class="panel setcard" id="helpform">
-        <div class="card-h"><h2>Yardım paketi</h2>${h.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
-        <p class="muted small" style="margin:0;padding:0 20px 16px">Aynı bölüme kaybetme ekranındaki "Baştan dene" ile üst üste bu kadar kez başlayan oyuncu, o denemeye ücretsiz +1 rampayla başlar. Başka bölüme geçince sayaç sıfırlanır.</p>
-        <div class="setrow"><div><b>Durum</b><span>Kapalıyken yardım paketi hiç çıkmaz.</span></div>
-          <div class="seg" role="radiogroup" aria-label="Yardım paketi"><label><input type="radio" name="on" value="1" ${h.on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="on" value="0" ${h.on ? '' : 'checked'}><span>Kapalı</span></label></div></div>
-        <div class="setrow"><div><b>Kaçıncı denemede</b><span>Aynı bölüme üst üste kaçıncı başlayışta çıksın (${HELP_LIMITS.run[0]}–${HELP_LIMITS.run[1]}).</span></div>
-          <div class="unit"><input type="number" name="run" value="${h.run}" inputmode="numeric" min="${HELP_LIMITS.run[0]}" max="${HELP_LIMITS.run[1]}" step="1" required aria-label="Kaçıncı denemede"><em>deneme</em></div></div>
-        <div class="setfoot"><span class="muted small">${helpWhen ? `Son değişiklik: ${esc(helpWhen)}` : `Henüz değiştirilmedi; oyunun kendi ayarı (${HELP_DEFAULTS.run}) geçerli.`}</span><button class="primary">Kaydet</button></div>
-      </form>
-      </div>
-      <div class="side-stack">
-        <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${a.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
+        <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${a.on ? badge('green', 'oyunda') : badge('', 'kapalı')}</div>
           <p class="big">${summary}</p>
-          <p class="muted small" style="margin:0">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz değiştirilmedi; oyunun kendi ayarları geçerli.'}</p></div>
+          <p class="muted small" style="margin:0">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz değiştirilmedi; oyunun kendi ayarları geçerli.'}${helpWhen ? ` Yardım paketi: ${esc(helpWhen)}.` : ''}</p></div>
         <div class="panel"><div class="card-h"><h2>Önizleme</h2><span class="muted small">ilk 24 bölüm</span></div>
           <div class="adstrip" id="adstrip">${strip(a)}</div>
           <p class="legend"><span><i class="ad"></i>sonrasında reklam</span><span><i class="free"></i>reklamsız başlangıç</span></p>
           <p class="muted small" style="margin:0">Her bölüm ilk denemede geçilirse. En az aralık kuralı hızlı oynayanlarda bazı reklamları atlatır.</p></div>
-        <div class="panel"><div class="card-h"><h2>Bilmen gerekenler</h2></div><ul class="notes">
-          <li>Ödüllü reklamlar ("+1 rampa", kaybedince devam) bu ayardan etkilenmez; oyuncu kendisi seçer.</li>
-          <li>"Reklamları Kaldır"ı satın alanlar hiç geçiş reklamı görmez.</li>
-          <li>Değişikliğin etkisini ölçmek için aynı anda tek bir değeri değiştir.</li></ul></div>
+        ${helpBox([
+          'Ödüllü reklamlar ("+1 rampa", kaybedince devam) geçiş reklamı ayarından etkilenmez; oyuncu kendisi seçer.',
+          '"Reklamları Kaldır"ı satın alanlar hiç geçiş reklamı görmez.',
+          'Değişikliğin etkisini ölçmek için aynı anda tek bir değeri değiştir.',
+          '"Reklamla devam" yalnızca oyunun 1.2 ve sonraki sürümlerinde çıkar.',
+        ])}
       </div>
     </div>
     <script>(function(){var f=document.getElementById('adform'),s=document.getElementById('adstrip');
       function v(k){return parseInt(f.querySelector('[data-k='+k+']').value,10)}
       function draw(){var on=f.querySelector('input[name=on]:checked').value==='1',from=v('from'),every=v('every'),h='';
-        for(var lv=1;lv<=24;lv++){var ad=on&&from>0&&every>0&&lv>=from&&(lv-from+1)%every===0;h+='<i class="'+(ad?'ad':lv<from?'free':'')+'">'+lv+'</i>'}s.innerHTML=h;
-        f.querySelectorAll('.setrow .unit input').forEach(function(i){i.disabled=!on})}
-      f.addEventListener('input',draw);f.addEventListener('change',draw);
-      document.getElementById('adreset').onclick=function(){f.querySelector('[data-k=from]').value=${AD_DEFAULTS.from};f.querySelector('[data-k=every]').value=${AD_DEFAULTS.every};f.querySelector('[data-k=gap]').value=${AD_DEFAULTS.gap};f.querySelector('input[name=on][value="1"]').checked=true;draw()};
-      f.addEventListener('submit',function(){f.querySelectorAll('input:disabled').forEach(function(i){i.disabled=false})});draw()})();</script>`;
-  return page('/ads', 'Reklam ayarları', body, { flash: url.searchParams.get('msg') ?? '' });
+        for(var lv=1;lv<=24;lv++){var ad=on&&from>0&&every>0&&lv>=from&&(lv-from+1)%every===0;h+='<i class="'+(ad?'ad':lv<from?'free':'')+'">'+lv+'</i>'}s.innerHTML=h}
+      f.addEventListener('input',draw);f.addEventListener('change',draw);draw()})();</script>`;
+  return page('/ads', 'Reklamlar', body, flashOf(url));
 }
 
 async function saveAds(db, rules) {
@@ -195,6 +181,9 @@ export async function adsAction(db, path, form) {
     return `/ads?msg=${encodeURIComponent('Yardım paketi kaydedildi. Oyuncular bir sonraki açılışta alır.')}`;
   }
   if (path !== '/ads/save') return null;
+  // The page sends one form with all three cards (cont_* and help_on/run too); older forms sent only
+  // the interstitial fields. Everything is checked first: nothing is saved if any field is refused.
+  const all = form.has('cont_from') || form.has('run');
   const num = (k) => {
     const s = String(form.get(k) ?? '').trim();
     const [lo, hi] = AD_LIMITS[k];
@@ -202,12 +191,32 @@ export async function adsAction(db, path, form) {
   };
   const rules = { on: form.get('on') !== '0', from: num('from'), every: num('every'), gap: num('gap') };
   const names = { from: 'İlk reklam bölümü', every: 'Kaç galibiyette bir', gap: 'En az aralık' };
-  const bad = Object.keys(names).filter((k) => rules[k] === undefined);
-  if (bad.length) {
-    const what = bad.map((k) => `"${names[k]}" ${AD_LIMITS[k][0]}–${AD_LIMITS[k][1]} arası olmalı`).join(', ');
-    return `/ads?bad=${bad.join(',')}&msg=${encodeURIComponent(`Kaydedilmedi: ${what}.`)}`;
+  const bad = Object.keys(names).filter((k) => rules[k] === undefined).map((k) => [k, `"${names[k]}" ${AD_LIMITS[k][0]}–${AD_LIMITS[k][1]} arası olmalı`]);
+  let cont = (await adRules(db)).cont;
+  let help = null;
+  if (all) {
+    const cn = { from: 'İlk bölüm', max: 'Bir denemede en fazla' };
+    const c = {};
+    for (const k of ['from', 'max']) {
+      const v = String(form.get(`cont_${k}`) ?? '').trim();
+      const [lo, hi] = CONT_LIMITS[k];
+      if (/^\d{1,3}$/.test(v) && Number(v) >= lo && Number(v) <= hi) c[k] = Number(v);
+      else bad.push([`cont_${k}`, `Reklamla devam "${cn[k]}" ${lo}–${hi} arası olmalı`]);
+    }
+    cont = c;
+    const run = String(form.get('run') ?? '').trim();
+    const [lo, hi] = HELP_LIMITS.run;
+    if (!/^\d{1,3}$/.test(run) || Number(run) < lo || Number(run) > hi) bad.push(['run', `Yardım paketi "Kaçıncı denemede" ${lo}–${hi} arası olmalı`]);
+    help = { on: form.get('help_on') !== '0', run: Number(run) };
   }
-  // The continue settings have their own form: kept as they are.
-  await saveAds(db, { ...rules, cont: (await adRules(db)).cont });
-  return `/ads?msg=${encodeURIComponent('Kaydedildi. Oyuncular bir sonraki açılışta alır.')}`;
+  if (bad.length) return `/ads?bad=${bad.map((b) => b[0]).join(',')}&kind=err&msg=${encodeURIComponent(`Kaydedilmedi: ${bad.map((b) => b[1]).join(', ')}.`)}`;
+  await saveAds(db, { ...rules, cont });
+  if (help) {
+    await db.query(
+      "INSERT INTO app_settings (key, value, updated) VALUES ('help', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated",
+      [JSON.stringify(help), Math.floor(Date.now() / 1000)],
+    );
+    helpCache = null;
+  }
+  return `/ads?kind=ok&msg=${encodeURIComponent('Kaydedildi. Oyuncular bir sonraki açılışta alır.')}`;
 }

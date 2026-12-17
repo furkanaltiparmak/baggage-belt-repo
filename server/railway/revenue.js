@@ -11,7 +11,8 @@
 //   attr_installs  one row per install that reported its source, with its revenue so far
 //   err_daily      per day, version, platform and message: how many times
 // They start empty: days before this code went live have no rows.
-import { esc, page, table } from './ui.js';
+import { esc, filterBar, fmt, header, page, table, tabOf, tabs } from './ui.js';
+import { productName } from './terms.js';
 
 export const REVENUE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS active_days (
@@ -274,16 +275,6 @@ function range(url) {
   return { from, to };
 }
 
-function rangeForm(path, { from, to }) {
-  const quick = [7, 14, 30, 90].map((n) => {
-    const t = iso(new Date());
-    const f = iso(new Date(Date.now() - (n - 1) * 86400000));
-    return `<a class="btn${f === from && t === to ? ' primary' : ''}" href="${path}?from=${f}&to=${t}">Son ${n} gün</a>`;
-  }).join('');
-  return `<form method="get" action="${path}" class="row" style="gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:18px">${quick}
-    <label class="small">Başlangıç<input type="date" name="from" value="${from}"></label><label class="small">Bitiş<input type="date" name="to" value="${to}"></label><button>Göster</button></form>`;
-}
-
 const money = (micros, cur = 'USD') => {
   const v = Number(micros ?? 0) / 1e6;
   const t = v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: v !== 0 && Math.abs(v) < 1 ? 4 : 2 });
@@ -300,11 +291,13 @@ function byCur(rows, field = 'micros') {
   return [...m.entries()].sort((a, b) => (a[0] === 'USD' ? -1 : b[0] === 'USD' ? 1 : 0)).map(([c, v]) => money(v, c)).join(' · ');
 }
 
+/** A campaign number shortened ("Kampanya 1734…"); its full value in the title. Names are not known here. */
+const camp = (v) => (v ? `<span class="muted" title="${esc(v)}">Kampanya ${esc(String(v).slice(0, 4))}${String(v).length > 4 ? '…' : ''}</span>` : '<span class="muted">kampanya –</span>');
 function sourceLabel(r) {
-  if (r.kind === 'asa') return `<b>Apple Search Ads</b><br><span class="small muted">kampanya ${esc(r.campaign ?? '–')} · grup ${esc(r.adgroup ?? '–')} · kelime ${esc(r.keyword ?? '–')}</span>`;
-  if (r.kind === 'ref') return `<b>Google Play: ${esc(r.source ?? '?')}</b><br><span class="small muted">kampanya ${esc(r.campaign ?? '–')}</span>`;
-  if (r.kind === 'organic') return `Organik <span class="small muted">(${esc(PLAT[r.plat] ?? r.plat ?? '?')})</span>`;
-  return `Bulunamadı <span class="small muted">(${esc(PLAT[r.plat] ?? r.plat ?? '?')})</span>`;
+  if (r.kind === 'asa') return `<b>Apple Search Ads</b><br><span class="small">${camp(r.campaign)}${r.keyword ? ` · <span class="muted">kelime ${esc(r.keyword)}</span>` : ''}</span>`;
+  if (r.kind === 'ref') return `<b>Google Play: ${esc(r.source ?? '?')}</b><br><span class="small">${camp(r.campaign)}</span>`;
+  if (r.kind === 'organic') return `Reklamsız gelen <span class="small muted">(${esc(PLAT[r.plat] ?? r.plat ?? '?')})</span>`;
+  return `Bilinmiyor <span class="small muted">(${esc(PLAT[r.plat] ?? r.plat ?? '?')})</span>`;
 }
 
 export async function revenuePage(db, url) {
@@ -350,42 +343,61 @@ export async function revenuePage(db, url) {
   const totalUsd = usd(allAd) + usd(allBuy);
   const card = (label, v, hint = '') => `<div class="card"><span>${esc(label)}</span><b>${v}</b>${hint ? `<small class="muted">${esc(hint)}</small>` : ''}</div>`;
 
-  const body = `<div class="top"><div><h1>Gelir ve kaynak</h1><p class="muted" style="margin:0">1.2.0 ve sonrası. Reklam geliri AdMob'un gösterim başına tahmini; satın almalar liste fiyatıyla (mağaza payı düşülmeden). Günler oyuncunun kendi takvim günü.</p></div></div>
-    ${rangeForm('/revenue', rg)}
+  const tab = tabOf(url, ['', 'kaynak', 'satin', 'aglar']);
+  const keepRange = { from: rg.from, to: rg.to };
+  // Daily bars, one colour per platform: USD revenue of each day.
+  const byDay = new Map();
+  for (const c of dayRows) { const d = byDay.get(c.day) ?? {}; d[c.plat] = (d[c.plat] ?? 0) + usd(c.ad) + usd(c.buy); byDay.set(c.day, d); }
+  const dayList = [...byDay.keys()].sort();
+  const maxDay = Math.max(1, ...[...byDay.values()].map((d) => Object.values(d).reduce((t, v) => t + v, 0)));
+  const PCOL = { ios: 'var(--yellow)', android: 'var(--green)', web: 'var(--muted)', '?': 'var(--line2)' };
+  const chart = dayList.length ? `<div class="panel"><div class="rc">${dayList.map((d) => { const v = byDay.get(d); const tot = Object.values(v).reduce((t, x) => t + x, 0); return `<div class="rcol" title="${esc(fmt.day(d))}: ${money(tot)}"><span class="stack" style="height:${Math.round((100 * tot) / maxDay)}%">${Object.entries(v).filter(([, x]) => x > 0).map(([p, x]) => `<i style="flex:${x};background:${PCOL[p] ?? 'var(--line2)'}"></i>`).join('')}</span><em>${esc(fmt.day(d))}</em></div>`; }).join('')}</div>
+    <p class="legend small">${Object.entries({ ios: 'iOS', android: 'Android' }).map(([k, l]) => `<span><i style="background:${PCOL[k]}"></i>${l}</span>`).join('')}<span class="muted">Günlük gelir (USD, reklam + satın alma)</span></p></div>` : '';
+  const head = `<style>.rc{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;align-items:end;height:170px}.rcol{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;min-width:0}
+.rcol .stack{display:flex;flex-direction:column-reverse;width:100%;min-height:2px;border-radius:5px 5px 2px 2px;overflow:hidden}.rcol .stack i{display:block;min-height:1px}.rcol em{font-style:normal;font-size:10px;color:var(--muted);white-space:nowrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 0}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px}
+@media (max-width:720px){.rcol em{display:none}}</style>
+    ${header('Gelir', '1.2.0 ve sonrası. Reklam geliri AdMob\'un gösterim başına tahmini; satın almalar liste fiyatıyla (mağaza payı düşülmeden). Günler oyuncunun kendi takvim günü.', { tabs: tabs('/revenue', [['', 'Özet'], ['kaynak', 'Kaynak'], ['satin', 'Satın almalar'], ['aglar', 'Reklam ağları']], tab, keepRange) })}
+    ${filterBar(url, { date: rg })}`;
+  let body;
+  if (tab === 'kaynak') {
+    body = `${head}<p class="muted small">Kurulum günü bu aralıkta olan ve kaynağını bildiren oyuncular (1.2.0). 1. ve 7. gün dönen: kurulumdan 1 ve 7 gün sonra oynayanlar; payda yalnızca o günü geçmiş kurulumlar. Gelir: bu oyuncuların bugüne kadarki toplamı (USD).</p>
+    ${table(src.rows, [
+      ['kind', 'Kaynak', (v, r) => sourceLabel(r)], ['installs', 'Kurulum', num],
+      ['d1', '1. gün dönen', (v, r) => `${rate(v, r.d1n)} <span class="small muted">${num(v)}/${num(r.d1n)}</span>`],
+      ['d7', '7. gün dönen', (v, r) => `${rate(v, r.d7n)} <span class="small muted">${num(v)}/${num(r.d7n)}</span>`],
+      ['ad', 'Reklam geliri', (v) => money(v)], ['buys', 'Satın alma', (v, r) => (Number(v) ? `${num(v)} · ${money(r.buym)}` : '–')],
+      ['installs', 'Kurulum başına', (v, r) => money((Number(r.ad) + Number(r.buym)) / Math.max(1, Number(v)))],
+    ], { empty: 'Bu aralıkta kaynağını bildiren kurulum yok.' })}`;
+  } else if (tab === 'satin') {
+    body = `${head}<p class="muted small">Her ürün nereden alındı: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Gelir liste fiyatıyla (USD). Yeri bildirmeyen ürünler "belirtilmemiş".</p>
+    ${table(bplRows, [
+      ['key', 'Ürün', (v) => `<span title="${esc(v)}">${esc(productName(v))}</span>`], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu', num], ['ok', 'Satın alındı', num],
+      ['ok', 'Dönüşüm', (v, r) => rate(v, r.tapped)], ['usd', 'Gelir', (v) => (v ? money(v) : '–')],
+    ], { empty: 'Bu aralıkta satın alma dokunuşu yok.' })}`;
+  } else if (tab === 'aglar') {
+    body = `${head}${table(net.rows, [
+      ['net', 'Ağ', (v) => esc(v === '?' ? 'bilinmiyor' : v)], ['fmt', 'Tür', (v) => (v === 'rew' ? 'Ödüllü' : v === 'int' ? 'Geçiş' : esc(v))],
+      ['n', 'Gösterim', num], ['micros', 'Gelir', (v, r) => money(v, r.cur)],
+      ['micros', '1000 gösterim başına gelir', (v, r) => (Number(r.n) ? money((Number(v) / Number(r.n)) * 1000, r.cur) : '–')],
+    ], { empty: 'Bu aralıkta reklam geliri kaydı yok.' })}`;
+  } else {
+    body = `${head}
     <div class="cards">
       ${card('Reklam geliri', byCur(allAd), `${num(allAd.reduce((t, r) => t + Number(r.n), 0))} gösterim`)}
       ${card('Satın alma', byCur(allBuy), `${num(allBuy.reduce((t, r) => t + Number(r.n), 0))} adet`)}
-      ${card('Ortalama DAU', dayCount ? num(Math.round(dauSum / dayCount)) : '–', `${dayCount} gün`)}
-      ${card('ARPDAU', dauSum ? money(totalUsd / dauSum, 'USD') : '–', 'USD, reklam + satın alma')}
+      ${card('Günlük oyuncu (ortalama)', dayCount ? num(Math.round(dauSum / dayCount)) : '–', `${dayCount} gün`)}
+      ${card('Oyuncu başına günlük gelir', dauSum ? money(totalUsd / dauSum, 'USD') : '–', 'USD, reklam + satın alma')}
     </div>
-    <h2>Gün × platform</h2>
+    ${chart}
+    <h2>Gün ve platform</h2>
     ${table(dayRows, [
-      ['day', 'Gün'], ['plat', 'Platform', (v) => esc(PLAT[v] ?? v)], ['dau', 'DAU', num],
+      ['day', 'Gün', (v) => esc(fmt.day(v))], ['plat', 'Platform', (v) => esc(PLAT[v] ?? v)], ['dau', 'Günlük oyuncu', num],
       ['ad', 'Reklam geliri', (v) => (v.length ? byCur(v) : '–')], ['buyN', 'Satın alma', (v, r) => (v ? `${num(v)} · ${byCur(r.buy)}` : '–')],
-      ['arpdau', 'ARPDAU', (v) => (v === null ? '–' : money(v))],
-    ], { empty: 'Bu aralıkta veri yok. Yeni tablolar bu sürümle başladı; 1.2.0 oyuncuları geldikçe dolar.' })}
-    <h2>Kaynak</h2>
-    <p class="muted small">Kurulum günü bu aralıkta olan ve kaynağını bildiren oyuncular (1.2.0). D1 ve D7: kurulumdan 1 ve 7 gün sonra oynayanlar; payda yalnızca o günü geçmiş kurulumlar. Gelir: bu oyuncuların bugüne kadarki toplamı (USD).</p>
-    ${table(src.rows, [
-      ['kind', 'Kaynak', (v, r) => sourceLabel(r)], ['installs', 'Kurulum', num],
-      ['d1', 'D1', (v, r) => `${rate(v, r.d1n)} <span class="small muted">${num(v)}/${num(r.d1n)}</span>`],
-      ['d7', 'D7', (v, r) => `${rate(v, r.d7n)} <span class="small muted">${num(v)}/${num(r.d7n)}</span>`],
-      ['ad', 'Reklam geliri', (v) => money(v)], ['buys', 'Satın alma', (v, r) => (Number(v) ? `${num(v)} · ${money(r.buym)}` : '–')],
-      ['installs', 'Kurulum başına', (v, r) => money((Number(r.ad) + Number(r.buym)) / Math.max(1, Number(v)))],
-    ], { empty: 'Bu aralıkta kaynağını bildiren kurulum yok.' })}
-    <h2>Satın alma yeri</h2>
-    <p class="muted small">Her ürün nereden alındı: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Dokunma ve satın alma sayısı; gelir liste fiyatıyla (USD). Yeri bildirmeyen ürünler "belirtilmemiş". Bu tablo bu sürümle başladı.</p>
-    ${table(bplRows, [
-      ['key', 'Ürün', (v) => esc(v)], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu', num], ['ok', 'Satın alındı', num],
-      ['ok', 'Dönüşüm', (v, r) => rate(v, r.tapped)], ['usd', 'Gelir', (v) => (v ? money(v) : '–')],
-    ], { empty: 'Bu aralıkta satın alma dokunuşu yok.' })}
-    <h2>Reklam ağları</h2>
-    ${table(net.rows, [
-      ['net', 'Ağ', (v) => esc(v === '?' ? 'bilinmiyor' : v)], ['fmt', 'Tür', (v) => (v === 'rew' ? 'Ödüllü' : v === 'int' ? 'Geçiş' : esc(v))],
-      ['n', 'Gösterim', num], ['micros', 'Gelir', (v, r) => money(v, r.cur)],
-      ['micros', 'eCPM', (v, r) => (Number(r.n) ? money((Number(v) / Number(r.n)) * 1000, r.cur) : '–')],
-    ], { empty: 'Bu aralıkta reklam geliri kaydı yok.' })}`;
-  return page('/revenue', 'Gelir ve kaynak', body);
+      ['arpdau', 'Oyuncu başına gelir', (v) => (v === null ? '–' : money(v))],
+    ], { empty: 'Bu aralıkta veri yok. Yeni tablolar bu sürümle başladı; 1.2.0 oyuncuları geldikçe dolar.' })}`;
+  }
+  return page('/revenue', 'Gelir', body);
 }
 
 export async function errorsPage(db, url) {
@@ -397,14 +409,13 @@ export async function errorsPage(db, url) {
       FROM err_daily WHERE day BETWEEN $1 AND $2 GROUP BY 1, 2 ORDER BY n DESC LIMIT 50`, p),
     db.query('SELECT v, plat, SUM(n) AS n, COUNT(DISTINCT msg) AS kinds FROM err_daily WHERE day BETWEEN $1 AND $2 GROUP BY 1, 2 ORDER BY v DESC, 2', p),
   ]);
-  const body = `<div class="top"><div><h1>Hatalar</h1><p class="muted" style="margin:0">Oyunda yakalanmamış betik hataları (1.2.0 ve sonrası). Oyuncu başına oturumda en fazla 5, aynı mesaj bir kez gelir; sayılar oyuncu-oturum sayısına yakındır.</p></div></div>
-    ${rangeForm('/errors', rg)}
+  const body = `${header('Hatalar', 'Oyunda yakalanmamış betik hataları (1.2.0 ve sonrası). Oyuncu başına oturumda en fazla 5, aynı mesaj bir kez gelir; sayılar oyuncu-oturum sayısına yakındır.')}
+    ${filterBar(url, { date: rg })}
     <h2>Sürüm ve platform</h2>
     ${table(grid.rows, [['v', 'Sürüm'], ['plat', 'Platform', (v) => esc(PLAT[v] ?? v)], ['n', 'Hata', num], ['kinds', 'Farklı mesaj', num]], { empty: 'Bu aralıkta hata kaydı yok.' })}
-    <h2>En sık hatalar</h2>
-    ${table(top.rows, [
-      ['msg', 'Mesaj', (v) => `<code style="white-space:pre-wrap">${esc(v)}</code>`], ['src', 'Yer', (v, r) => esc(v ? `${v}${r.loc ? `:${r.loc}` : ''}` : '–')],
-      ['n', 'Kez', num], ['vs', 'Sürümler'], ['plats', 'Platform', (v) => esc(String(v ?? '').split(', ').map((x) => PLAT[x] ?? x).join(', '))], ['last', 'Son gün'],
-    ], { empty: 'Bu aralıkta hata kaydı yok.' })}`;
+    <h2>En sık hatalar</h2><p class="muted small">Satıra tıklayınca tam metin açılır.</p>
+    ${top.rows.length ? `<div class="panel errlist">${top.rows.map((r) => `<details><summary><span class="em">${esc(String(r.msg).slice(0, 110))}${String(r.msg).length > 110 ? '…' : ''}</span><span class="muted small">${num(r.n)} kez · son ${esc(fmt.day(r.last))}</span></summary>
+      <pre>${esc(r.msg)}</pre><p class="muted small">Yer: ${esc(r.src ? `${r.src}${r.loc ? `:${r.loc}` : ''}` : '–')} · Sürümler: ${esc(r.vs ?? '–')} · Platform: ${esc(String(r.plats ?? '').split(', ').map((x) => PLAT[x] ?? x).join(', '))} · ${num(r.days)} gün</p></details>`).join('')}</div>
+      <style>.errlist{padding:0}.errlist details{border-top:1px solid var(--line);padding:12px 18px}.errlist details:first-child{border-top:0}.errlist summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer}.errlist .em{font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}.errlist pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#0B0F16;padding:10px;border-radius:8px;margin:10px 0 6px}</style>` : '<p class="muted">Bu aralıkta hata kaydı yok.</p>'}`;
   return page('/errors', 'Hatalar', body);
 }

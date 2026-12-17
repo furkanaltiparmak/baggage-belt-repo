@@ -11,7 +11,8 @@ import { cityCard as handDrawn, CARD_COUNT as HAND_DRAWN } from './postcard/citi
 import { compose } from './postcard/kit.ts';
 import { SPECS } from './postcard/specs.ts';
 import { CITIES } from './pages.js';
-import { esc, page, table } from './ui.js';
+import { badge, dangerZone, empty, esc, flashOf, fmt, header, more, numField, page, table } from './ui.js';
+import { botName } from './terms.js';
 import { adRulesForGame, helpForGame } from './adsettings.js';
 import { versionForGame } from './versionpage.js';
 import { noticeForGame } from './noticespage.js';
@@ -270,7 +271,7 @@ export async function editor(db, url) {
   const n = Number(url.searchParams.get('lv'));
   const msg = url.searchParams.get('msg') ?? '';
   // Levels are found from the Şehirler page (filters, then a city's level table).
-  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, { flash: msg });
+  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, flashOf(url));
 
   const a = await active(db);
   const draftRow = (await db.query('SELECT * FROM level_drafts WHERE lv = $1', [n])).rows[0];
@@ -293,36 +294,56 @@ export async function editor(db, url) {
   ]);
   const draft = draftRow?.packed ? { packed: draftRow.packed, ...draftRow.info } : null;
   const pct = (v) => (v === undefined || v === null ? '–' : `%${Math.round(Number(v))}`);
-  const botLine = (b, judge) => (b ? `<p class="botline">${BOTS.map((x) => `<span class="${x.id === judge ? 'judge' : ''}">${esc(x.name)} <b>${pct(b[x.id])}</b></span>`).join('')}</p>` : '');
+  const botLine = (b, judge) => (b ? `<p class="botline">${BOTS.map((x) => `<span class="${x.id === judge ? 'judge' : ''}">${esc(botName(x.id))} <b>${pct(b[x.id])}</b></span>`).join('')}</p>` : '');
   const col = (title, item, note, bots, judge) => `<div class="panel"><h2 style="margin-top:0">${title}</h2>${note ?? ''}${levelSvg(n, item.packed)}${botLine(bots, judge)}<div style="margin-top:12px">${infoBlock(item)}</div></div>`;
   const grp = targetOf(plan, n, live.tier);
   const grpBot = botById(grp.bot);
   const mechChecks = MECHS.map(([v, l]) => `<label><input type="checkbox" name="mech" value="${v}">${l}</label>`).join('');
   const tierSel = `<select name="tier"><option value="">Şimdiki (${esc(TIER_TR[live.tier] ?? live.tier)})</option>${TIERS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
-  const botSel = `<select name="bot"><option value="">Grubun botu (${esc(grpBot.name)})</option>${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`;
+  const botSel = `<select name="bot"><option value="">Grubun botu (${esc(botName(grpBot.id))})</option>${BOTS.map((b) => `<option value="${b.id}">${esc(botName(b.id))}</option>`).join('')}</select>`;
   const rbr = await rebuildRange(db);
   const locked = n <= a.open && !(rbr && n >= rbr[0] && n <= rbr[1]);
   const em = locked ? `<label style="flex:1 1 100%">Acil düzeltme sebebi (en az ${EMERGENCY_MIN} harf)<input name="emergency" minlength="${EMERGENCY_MIN}" maxlength="200" required placeholder="ör. bölüm açılınca oyun donuyor"></label>` : '';
   // Way back to the city, and the levels on either side.
   const back = place ? `<p style="margin:0 0 6px"><a href="/groups?c=${place.city.idx}">← ${esc(place.city.name)}</a></p>` : '<p style="margin:0 0 6px"><a href="/groups">← Şehirler</a></p>';
-  const nav = `<div class="row">${n > 1 ? `<a class="btn" href="/editor?lv=${n - 1}">‹ ${n - 1}</a>` : ''}${n < MAX_LEVEL ? `<a class="btn" href="/editor?lv=${n + 1}">${n + 1} ›</a>` : ''}</div>`;
-  const body = `<div class="top"><div><h1>Bölüm ${n} · ${esc(place?.city.name ?? cityName(Math.floor((n - 1) / PER_CITY)))}</h1><p class="muted" style="margin:0">${n <= a.open ? '<span class="tag green">Oyunculara açık</span>' : `<span class="tag">Kapalı: şehir sayfasından açılır</span>`} Paketteki zorluk: ${esc(TIER_TR[tierFor(n)])}. ${livePacked ? `<span class="tag yellow">Yayında: v${a.v}</span>` : none ? '<span class="tag red">Henüz yayınlanmadı</span>' : '<span class="tag">Paketteki hali</span>'} ${draftRow ? '<span class="tag green">Taslak var</span>' : ''}</p></div>${nav}</div>
-    <div class="row" style="margin-bottom:16px">${none ? '<button class="btn" disabled title="Bu bölümün henüz yayında bir düzeni yok">▶ Oyna</button>' : `<a class="btn primary" href="/play/play.html?lv=${n}&src=live">▶ Oyna${livePacked ? ' (yayındaki)' : ''}</a>`}${draft ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=draft">▶ Taslağı oyna</a>` : ''}<span class="muted small">Sadece test: hiçbir şey kaydedilmez ya da gönderilmez, jokerler sınırsız.</span></div>
-    <div class="grid2">${none ? `<div class="panel"><h2 style="margin-top:0">Oyundaki hali</h2><p class="muted" style="margin:0">Bu bölüm henüz yayınlanmadı; oyuncular için bir düzeni yok. ${draft ? 'Yandaki taslağı Yayınlar\'dan yayınla.' : 'Aşağıdan "Yeni düzen üret" ile ya da Şehirler sayfasından üret.'}</p></div>` : col('Oyundaki hali', live, '', meta?.bots, meta?.bot)}${draft ? col('Taslak', draft, `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form> <a class="btn" href="/releases">Yayınlara git</a><p></p>`, draft.bots, draft.bot) : draftRow ? `<div class="panel"><h2 style="margin-top:0">Taslak</h2><p>Bu bölüm bir sonraki yayında <b>paketteki haline döner</b>.</p><form method="post" action="/editor/discard"><input type="hidden" name="lv" value="${n}"><button>Taslağı sil</button></form></div>` : ''}</div>
-    <h2>Gerçek oyuncular</h2>${table(real.rows, [['lvv', 'Hangi hali', (v) => (Number(v) ? `yayın v${esc(v)}` : 'paket')], ['attempts', 'Deneme'], ['win_first', 'İlk deneme kazanma %'], ['quit_pct', 'Bırakma %'], ['fails', 'Kayıp']])}
-    ${locked ? `<h2>Değiştirme</h2><div class="panel"><p style="margin-top:0"><span class="tag green">Kilitli</span> Bu bölüm oyunculara açık; oynayanların gördüğü bölüm değişmesin diye düzenlenemez.</p><details><summary class="bad">Acil düzeltme (yalnızca bozuk bir bölüm için)</summary><p class="muted small">Bölüm oyunu bozuyorsa ya da geçilemiyorsa kullan. Sebep zorunlu ve yayın notuna yazılır. Oyuncular yeni hali bir sonraki açılışta alır.</p>` : ''}
-    <h2>Yeni düzen üret</h2><div class="panel"><form method="post" action="/editor/generate" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
+  const nav = `<span class="row">${n > 1 ? `<a class="btn" href="/editor?lv=${n - 1}" aria-label="Önceki bölüm">‹ ${n - 1}</a>` : ''}${n < MAX_LEVEL ? `<a class="btn" href="/editor?lv=${n + 1}" aria-label="Sonraki bölüm">${n + 1} ›</a>` : ''}</span>`;
+  const badges = [
+    n <= a.open ? badge('green', 'oyunda', 'Oyunculara açık') : badge('', 'kapalı', 'Şehir sayfasından açılır'),
+    livePacked ? badge('info', `yayın v${a.v}`, 'Oyundaki hali panelden yayınlandı') : none ? badge('red', 'yayınlanmadı') : badge('', 'uygulamadaki hali'),
+    draftRow ? badge('yellow', 'taslak var') : '',
+    locked ? badge('', 'kilitli', 'Oyunculara açık; değiştirilemez') : '',
+  ].join(' ');
+  const discardBtn = (label) => `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${n}"><button data-confirm="Bölüm ${n} taslağı silinsin mi? Oyundaki hali değişmez; taslak geri gelmez." data-confirm-ok="Taslağı sil" data-confirm-tone="calm">${label}</button></form>`;
+  const draftCol = draft ? col('Taslak', draft, `<p class="row" style="margin:0 0 10px">${discardBtn('Taslağı sil')} <a class="btn" href="/releases">Yayınlara git</a></p>`, draft.bots, draft.bot)
+    : draftRow ? `<div class="panel"><h2 style="margin-top:0">Taslak</h2><p>Bu bölüm bir sonraki yayında <b>uygulamadaki haline döner</b>.</p>${discardBtn('Taslağı sil')}</div>`
+    : `<div class="panel">${empty({ title: 'Taslak yok', why: 'Aşağıdan yeni düzen üretebilir ya da küçük ayar yapabilirsin. Taslak, Yayınlar sayfasından yayınlanana kadar oyunculara gitmez.' })}</div>`;
+  const liveCol = none ? `<div class="panel"><h2 style="margin-top:0">Oyundaki hali</h2>${empty({ title: 'Henüz yayınlanmadı', why: `Oyuncular için bir düzeni yok. ${draft ? 'Yandaki taslağı Yayınlar\'dan yayınla.' : 'Aşağıdan "Yeni düzen üret" ile ya da Şehirler sayfasından üret.'}` })}</div>` : col('Oyundaki hali', live, '', meta?.bots, meta?.bot);
+  const tabsDef = [
+    ['gen', 'Yeni düzen üret', `<p class="lead" style="padding:0 0 12px">Bölüm baştan yeniden üretilir ve taslağa konur. Oyundaki hali, taslak yayınlanana kadar değişmez.</p>
+      <form method="post" action="/editor/generate" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
       <input type="hidden" name="lv" value="${n}">${em}
-      <p class="muted small" style="margin:0">Grubun ayarı (${place ? `${esc(place.city.name)}, bölüm ${place.city.start + place.gi * 10}–${Math.min(place.city.end, place.city.start + place.gi * 10 + 9)}` : 'plan dışı'}): <b>${esc(grpBot.name)} ×${grp.mult}</b>. Zorluk türünü değiştirirsen o türün hedefi bu botla ve çarpanla kurulur; rampa ve bant botun sınırları içinde kalır.</p>
+      <p class="muted small" style="margin:0">Grubun ayarı (${place ? `${esc(place.city.name)}, bölüm ${place.city.start + place.gi * 10}–${Math.min(place.city.end, place.city.start + place.gi * 10 + 9)}` : 'plan dışı'}): <b>hakem ${esc(botName(grpBot.id))} ×${String(grp.mult).replace('.', ',')}</b>. Zorluk türünü değiştirirsen o türün hedefi bu botla ve ayarla kurulur.</p>
       <div class="row"><label>Zorluk${tierSel}</label><label>Hakem bot${botSel}</label><label style="flex:2">Not<input name="note" placeholder="ör. oyuncular takılıyor"></label></div>
       <div><span class="muted small">Mekanikler (hiçbiri seçilmezse bölümün sırasına göre seçilir)</span><div class="checks">${mechChecks}</div></div>
-      <div><button class="primary">Üret ve taslağa koy</button> <span class="muted small">Bakış 0 ile birkaç saniye, Bakış 3 ve Hesap 10 ile yarım-bir dakika sürer; sayfa bu sırada bekler.</span></div></form></div>
-    ${none && !draft ? '' : `<h2>Aynı düzende küçük ayar</h2><div class="panel"><form method="post" action="/editor/tweak" class="row"><input type="hidden" name="lv" value="${n}">${em}
-      <label>Rampa<input type="number" name="docks" min="1" max="6" value="${(draft ?? live).docks}"></label><label>Bant yeri<input type="number" name="belt" min="4" max="18" value="${(draft ?? live).belt}"></label>
-      <button class="primary">Uygula ve taslağa koy</button><span class="muted small">${draft ? 'Taslağın üzerinde' : 'Oyundaki halin üzerinde'} yapılır.</span></form></div>`}
-    ${livePacked && n <= BUNDLED ? `<h2>Yayından kaldır</h2><div class="panel"><form method="post" action="/editor/unpublish" class="row"><input type="hidden" name="lv" value="${n}">${em}<button class="danger">Paketteki haline döndür (taslak)</button></form></div>` : ''}
-    ${locked ? '</details></div>' : ''}`;
-  return page('/groups', `Bölüm ${n}`, `${back}${body}`, { flash: msg });
+      <div class="row"><button class="primary">Üret ve taslağa koy</button><span class="muted small">Acemi bot ile birkaç saniye, Dikkatli ve Usta ile yarım–bir dakika sürer; sayfa bu sırada bekler.</span></div></form>`],
+    ...(none && !draft ? [] : [['tweak', 'Küçük ayar', `<p class="lead" style="padding:0 0 12px">Düzen aynı kalır; yalnızca rampa sayısı ve bant yeri değişir. Sonuç taslağa konur (${draft ? 'taslağın' : 'oyundaki halin'} üzerinde).</p>
+      <form method="post" action="/editor/tweak" class="row" style="align-items:flex-end"><input type="hidden" name="lv" value="${n}">${em}
+      <label>Rampa${numField({ name: 'docks', value: (draft ?? live).docks, unit: 'rampa', min: 1, max: 6 })}</label><label>Bant yeri${numField({ name: 'belt', value: (draft ?? live).belt, unit: 'sıra', min: 4, max: 18 })}</label>
+      <button class="primary">Uygula ve taslağa koy</button></form>`]]),
+    ...(livePacked && n <= BUNDLED ? [['revert', 'Uygulamadaki haline dön', `<p class="lead" style="padding:0 0 12px">Panelden yayınlanmış düzen kalkar; bölüm uygulamanın içindeki haline döner. Bu bir taslak olarak eklenir, yayınlanınca geçerli olur.</p>
+      <form method="post" action="/editor/unpublish" class="row" style="align-items:flex-end" data-confirm="Bölüm ${n} uygulamadaki haline dönecek (bir sonraki yayında). Emin misin?" data-confirm-ok="Taslak olarak ekle" data-confirm-title="Uygulamadaki haline dön"><input type="hidden" name="lv" value="${n}">${em}<button class="danger">Uygulamadaki haline döndür (taslak)</button></form>`]] : []),
+  ];
+  const ltabs = `<div class="panel ltabs"><nav class="tabsbar" role="tablist">${tabsDef.map(([k, l], i) => `<a href="#t-${k}" role="tab" data-ltab="${k}" class="${i === 0 ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>${tabsDef.map(([k, , html], i) => `<div class="ltab" id="t-${k}"${i ? ' hidden' : ''}>${html}</div>`).join('')}</div>
+    <script>(function(){var w=document.querySelector('.ltabs');if(!w)return;function show(k){w.querySelectorAll('[data-ltab]').forEach(function(a){a.classList.toggle('on',a.dataset.ltab===k)});w.querySelectorAll('.ltab').forEach(function(d){d.hidden=d.id!=='t-'+k})}
+      w.addEventListener('click',function(e){var a=e.target.closest('[data-ltab]');if(!a)return;e.preventDefault();show(a.dataset.ltab)});var h=location.hash.replace('#t-','');if(h&&w.querySelector('#t-'+h))show(h);
+      var bad=w.querySelector('.ltab [aria-invalid=true]');if(bad)show(bad.closest('.ltab').id.slice(2))})();</script>`;
+  const body = `${header(`Bölüm ${n} · ${place?.city.name ?? cityName(Math.floor((n - 1) / PER_CITY))}`, `${badges} <span class="muted small">Uygulamadaki zorluk: ${esc(TIER_TR[tierFor(n)])}.</span>`, { actions: nav })}
+    <div class="row" style="margin-bottom:16px">${none ? '<button class="btn" disabled title="Bu bölümün henüz oyunda bir düzeni yok">▶ Oyna</button>' : `<a class="btn primary" href="/play/play.html?lv=${n}&src=live">▶ Oyna${livePacked ? ' (oyundaki)' : ''}</a>`}${draft ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=draft">▶ Taslağı oyna</a>` : ''}<span class="muted small">Yalnızca deneme: hiçbir şey kaydedilmez ya da gönderilmez, jokerler sınırsız.</span></div>
+    <div class="grid2">${liveCol}${draftCol}</div>
+    <h2>Gerçek oyuncular</h2>${table(real.rows, [['lvv', 'Hangi hali', (v) => (Number(v) ? `yayın v${esc(v)}` : 'uygulamadaki')], ['attempts', 'Deneme', (v) => fmt.num(v)], ['win_first', 'İlk denemede kazanma', (v) => (v == null ? '–' : fmt.pct(v))], ['quit_pct', 'Bırakma', (v) => (v == null ? '–' : fmt.pct(v))], ['fails', 'Kayıp', (v) => fmt.num(v)]], { empty: 'Bu bölümü henüz kimse oynamadı.' })}
+    <h2>Değiştir</h2>
+    ${locked ? `<div class="panel"><p style="margin-top:0">${badge('', 'kilitli')} Bu bölüm oyuncularda açık; oynayanların gördüğü bölüm değişmesin diye değiştirilemez.</p><details><summary class="bad">Acil düzeltme (yalnızca bozuk bir bölüm için)</summary><p class="muted small">Bölüm oyunu bozuyorsa ya da geçilemiyorsa kullan. Sebep zorunlu ve yayın notuna yazılır. Oyuncular yeni hali bir sonraki açılışta alır.</p>${ltabs}</details></div>` : ltabs}`;
+  return page('/groups', `Bölüm ${n}`, `${back}${body}`, flashOf(url));
 }
 
 export async function saveDraft(db, n, result, note) {
@@ -419,8 +440,8 @@ export async function action(db, path, form) {
     const bot = BOTS.some((b) => b.id === form.get('bot')) ? form.get('bot') : g.bot;
     const r = await work('generate', { n, salt: 1 + Math.floor(Math.random() * 1e6), tier: tier ?? live.tier, mech: mech.length ? mech : undefined, bot, target: g.target });
     if (!r.solvable) return back(n, 'Üretilen düzen çözülemedi, taslağa konmadı. Tekrar dene.');
-    await saveDraft(db, n, r, noteOf(`${botById(bot).name} ×${g.mult}`));
-    return back(n, `Yeni düzen taslağa kondu. ${botById(bot).name} kazanma: %${r.wr} (hedef ${r.band[0]}–${r.band[1]})${r.inBand === false ? ', hedefin dışında: en yakını alındı' : ''}.`);
+    await saveDraft(db, n, r, noteOf(`${botName(bot)} ×${g.mult}`));
+    return back(n, `Yeni düzen taslağa kondu. ${botName(bot)} kazanma: %${r.wr} (hedef ${r.band[0]}–${r.band[1]})${r.inBand === false ? ', hedefin dışında: en yakını alındı' : ''}.`);
   }
   if (path === '/editor/tweak' && n) {
     const a = await active(db);
@@ -513,12 +534,14 @@ export async function action(db, path, form) {
   }
   if (path === '/groups/open') {
     // From a city's page ("Oyunculara aç"): go back to that page.
-    const ci = num(form.get('c'), 0, 100000);
+    const ci = form.get('c') ? num(form.get('c'), 0, 100000) : undefined;
     const open = num(form.get('open'), 1, MAX_LEVEL);
-    if (open === undefined) return '/groups';
+    // From the Ayarlar tab ("Açık bölüm sınırı"): back to that tab.
+    const where = ci !== undefined ? `c=${ci}` : form.get('tab') === 'ayarlar' ? 'tab=ayarlar' : '';
+    if (open === undefined) return `/groups${where ? `?${where}` : ''}`;
     const r = await openLevels(db, open, form.get('note') || '');
-    if (r.same) return ci !== undefined ? `/groups?c=${ci}` : '/groups';
-    return `/groups?${ci !== undefined ? `c=${ci}&` : ''}msg=${encodeURIComponent(r.msg)}`;
+    if (r.same) return `/groups${where ? `?${where}` : ''}`;
+    return `/groups?${where ? `${where}&` : ''}msg=${encodeURIComponent(r.msg)}`;
   }
   if (path === '/cards/open') {
     const cards = num(form.get('cards'), 1, 100000);
@@ -594,33 +617,38 @@ export async function releases(db, url) {
     active(db),
     db.query('SELECT g, names FROM name_drafts ORDER BY g'),
   ]);
-  const when = (ts) => new Date(ts * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' });
   const rb = await rebuildRange(db);
   const isRebuild = (lv) => rb && lv >= rb[0] && lv <= rb[1] && lv <= a.open;
   const rebuildCount = drafts.rows.filter((d) => isRebuild(d.lv)).length;
   const blocks = new Map();
   for (const r of rels.rows) if (!r.active) blocks.set(r.version, await activateBlock(db, r.version));
   const draftRows = drafts.rows.map((d) => ({ ...d, wr: d.info?.wr, band: d.info?.band, tier: d.info?.tier }));
-  const body = `<h1>Yayınlar</h1><p class="muted">Taslaklar yayınlanınca oyun onları bir sonraki açılışta indirir. Eski bir yayına dönülebilir; ama açık bölümleri kapatan ya da değiştiren bir yayına dönülemez.</p>
-    <h2>Taslaklar (${draftRows.length})</h2>
+  const ready = draftRows.length - rebuildCount;
+  const editedLevels = Object.keys(a.levels).map(Number).sort((x, y) => x - y);
+  const publish = draftRows.length || nameDrafts.rows.length ? `<form method="post" action="/releases/publish" class="panel setcard" data-confirm="${ready} bölüm${nameDrafts.rows.length ? ` ve ${nameDrafts.rows.length} şehir adı` : ''} yayınlanacak. Oyuncular bir sonraki açılışta indirir." data-confirm-ok="Yayınla" data-confirm-tone="calm" data-confirm-title="Yayınla">
+      <div class="card-h"><h2>Yayına hazır: ${ready} taslak${nameDrafts.rows.length ? `, ${nameDrafts.rows.length} şehir adı` : ''}</h2></div>
+      <div class="row" style="padding:0 20px 16px;align-items:flex-end"><label style="flex:1">Yayın notu<input name="note" placeholder="ör. 52. bölüm kolaylaştı"></label><button class="primary">Yayınla</button></div>
+      ${rebuildCount ? `<div style="padding:0 20px 16px"><label class="tick"><input type="checkbox" name="rebuild" value="1">Yeniden yapılandırma taslaklarını da yayınla</label><p class="muted small" style="margin:4px 0 0">${rebuildCount} bölüm (${rb[0]}–${rb[1]}). Bu bölümler oyuncularda açık; işaretlersen oyuncular yeni hallerini alır.</p></div>` : ''}
+    </form>` : '';
+  const body = `${header('Yayınlar', 'Taslaklar yayınlanınca oyun onları bir sonraki açılışta indirir. Eski bir yayına dönülebilir; ama açık bölümleri kapatan ya da değiştiren bir yayına dönülemez.')}
+    ${publish}
+    <h2>Taslaklar <span class="muted small">${draftRows.length}</span></h2>
     ${table(draftRows, [
-      ['lv', 'Bölüm', (v) => `<a href="/editor?lv=${v}">${v}</a>`], ['removal', 'Değişiklik', (v) => (v ? '<span class="tag red">pakete dön</span>' : '<span class="tag green">yeni düzen</span>')],
-      ['tier', 'Zorluk', (v) => esc(TIER_TR[v] ?? v ?? '–')], ['wr', 'Bot kazanma %', (v, r) => (v === undefined || v === null ? '–' : `${v}% <span class="muted small">(${r.band?.[0]}–${r.band?.[1]})</span>`)],
-      ['note', 'Not', (v, r) => (isRebuild(r.lv) ? `<span class="tag yellow">yeniden yapılandırma</span> ${esc(v ?? '')}` : r.lv <= a.open ? (String(v ?? '').startsWith('ACİL: ') ? `<span class="tag red">acil düzeltme</span> ${esc(String(v).slice(6))}` : '<span class="tag red">açık bölüm: yayınlanamaz</span>') : esc(v ?? '–'))], ['created', 'Zaman', (v) => esc(when(v))],
-      ['lv', '', (v) => `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${v}"><input type="hidden" name="to" value="releases"><button>Sil</button></form>`],
-    ], { empty: 'Taslak yok. Bölüm düzenleyiciden ekleyebilirsin.' })}
-    ${nameDrafts.rows.length ? `<h2>İsim taslakları (${nameDrafts.rows.length})</h2><p>${nameDrafts.rows.map((r) => `<a class="tag yellow" href="/groups?g=${r.g + 1}">${esc(r.g + 1)}. şehir: ${esc(r.names.split('|')[0])}</a>`).join(' ')}</p>` : ''}
-    ${draftRows.length || nameDrafts.rows.length ? `<div class="panel"><form method="post" action="/releases/publish" class="row"><label style="flex:1">Yayın notu<input name="note" placeholder="ör. 52. bölüm kolaylaştı"></label>${rebuildCount ? `<label class="tick"><input type="checkbox" name="rebuild" value="1">Yeniden yapılandırma taslaklarını da yayınla (${rebuildCount} bölüm, ${rb[0]}–${rb[1]}: oyuncular yeni hallerini alır)</label>` : ''}<button class="primary">Yayınla (${draftRows.length - rebuildCount} bölüm${rebuildCount ? ` + işaretlersen ${rebuildCount}` : ''}, ${nameDrafts.rows.length} isim)</button></form></div>` : ''}
-    <h2>Yayın geçmişi</h2><p class="muted small">Şu an oyunda: ${a.v ? `v${a.v}, ${a.open}. bölüme kadar açık, ${Object.keys(a.levels).length} düzenlenmiş bölüm` : `hiçbir yayın: paketteki bölümler, ilk ${OPEN_DEFAULT} bölüm açık`}.</p>
+      ['lv', 'Bölüm', (v) => `<a href="/editor?lv=${v}">${v}</a>`], ['removal', 'Değişiklik', (v) => (v ? badge('red', 'uygulamadakine dön') : badge('green', 'yeni düzen'))],
+      ['tier', 'Zorluk', (v) => esc(TIER_TR[v] ?? v ?? '–')], ['wr', 'Hakem sonucu', (v, r) => (v === undefined || v === null ? '–' : `${fmt.pct(v)} <span class="muted small">(hedef ${r.band?.[0]}–${r.band?.[1]})</span>`)],
+      ['note', 'Not', (v, r) => (isRebuild(r.lv) ? `${badge('yellow', 'yeniden yapılandırma')} ${esc(v ?? '')}` : r.lv <= a.open ? (String(v ?? '').startsWith('ACİL: ') ? `${badge('red', 'acil düzeltme')} ${esc(String(v).slice(6))}` : badge('red', 'açık bölüm: yayınlanamaz')) : esc(v ?? '–'))], ['created', 'Zaman', (v) => esc(fmt.dateTime(Number(v) * 1000))],
+      ['lv', 'Sil', (v) => `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${v}"><input type="hidden" name="to" value="releases"><button class="iconb red" aria-label="Bölüm ${v} taslağını sil" data-confirm="Bölüm ${v} taslağı silinsin mi? Oyundaki hali değişmez; taslak geri gelmez." data-confirm-ok="Taslağı sil" data-confirm-tone="calm">✕</button></form>`],
+    ], { empty: empty({ title: 'Taslak yok', why: 'Bölüm sayfasından ya da Şehirler\'den üretilen bölümler burada birikir.' }) })}
+    ${nameDrafts.rows.length ? `<h2>Şehir adı taslakları <span class="muted small">${nameDrafts.rows.length}</span></h2><p>${nameDrafts.rows.map((r) => `<a class="tag yellow" href="/groups?g=${r.g + 1}">${esc(r.g + 1)}. şehir: ${esc(r.names.split('|')[0])}</a>`).join(' ')}</p>` : ''}
+    <h2>Yayın geçmişi</h2><p class="muted small">Şu an oyunda: ${a.v ? `v${a.v}, ${a.open}. bölüme kadar açık, ${editedLevels.length} düzenlenmiş bölüm` : `hiçbir yayın: uygulamadaki bölümler, ilk ${OPEN_DEFAULT} bölüm açık`}.</p>
     ${table(rels.rows, [
-      ['version', 'Sürüm', (v) => `v${v}`], ['created', 'Zaman', (v) => esc(when(v))], ['open', 'Açık bölüm', (v) => esc(v ?? OPEN_DEFAULT)], ['cards', 'Açık kartpostal', (v) => esc(v ?? CARDS_DEFAULT)], ['n', 'Düzenlenmiş bölüm'], ['note', 'Not'],
-      ['active', 'Durum', (v) => (v ? '<span class="tag yellow">oyunda</span>' : '')],
-      ['version', '', (v, r) => (r.active ? '' : blocks.get(v) ? `<span class="muted small" title="${esc(blocks.get(v))}">dönülemez</span>` : `<form method="post" action="/releases/activate" class="inline"><input type="hidden" name="version" value="${v}"><button>Bu yayına dön</button></form>`)],
+      ['version', 'Sürüm', (v) => `v${v}`], ['created', 'Zaman', (v) => esc(fmt.dateTime(Number(v) * 1000))], ['open', 'Açık bölüm', (v) => esc(v ?? OPEN_DEFAULT)], ['cards', 'Açık kartpostal', (v) => esc(v ?? CARDS_DEFAULT)], ['n', 'Düzenlenmiş bölüm'], ['note', 'Not', (v) => esc(v || '–')],
+      ['active', 'Durum', (v) => (v ? badge('green', 'oyunda') : '')],
+      ['version', 'Geri dön', (v, r) => (r.active ? '' : blocks.get(v) ? `<span class="muted small">${esc(blocks.get(v))}</span>` : `<form method="post" action="/releases/activate" class="inline" data-confirm="Oyun v${v} yayınına dönecek; oyuncular bir sonraki açılışta o yayını indirir." data-confirm-ok="v${v} yayınına dön" data-confirm-tone="calm"><input type="hidden" name="version" value="${v}"><button>Bu yayına dön</button></form>`)],
     ], { empty: 'Henüz yayın yok.' })}
-    ${a.v && !(await activateBlock(db, 0)) ? `<div class="panel"><form method="post" action="/releases/activate"><input type="hidden" name="version" value="0"><button class="danger">Tüm yayınları durdur (paketteki bölümlere dön)</button></form></div>` : ''}
-    ${a.v ? `<h2>Yayındaki bölümler</h2><p>${Object.keys(a.levels).map(Number).sort((x, y) => x - y).map((k) => `<a class="tag" href="/editor?lv=${k}">${k}</a>`).join(' ')}</p>` : ''}`;
+    ${a.v ? `<p class="muted">${editedLevels.length} bölümün panelde düzenlenmiş hali oyunda. ${more('Listeyi göster', `<p>${editedLevels.map((k) => `<a class="tag" href="/editor?lv=${k}">${k}</a>`).join(' ')}</p>`)}</p>` : ''}`;
   // Drafts made on another computer (tools/gen-local.js --out): the file is read in the browser and sent as text.
-  const upload = `<details class="panel"><summary><b>Taslak yükle</b><span class="muted small">Mac'te üretilen bölüm dosyası (tools/gen-local.js)</span></summary>
+  const upload = `<details class="panel more"><summary><b>Gelişmiş: taslak yükle</b> <span class="muted small">Mac'te üretilen bölüm dosyası</span></summary>
     <form method="post" action="/releases/import" class="row" data-import><input type="file" accept=".json,application/json" required><textarea name="file" hidden></textarea>
       <label class="tick"><input type="checkbox" name="overwrite" value="1">Var olan taslakların ve kapalı yayındaki bölümlerin üzerine yaz</label>
       <button class="primary" disabled>Yükle</button><span class="muted small" data-info>Dosya seç.</span></form>
@@ -628,8 +656,9 @@ export async function releases(db, url) {
     <script>(function(){var f=document.querySelector('[data-import]');if(!f)return;var inp=f.querySelector('input[type=file]'),ta=f.querySelector('textarea'),btn=f.querySelector('button'),info=f.querySelector('[data-info]');
       inp.addEventListener('change',function(){var file=inp.files[0];btn.disabled=true;if(!file)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result),n=(j.levels||[]).length;if(!n)throw 0;var lv=j.levels.map(function(l){return l.lv});ta.value=r.result;info.textContent=n+' bölüm ('+Math.min.apply(null,lv)+'–'+Math.max.apply(null,lv)+')';btn.disabled=false}catch(e){info.textContent='Bu dosya okunamadı.'}};r.readAsText(file)});
       f.addEventListener('submit',function(){btn.disabled=true;info.textContent='Yükleniyor…'});})();</script>`;
-  // Right under the page's intro, so it is found without scrolling.
-  return page('/releases', 'Yayınlar', body.replace('</p>', `</p>${upload}`), { flash: url.searchParams.get('msg') ?? '' });
+  const stopAll = a.v && !(await activateBlock(db, 0)) ? dangerZone(`<form method="post" action="/releases/activate" class="row" style="padding:0 20px 18px" data-confirm="Bütün panel yayınları durur; oyun uygulamanın içindeki bölümlere döner. Panelde düzenlenmiş ${editedLevels.length} bölüm oyundan kalkar." data-confirm-word="DURDUR" data-confirm-ok="Tüm yayınları durdur" data-confirm-title="Tüm yayınları durdur"><input type="hidden" name="version" value="0"><span class="muted small" style="flex:1">Oyun uygulamanın içindeki bölümlere döner. Açık bölümleri değiştiren bir durumda bu düğme görünmez.</span><button class="danger">Tüm yayınları durdur</button></form>`) : '';
+  return page('/releases', 'Yayınlar', body + upload + stopAll, flashOf(url));
+
 }
 
 const cardsHtml = (items) => items.map(([label, v]) => `<div class="card"><span>${esc(label)}</span><b>${esc(v)}</b></div>`).join('');
@@ -638,39 +667,42 @@ const cardsHtml = (items) => items.map(([label, v]) => `<div class="card"><span>
 export async function privacy(db, url) {
   const vs = await db.query(`SELECT COALESCE(v, '') AS v, COUNT(*) AS events, COUNT(DISTINCT pid) AS players,
       MIN(ts) AS first, MAX(ts) AS last FROM events GROUP BY 1 ORDER BY 1`);
-  const day = (ts) => new Date(Number(ts) * 1000).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  const day = (ts) => fmt.date(Number(ts), true);
   const total = vs.rows.reduce((t, r) => t + Number(r.events), 0);
   const rows = vs.rows.map((r) => `<tr><td class="chk"><input type="checkbox" name="v" value="${esc(r.v)}" aria-label="${esc(r.v || 'sürümsüz')} seç"></td><td><code>${esc(r.v || '(sürümsüz)')}</code></td><td>${esc(Number(r.events).toLocaleString('tr-TR'))}</td><td>${esc(r.players)}</td><td>${esc(day(r.first))} – ${esc(day(r.last))}</td></tr>`).join('');
-  const body = `<div class="top"><div><h1>Veri silme</h1><p class="muted" style="margin:0">Oyuncu istekleri ve test verisi. Buradaki silmeler kalıcıdır, geri alınamaz.</p></div></div>
+  const body = `${header('Veri silme', 'Oyuncu istekleri ve test verisi. Buradaki silmeler kalıcıdır, geri alınamaz.')}
     <div class="settings-grid">
       <div class="panel danger-zone">
-        <div class="card-h"><h2>Bir oyuncunun verisini sil</h2><span class="tag red">kalıcı</span></div>
+        <div class="card-h"><h2>Bir oyuncunun verisini sil</h2>${badge('red', 'kalıcı')}</div>
         <ol class="steps"><li>Oyuncu, oyunun <b>Ayarlar</b> ekranındaki "Oyuncu kimliği"ni sana gönderir.</li>
           <li>İstersen önce <a href="/players">Oyuncular</a> sayfasında kimliği arayıp geçmişine bak.</li>
-          <li>Kimliği aşağıya yapıştır ve sil. O kimlikle gelen bütün olaylar silinir.</li></ol>
-        <form method="post" action="/privacy/delete" class="pidform" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
+          <li>Kimliği aşağıya yapıştır ve sil; onay için kimliğin ilk 4 hanesini yazarsın. O kimlikle gelen bütün kayıtlar silinir.</li></ol>
+        <form method="post" action="/privacy/delete" class="pidform" data-confirm-if="pid" data-confirm="{v} kimlikli oyuncunun bütün kayıtları ve bekleyen hediyeleri kalıcı olarak silinecek. Geri alınamaz." data-confirm-word="{v4}" data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Oyuncu verisini sil">
           <label>Oyuncu kimliği<input name="pid" class="mono" placeholder="xxxxxxxx-xxxx-4xxx-xxxx-xxxxxxxxxxxx" required pattern="[0-9a-fA-F-]{36}" autocomplete="off" spellcheck="false"></label>
           <button class="danger">Kalıcı olarak sil</button></form>
         <p class="muted small" style="margin:12px 0 0">Kimliği olmayan eski olaylar (build 5 öncesi) kimseye bağlanamaz; onlar için bir şey yapmak gerekmez.</p>
       </div>
       <div class="panel">
         <div class="card-h"><h2>Durum</h2></div>
-        <div class="cards mini">${[['Toplam olay', total.toLocaleString('tr-TR')], ['Sürüm', vs.rows.length], ['Saklama süresi', '24 ay']].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
+        <div class="cards mini">${[['Toplam kayıt', total.toLocaleString('tr-TR')], ['Sürüm', vs.rows.length], ['Saklama süresi', '24 ay']].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
         <p class="muted small" style="margin:12px 0 0">24 aydan eski olaylar sunucu tarafından her gün kendiliğinden silinir (gizlilik politikası).</p>
       </div>
     </div>
     <h2>Sürüme göre sil (test verisi)</h2>
     <p class="muted small">Yayından önceki test build'lerinin istatistiklerini temizlemek için. Seçilen sürümlerden gelen bütün olaylar silinir. Yayınlar, bölümler, kartpostal ve reklam ayarları etkilenmez.</p>
-    ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" onsubmit="return confirm('Seçilen sürümlerin bütün olayları kalıcı olarak silinecek. Geri alınamaz. Emin misin?')">
-      <div class="scroll flat"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" aria-label="Hepsini seç"></th><th>Sürüm</th><th>Olay</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" data-confirm="Seçilen sürümlerin bütün kayıtları kalıcı olarak silinecek. Geri alınamaz." data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Sürüm verisini sil">
+      <label class="tick verall-m"><input type="checkbox" data-verall>Hepsini seç</label><style>.verall-m{display:none;padding:12px 16px 0}@media (max-width:720px){.verall-m{display:flex}}</style>
+      <div class="scroll flat cardable"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" data-verall aria-label="Hepsini seç"></th><th>Sürüm</th><th>Kayıt</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="setfoot"><span class="muted small" id="versel">Sürüm seçilmedi.</span><div class="row"><label class="inline-label"><span>Onay için <b>SİL</b> yaz</span><input name="confirm" required autocomplete="off" size="5"></label><button class="danger" id="verbtn" disabled>Seçilenleri kalıcı olarak sil</button></div></div>
     </form>
-    <script>(function(){var f=document.getElementById('verform'),b=document.getElementById('verbtn'),t=document.getElementById('versel'),all=document.getElementById('verall');
+    <script>(function(){var f=document.getElementById('verform'),b=document.getElementById('verbtn'),t=document.getElementById('versel'),alls=[].slice.call(f.querySelectorAll('[data-verall]'));
       function boxes(){return [].slice.call(f.querySelectorAll('input[name=v]'))}
       function upd(){var n=boxes().filter(function(x){return x.checked}).length;t.textContent=n?n+' sürüm seçildi.':'Sürüm seçilmedi.';
-        b.disabled=!(n&&f.confirm.value.trim().toLocaleUpperCase('tr-TR')==='SİL');all.checked=n&&n===boxes().length}
-      all.onchange=function(){boxes().forEach(function(x){x.checked=all.checked});upd()};f.addEventListener('input',upd);f.addEventListener('change',upd);upd()})();</script>` : '<p class="muted">Hiç olay yok.</p>'}`;
-  return page('/privacy', 'Veri silme', body, { flash: url.searchParams.get('msg') ?? '' });
+        b.disabled=!(n&&f.confirm.value.trim().toLocaleUpperCase('tr-TR')==='SİL');alls.forEach(function(a){a.checked=!!n&&n===boxes().length})}
+      alls.forEach(function(a){a.onchange=function(){boxes().forEach(function(x){x.checked=a.checked});upd()}});
+      // The select-all boxes run upd from their own change handler; upd on their input event would undo the tick first.
+      function other(e){if(!e.target.hasAttribute('data-verall'))upd()}f.addEventListener('input',other);f.addEventListener('change',other);upd()})();</script>` : '<p class="muted">Hiç olay yok.</p>'}`;
+  return page('/privacy', 'Veri silme', body, flashOf(url));
 }
 
 // ---------------------------------------------------------------- postcards
@@ -691,22 +723,26 @@ export async function postcards(db, url) {
   const a = await active(db);
   const p = Math.max(0, Math.min(Math.floor((CARD_TOTAL - 1) / PAGE), Number(url.searchParams.get('p')) || 0));
   const from = p * PAGE;
-  const form = (n, label, cls = '', confirm = '') => `<form method="post" action="/cards/open" class="inline"${confirm ? ` onsubmit="return confirm('${esc(confirm)}')"` : ''}><input type="hidden" name="cards" value="${n}"><button class="${cls}">${esc(label)}</button></form>`;
+  const form = (n, label, cls = '', confirm = '') => `<form method="post" action="/cards/open" class="inline"${confirm ? ` data-confirm="${esc(confirm)}" data-confirm-ok="${esc(label)}" data-confirm-tone="calm"` : ''}><input type="hidden" name="cards" value="${n}"><button class="${cls}">${esc(label)}</button></form>`;
   const tiles = Array.from({ length: Math.min(PAGE, CARD_TOTAL - from) }, (_, k) => {
     const i = from + k, n = i + 1, open = n <= a.cards;
-    return `<div class="panel" style="margin:0;padding:10px"><div style="background:#F4F1E8;padding:6px;border-radius:6px">${cardSvg(i)}</div>
-      <div class="row" style="justify-content:space-between;margin-top:8px"><b>${n}. ${esc(cardName(i))}</b>${open ? '<span class="tag green">açık</span>' : '<span class="tag">kilitli</span>'}</div>
-      <div style="margin-top:8px">${open ? '' : form(n, 'Buraya kadar aç', 'primary')}</div></div>`;
+    return `<div class="panel pcard" style="margin:0;padding:10px"><div style="background:#F4F1E8;padding:6px;border-radius:6px">${cardSvg(i)}</div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><b>${n}. ${esc(cardName(i))}</b>${open ? badge('green', 'açık') : badge('', 'kilitli')}</div>
+      ${open ? '' : `<div class="upto">${form(n, 'Buraya kadar aç', '', `${a.cards + 1}–${n} arası ${n - a.cards} kartpostal oyunculara açılacak. Açılan kartpostal geri kapatılamaz.`)}</div>`}</div>`;
   }).join('');
   const pages = Array.from({ length: Math.ceil(CARD_TOTAL / PAGE) }, (_, i) => `<a class="btn ${i === p ? 'primary' : ''}" href="/cards?p=${i}">${i * PAGE + 1}–${Math.min(CARD_TOTAL, (i + 1) * PAGE)}</a>`).join(' ');
   const stats = await postcardStats(db, url);
-  const body = `<h1>Kartpostallar</h1><p class="muted">${CARD_TOTAL} kartpostalın hepsi uygulamanın içinde hazır. Oyuncular yalnızca açık olanları yıldızla tamamlayabilir; sonraki kart oyunda "Yeni kartpostallar yakında" olarak görünür. Bölümlerden bağımsızdır. Açmak yeni bir yayın oluşturur, oyuncuların bir sonraki açılışında geçerli olur.</p>
-    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Yayın', a.v ? `v${a.v}` : 'yok (paket)']])}</div>
-    <div class="panel"><form method="post" action="/cards/open" class="row"><label>Açık kartpostal sayısı (yalnızca artar)<input type="number" name="cards" min="${a.cards + 1}" max="${CARD_TOTAL}" value="${a.cards}"></label><label style="flex:1">Not<input name="note" placeholder="ör. Avrupa kartları açıldı"></label><button class="primary">Uygula</button></form></div>
-    <p style="margin-top:16px">${pages}</p>
-    <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${tiles}</div>
+  const body = `<style>.pcard .upto{margin-top:8px}@media (hover:hover){.pcard .upto{opacity:0;transition:opacity .15s}.pcard:hover .upto,.pcard:focus-within .upto{opacity:1}}</style>
+    ${header('Kartpostallar', `${CARD_TOTAL} kartpostalın hepsi uygulamanın içinde hazır. Oyuncular yalnızca açık olanları yıldızla tamamlayabilir; sonraki kart oyunda "Yeni kartpostallar yakında" olarak görünür. Bölümlerden bağımsızdır.`)}
+    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok (uygulamadaki)']])}</div>
+    <form method="post" action="/cards/open" class="panel setcard" data-confirm="Kartpostallar {v}. karta kadar açılacak. Açılan kartpostal geri kapatılamaz; oyuncular bir sonraki açılışta görür." data-confirm-if="cards" data-confirm-word="AÇ" data-confirm-ok="Kartpostalları aç" data-confirm-title="Kartpostal aç">
+      <div class="card-h"><h2>Kartpostal aç</h2></div>
+      <div class="row" style="padding:0 20px 18px;align-items:flex-end"><label>Kaçıncı kartpostala kadar açılsın?${numField({ name: 'cards', value: a.cards, unit: 'kart', min: a.cards + 1, max: CARD_TOTAL })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Avrupa kartları açıldı"></label><button class="primary">Aç…</button></div>
+      <p class="muted small" style="padding:0 20px 16px;margin:0">Yalnızca artar. Açmak yeni bir yayın oluşturur.</p></form>
+    <p style="margin-top:16px" class="row">${pages}</p>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${tiles}</div>
     <h2>Oyuncular</h2>${stats}`;
-  return page('/cards', 'Kartpostallar', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/cards', 'Kartpostallar', body, flashOf(url));
 }
 
 // ---------------------------------------------------------------- new cities

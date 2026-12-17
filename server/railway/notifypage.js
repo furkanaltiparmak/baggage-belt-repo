@@ -4,7 +4,7 @@
 // {notify: {...}} only when switched on; the game (1.1 and later) asks for permission after the
 // first daily gift and reports "notify" events ({k, act: "perm" | "deny" | "open"}).
 import { LANG_TR, LANGS } from './editor.js';
-import { esc, page } from './ui.js';
+import { badge, esc, flashOf, fmt, header, helpBox, numField, page, saveBar, setCard, settingRow, since, toggle } from './ui.js';
 
 const DEFAULTS = {
   // On unless switched off in the panel (an emergency stop): nothing reaches a player who has not
@@ -105,38 +105,53 @@ export async function notifyPage(db, url) {
   const count = (k, act) => Number(st.find((r) => (k === null || r.k === k) && r.act === act)?.players ?? 0);
   const perm = st.filter((r) => r.act === 'perm').reduce((t, r) => t + Number(r.players), 0);
   const deny = st.filter((r) => r.act === 'deny').reduce((t, r) => t + Number(r.players), 0);
-  const when = n.updated ? new Date(n.updated * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : null;
-  const seg = (name, on) => `<div class="seg"><label><input type="radio" name="${name}" value="1" ${on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="${name}" value="0" ${on ? '' : 'checked'}><span>Kapalı</span></label></div>`;
-  const body = `<div class="top"><div><h1>Bildirimler</h1><p class="muted" style="margin:0">Telefonun kendisinin gösterdiği yerel bildirimler. Saatler oyuncunun kendi saatine göre.</p></div></div>
+  const hourSel = (name, h) => `<select name="${name}">${hours(h)}</select>`;
+  const dayMax = Math.max(14, ...n.missed.days);
+  const dayPick = `<input type="hidden" name="missed_days" value="${esc(n.missed.days.join(', '))}" data-days>
+    <div class="daypick" role="group" aria-label="Kaçıncı gün">${Array.from({ length: dayMax }, (_, i) => i + 1).map((d) => `<label><input type="checkbox" value="${d}" form="nodays" ${n.missed.days.includes(d) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`;
+  const sample = Math.max(n.streak.min, 5);
+  const body = `<style>
+.daypick{display:flex;flex-wrap:wrap;gap:6px}.daypick label{cursor:pointer}.daypick input{position:absolute;opacity:0;pointer-events:none}
+.daypick span{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9px;border:1px solid var(--line2);background:var(--raised);font-weight:700;font-variant-numeric:tabular-nums}
+.daypick input:checked+span{background:var(--yellow);border-color:var(--yellow);color:#14181F}.daypick input:focus-visible+span{outline:2px solid var(--yellow);outline-offset:2px}
+.daypick input:disabled+span{opacity:.35;cursor:not-allowed}
+</style>${header('Bildirimler', 'Telefonun kendisinin gösterdiği yerel bildirimler. Saatler oyuncunun kendi saatine göre.')}
     <div class="settings-grid">
-      <form method="post" action="/notify/save" class="panel setcard">
-        <div class="card-h"><h2>Ayarlar</h2><span class="muted small">Oyuncular bir sonraki açılışta alır</span></div>
-        <div class="setrow"><div><b>Bildirimler</b><span>Kapalıyken oyun hiç bildirim kurmaz, kurduklarını da siler.</span></div>${seg('on', n.on)}</div>
-        <div class="setrow notifrow"><div><b>Günlük hediye hazır</b><span>O gün oyunu açmadıysa, seçilen saatte günde bir kez.</span>${textTable('daily', n.daily.texts)}</div>
-          <div class="nctl">${seg('daily_on', n.daily.on)}<label>Saat<select name="daily_hour">${hours(n.daily.hour)}</select></label></div></div>
-        <div class="setrow notifrow"><div><b>Seni özledik</b><span>Oyunu şu kadar gündür açmayana, her biri için bir kez; sonra durur.</span>${textTable('missed', n.missed.texts)}</div>
-          <div class="nctl">${seg('missed_on', n.missed.on)}<label>Günler<input name="missed_days" value="${esc(n.missed.days.join(', '))}" placeholder="3, 7" pattern="\\s*\\d{1,2}(\\s*[,\\s]\\s*\\d{1,2}){0,2}\\s*" title="1–30 arası en çok 3 gün, virgülle" required style="width:100px"></label><label>Saat<select name="missed_hour">${hours(n.missed.hour)}</select></label></div></div>
-        <div class="setrow notifrow"><div><b>Günün bulmacası hazır <span class="tag">1.2</span></b><span>Günlük hediye bildiriminin metni, oyuncunun bulmacası açıksa (aynı saat, aynı açma/kapama). Bulmaca açılmamış oyuncu yukarıdaki metni alır.</span>${textTable('puzzle', n.puzzle.texts)}</div></div>
-        <div class="setrow notifrow"><div><b>Seri hatırlatması <span class="tag">1.2</span></b><span>Akşam, serisi en az bu kadar gün olan ve o gün bölüm kazanmamış oyuncuya bir kez. Metinde {n} zorunlu: seri günü sayısıyla değişir. Öteki metinlerde yer tutucu yok.</span>${textTable('streak', n.streak.texts)}</div>
-          <div class="nctl">${seg('streak_on', n.streak.on)}<label>En az seri<input type="number" name="streak_min" value="${n.streak.min}" min="${STREAK_MIN[0]}" max="${STREAK_MIN[1]}" step="1" required style="width:80px"></label><label>Saat<select name="streak_hour">${hours(n.streak.hour)}</select></label></div></div>
-        <div class="setfoot"><span class="muted small">${when ? `Son değişiklik: ${esc(when)}` : 'Henüz kaydedilmedi; varsayılanlar gösteriliyor.'}</span><button class="primary">Kaydet</button></div>
+      <form method="post" action="/notify/save" id="nform" data-savebar>
+        ${setCard('Bildirimler', settingRow({ label: 'Durum', help: 'Kapalıyken oyun hiç bildirim kurmaz, kurduklarını da siler. Acil durdurma için.', def: 'Varsayılan Açık', control: toggle('on', n.on), changed: !n.on }))}
+        ${setCard('Günlük hediye hazır', `${settingRow({ label: 'Durum', help: 'O gün oyunu açmadıysa, seçilen saatte günde bir kez.', control: toggle('daily_on', n.daily.on), dimWhen: 'on=0' })}
+          ${settingRow({ label: 'Saat', control: hourSel('daily_hour', n.daily.hour), dimWhen: 'daily_on=0' })}
+          ${settingRow({ label: 'Metinler', wide: true, control: textTable('daily', n.daily.texts) })}`)}
+        ${setCard('Seni özledik', `${settingRow({ label: 'Durum', help: 'Oyunu şu kadar gündür açmayana, her gün için bir kez; sonra durur.', control: toggle('missed_on', n.missed.on), dimWhen: 'on=0' })}
+          ${settingRow({ label: 'Kaçıncı gün', help: 'En çok 3 gün seç.', wide: true, control: dayPick, dimWhen: 'missed_on=0' })}
+          ${settingRow({ label: 'Saat', control: hourSel('missed_hour', n.missed.hour), dimWhen: 'missed_on=0' })}
+          ${settingRow({ label: 'Metinler', wide: true, control: textTable('missed', n.missed.texts) })}`)}
+        ${setCard('Günün bulmacası hazır', `<p class="lead">Günlük hediye bildiriminin yerine, oyuncunun bulmacası açıksa bu metin gider (aynı saat, aynı açma ve kapama). Bulmacası açılmamış oyuncu günlük hediye metnini alır.</p>
+          ${settingRow({ label: 'Metinler', wide: true, control: textTable('puzzle', n.puzzle.texts) })}`, { badge: since('1.2') })}
+        ${setCard('Seri hatırlatması', `${settingRow({ label: 'Durum', help: 'Akşam, serisi en az bu kadar gün olan ve o gün bölüm kazanmamış oyuncuya bir kez.', control: toggle('streak_on', n.streak.on), dimWhen: 'on=0' })}
+          ${settingRow({ label: 'En az seri', def: `${STREAK_MIN[0]}–${STREAK_MIN[1]} arası`, control: numField({ name: 'streak_min', value: n.streak.min, unit: 'gün', min: STREAK_MIN[0], max: STREAK_MIN[1], step: 1, required: true }), dimWhen: 'streak_on=0' })}
+          ${settingRow({ label: 'Saat', control: hourSel('streak_hour', n.streak.hour), dimWhen: 'streak_on=0' })}
+          ${settingRow({ label: 'Metinler', help: 'Metinde <b>{n}</b> yazan yere oyuncunun serisi gelir: örneğin “<b>{n}</b> günlük serin bitmesin” oyuncuda “<b>5</b> günlük serin bitmesin” olur. Her dilde {n} bulunmalı.', wide: true, control: textTable('streak', n.streak.texts) })}`, { badge: since('1.2') })}
+        ${saveBar({ note: n.updated ? `Son değişiklik: ${fmt.dateTime(n.updated)}` : 'Henüz kaydedilmedi; varsayılanlar gösteriliyor.' })}
       </form>
       <div class="side-stack">
-        <div class="panel"><div class="card-h"><h2>Şu an</h2>${n.on ? '<span class="tag green">açık</span>' : '<span class="tag">kapalı</span>'}</div>
-          <div class="notif-preview"><div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.daily.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.days.join('. ve ')}. gün</small></div>
+        <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${n.on ? badge('green', 'açık') : badge('', 'kapalı')}</div>
+          <div class="notif-preview"><div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.daily.texts.tr)}</span></div><small>${n.daily.on ? `${String(n.daily.hour).padStart(2, '0')}:00` : 'kapalı'}</small></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.on ? `${n.missed.days.join('. ve ')}. gün` : 'kapalı'}</small></div>
             <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.puzzle.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00 · bulmaca açıksa</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.streak.texts.tr.replaceAll('{n}', String(Math.max(n.streak.min, 5))))}</span></div><small>${n.streak.on ? `${String(n.streak.hour).padStart(2, '0')}:00 · seri ≥ ${n.streak.min}` : 'kapalı'}</small></div></div></div>
+            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.streak.texts.tr.replaceAll('{n}', String(sample)))}</span></div><small>${n.streak.on ? `${String(n.streak.hour).padStart(2, '0')}:00 · seri en az ${n.streak.min} gün` : 'kapalı'}</small></div></div></div>
         <div class="panel"><div class="card-h"><h2>Oyuncular</h2></div><div class="cards mini">
-          <div class="card"><span>İzin verdi</span><b>${perm}</b></div><div class="card"><span>Reddetti</span><b>${deny}</b></div>
-          <div class="card"><span>Bildirimden açtı</span><b>${count('daily', 'open') + count('missed', 'open') + count('streak', 'open')}</b></div></div>
+          <div class="card"><span>İzin verdi</span><b>${fmt.num(perm)}</b></div><div class="card"><span>Reddetti</span><b>${fmt.num(deny)}</b></div>
+          <div class="card"><span>Bildirimden açtı</span><b>${fmt.num(count('daily', 'open') + count('missed', 'open') + count('streak', 'open'))}</b></div></div>
           <p class="muted small" style="margin:10px 0 0">Oyunun 1.1.0 ve sonraki sürümleri. İzin, oyuncu ilk günlük hediyesini alınca sorulur.</p></div>
-        <div class="panel"><div class="card-h"><h2>Önerim</h2></div><ul class="notes">
-          <li>İlk 2 hafta kapalı tut ve bildirimsiz geri dönüş oranını (D1, D7) ölç. Sonra aç ve farka bak.</li>
-          <li>Günde birden fazla bildirim oyuncuyu bildirimleri kapatmaya iter.</li></ul></div>
+        ${helpBox(['İlk 2 hafta kapalı tutup bildirimsiz geri dönüşü (1. ve 7. gün dönen) ölçmek, sonra açıp farka bakmak iyi bir yol.', 'Günde birden fazla bildirim oyuncuyu bildirimleri kapatmaya iter.'])}
       </div>
-    </div>`;
-  return page('/notify', 'Bildirimler', body, { flash: url.searchParams.get('msg') ?? '' });
+    </div>
+    <script>(function(){var h=document.querySelector('[data-days]');if(!h)return;var box=document.querySelector('.daypick'),cs=box.querySelectorAll('input');
+      function sync(){var on=[].filter.call(cs,function(c){return c.checked}).map(function(c){return c.value});h.value=on.join(', ');cs.forEach(function(c){c.disabled=!c.checked&&on.length>=3});h.dispatchEvent(new Event('input',{bubbles:true}))}
+      box.addEventListener('change',sync);cs.forEach(function(c){c.disabled=!c.checked&&[].filter.call(cs,function(x){return x.checked}).length>=3});
+      h.form.addEventListener('reset',function(){setTimeout(function(){var v=h.value.split(/[,\\s]+/);cs.forEach(function(c){c.checked=v.indexOf(c.value)>=0});cs.forEach(function(c){c.disabled=!c.checked&&v.filter(Boolean).length>=3})},0)})})();</script>`;
+  return page('/notify', 'Bildirimler', body, flashOf(url));
 }
 
 /** Longest notification text the panel saves: the game cuts at 160 (src/services/panel.ts), 120 stays whole. */

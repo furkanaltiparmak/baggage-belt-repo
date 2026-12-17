@@ -1,6 +1,6 @@
 // Players page of the admin panel: every random player ID (save.pid, build 5 on) with its
 // progress, and one player's full history. The ID ties events together and nothing else.
-import { esc, cards, page, table } from './ui.js';
+import { badge, cards, empty, esc, fmt, header, page, table, tabOf, tabs } from './ui.js';
 import { OS_NAME, osOf, osSwitch } from './pages.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
 import { playerGifts, what } from './giftpage.js';
@@ -8,7 +8,7 @@ import { buyPlaceLabel } from './revenue.js';
 
 const PID = /^[0-9a-f-]{36}$/;
 const PAGE = 50;
-const when = (ts) => (ts ? new Date(Number(ts) * 1000).toISOString().replace('T', ' ').slice(0, 16) : '–');
+const when = (ts) => (ts ? fmt.dateTime(Number(ts), true) : '–');
 const ago = (ts) => {
   const s = Math.floor(Date.now() / 1000) - Number(ts);
   if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} dk önce`;
@@ -68,7 +68,7 @@ const scoresCte = (factor) => `best AS (
   sc AS (SELECT pid, SUM(pts)::int AS score, COUNT(*) FILTER (WHERE clean) AS cleans, RANK() OVER (ORDER BY SUM(pts) DESC) AS rank FROM best GROUP BY pid)`;
 const SCORE_HELP = `<details class="panel small" style="margin:10px 0"><summary><b>Bagaj Puanı nasıl hesaplanır?</b></summary>
   <p>Her geçilen bölüm bir kez sayılır; tekrar oynanırsa yalnızca daha iyi sonuç puanı artırır. Bölüm puanı = zorluk × deneme × yardım (× temiz geçiş).</p>
-  <p><b>Zorluk:</b> kolay ${SCORE.base.easy}, normal ${SCORE.base.normal}, zor ${SCORE.base.hard}, süper ${SCORE.base.super}.
+  <p><b>Zorluk:</b> kolay ${SCORE.base.easy}, normal ${SCORE.base.normal}, zor ${SCORE.base.hard}, çok zor ${SCORE.base.super}.
   <b>Deneme:</b> 1. ×1, 2. ×${SCORE.tries[2]}, 3. ×${SCORE.tries[3]}, 4. ×${SCORE.tries[4]}, 5+ ×${SCORE.tries[5]}.
   <b>Yardım</b> (kazandığı denemede): joker başına −%${SCORE.joker * 100}, devam başına −%${SCORE.cont * 100}, yardım paketi −%${SCORE.pack * 100}, en az ×${SCORE.helpFloor}.
   <b>Temiz geçiş</b> (ilk deneme, yardımsız): ×${SCORE.clean}.</p>
@@ -149,45 +149,62 @@ export async function players(db, url) {
     (_, i) => [i, `Şehir ${i + 1} (${i * LEVELS_PER_CITY + 1}–${(i + 1) * LEVELS_PER_CITY})`]);
   const numIn = (name, ph) => `<input name="${name}" value="${esc(f[name] ?? '')}" placeholder="${ph}" inputmode="numeric" size="5">`;
   const active = Object.keys(state).filter((k) => !['sort', 'dir'].includes(k)).length;
-  const filters = `<details class="panel filters" data-wide-open ${active ? 'open' : ''} style="margin:14px 0"><summary><b>Filtreler</b>${active ? `<span class="count">${active}</span>` : ''}</summary><form method="get" class="row">
-    <input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}">
-    <label>Kimlik<input name="q" value="${esc(f.q)}" placeholder="ilk haneler" size="10"></label>
+  const moreActive = ['q', 'first', 'lvmin', 'lvmax', 'daysmin', 'winsmin', 'ads', 'v', 'lang'].filter((k) => state[k] !== undefined).length;
+  const filters = `<form method="get" class="fbar pfilter">
+    <input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}">${os ? `<input type="hidden" name="os" value="${os}">` : ''}
     <label>Son görülme${sel('seen', Object.entries(SEEN).map(([k, [l]]) => [k, l]), f.seen)}</label>
-    <label>İlk görülme${sel('first', Object.entries(FIRST).map(([k, [l]]) => [k, l]), f.first)}</label>
     <label>Şehir (en ileri bölüm)${sel('city', cities, f.city ?? '')}</label>
-    <label>Bölüm en az${numIn('lvmin', 'örn. 10')}</label><label>Bölüm en çok${numIn('lvmax', 'örn. 40')}</label>
-    <label>Aktif gün en az${numIn('daysmin', 'örn. 3')}</label><label>Kazanma en az${numIn('winsmin', 'örn. 5')}</label>
     <label>Satın alma${sel('buy', [['yes', 'Aldı'], ['no', 'Almadı']], f.buy)}</label>
-    <label>Reklam${sel('ads', [['yes', 'İzledi'], ['no', 'İzlemedi']], f.ads)}</label>
-    <label>Sürüm${sel('v', (o.vs ?? []).sort().reverse().map((v) => [v, v]), f.v)}</label>
-    <label>Dil${sel('lang', (o.langs ?? []).sort().map((v) => [v, v]), f.lang)}</label>
-    <button class="primary">Uygula</button>${active ? `<a class="btn" href="/players?sort=${sort}&dir=${dir}">Temizle</a>` : ''}</form></details>`;
-  const nav = n > PAGE ? `<p class="row small">${pg > 0 ? `<a href="${link({ p: pg - 1 })}">← Önceki</a>` : ''}<span class="muted">${pg * PAGE + 1}–${Math.min(n, (pg + 1) * PAGE)} / ${n}</span>${(pg + 1) * PAGE < n ? `<a href="${link({ p: pg + 1 })}">Sonraki →</a>` : ''}</p>` : '';
+    <span class="fb"><span class="fl">Platform</span>${osSwitch(url)}</span>
+    ${active ? `<a class="btn sm" href="/players?sort=${sort}&dir=${dir}">Süzgeçleri temizle</a>` : ''}
+    <details class="more" style="flex-basis:100%"${moreActive ? ' open' : ''}><summary>Daha fazla süzgeç${moreActive ? ` (${moreActive})` : ''}</summary><div class="row" style="margin-top:10px;align-items:flex-end">
+      <label>Kimlik<input name="q" value="${esc(f.q)}" placeholder="ilk haneler" size="10"></label>
+      <label>İlk görülme${sel('first', Object.entries(FIRST).map(([k, [l]]) => [k, l]), f.first)}</label>
+      <label>Bölüm en az${numIn('lvmin', 'ör. 10')}</label><label>Bölüm en çok${numIn('lvmax', 'ör. 40')}</label>
+      <label>Aktif gün en az${numIn('daysmin', 'ör. 3')}</label><label>Kazanma en az${numIn('winsmin', 'ör. 5')}</label>
+      <label>Reklam${sel('ads', [['yes', 'İzledi'], ['no', 'İzlemedi']], f.ads)}</label>
+      <label>Sürüm${sel('v', (o.vs ?? []).sort().reverse().map((v) => [v, v]), f.v)}</label>
+      <label>Dil${sel('lang', (o.langs ?? []).sort().map((v) => [v, v]), f.lang)}</label>
+      <button class="primary">Uygula</button></div></details></form>`;
+  const nav = n > PAGE ? `<p class="row small">${pg > 0 ? `<a class="btn sm" href="${link({ p: pg - 1 })}">← Önceki</a>` : ''}<span class="muted">${pg * PAGE + 1}–${Math.min(n, (pg + 1) * PAGE)} / ${fmt.num(n)}</span>${(pg + 1) * PAGE < n ? `<a class="btn sm" href="${link({ p: pg + 1 })}">Sonraki →</a>` : ''}</p>` : '';
+  // The seven columns shown at first (design 4.2); the rest can be switched on under "Sütunlar".
+  const MAIN = new Set(['pid', 'score', 'max_lv', 'last', 'days', 'buys', 'os']);
   const cols = [
     ['pid', 'Oyuncu', (v) => `<a href="/players?id=${esc(v)}"><code>${esc(short(v))}</code></a>`],
-    ['score', 'Bagaj Puanı', (v, r) => `<b>${esc(Number(v).toLocaleString('tr-TR'))}</b> ${r.rank ? `<span class="muted small">#${esc(r.rank)}</span>` : ''}`],
-    ['cleans', 'Temiz geçiş'],
-    ['last', 'Son görülme', (v) => `<span title="${esc(when(v))}">${esc(ago(v))}</span>`], ['first', 'İlk görülme', (v) => esc(when(v).slice(0, 10))],
-    ['days', 'Aktif gün'], ['sessions', 'Oturum'], ['play_sec', 'Toplam süre', (v) => mins(v)], ['max_lv', 'En ileri bölüm'],
-    ['wins', 'Kazanma'], ['fails', 'Kayıp'], ['rate', 'Kazanma %', (v) => (v === null ? '–' : `${v}%`)], ['ads', 'Reklam'],
-    ['buys', 'Satın alma', (v) => (Number(v) ? `<span class="tag yellow">${esc(v)}</span>` : '0')], ['v', 'Sürüm'], ['lang', 'Dil'],
+    ['score', 'Bagaj Puanı', (v, r) => `<b>${fmt.num(v)}</b> ${r.rank ? `<span class="muted small">#${esc(r.rank)}</span>` : ''}`],
+    ['max_lv', 'En ileri bölüm'],
+    ['last', 'Son görülme', (v) => `<span title="${esc(when(v))}">${esc(ago(v))}</span>`],
+    ['days', 'Aktif gün'],
+    ['buys', 'Satın alma', (v) => (Number(v) ? badge('yellow', String(v)) : '0')],
     ['os', 'Platform', (v) => osTag(v)],
+    ['cleans', 'Temiz geçiş'], ['first', 'İlk görülme', (v) => esc(fmt.date(Number(v), true))],
+    ['sessions', 'Oturum'], ['play_sec', 'Toplam süre', (v) => mins(v)],
+    ['wins', 'Kazanma'], ['fails', 'Kayıp'], ['rate', 'Kazanma oranı', (v) => (v === null ? '–' : fmt.pct(v))], ['ads', 'Reklam'],
+    ['v', 'Sürüm'], ['lang', 'Dil'],
   ];
   // A header click sorts by that column; clicking the sorted one flips the direction.
   const head = cols.map(([k, l]) => {
-    if (!SORTS[k]) return `<th>${esc(l)}</th>`;
+    const cls = MAIN.has(k) ? '' : ` class="xc c-${k}"`;
+    if (!SORTS[k]) return `<th${cls}>${esc(l)}</th>`;
     const on = k === sort;
     const nd = on ? (dir === 'desc' ? 'asc' : 'desc') : ['v', 'lang', 'os'].includes(k) ? 'asc' : 'desc';
-    return `<th><a href="${link({ sort: k, dir: nd, p: 0 })}" style="color:inherit;text-decoration:none">${esc(l)}${on ? (dir === 'desc' ? ' ▼' : ' ▲') : ''}</a></th>`;
+    return `<th${cls}><a href="${link({ sort: k, dir: nd, p: 0 })}" style="color:inherit;text-decoration:none">${esc(l)}${on ? (dir === 'desc' ? ' ▼' : ' ▲') : ''}</a></th>`;
   }).join('');
-  const rows = list.rows.map((r) => `<tr>${cols.map(([k, , fmt]) => `<td>${fmt ? fmt(r[k], r) : esc(r[k] ?? '–')}</td>`).join('')}</tr>`).join('');
+  const rows = list.rows.map((r) => `<tr>${cols.map(([k, l, fm]) => `<td data-label="${esc(l)}"${MAIN.has(k) ? '' : ` class="xc c-${k}"`}>${fm ? fm(r[k], r) : esc(r[k] ?? '–')}</td>`).join('')}</tr>`).join('');
+  const colPick = `<details class="more colpick"><summary>Sütunlar</summary><div class="row" style="margin-top:8px">${cols.filter(([k]) => !MAIN.has(k)).map(([k, l]) => `<label class="tick"><input type="checkbox" data-col="${k}">${esc(l)}</label>`).join('')}</div></details>`;
   const tbl = list.rows.length
-    ? `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`
-    : `<p class="muted">${active ? 'Bu filtrelere uyan oyuncu yok.' : 'Henüz kimlikli olay yok (build 5 ile başlar).'}</p>`;
-  const body = `<div class="top"><div><h1>Oyuncular</h1><p class="muted" style="margin:0">Cihazda üretilen rastgele oyuncu kimliğiyle (build 5 ve sonrası). İsim, e-posta, IP ya da reklam kimliği yok.</p></div>${osSwitch(url)}</div>
+    ? `<div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="ptable"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div></div>`
+    : `<div class="panel">${empty({ title: active ? 'Bu süzgeçlere uyan oyuncu yok' : 'Henüz kimlikli kayıt yok', why: active ? 'Süzgeçleri gevşet ya da temizle.' : 'Oyuncu kimliği build 5 ile başladı.' })}</div>`;
+  const body = `<style>.ptable .xc{display:none}${cols.filter(([k]) => !MAIN.has(k)).map(([k]) => `.ptable.show-${k} .c-${k}`).join(',')}{display:table-cell}
+@media (max-width:720px){${cols.filter(([k]) => !MAIN.has(k)).map(([k]) => `.cardable .ptable.show-${k} td.c-${k}`).join(',')}{display:flex}}
+.pfilter{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}.pfilter .fb{display:flex;flex-direction:column;gap:4px}.pfilter .fl{font-size:12px;color:var(--muted)}</style>
+    ${header('Oyuncular', 'Cihazda üretilen rastgele oyuncu kimliğiyle. İsim, e-posta, IP ya da reklam kimliği yok. Oyuncu kendi kimliğini oyunda Ayarlar ekranında görür.')}
     ${filters}${SCORE_HELP}
-    <p class="muted small">${n} oyuncu${active ? ' (filtreli)' : ''}. Sıralamak için sütun başlığına tıkla; tekrar tıklayınca yön değişir. Oyuncu kendi kimliğini oyunda Ayarlar ekranında görür.</p>
-    ${tbl}${nav}`;
+    <div class="row" style="justify-content:space-between;align-items:center;margin:6px 0 10px"><span class="muted small">${fmt.num(n)} oyuncu${active ? ' (süzgeçli)' : ''}. Sıralamak için sütun başlığına tıkla.</span>${colPick}</div>
+    ${tbl}${nav}
+    <script>(function(){var t=document.querySelector('.ptable'),K='bbPlayerCols';if(!t)return;var on=[];try{on=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}
+      document.querySelectorAll('[data-col]').forEach(function(c){c.checked=on.indexOf(c.dataset.col)>=0;t.classList.toggle('show-'+c.dataset.col,c.checked);
+        c.addEventListener('change',function(){t.classList.toggle('show-'+c.dataset.col,c.checked);on=[].filter.call(document.querySelectorAll('[data-col]'),function(x){return x.checked}).map(function(x){return x.dataset.col});try{localStorage.setItem(K,JSON.stringify(on))}catch(e){}})})})();</script>`;
   return page('/players', 'Oyuncular', body);
 }
 
@@ -257,23 +274,34 @@ async function player(db, pid, url) {
   // A player with statistics off sends no events, but can still have been sent gifts.
   if (!Number(s.events)) return page('/players', 'Oyuncu', `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
     <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div><a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}" style="text-decoration:none">Hediye gönder</a></div>
-    <p class="muted">Bu kimlikle olay yok: istatistik paylaşımı kapalı olabilir, ya da veriler silinmiş olabilir.</p>${giftSection}`);
+    <p class="muted">Bu kimlikle kayıt yok: istatistik paylaşımı kapalı olabilir, ya da veriler silinmiş olabilir.</p>${giftSection}`);
   const TIER = { easy: 'kolay', normal: 'normal', hard: 'zor', super: 'çok zor' };
-  const body = `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
-    <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div><a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}" style="text-decoration:none">Hediye gönder</a></div>
-    ${cards([['Bagaj Puanı', sr.score ? Number(sr.score).toLocaleString('tr-TR') : '0'], ['Sıra', sr.rank ? `${sr.rank} / ${sr.ranked}` : '–'], ['Temiz geçiş', sr.cleans ?? 0],
-      ['İlk görülme', when(s.first)], ['Son görülme', ago(s.last)], ['Aktif gün', s.days], ['Oturum', s.sessions], ['Toplam süre', mins(s.play_sec)],
-      ['En ileri bölüm', s.max_lv ?? '–'], ['Geçilen bölüm', s.won], ['Kayıp', s.fails], ['Joker', s.boosters], ['İzlenen reklam', s.ads], ['Satın alma', s.buys], ['Kartpostal parçası', s.pieces]])}
-    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${esc(s.events)} olay</p>
-    ${SCORE_HELP}<h2>Bölümler</h2>${table(lvls.rows, [
+  const tab = tabOf(url, ['', 'bolumler', 'hediyeler', 'olaylar']);
+  const word = pid.slice(0, 4).toUpperCase();
+  const actions = `<a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}">Hediye gönder</a>
+    <details class="menu"><summary class="btn" aria-label="Diğer işlemler">⋯</summary><div class="menu-pop">
+      <form method="post" action="/privacy/delete" data-confirm="Bu oyuncunun bütün kayıtları ve bekleyen hediyeleri kalıcı olarak silinecek. Geri alınamaz." data-confirm-word="${esc(word)}" data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Oyuncu verisini sil">
+        <input type="hidden" name="pid" value="${esc(pid)}"><button class="danger">Verisini sil…</button></form></div></details>`;
+  let inner;
+  if (tab === 'bolumler') {
+    inner = `${SCORE_HELP}${table(lvls.rows, [
       ['lv', 'Bölüm', (v) => `<a href="/editor?lv=${esc(v)}">${esc(v)}</a>`], ['tier', 'Zorluk', (v) => esc(TIER[v] ?? v ?? '–')],
-      ['starts', 'Deneme'], ['fails', 'Kayıp'], ['won', 'Durum', (v) => (v ? '<span class="good">geçti</span>' : '<span class="muted">geçemedi</span>')],
+      ['starts', 'Deneme'], ['fails', 'Kayıp'], ['won', 'Durum', (v) => (v ? badge('green', 'geçti') : badge('', 'geçemedi'))],
       ['stars', 'Yıldız', (v) => (v ? '★'.repeat(Number(v)) : '–')],
-      ['pts', 'Puan', (v, r) => (v === null ? '–' : `<b>${esc(v)}</b>${r.clean ? ' <span class="tag yellow">temiz</span>' : ''}`)], ['win_try', 'Kaçıncı denemede'], ['sec', 'Toplam sn'], ['boosters', 'Joker'], ['ads', 'Reklam'],
-    ])}
-    ${giftSection}
-    <h2>Son 300 olay</h2>${table(tl.rows, [['ts', 'Zaman (UTC)', (v) => esc(when(v))], ['name', 'Ne oldu', (v, r) => describe(r)]])}
-    <h2>Veri silme</h2><div class="panel"><form method="post" action="/privacy/delete" class="row" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
-      <input type="hidden" name="pid" value="${esc(pid)}"><span class="muted small" style="flex:1">Oyuncu verilerinin silinmesini isterse bu kimlikle gelen bütün olaylar kalıcı olarak silinir.</span><button class="danger">Bu oyuncunun verisini sil</button></form></div>`;
+      ['pts', 'Puan', (v, r) => (v === null ? '–' : `<b>${esc(v)}</b>${r.clean ? ` ${badge('yellow', 'temiz')}` : ''}`)], ['win_try', 'Kaçıncı denemede'], ['sec', 'Toplam süre (sn)'], ['boosters', 'Joker'], ['ads', 'Reklam'],
+    ], { empty: 'Bu oyuncunun bölüm kaydı yok.' })}`;
+  } else if (tab === 'hediyeler') {
+    inner = gifts.html;
+  } else if (tab === 'olaylar') {
+    inner = `<p class="muted small">Son 300 kayıt, İstanbul saatiyle.</p>${table(tl.rows, [['ts', 'Zaman', (v) => esc(fmt.dateTime(Number(v), true))], ['name', 'Ne oldu', (v, r) => describe(r)]])}`;
+  } else {
+    inner = `${cards([['Bagaj Puanı', sr.score ? fmt.num(sr.score) : '0', sr.rank ? `${sr.rank}. / ${fmt.num(sr.ranked)}` : ''], ['En ileri bölüm', s.max_lv ?? '–', `${fmt.num(s.won)} bölüm geçti`], ['Son görülme', ago(s.last), `ilk ${fmt.date(Number(s.first), true)}`], ['Aktif gün', fmt.num(s.days), `${fmt.num(s.sessions)} oturum · ${mins(s.play_sec)}`]])}
+    ${cards([['Temiz geçiş', fmt.num(sr.cleans ?? 0)], ['Kayıp', fmt.num(s.fails)], ['Joker', fmt.num(s.boosters)], ['İzlenen reklam', fmt.num(s.ads)], ['Satın alma', fmt.num(s.buys)], ['Kartpostal parçası', fmt.num(s.pieces)]])}
+    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${fmt.num(s.events)} kayıt</p>`;
+  }
+  const body = `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
+    ${header('Oyuncu', `<code>${esc(pid)}</code> <button type="button" class="copy" data-copy="${esc(pid)}" aria-label="Kimliği kopyala">kopyala</button>`, { actions, tabs: tabs('/players', [['', 'Özet'], ['bolumler', 'Bölümler', lvls.rows.length], ['hediyeler', 'Hediyeler', gifts.count || undefined], ['olaylar', 'Olaylar']], tab, { id: pid }) })}
+    ${inner}
+    <style>details.menu{position:relative}details.menu>summary{list-style:none}details.menu>summary::-webkit-details-marker{display:none}.menu-pop{position:absolute;right:0;top:calc(100% + 6px);background:var(--raised);border:1px solid var(--line2);border-radius:10px;padding:8px;z-index:20;min-width:200px;box-shadow:0 10px 30px rgba(0,0,0,.4)}.menu-pop button{width:100%}</style>`;
   return page('/players', `Oyuncu ${short(pid)}`, body);
 }

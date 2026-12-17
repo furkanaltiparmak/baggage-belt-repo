@@ -28,7 +28,7 @@ import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from 
 import { alertsJson, autoOpen } from './alerts.js';
 import { difficultyPage } from './difficultypage.js';
 import { autoFillDaily, dailyAction, dailyPage, DAILY_SCHEMA, streakPage } from './dailypage.js';
-import { loginPage } from './ui.js';
+import { flashKind, loginPage } from './ui.js';
 import { cleanEvent, errorsPage, pruneSummaries, REVENUE_SCHEMA, revenuePage, summarize } from './revenue.js';
 import pg from 'pg';
 
@@ -244,7 +244,7 @@ const server = createServer(async (req, res) => {
       if (body === null) return;
       const form = new URLSearchParams(body);
       const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await giftAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await dailyAction(db, path, form)) ?? (await action(db, path, form));
-      if (to) return redirect(res, to);
+      if (to) return redirect(res, withKind(to));
     }
     send(res, 404, 'not found');
   } catch (e) {
@@ -257,6 +257,21 @@ const server = createServer(async (req, res) => {
     send(res, 500, 'error');
   }
 });
+
+/**
+ * Every message an action sends back says what it is (?kind=ok|err|info), so the page shows a green,
+ * red or blue toast and puts back what was typed after a refusal. A refusal is an address with ?bad=,
+ * or a message that says so; an action may also set kind itself.
+ */
+function withKind(to) {
+  const [path, hash = ''] = to.split('#');
+  const qi = path.indexOf('?');
+  if (qi < 0) return to;
+  const q = new URLSearchParams(path.slice(qi + 1));
+  if (!q.has('msg') || q.has('kind')) return to;
+  q.set('kind', q.has('bad') ? 'err' : flashKind(q.get('msg')));
+  return `${path.slice(0, qi)}?${q}${hash ? `#${hash}` : ''}`;
+}
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.svg': 'image/svg+xml' };
 const PLAY_DIR = new URL('./play/', import.meta.url).pathname;
