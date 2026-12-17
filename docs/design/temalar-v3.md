@@ -17,7 +17,7 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
 2. Tema `nt/themes.ts` listesine kendiliğinden girer, oyun ve testler onu v3 olarak çizer.
 3. `src/ui/shop/<tema>.jpg` mağaza kartını yeniden üret (546×1076, bölüm 49).
 
-## Ölçümler (17 Aralık 2026, 19 tema)
+## Ölçümler (17 Aralık 2026, 22 tema)
 
 CPU 4 kat yavaşlatılmış, 780×1733 ekran, 6×6 tahta: duvar kağıdı 28–88 ms, tahta 9–86 ms (yalnızca bölüm yüklenirken bir kez). Duvar kağıdı SVG 11–97 KB, tahta 25–63 KB, hareketli parça 1–54 (geniş ekranda en çok ~61). Bölüm açılışı tarayıcıda 330–470 ms (eski temalarla aynı aralık).
 
