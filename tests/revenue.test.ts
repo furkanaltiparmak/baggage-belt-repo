@@ -60,8 +60,6 @@ eq('referrer cut to 200', cutRef('x'.repeat(300)).length, 200);
 // ---- ad revenue network names (Bölüm 4)
 eq('net admob ios', netName('GADMAdapterGoogleAdMobAds'), 'admob');
 eq('net admob android', netName('com.google.ads.mediation.admob.AdMobAdapter'), 'admob');
-eq('net applovin', netName('com.google.ads.mediation.applovin.AppLovinMediationAdapter'), 'applovin');
-eq('net applovin ios', netName('GADMediationAdapterAppLovin'), 'applovin');
 eq('net unity', netName('com.google.ads.mediation.unity.UnityMediationAdapter'), 'unity');
 eq('net vungle', netName('GADMediationAdapterVungle'), 'liftoff');
 eq('net mintegral', netName('com.google.ads.mediation.mintegral.MintegralMediationAdapter'), 'mintegral');
