@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { V3_THEMES, v3Picture } from '../src/game/v3/svg.ts';
 import { THEMES } from '../src/game/themes.ts';
 import type { Zone } from '../src/game/v3/zone.ts';
+import { FADED, isFaded, topLevel } from '../src/game/v3/clip.ts';
 
 let checks = 0, failures = 0;
 const ok = (c: boolean, msg: string) => { checks++; if (!c) { failures++; console.log('FAIL', msg); } };
@@ -38,6 +39,16 @@ for (const th of V3_THEMES) {
     const ids = new Set([...(s.defs + s.pieces.map((p) => p.markup).join('')).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
     const missing = [...new Set(s.pieces.flatMap((p) => [...p.markup.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])).filter((id) => !ids.has(id)))];
     ok(!missing.length, `${tag}: moving pieces use undefined ${missing.slice(0, 3).join(', ')}`);
+    // Front pieces (houses, trees, towers) never show through the board: clipped at its rectangle, except
+    // the groups the designer fades on purpose to sit behind the cells (opacity <= FADED).
+    const g = Z.g;
+    const clip = s.wall.match(/<clipPath id="ntOffB"><path clip-rule="evenodd" d="[^"]*M([-\d.]+) ([-\d.]+)h([-\d.]+)v([-\d.]+)h/);
+    ok(!!clip && [g.x, g.y, g.w, g.h].every((v, i) => Math.abs(Number(clip[i + 1]) - v) < 0.01), `${tag}: board clip missing or not the board's rectangle`);
+    const front = topLevel(s.front);
+    ok(front.length > 0, `${tag}: no front pieces (the theme's farOnly / nearOnly split)`);
+    const loose = front.filter((el) => !el.startsWith('<g clip-path="url(#ntOffB)">') && !isFaded(el) && !el.startsWith('<!--') && !el.startsWith('<defs'));
+    ok(!loose.length, `${tag}: front piece not clipped off the board: ${loose[0]?.slice(0, 80)}`);
+    ok(front.filter(isFaded).every((el) => Number(el.match(/opacity="([\d.]+)"/)![1]) <= FADED), `${tag}: faded group too strong`);
     ok(s.pieces.length <= 80, `${tag}: too many moving pieces (${s.pieces.length})`);
     ok((s.wall.match(/<svg/g) || []).length === 1 && s.wall.endsWith('</svg>'), `${tag}: not one SVG document`);
   }

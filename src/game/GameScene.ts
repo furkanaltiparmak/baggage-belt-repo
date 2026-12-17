@@ -16,7 +16,7 @@ import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
 import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
 import { dockDecor } from './decor2.ts';
-import { isV3, v3Background, v3Preload, v3Prune, v3Road, type Zone } from './v3/engine.ts';
+import { isV3, v3Background, v3Preload, v3Prune, v3Road, v3Still, type Zone } from './v3/engine.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
@@ -272,7 +272,7 @@ export class GameScene extends Phaser.Scene {
     const v3 = isV3(this.themeId);
     let n0 = this.children.list.length;
     decorBelow(this, this.themeId, this.decorGeo());
-    if (v3) v3Prune(this, n0, this.decorGeo().garage, this.themeId);
+    const oldKept = v3 ? v3Prune(this, n0, this.decorGeo().garage, this.themeId) : [];
     this.drawBelt();
     this.dockLayer = this.add.graphics();
     this.dockBake = new BakedLayer(this, this.dockLayer);
@@ -282,7 +282,7 @@ export class GameScene extends Phaser.Scene {
     for (const c of this.lvl.carts) this.makeCart(c.id);
     n0 = this.children.list.length;
     decorAbove(this, this.themeId, this.decorGeo());
-    if (v3) v3Prune(this, n0, this.decorGeo().garage, this.themeId);
+    if (v3) v3Still(this, oldKept.concat(v3Prune(this, n0, this.decorGeo().garage, this.themeId)));
     for (let s = 0; s < this.sim.belt.length; s++) {
       const it = this.sim.belt[s];
       if (it) this.makeBag(it.uid, it.color, s);
@@ -652,7 +652,10 @@ export class GameScene extends Phaser.Scene {
           this.dockLabels.push(bt);
         }
       } else {
-        this.dockDecorObjs.push(...dockDecor(this, this.themeId, x, top, ww, h, d));
+        const dd = dockDecor(this, this.themeId, x, top, ww, h, d);
+        // The ornaments on the dock stop with the rest (reduce motion, Low Power Mode).
+        v3Still(this, dd);
+        this.dockDecorObjs.push(...dd);
         g.lineStyle(4, this.pal.bay, 1);
         g.beginPath();
         g.moveTo(x, top);

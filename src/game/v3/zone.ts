@@ -17,6 +17,10 @@ export interface Zone {
   ground: number;
   /** Board frame padding (gy0 - g.y). */
   pad: number;
+  /** Passes of the theme's draw (v3/svg.ts): the far layers only, or the theme's own pieces only. */
+  farOnly?: boolean; nearOnly?: boolean;
+  /** Landscape: the pieces are drawn in a focus frame round the board; S is the real screen, F the frame. */
+  wide?: boolean; S?: Zone; F?: Zone;
 }
 
 /** Cell centres, inner junctions and turntables, for the theme's boardFn (prototype NT3_CELLS). */
