@@ -2,15 +2,6 @@
   "originHash" : "fb43a29fcec305f1cf4adb3242f48a4c365ec28fe17cfdb7e9b83fe18c7db25d",
   "pins" : [
     {
-      "identity" : "applovin-max-swift-package",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/AppLovin/AppLovin-MAX-Swift-Package.git",
-      "state" : {
-        "revision" : "2e3247db5e93f46ec32adc0892f455cd460868d9",
-        "version" : "13.7.1"
-      }
-    },
-    {
       "identity" : "capacitor-swift-pm",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/ionic-team/capacitor-swift-pm.git",
@@ -26,15 +17,6 @@
       "state" : {
         "revision" : "5a6f15838f827db51b379b5bd5b34699ea139ca2",
         "version" : "1.1.0"
-      }
-    },
-    {
-      "identity" : "googleads-mobile-ios-mediation-applovin",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/googleads/googleads-mobile-ios-mediation-applovin.git",
-      "state" : {
-        "revision" : "e513a69dd6570cdd926f3c4922c2e539802df2e9",
-        "version" : "13.7.100"
       }
     },
     {

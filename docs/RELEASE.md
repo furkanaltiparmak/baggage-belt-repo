@@ -74,7 +74,7 @@ Yanlış yapıyı zorlaştıran üç kilit var:
 - **Xcode arayüzünden Archive alırsan** önce File → Packages → **Resolve Package Versions** seç. Sakın "Update to Latest Package Versions" seçme.
 - **Yapıdan sonra** `git status` içinde `Package.resolved` değişmiş görünüyorsa sürüm kaymıştır. O yapıyı yükleme. Dosyayı `git checkout` ile geri al ve yapıyı bayrakla yeniden al.
 - **Bir paketi bilerek yükselteceksen** önce test et. Sonra güncellenen `Package.resolved` dosyasını ayrı bir `[iOS]` commit'iyle kaydet.
-- **Ortak reklam ağlarının adaptörleri** (Unity Ads, Liftoff Monetize, Mintegral) `scripts/ios-setup.py` içindeki `ADAPTERS` listesinde, kesin sürümle durur. Betik onları Xcode projesine ekler. Sürüm değiştirirken AdMob SDK'sının sabit sürümüyle (bugün 13.11.0) uyumunu adaptörün `Package.swift` dosyasından doğrula. SKAdNetwork kimlikleri de aynı betikte: `SKAN` (Google) ve `SKAN_PARTNERS` (ağların kendi listeleri).
+- **Ortak reklam ağlarının adaptörleri** (Unity Ads, Liftoff Monetize, Mintegral; AppLovin 1.2.0'da çıkarıldı) `scripts/ios-setup.py` içindeki `ADAPTERS` listesinde, kesin sürümle durur. Çıkarılan bir adaptör `REMOVED_ADAPTERS` listesine girer, betik onu projeden siler. Betik onları Xcode projesine ekler. Sürüm değiştirirken AdMob SDK'sının sabit sürümüyle (bugün 13.11.0) uyumunu adaptörün `Package.swift` dosyasından doğrula. SKAdNetwork kimlikleri de aynı betikte: `SKAN` (Google), `SKAN_PARTNERS` (ağların kendi listeleri) ve `SKAN_LIFTOFF` ile `AAK_LIFTOFF` (Liftoff'un listesinden kalan SKAdNetwork ve AdAttributionKit kimlikleri).
 - **`npx cap sync ios`**, git worktree içinde çalışınca `ios/App/CapApp-SPM/Package.swift` içindeki `node_modules` yollarını değiştirebilir. Bu fark commit'lenmez.
 
 ### Android
