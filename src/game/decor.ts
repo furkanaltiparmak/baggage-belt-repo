@@ -44,9 +44,9 @@ export interface DecorGeo {
 
 const BAG = [0xe5533c, 0x3d8bf2, 0xf4c430, 0x2fb37a, 0x9b6bf0, 0xff8a1f, 0xf27cb4, 0x2cc5d6];
 
-/** Queues the theme's artwork (decorArt.ts); call from the scene's preload. lite: a v3 theme draws the ground, frame and moving parts itself (v3/engine.ts). */
-export function preloadDecor(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo, lite = false) {
-  if (isKzTheme(theme)) return kzPreload(s, theme, geo, lite);
+/** Queues the theme's artwork (decorArt.ts); call from the scene's preload. */
+export function preloadDecor(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
+  if (isKzTheme(theme)) return kzPreload(s, theme, geo);
   const keys = [...(ART_FOR[theme] ?? []), ...(ART_FOR2[theme] ?? []), ...(theme === 'beach' ? ['dc-waves'] : [])];
   for (const key of keys) {
     if (s.textures.exists(key)) continue;

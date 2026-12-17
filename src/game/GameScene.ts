@@ -16,7 +16,7 @@ import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
 import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
 import { dockDecor, dockDecorDone } from './decor2.ts';
-import { isV3, v3Background, v3Preload, v3Prune, v3Road, v3Still, type Zone } from './v3/engine.ts';
+import { stillDecor } from './still.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 
@@ -257,8 +257,7 @@ export class GameScene extends Phaser.Scene {
     // The layout is known before the level's art loads: some theme art is drawn to fit it (kz/themes.ts).
     this.lay = this.layout();
     this.layoutGarage();
-    preloadDecor(this, this.themeId, this.decorGeo(), isV3(this.themeId));
-    if (isV3(this.themeId)) v3Preload(this, this.themeId, this.v3Zone(), this.pal);
+    preloadDecor(this, this.themeId, this.decorGeo());
     this.layH = this.view.H;
     if (!this.textures.exists('bag-0')) makeTextures(this);
   }
@@ -269,10 +268,10 @@ export class GameScene extends Phaser.Scene {
     makeDecorTextures(this);
     makeKzFx(this, this.trailId, this.tapId);
     this.drawBackground();
-    const v3 = isV3(this.themeId);
+    // The theme's decor stops with "reduce motion" and in Low Power Mode (still.ts).
     let n0 = this.children.list.length;
     decorBelow(this, this.themeId, this.decorGeo());
-    const oldKept = v3 ? v3Prune(this, n0, this.decorGeo().garage, this.themeId) : [];
+    const below = this.children.list.slice(n0);
     this.drawBelt();
     this.dockLayer = this.add.graphics();
     this.dockBake = new BakedLayer(this, this.dockLayer);
@@ -282,7 +281,7 @@ export class GameScene extends Phaser.Scene {
     for (const c of this.lvl.carts) this.makeCart(c.id);
     n0 = this.children.list.length;
     decorAbove(this, this.themeId, this.decorGeo());
-    if (v3) v3Still(this, oldKept.concat(v3Prune(this, n0, this.decorGeo().garage, this.themeId)));
+    stillDecor(this, below.concat(this.children.list.slice(n0)));
     for (let s = 0; s < this.sim.belt.length; s++) {
       const it = this.sim.belt[s];
       if (it) this.makeBag(it.uid, it.color, s);
@@ -425,20 +424,6 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
-  /** Screen geometry for the board-shaped themes (v3/kit.ts Zone). */
-  private v3Zone(): Zone {
-    const geo = this.decorGeo();
-    const g = geo.garage, gb = g.y + g.h;
-    const { L, R, H: vh } = this.view;
-    return {
-      L, R, T: 0, B: vh, W: R - L, H: vh, g, gb, cs: this.cs, gx0: this.gx0, gy0: this.gy0, cols: this.lvl.cols, rows: this.lvl.rows,
-      spins: this.lvl.carts.filter((c) => c.spin).map((c) => this.cellPos(c.x, c.y)),
-      barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, dockTop: this.lay.dockTop,
-      gutL: g.x - L, gutR: R - (g.x + g.w), room: Math.max(0, this.lay.barTop - gb), cx: (L + R) / 2, stageL: L, stageR: R,
-      ground: Math.min(vh, this.lay.barTop + 34), pad: this.gy0 - g.y,
-    };
-  }
-
   private layoutGarage() {
     const { cols, rows } = this.lvl;
     const f = 2 * GameScene.FRAME;
@@ -493,19 +478,15 @@ export class GameScene extends Phaser.Scene {
   // ---------- Static drawing ----------
 
   private drawBackground() {
-    // A v3 theme's picture covers the whole screen; the road goes over it (a little see-through).
-    const v3 = isV3(this.themeId);
-    const roadAlpha = v3 ? v3Background(this, this.themeId) : 1;
     const g = this.add.graphics();
     const { L, R, H: vh } = this.view;
-    if (!v3) g.fillStyle(this.pal.ground, 1).fillRect(L, 0, R - L, vh);
+    g.fillStyle(this.pal.ground, 1).fillRect(L, 0, R - L, vh);
     // Service road between the docks and the garage, with a dashed centre line (in step with the
     // stage's own dashes, which start at x = 6 every 68 units).
     const y = this.lay.roadY;
-    g.fillStyle(this.pal.road, roadAlpha).fillRect(L, y - 20, R - L, 40);
+    g.fillStyle(this.pal.road, 1).fillRect(L, y - 20, R - L, 40);
     g.fillStyle(this.pal.roadLine, 1);
     for (let x = 6 - Math.ceil((6 - L) / 68) * 68; x < R; x += 68) g.fillRect(x, y - 3, 36, 6);
-    if (v3) v3Road(this.themeId, g, y, L, R);
     if (this.finale) {
       // Big departure: a few gold lights along the road.
       for (let i = 0; i < 12; i++) {
@@ -674,18 +655,12 @@ export class GameScene extends Phaser.Scene {
     }
     // The ornaments on the docks: shared glow, then they stop with the rest (reduce motion, Low Power Mode).
     dockDecorDone(this, this.dockDecorObjs);
-    v3Still(this, this.dockDecorObjs);
+    stillDecor(this, this.dockDecorObjs);
     this.dockBake.refresh();
   }
 
 
   private drawGarage() {
-    if (isV3(this.themeId)) {
-      // The board (floor, cells, frame, turntables) is part of the theme's picture (v3/board.ts).
-      (this.lvl.barriers ?? []).forEach((b, i) => this.barrierObjs.push(this.makeBarrier(b.x, b.y, b.color, i)));
-      (this.lvl.gates ?? []).forEach((gt, i) => this.gateObjs.push(this.makeGate(gt.x, gt.y, !!this.sim.gateOpen[i])));
-      return;
-    }
     const g = this.add.graphics();
     const { cols, rows } = this.lvl;
     const cs = this.cs;

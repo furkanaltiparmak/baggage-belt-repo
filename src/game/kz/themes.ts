@@ -76,11 +76,11 @@ const keys = (id: KzThemeId, geo: DecorGeo, a: Art) => {
 }
 
 /** The textures this theme needs on this screen, queued on the scene's loader. */
-function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo, lite = false) {
+function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
   const a = art(s, id);
   const k = keys(id, geo, a);
   // Only the theme in play keeps its textures (a full-screen one is 5 MB).
-  const keep = new Set(lite ? [k.top, ...a.dock.map((_, i) => k.dock(i))] : [k.bg, k.frame, k.top, ...a.dock.map((_, i) => k.dock(i)), ...a.anims.map((n) => k.anim(n.name))]);
+  const keep = new Set([k.bg, k.frame, k.top, ...a.dock.map((_, i) => k.dock(i)), ...a.anims.map((n) => k.anim(n.name))]);
   for (const key of s.textures.getTextureKeys()) if (key.startsWith('kz-') && !keep.has(key)) s.textures.remove(key);
   const load = (key: string, uri: string) => {
     if (!s.textures.exists(key)) s.load.svg(key, uri);
@@ -90,7 +90,7 @@ function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo, lite = fal
   // A wider screen shows more at both sides (from L to R): there the picture goes on mirrored, so its
   // edges meet.
   const L = Math.min(0, Math.round(geo.L)), R = W - L;
-  if (!lite && !s.textures.exists(k.bg)) {
+  if (!s.textures.exists(k.bg)) {
     // Walls run from where they were drawn down to the top of the band.
     const wTop = a.geo.wallTop + dy, wBot = a.geo.band[0] + db;
     // Below the band (behind and under the booster bar, down to the screen's edge) the band goes on
@@ -117,18 +117,15 @@ function queueTextures(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo, lite = fal
   const g = garageBox(geo);
   const val: Record<string, number> = { x0: g.x, y0: g.y, x1: g.x + g.w, y1: g.y + g.h, w: g.w, h: g.h, yy: 2 * g.y + g.h };
   const frame = a.frame.replace(/\{(\w+)\|(-?[\d.]+)\}/g, (_, n: string, d: string) => String(r1(val[n] + Number(d))));
-  if (!lite) load(k.frame, svgUri(g.w + FRAME_PAD * 2, g.h + FRAME_PAD * 2, `${g.x - FRAME_PAD} ${g.y - FRAME_PAD} ${g.w + FRAME_PAD * 2} ${g.h + FRAME_PAD * 2}`, a.defs, frame));
+  load(k.frame, svgUri(g.w + FRAME_PAD * 2, g.h + FRAME_PAD * 2, `${g.x - FRAME_PAD} ${g.y - FRAME_PAD} ${g.w + FRAME_PAD * 2} ${g.h + FRAME_PAD * 2}`, a.defs, frame));
   load(k.top, svgUri(W, TOP_H, `0 ${TOP_Y0} ${W} ${TOP_H}`, a.defs, a.top));
-  if (!lite) for (const n of a.anims) load(k.anim(n.name), `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(n.svg)))}`);
+  for (const n of a.anims) load(k.anim(n.name), `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(n.svg)))}`);
 }
 
-/**
- * Queues the theme's art; call from the scene's preload, with the layout already worked out. lite: only
- * the dock ornaments and belt caps (the theme's v3 picture has the rest, v3/engine.ts).
- */
-export function kzPreload(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo, lite = false) {
-  if (s.cache.json.exists(jsonKey(id))) return queueTextures(s, id, geo, lite);
-  s.load.once(`filecomplete-json-${jsonKey(id)}`, () => queueTextures(s, id, geo, lite));
+/** Queues the theme's art; call from the scene's preload, with the layout already worked out. */
+export function kzPreload(s: Phaser.Scene, id: KzThemeId, geo: DecorGeo) {
+  if (s.cache.json.exists(jsonKey(id))) return queueTextures(s, id, geo);
+  s.load.once(`filecomplete-json-${jsonKey(id)}`, () => queueTextures(s, id, geo));
   s.load.json(jsonKey(id), ART_URL[id]);
 }
 

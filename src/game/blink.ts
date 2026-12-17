@@ -22,7 +22,6 @@ function scaled(s: Phaser.Scene, key: string, scale: number): string {
 
 /**
  * One Blitter per group (all its lights in one draw), its alpha tweened from `from` to `to` and back.
- * Lights on the board are taken out later light by light (v3Prune), like lone images.
  */
 export function blinkLights(s: Phaser.Scene, key: string, pts: Light[], o: { scale: number; depth: number; from: number; to: number; dur: number; ease?: string }) {
   const tex = scaled(s, key, o.scale);
