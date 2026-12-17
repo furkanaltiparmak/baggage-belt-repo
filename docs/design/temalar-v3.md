@@ -17,9 +17,9 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
 2. Tema `nt/themes.ts` listesine kendiliğinden girer, oyun ve testler onu v3 olarak çizer.
 3. `src/ui/shop/<tema>.jpg` mağaza kartını yeniden üret (546×1076, bölüm 49).
 
-## Ölçümler (17 Aralık 2026, 7 tema)
+## Ölçümler (17 Aralık 2026, 15 tema)
 
-CPU 4 kat yavaşlatılmış, 780×1733 ekran, 6×6 tahta: duvar kağıdı 51–88 ms, tahta 9–86 ms (yalnızca bölüm yüklenirken bir kez). Duvar kağıdı SVG 11–65 KB, tahta 25–47 KB, hareketli parça 3–46. Bölüm açılışı tarayıcıda 330–470 ms (eski temalarla aynı aralık).
+CPU 4 kat yavaşlatılmış, 780×1733 ekran, 6×6 tahta: duvar kağıdı 46–88 ms, tahta 9–86 ms (yalnızca bölüm yüklenirken bir kez). Duvar kağıdı SVG 11–65 KB, tahta 25–63 KB, hareketli parça 3–46. Bölüm açılışı tarayıcıda 330–470 ms (eski temalarla aynı aralık).
 
 ## Hediye ekranı ve vitrin
 v3'e geçen 1.2.0 temalarında (İstanbul) eski bant videosu artık oyundaki görünümü göstermiyor. Bu yüzden klip yerine yeni mağaza resmi gösteriliyor (`ui/kz/video.ts`). Yeni klip çekmek için ffmpeg gerekir; makinede kurulu değil.
