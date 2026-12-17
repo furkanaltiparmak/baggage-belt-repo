@@ -65,9 +65,25 @@ import { NT3_THEMES } from '../registry.ts';
       // RIGHT: the bicycle against the bridge railing + an elm hanging leaves from the top right
       const cx = Z.R - clamp(Z.W * 0.16, 60, 110), cy = top - 2, wr = 13;
       o += `<g stroke="#1a1a22" stroke-width="1.8" fill="none"><circle cx="${cx - 22}" cy="${cy - wr}" r="${wr}"/><circle cx="${cx + 22}" cy="${cy - wr}" r="${wr}"/><path d="M${cx - 22} ${cy - wr} L${cx - 4} ${cy - wr} L${cx + 6} ${cy - wr - 18} L${cx - 12} ${cy - wr - 18} Z M${cx - 4} ${cy - wr} L${cx - 14} ${cy - wr - 22} M${cx + 22} ${cy - wr} L${cx + 8} ${cy - wr - 24} h6"/></g><path d="M${cx - 18} ${cy - wr - 22} h8" stroke="#3a2a1a" stroke-width="3"/><rect x="${cx + 10}" y="${cy - wr - 30}" width="14" height="10" fill="none" stroke="#8a6a3a" stroke-width="1.4"/><path d="M${cx + 12} ${cy - wr - 30} l2 -8 l3 8 M${cx + 18} ${cy - wr - 30} l2 -8 l3 8" stroke="#3a7a34" stroke-width="1"/><circle cx="${cx + 15}" cy="${cy - wr - 38}" r="2.4" fill="#ffd23f"/><circle cx="${cx + 21}" cy="${cy - wr - 38}" r="2.4" fill="#e5334f"/>`;
-      // elm leaves drooping from the top right corner (above the board, in the gutter)
-      const ex = Z.R + 10, ey = Z.roadY + 40;
-      for (let i = 0; i < 50; i++) { const xx = ex - r() * clamp(Z.gutR + 60, 60, 200), yy = ey + r() * clamp(g.h * 0.4, 80, 300); if (xx > g.x + g.w - 6 && yy > g.y - 6 && yy < Z.gb + 6) { if (xx < g.x + g.w + 6) continue; } if (xx < g.x + g.w + 4 && yy > g.y - 4) continue; o += `<ellipse cx="${f1(xx)}" cy="${f1(yy)}" rx="5" ry="3" transform="rotate(${f1(r() * 180)} ${f1(xx)} ${f1(yy)})" fill="${i % 3 ? '#2a4a2a' : '#3a5a2a'}"/>`; }
+      // an elm bough reaching in from the top right edge: drooping branches first, leaves clustered along them
+      // (kept to the right gutter and above the board, never over it)
+      const ex = Z.R + 6, ey = Z.roadY + 30, reach = clamp(Z.gutR + 40, 50, 190), drop = clamp(g.h * 0.35, 80, 280);
+      const twigs = [];
+      for (let k = 0; k < 4; k++) {
+        const len = reach * (0.55 + k * 0.15), dy = drop * (0.35 + k * 0.2), sx = ex, sy = ey + k * 14;
+        const mx = sx - len * 0.6, my = sy - 10 + k * 4, tx = sx - len, ty = sy + dy;
+        twigs.push([sx, sy, mx, my, tx, ty]);
+        o += `<path d="M${f1(sx)} ${f1(sy)} Q${f1(mx)} ${f1(my)} ${f1(tx)} ${f1(ty)}" stroke="#2a2018" stroke-width="${(6 - k * 1.1).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      }
+      const inBoard = (x, y) => x > g.x - 6 && x < g.x + g.w + 6 && y > g.y - 6 && y < Z.gb + 6;
+      twigs.forEach(([sx, sy, mx, my, tx, ty], k) => {
+        for (let i = 0; i < 22; i++) {
+          const t = 0.2 + (i / 22) * 0.8, x = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * mx + t * t * tx, y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * my + t * t * ty;
+          const lx = x + (r() - 0.5) * 12, ly = y + 4 + r() * 8;
+          if (inBoard(lx, ly)) continue;
+          o += `<path d="M${f1(x)} ${f1(y)} L${f1(lx)} ${f1(ly - 3)}" stroke="#2a2018" stroke-width=".6"/><ellipse cx="${f1(lx)}" cy="${f1(ly)}" rx="3.8" ry="6.6" transform="rotate(${f1((r() - 0.5) * 50)} ${f1(lx)} ${f1(ly)})" fill="${(i + k) % 3 ? '#2a4a2a' : '#3e6030'}"/>`;
+        }
+      });
       o += K.grain(0.04);
       return o;
     },
