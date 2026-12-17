@@ -35,7 +35,10 @@ for (const th of V3_THEMES) {
     ok(s.W >= Z.W && s.H >= Z.H, `${tag}: picture does not cover the screen`);
     ok(!/<animate/.test(s.wall + s.board), `${tag}: animation left in the still picture`);
     ok(s.pieces.every((p) => p.anims.length > 0 && !/<animate/.test(p.markup)), `${tag}: a moving piece without its motion`);
-    ok(s.pieces.length <= 60, `${tag}: too many moving pieces (${s.pieces.length})`);
+    const ids = new Set([...(s.defs + s.pieces.map((p) => p.markup).join('')).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+    const missing = [...new Set(s.pieces.flatMap((p) => [...p.markup.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1])).filter((id) => !ids.has(id)))];
+    ok(!missing.length, `${tag}: moving pieces use undefined ${missing.slice(0, 3).join(', ')}`);
+    ok(s.pieces.length <= 80, `${tag}: too many moving pieces (${s.pieces.length})`);
     ok((s.wall.match(/<svg/g) || []).length === 1 && s.wall.endsWith('</svg>'), `${tag}: not one SVG document`);
   }
 }

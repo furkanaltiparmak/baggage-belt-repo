@@ -33,7 +33,7 @@ export interface V3Picture {
   wall: string; L: number; W: number; H: number;
   /** Board SVG and the box it covers. */
   board: string; box: [number, number, number, number];
-  /** Every gradient, filter and clip the pieces may use. */
+  /** Every gradient, filter and clip the pieces may use (the kit's and the theme's inline ones). */
   defs: string;
   /** Moving pieces: behind the board (layer 0) or over it (layer 1). */
   pieces: (Piece & { layer: 0 | 1 })[];
@@ -60,7 +60,11 @@ export function v3Picture(theme: ThemeId, Z: Zone, pal: Palette, kzArt?: KzArt):
     body = body.replace('<!--UPPER-->', `<g transform="translate(0 ${Math.round(Z.dockTop - kzArt.geo.dtop)})">${kzArt.upper}</g>`);
   }
   const boardBody = spec.boardFn(K, Z, s, cells(Z)) + (spec.over ? spec.over(K, Z, pal, s) : '');
+  // Gradients, filters and clips the theme writes inline, next to what uses them: the moving pieces need
+  // them too once they are cut out into the atlas.
+  const inline = (body + boardBody).match(/<(linearGradient|radialGradient|filter|pattern|clipPath|mask)\b[\s\S]*?<\/\1>/g) ?? [];
   const defs = K.defs() + kzDefs;
+  const pieceDefs = defs + inline.join('');
   const w = splitSmil(body), b = splitSmil(boardBody);
   const L = Math.floor(Z.L), W = Math.ceil(Z.R) - L, H = Math.ceil(Z.H);
   // The board's own picture reaches a little beyond the frame (its ornaments: snow, icicles, lashings).
@@ -70,7 +74,7 @@ export function v3Picture(theme: ThemeId, Z: Zone, pal: Palette, kzArt?: KzArt):
   return {
     wall: doc(`${L} 0 ${W} ${H}`, W, H, w.still), L, W, H,
     board: doc(box.join(' '), box[2], box[3], b.still), box,
-    defs,
+    defs: pieceDefs,
     pieces: [...w.pieces.map((p) => ({ ...p, layer: 0 as const })), ...b.pieces.map((p) => ({ ...p, layer: 1 as const }))],
     base: spec.base ?? pal.ground,
   };
