@@ -48,9 +48,9 @@ Olay `err`: yakalanmamış JS hataları ve reddedilen sözler. `{ msg (≤200), 
 
 ## 6. Ortak reklam ağları (yalnızca ödüllü ve geçiş)
 
-AppLovin, Unity Ads, Liftoff (Vungle), Mintegral. Meta yok.
+Unity Ads, Liftoff (Vungle), Mintegral. Meta yok. AppLovin 1.2.0'dan çıkarıldı (kullanıcı kararı).
 - iOS: Google'ın SPM adaptör paketleri + Info.plist'e bu ağların SKAdNetwork kimlikleri. AdMob motoru 1.1.0'a sabitli (`Package.resolved`): adaptörlerin bu sürümle uyumlu olduğu doğrulanmalı. Uymuyorsa koordinatöre söyle, sessizce sürüm yükseltme.
-- Android: `com.google.ads.mediation:applovin|unity|vungle|mintegral` (Mintegral'in kendi maven deposu).
+- Android: `com.google.ads.mediation:unity|vungle|mintegral` (Mintegral'in kendi maven deposu).
 - Kod tarafında başka iş yok: ağları AdMob'daki "mediation" grupları seçer. Hesapları ve grupları **kullanıcı** açar. UMP onay formundaki ortak listesi AdMob'da güncellenir (kullanıcı).
 - Test build'leri test reklamı kullanır; ortak ağları "Ad Inspector" ile denemek için test cihazı kimliği gerekir.
 
