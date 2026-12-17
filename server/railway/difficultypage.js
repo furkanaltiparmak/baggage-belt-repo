@@ -15,7 +15,8 @@ import { tierFor } from './core/tier.ts';
 import { PRESETS, presetsFor, TIER_KEYS } from './difficulty.js';
 import { active } from './editor.js';
 import { loadPlan } from './citiespage.js';
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
+import { botName, botShort } from './terms.js';
 
 /** Upper edge of each step on the difficulty scale (step 10 has no upper edge). */
 // Cut where the measured settings fall (difficulty-scale.json, 2026-12-13): B0 ×0.5–0.9 · B0 ×1–1.1 ·
@@ -67,7 +68,6 @@ const multText = (g) => {
   const v = TIER_KEYS.map((t) => g.mult?.[t] ?? 1);
   return v.every((x) => x === v[0]) ? `×${v[0]}` : `×${Math.min(...v)}–${Math.max(...v)}`;
 };
-const BOT_SHORT = { b0: 'B0', b3: 'B3', h10: 'H10' };
 const r1 = (x) => Math.round(x * 10) / 10;
 
 export async function difficultyPage(db, url) {
@@ -120,7 +120,7 @@ export async function difficultyPage(db, url) {
     const x = LEFT + i * (W + GAP);
     if (gr.d === null) return `<rect x="${x}" y="${y(100)}" width="${W}" height="${H}" class="dnone"/>`;
     const top = y(gr.d), h = Math.max(2, TOP + H - top);
-    const tip = `${gr.c.name} ${gr.lo}–${gr.hi} · ${BOT_SHORT[gr.g.bot]} ${multText(gr.g)} · zorluk ${r1(gr.d)} · basamak ${gr.step} (${stepName(gr.step)}) · ${gr.measured ? `ölçüldü (${gr.count} bölüm)` : 'tahmini'}${gr.delta ? ` · önceki gruba göre ${gr.delta > 0 ? '+' : ''}${gr.delta}` : ''}`;
+    const tip = `${gr.c.name} ${gr.lo}–${gr.hi} · ${botShort(gr.g.bot)} ${multText(gr.g)} · zorluk ${r1(gr.d)} · basamak ${gr.step} (${stepName(gr.step)}) · ${gr.measured ? `ölçüldü (${gr.count} bölüm)` : 'tahmini'}${gr.delta ? ` · önceki gruba göre ${gr.delta > 0 ? '+' : ''}${gr.delta}` : ''}`;
     return `<g class="dbar ${gr.measured ? '' : 'est'} ${flagged.has(gr) ? 'warn' : ''}" data-tip="${esc(tip)}"><rect x="${x - GAP / 2}" y="${TOP}" width="${W + GAP}" height="${H}" class="dhit"/><path d="M${x},${TOP + H} V${top + 4} q0,-4 4,-4 h${W - 8} q4,0 4,4 V${TOP + H} Z" class="dfill"/>${flagged.has(gr) ? `<text x="${x + W / 2}" y="${top - 6}" class="dwarn">!</text>` : ''}</g>`;
   }).join('');
   let k = 0;
@@ -138,7 +138,7 @@ export async function difficultyPage(db, url) {
     const st = gs.filter((x) => x.step !== null);
     const avg = st.length ? st.reduce((s, x) => s + x.step, 0) / st.length : null;
     const state = gs.every((x) => x.state === 'open') ? '<span class="tag green">açık</span>' : gs.some((x) => x.state === 'open') ? '<span class="tag yellow">kısmen açık</span>' : gs.every((x) => x.state === 'pub') ? '<span class="tag">yayında</span>' : gs.some((x) => x.state === 'draft') ? '<span class="tag yellow">taslak</span>' : '<span class="tag red">üretilmedi</span>';
-    const chips = gs.map((x) => `<span class="dchip s${x.step ?? 0} ${x.measured ? '' : 'est'} ${flagged.has(x) ? 'warn' : ''}" title="${x.lo}–${x.hi} · ${x.measured ? 'ölçüldü' : 'tahmini'}">${x.lo}–${x.hi} · ${BOT_SHORT[x.g.bot]} ${multText(x.g)} · <b>${x.step ?? '–'}</b></span>`).join('');
+    const chips = gs.map((x) => `<span class="dchip s${x.step ?? 0} ${x.measured ? '' : 'est'} ${flagged.has(x) ? 'warn' : ''}" title="${x.lo}–${x.hi} · ${x.measured ? 'ölçüldü' : 'tahmini'}">${x.lo}–${x.hi} · ${botShort(x.g.bot)} ${multText(x.g)} · <b>${x.step ?? '–'}</b></span>`).join('');
     // Change against the city before, in steps (the city-to-city wave).
     const diff = avg !== null && prevAvg !== null ? r1(avg - prevAvg) : null;
     if (avg !== null) prevAvg = avg;
@@ -147,7 +147,7 @@ export async function difficultyPage(db, url) {
   }).join('');
 
   // ---- scale reference
-  const scaleRows = BOTS.map((b) => `<tr><td><b>${esc(b.name)}</b></td>${PRESETS.map((m) => {
+  const scaleRows = BOTS.map((b) => `<tr><td><b>${esc(botName(b.id))}</b></td>${PRESETS.map((m) => {
     const v = scale?.scale?.[`${b.id}|${m}`];
     const off = !presetsFor(b.id).includes(m);
     return v ? `<td class="${off ? 'off' : ''}" title="B0 %${v.b0} · B3 %${v.b3} · H10 %${v.h10} (${v.n} bölüm)${off ? ' · panelde sunulmuyor: daha basit bir bot aynı zorluğu veriyor' : ''}"><b>${stepOf(v.d)}</b> <span class="muted small">${r1(v.d)}</span></td>` : '<td class="muted">–</td>';
@@ -171,5 +171,5 @@ export async function difficultyPage(db, url) {
       box.querySelectorAll('.dbar').forEach(function(g){g.addEventListener('mouseenter',function(){tip.textContent=g.dataset.tip;tip.hidden=false});
         g.addEventListener('mousemove',function(e){var r=box.getBoundingClientRect();tip.style.left=Math.min(e.clientX-r.left+box.scrollLeft+12,box.scrollWidth-260)+'px';tip.style.top=(e.clientY-r.top+12)+'px'});
         g.addEventListener('mouseleave',function(){tip.hidden=true})});})();</script>`;
-  return page('/difficulty', 'Zorluk haritası', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/difficulty', 'Zorluk haritası', body, flashOf(url));
 }

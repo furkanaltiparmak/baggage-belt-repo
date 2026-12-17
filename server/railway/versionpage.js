@@ -2,7 +2,7 @@
 // the version players are told about (suggested update, can be dismissed). Sent to the game with
 // /levels.json as {update: {min, latest, url}}; the game (1.1 and later) shows its own screens in
 // the player's language. Version 1.0 ignores it: it has no update screen.
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
 
 export const STORE_URL = 'https://apps.apple.com/app/id6840464543';
 const SEMVER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -58,7 +58,7 @@ export async function versionPage(db, url) {
     : '<tr><td colspan="3" class="muted">Son 7 günde veri yok.</td></tr>';
   const body = `<div class="top"><div><h1>Sürüm kontrolü</h1><p class="muted" style="margin:0">Oyuncuları yeni sürüme yönlendirmek için. Oyun, mesajları oyuncunun dilinde kendisi gösterir.</p></div></div>
     <div class="settings-grid">
-      <form method="post" action="/version/save" class="panel setcard" onsubmit="return this.min.value.trim()==='' || confirm('Zorunlu güncelleme: ' + this.min.value + ' altındaki sürümler oyunu güncellemeden açamaz. Emin misin?')">
+      <form method="post" action="/version/save" class="panel setcard" data-confirm-if="min" data-confirm="Zorunlu güncelleme: {v} altındaki sürümler oyunu güncellemeden açamaz. Oyuncuların bir kısmı mağazadan güncelleyene kadar oynayamaz." data-confirm-word="GÜNCELLE" data-confirm-ok="Zorunlu yap" data-confirm-title="Zorunlu güncelleme">
         <div class="card-h"><h2>Ayarlar</h2><span class="muted small">Oyuncular bir sonraki açılışta alır</span></div>
         <div class="setrow"><div><b>Zorunlu güncelleme: en düşük sürüm</b><span>Bunun altındaki sürümler oyunu açınca sadece "Güncelle" ekranını görür. Boş: kapalı.</span></div>
           <div class="unit"><input name="min" value="${esc(v.min)}" placeholder="ör. 1.1.0" pattern="\\d+\\.\\d+\\.\\d+" aria-label="En düşük sürüm"><em>sürüm</em></div></div>
@@ -79,7 +79,7 @@ export async function versionPage(db, url) {
           <li>İnternet yokken oyun son bildiği ayarla çalışır.</li></ul></div>
       </div>
     </div>`;
-  return page('/version', 'Sürüm kontrolü', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/version', 'Sürüm kontrolü', body, flashOf(url));
 }
 
 export async function versionAction(db, path, form) {

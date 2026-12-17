@@ -1,5 +1,5 @@
-// Daily streak and the daily puzzle (1.2.0): settings ("Seri ve bulmaca" page) and the puzzle calendar
-// ("Günün bulmacası" page). Contract with the game: docs/SERI-BULMACA.md.
+// Daily streak and the daily puzzle (1.2.0): the streak settings ("Günlük seri" page) and the puzzle
+// calendar, list, settings and summary ("Günün bulmacası" page, in tabs). Contract with the game: docs/SERI-BULMACA.md.
 //   - Settings live in app_settings ('streak', 'daily', 'records'); every number the game uses comes from here.
 //   - One puzzle per calendar day (daily_puzzles), made in the background by the level worker with a
 //     tier, a judge bot, a multiplier and a level number, like the city levels. Players never wait.
@@ -11,7 +11,8 @@
 import { BOTS, botById } from './core/bots.ts';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { LANG_TR, LANGS, work } from './editor.js';
-import { esc, page } from './ui.js';
+import { attention, badge, cards, defLine, empty, esc, flashOf, fmt, header, helpBox, numField, page, resetButton, saveBar, setCard, settingRow, tabOf, tabs, toggle } from './ui.js';
+import { botName } from './terms.js';
 
 export const DAILY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS daily_puzzles (
@@ -127,7 +128,8 @@ const windowNow = () => [utcDay(-1), utcDay(AHEAD)];
 const lockedDay = (day) => day < utcDay();
 /** Today (and tomorrow, already begun east of UTC) may have been played: the panel warns before changing them. */
 const liveDay = (day) => day >= utcDay() && day <= utcDay(1);
-const label = (r) => `${TIER_NAMES[r.tier] ?? r.tier} · ${({ b0: 'B0', b3: 'B3', h10: 'H10' })[r.bot] ?? r.bot} ×${Number(r.mult)} · ${r.n}`;
+const multWord = (m) => (m === 1 ? 'normal' : m < 1 ? 'daha kolay' : 'daha zor');
+const label = (r) => `${TIER_NAMES[r.tier] ?? r.tier} · hakem ${botName(r.bot)} · ${multWord(Number(r.mult))} (×${Number(r.mult)}) · bölüm ${r.n}`;
 /** Level number the live puzzle was made as (the row's n may already be the next request's). */
 const liveN = (r) => r.info?.n ?? r.n;
 
@@ -291,12 +293,13 @@ async function summary(db) {
     FROM events WHERE name IN ('streak', 'dp', 'record') AND ts > $1`, [now() - WEEK])).rows[0];
   const n = (k) => Number(r[k] ?? 0);
   const pctOf = (a, b) => (b ? `%${Math.round((100 * a) / b)}` : '–');
-  return `<h2>Son 7 gün</h2><div class="cards">${[
-    ['Seriye sayılan oyuncu', n('counted')], ['En uzun seri', r.top ?? '–'], ['Alınan bilet / sandık', `${n('claims')} (${n('claims2')} reklamla 2 kat)`],
-    ['Kurtarma: reklam / jeton', `${n('save_ad')} / ${n('save_coin')}`], ['Bozulan seri', n('breaks')],
-    ['Bulmacayı açan oyuncu', n('dp_start')], ['Çözen oyuncu', `${n('dp_win')} (${pctOf(n('dp_win'), n('dp_start'))})`], ['Yardımsız çözüm', n('dp_clean')], ['Bulmacadan verilen jeton', n('dp_coins')],
-    ['İlk çözüm süresi (ortanca)', r.dp_sec == null ? '–' : `${Math.floor(r.dp_sec / 60)} dk ${r.dp_sec % 60} sn`], ['Yeni rekor', n('records')],
-  ].map(([l, v]) => `<div class="card"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>`;
+  return `<h2>Seri</h2>${cards([
+    ['Seriye sayılan oyuncu', fmt.num(n('counted'))], ['En uzun seri', r.top == null ? '–' : `${r.top} gün`], ['Alınan bilet ve sandık', fmt.num(n('claims'))], ['Reklamla 2 katı alan', fmt.num(n('claims2'))],
+    ['Reklamla kurtarma', fmt.num(n('save_ad'))], ['Jetonla kurtarma', fmt.num(n('save_coin'))], ['Bozulan seri', fmt.num(n('breaks'))], ['Yeni rekor', fmt.num(n('records'))],
+  ])}<h2>Günün bulmacası</h2>${cards([
+    ['Bulmacayı açan oyuncu', fmt.num(n('dp_start'))], ['Çözen oyuncu', fmt.num(n('dp_win')), pctOf(n('dp_win'), n('dp_start'))], ['Yardımsız çözüm', fmt.num(n('dp_clean'))], ['Bulmacadan verilen jeton', fmt.num(n('dp_coins'))],
+    ['İlk çözüm süresi (ortanca)', r.dp_sec == null ? '–' : `${Math.floor(r.dp_sec / 60)} dk ${r.dp_sec % 60} sn`],
+  ])}`;
 }
 
 /** Players who opened and solved each puzzle (by its id) between two days. */
@@ -327,12 +330,26 @@ const CSS = `<style>
 .tix label{background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px}
 .chest td input{width:86px}
 .list td{padding:4px 6px}.list td.ln{color:var(--muted);font-size:12px}.list select{min-width:0}
-@media (max-width:700px){.cal .c{min-height:56px;font-size:10.5px;padding:6px}.cal .c em{display:none}}
+.cal .c .b{align-self:flex-start;font-size:11px;padding:0 6px}
+.calgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;align-items:start}
+.calgrid>.panel{margin-top:0}
+.week{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:10px;padding:14px 20px 18px;border-top:1px solid var(--line);overflow-x:auto}
+.day{background:#11161F;border:1px solid var(--line2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.day .t{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
+.day select{min-height:36px;padding:4px 26px 4px 8px;font-size:13px;width:100%}
+.day .unit{display:grid;grid-template-columns:minmax(0,1fr) auto}.day .unit input{width:100%;min-width:0}.day .unit em{min-width:0;padding:0 8px}
+.day.chest{border-color:rgba(255,199,44,.45);background:linear-gradient(180deg,rgba(255,199,44,.1),#11161F);align-items:center;justify-content:center;text-align:center}
+.day.chest .c{font-family:var(--cond);font-size:20px;color:var(--yellow)}
+.day.chest a{font-size:12.5px;font-weight:700}
+.chest td .unit input{width:90px}
+.lead{padding:0 20px 14px;margin:0;color:var(--soft);font-size:14px}
+@media (max-width:1100px){.calgrid{grid-template-columns:1fr}}
+@media (max-width:700px){.cal .c{min-height:54px;font-size:10.5px;padding:5px}.cal .c .b{font-size:9.5px;padding:0 4px}.week{grid-template-columns:repeat(7,128px);padding:12px}}
 </style>`;
 
 const tierOptions = (cur) => TIER_KEYS.map((t) => `<option value="${t}" ${t === cur ? 'selected' : ''}>${TIER_NAMES[t]}</option>`).join('');
-const botOptions = (cur) => BOTS.map((b) => `<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
-const multOptions = (cur, bot) => [...new Set([...presetsFor(bot), cur])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === cur ? 'selected' : ''}>×${p}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('');
+const botOptions = (cur) => BOTS.map((b) => `<option value="${b.id}" ${b.id === cur ? 'selected' : ''}>${esc(botName(b.id))}</option>`).join('');
+const multOptions = (cur, bot) => [...new Set([...presetsFor(bot), cur])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === cur ? 'selected' : ''}>${multWord(p)} ×${p}</option>`).join('');
 const bandText = (tier, mult) => {
   const [lo, hi] = bandFor(tier, mult);
   return `%${Math.round(lo * 100)}–${Math.round(hi * 100)}`;
@@ -340,33 +357,33 @@ const bandText = (tier, mult) => {
 /** Tier, judge and multiplier fields, with the judge's target that follows them (BAND_SCRIPT). */
 const pickers = (p, { tier, bot, mult }) => `<label>Zorluk<select name="${p}tier" data-band>${tierOptions(tier)}</select></label>
   <label>Hakem bot<select name="${p}bot" data-bot-for="${p}mult">${botOptions(bot)}</select></label>
-  <label>Çarpan<select name="${p}mult" data-band>${multOptions(mult, bot)}</select></label>
+  <label>Zorluk ayarı<select name="${p}mult" data-band>${multOptions(mult, bot)}</select></label>
   <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> <b data-band-out>${bandText(tier, mult)}</b></p>`;
 const BAND_SCRIPT = `<script>(function(){var B={easy:.275,normal:.475,hard:.685,super:.86},H={easy:.075,normal:.075,hard:.065,super:.04};
 function band(t,m){var l=Math.min(.98,B[t]*m),w=1-l,h=Math.min(H[t],Math.max(.01,w*.5));return '%'+Math.round(Math.max(0,w-h)*100)+'–'+Math.round(Math.min(1,w+h)*100)}
 document.querySelectorAll('[data-band-out]').forEach(function(o){var f=o.closest('form');function upd(){var t=f.querySelector('select[name$=tier]'),m=f.querySelector('select[name$=mult]');o.textContent=band(t.value,parseFloat(m.value)||1)}
   f.querySelectorAll('select').forEach(function(s){s.addEventListener('change',upd)})});
 document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(ev){var b=ev.submitter;if(f.dataset.sent){ev.preventDefault();return}
-  var msg=b&&b.dataset.confirm;if(msg&&!confirm(msg)){ev.preventDefault();return}f.dataset.sent='1'})});
+  var msg=b&&b.dataset.confirm;f.dataset.sent='1'})});
 var pr=document.querySelector('[data-dprogress]');if(pr)setTimeout(function(){location.reload()},8000);})();</script>${MULT_FIT_SCRIPT}`;
 
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const WDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const dayTitle = (day) => {
   const d = new Date(`${day}T00:00:00Z`);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} · ${WDAYS[d.getUTCDay()]}`;
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${WDAYS[d.getUTCDay()]}`;
 };
 const resultText = (info, bot) => {
   if (!info) return '';
   const b = botById(bot);
-  return `${esc(b.name)} · ${b.runs} oyun · %${info.wr} kazandı ${info.inBand === false ? '<span class="bad">✗ hedefin dışında</span>' : '<span class="good">✓</span>'}`;
+  return `Hakem ${esc(botName(bot))}, ${b.runs} oyunda %${info.wr} kazandı ${info.inBand === false ? badge('red', 'hedef dışı') : badge('green', 'hedefte')}`;
 };
 
 /** One row of the list: tier, judge, multiplier, level number, and the judge's target. */
-const listRow = ({ tier, bot, mult, n }) => `<tr><td class="ln"></td><td><select name="l_tier">${tierOptions(tier)}</select></td><td><select name="l_bot">${botOptions(bot)}</select></td>
-  <td><select name="l_mult" data-plain>${[...new Set([...presetsFor(bot), mult])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === mult ? 'selected' : ''}>×${p}</option>`).join('')}</select></td>
-  <td><input type="number" name="l_n" value="${n}" min="1" max="5000" style="width:84px"></td><td class="muted small" data-row-band>${bandText(tier, mult)}</td>
-  <td><button type="button" class="link" data-row-del aria-label="Satırı sil">✕</button></td></tr>`;
+const listRow = ({ tier, bot, mult, n }) => `<tr><td class="ln"></td><td data-label="Zorluk"><select name="l_tier">${tierOptions(tier)}</select></td><td data-label="Hakem bot"><select name="l_bot">${botOptions(bot)}</select></td>
+  <td data-label="Zorluk ayarı"><select name="l_mult" data-plain>${[...new Set([...presetsFor(bot), mult])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === mult ? 'selected' : ''}>×${p}</option>`).join('')}</select></td>
+  <td data-label="Bölüm no"><input type="number" inputmode="numeric" name="l_n" value="${n}" min="1" max="5000" style="width:84px"></td><td class="muted small" data-label="Hakem hedefi" data-row-band>${bandText(tier, mult)}</td>
+  <td data-label="Satırı sil"><button type="button" class="iconb red" data-row-del aria-label="Satırı sil">✕</button></td></tr>`;
 const LIST_SCRIPT = `<script>(function(){var f=document.getElementById('liste');if(!f)return;var tb=f.querySelector('tbody'),B={easy:.275,normal:.475,hard:.685,super:.86},H={easy:.075,normal:.075,hard:.065,super:.04};
 function band(t,m){var l=Math.min(.98,B[t]*m),w=1-l,h=Math.min(H[t],Math.max(.01,w*.5));return '%'+Math.round(Math.max(0,w-h)*100)+'–'+Math.round(Math.min(1,w+h)*100)}
 function upd(){var rows=tb.querySelectorAll('tr');rows.forEach(function(r,i){r.querySelector('.ln').textContent=i+1;r.querySelector('[data-row-band]').textContent=band(r.querySelector('[name=l_tier]').value,parseFloat(r.querySelector('[name=l_mult]').value)||1)});
@@ -379,8 +396,12 @@ f.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)re
   else if(b.hasAttribute('data-add')){copy(Math.max(1,Math.min(${LIST_MAX},parseInt(f.querySelector('[name=addn]').value,10)||1)))}});
 upd()})();</script>`;
 
-/** GET /daily: the puzzle calendar (?m=YYYY-MM), a day's form (?d=YYYY-MM-DD), the list, the automatic setting. */
+const DAILY_TABS = [['', 'Takvim'], ['liste', 'Üretim listesi'], ['ayarlar', 'Ayarlar'], ['ozet', 'Özet']];
+const hourOptions = (at) => Array.from({ length: 24 }, (_, h) => `<option value="${h * 60}" ${h * 60 === at ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+
+/** GET /daily: tabs Takvim (?m=YYYY-MM, ?d=YYYY-MM-DD), Üretim listesi, Ayarlar, Özet. */
 export async function dailyPage(db, url) {
+  const tab = tabOf(url, DAILY_TABS.map(([k]) => k));
   const today = utcDay();
   const [first, last] = windowNow();
   const sel = isDay(url.searchParams.get('d')) ? url.searchParams.get('d') : null;
@@ -388,128 +409,139 @@ export async function dailyPage(db, url) {
   const mStart = `${m}-01`;
   const mEnd = addDays(addDays(mStart, 32).slice(0, 7) + '-01', -1);
   const COLS = 'day, tier, bot, mult, n, packed IS NOT NULL AS made, pending, info, title, auto, rev';
-  const [rows, dl, rate, sum, waiting, empty] = await Promise.all([
+  const [rows, dl, rate, waiting, emptyDay] = await Promise.all([
     db.query(`SELECT ${COLS} FROM daily_puzzles WHERE day BETWEEN $1 AND $2 ORDER BY day`, [mStart, mEnd]),
     readSetting(db, 'daily', cleanDaily),
     solvedBetween(db, mStart, mEnd < today ? mEnd : today),
-    summary(db),
     db.query('SELECT COUNT(*) AS n FROM daily_puzzles WHERE pending AND day >= $1', [first]),
     firstEmptyDay(db),
   ]);
   const byDay = new Map(rows.rows.map((r) => [r.day, r]));
-  const pad = (new Date(`${mStart}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const cells = [];
-  for (let k = 0; k < pad; k++) cells.push('<span class="c out"></span>');
-  for (let day = mStart; day <= mEnd; day = addDays(day, 1)) {
-    const r = byDay.get(day);
-    const st = rate.get(String(dayId(day)));
-    const solved = st && st.s ? `%${Math.round((100 * st.w) / st.s)} çözdü` : '';
-    const making = running && current === day ? 'üretiliyor…' : 'sırada';
-    let cls = 'c', txt;
-    if (day < today) { cls += ' past'; txt = r?.made ? `${solved || '–'}<em>${esc(label(r))}</em>` : '<em>bulmaca yoktu</em>'; }
-    else if (!r) { cls += ' empty'; txt = dl.auto.on ? '<em>boş: 2 gün kala otomatik</em>' : '<em>boş: bulmaca olmayacak</em>'; }
-    else if (!r.made) { cls += ' wait'; txt = `${making}<em>${esc(label(r))}</em>`; }
-    else {
-      cls += r.info?.inBand === false ? ' miss' : ' made';
-      txt = `${day === today ? `yayında${solved ? ` · ${solved.replace(' çözdü', '')}` : ''}` : r.info?.inBand === false ? '✗ hedef dışı' : '✓ hazır'}<em>${esc(label(r))}${r.pending ? ` · yenisi ${making}` : ''}${r.auto ? ' · otomatik' : ''}</em>`;
-      if (r.pending) cls += ' wait';
-    }
-    if (day === today) cls += ' today';
-    if (day === sel) cls += ' sel';
-    cells.push(`<a class="${cls}" href="/daily?m=${m}&d=${day}#gun"><b>${Number(day.slice(8))}</b>${txt}</a>`);
-  }
-  const prevM = addDays(mStart, -1).slice(0, 7), nextM = addDays(mEnd, 1).slice(0, 7);
-  const [y, mo] = m.split('-').map(Number);
   const busy = running || Number(waiting.rows[0].n) > 0;
 
   // How long the planned days last (from today, without a gap).
-  const left = daysBetween(today, empty);
-  const lastPlanned = addDays(empty, -1);
-  const runOut = left === 0 ? `Bugün için bulmaca yok.` : `Bulmacalar ${lastPlanned} gününe kadar planlı: liste ${left === 1 ? 'yarın' : `${left} gün sonra`} bitiyor.`;
-  const runOutNote = dl.auto.on ? `${runOut} Sonrası otomatik ayarla, her gün 2 gün kala üretilir.` : `${runOut} Otomatik üretim kapalı: ondan sonra oyunculara bulmaca gitmez. Listeyi uzatın ya da otomatik ayarı açın.`;
+  const left = daysBetween(today, emptyDay);
+  const lastPlanned = addDays(emptyDay, -1);
+  const runOut = left === 0 ? 'Bugün için bulmaca yok.' : `Bulmacalar ${fmt.day(lastPlanned)} gününe kadar hazır; liste ${left === 1 ? 'yarın' : `${left} gün sonra`} bitiyor.`;
+  const runOutNote = dl.auto.on ? `${runOut} Sonrasını otomatik üretim yapar: her gün 2 gün kala.` : `${runOut} Otomatik üretim kapalı: ondan sonra oyunculara bulmaca gitmez. Listeyi uzat ya da Ayarlar sekmesinden otomatik üretimi aç.`;
 
-  // The selected day's form.
-  let dayForm = '';
-  if (sel) {
-    const r = byDay.get(sel) ?? (await db.query(`SELECT ${COLS} FROM daily_puzzles WHERE day = $1`, [sel])).rows[0];
-    const locked = lockedDay(sel);
-    const live = liveDay(sel) && r?.made;
-    const cur = r ? { tier: r.tier, bot: r.bot, mult: Number(r.mult), n: r.n } : dl.auto;
-    const st = rate.get(String(dayId(sel)));
-    const state = !r ? '<span class="tag">boş</span>' : !r.made ? '<span class="tag yellow">sırada</span>' : sel <= last && sel >= first ? '<span class="tag green">oyunculara gidiyor</span>' : '<span class="tag">hazır</span>';
-    const warn = 'Bazı oyuncular bu bulmacayı çözmüş olabilir (bugün, doğudaki ülkelerde yarın da başlamış olabilir). Yeni bulmaca hazır olunca telefonlar onu indirir. Yine de değiştirilsin mi?';
-    dayForm = `<form id="gun" method="post" action="/daily/day" class="panel setcard"><input type="hidden" name="d" value="${sel}">
-      <div class="card-h"><h2>${esc(dayTitle(sel))} ${state}${r?.auto ? ' <span class="tag">otomatik</span>' : ''}${r?.pending && r?.made ? ' <span class="tag yellow">yenisi üretilecek</span>' : ''}</h2>${r?.made ? `<a class="btn" href="/play/play.html?lv=${liveN(r)}&src=${encodeURIComponent(`dp:${sel}`)}">▶ Önizle</a>` : ''}</div>
-      ${locked ? `<p class="muted small" style="padding:0 20px">Geçmiş gün: değişmez.${st && st.s ? ` ${st.s} oyuncu açtı, ${st.w} çözdü.` : ''}</p>` : ''}
-      ${live && !locked ? `<p class="flash" style="margin:0 20px">Dikkat: bu gün oynanıyor olabilir. Bazı oyuncular bu bulmacayı çözmüş olabilir; değişirse telefonlar yenisini indirir.${st && st.s ? ` Şimdiye kadar ${st.s} oyuncu açtı, ${st.w} çözdü.` : ''}</p>` : ''}
-      <div class="setrow"><div><b>Zorluk ve hakem</b><span>Şehirler sayfasındaki gibi: hakem bot bu aralıkta kazanana kadar yeni düzen denenir. Yeniden üretilirken oyuncular eskisini almaya devam eder.</span></div>
-        <div class="nctl"${locked ? ' style="pointer-events:none;opacity:.55"' : ''}>${pickers('', cur)}<label>Bölüm numarası<input type="number" name="n" value="${cur.n}" min="1" max="5000" style="width:96px"></label></div></div>
-      ${r?.info ? `<div class="setrow"><div><b>Son üretim</b><span>${resultText(r.info, r.info.bot ?? r.bot)} · bölüm ${liveN(r)} · ${r.info.carts} araç, ${r.info.bags} valiz, ${r.info.colors} renk · sürüm ${r.rev}</span></div></div>` : ''}
-      <div class="setrow"><div><b>Başlık (11 dil, isteğe bağlı)</b><span>Çoğu gün boş kalır. Boş diller İngilizceyi kullanır.</span>
-        <details><summary class="small">Başlığı ${r?.title && Object.keys(r.title).length ? 'düzenle' : 'ekle'}</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(r?.title?.[l] ?? '')}" maxlength="40" ${locked ? 'disabled' : ''}></label>`).join('')}</div></details></div></div>
-      <div class="setfoot"><span class="muted small">Ödül ayarlardan: ${dl.reward} jeton, yardımsız ×${dl.clean}.</span>
-        ${locked ? '' : `<span>${r?.made ? `<button name="do" value="title"${live ? ` data-confirm="${esc(warn)}"` : ''}>Yalnızca başlığı kaydet</button> ` : ''}<button class="primary" name="do" value="gen" ${r?.made ? `data-confirm="${esc(live ? warn : 'Bu günün bulmacası yeniden üretilsin mi? Yenisi hazır olunca eskisinin yerine geçer.')}"` : ''}>${r?.made ? 'YENİDEN ÜRET' : 'BOT İLE ÜRET'}</button></span>`}</div>
-    </form>`;
-  }
+  const top = [
+    ...(dl.on ? [] : [{ title: 'Günün bulmacası kapalı', text: 'Oyunculara gönderilmiyor, otomatik üretim yapılmıyor.', href: '/daily?tab=ayarlar', link: 'Ayarlar', level: 'yellow' }]),
+    ...(dl.on && (!dl.auto.on || left <= AHEAD) ? [{ title: left === 0 ? 'Bugün için bulmaca yok' : `Liste ${left === 1 ? 'yarın' : `${left} gün sonra`} bitiyor`, text: runOutNote, href: '/daily?tab=liste', link: 'Üretim listesi', level: left === 0 ? 'red' : 'yellow' }] : []),
+  ];
+  const progress = busy ? `<div class="gprog" data-dprogress><div class="gtext"><span>Bulmaca üretimi sürüyor: ${waiting.rows[0].n} gün sırada${current ? ` (şu an ${esc(fmt.day(current))})` : ''}. Sayfa kendiliğinden yenilenir.${lastError ? ` Son hata: ${esc(lastError)}` : ''}</span></div></div>` : lastError ? `<div class="gprog"><div class="gtext"><span>Son üretim hatası: ${esc(lastError)}</span></div></div>` : '';
+  const head = header('Günün bulmacası', 'Herkes aynı gün aynı bulmacayı oynar (kendi yerel gününde). Üretim arka planda yapılır; oyuncu hiç beklemez.', { tabs: tabs('/daily', DAILY_TABS, tab) }) + attention(top) + progress;
 
-  const seg = (name, on) => `<div class="seg" role="radiogroup" aria-label="Otomatik üretim"><label><input type="radio" name="${name}" value="1" ${on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="${name}" value="0" ${on ? '' : 'checked'}><span>Kapalı</span></label></div>`;
-  const body = `${CSS}<div class="top"><div><h1>Günün bulmacası</h1><p class="muted" style="margin:0">Herkes aynı gün aynı bulmacayı oynar (kendi yerel gününde). Üretim arka planda yapılır; oyuncu hiçbir zaman beklemez. Bugün (UTC) ${today}; oyunlara giden pencere ${first} – ${last}.</p></div>
-      <a class="btn" href="/streak">Seri ve bulmaca ayarları</a></div>
-    ${dl.on ? '' : '<p class="flash">Günün bulmacası ayarlardan kapalı: oyunculara gönderilmiyor, otomatik üretim yapılmıyor.</p>'}
-    ${dl.on && (!dl.auto.on || left <= AHEAD) ? `<p class="flash">${esc(runOutNote)}</p>` : ''}
-    ${busy ? `<p class="flash" data-dprogress>Bulmaca üretimi sürüyor: ${waiting.rows[0].n} gün sırada${current ? ` (şu an ${current})` : ''}. Sayfa kendiliğinden yenilenir.${lastError ? ` Son hata: ${esc(lastError)}` : ''}</p>` : lastError ? `<p class="flash">Son üretim hatası: ${esc(lastError)}</p>` : ''}
-    <div class="panel"><div class="card-h"><h2>${MONTHS[mo - 1]} ${y}</h2><span class="row"><a class="btn" href="/daily?m=${prevM}">←</a><a class="btn" href="/daily">Bugün</a><a class="btn" href="/daily?m=${nextM}">→</a></span></div>
-      <div class="legend"><span><i></i>bugün</span><span>✓ hazır (zorluk · bot ×çarpan · bölüm)</span><span>sırada: üretilecek</span><span>boş: ${dl.auto.on ? 'otomatik ayarla 2 gün kala üretilir' : 'bulmaca olmayacak'}</span><span>geçmiş günlerde: çözen oyuncu oranı</span></div>
-      <div class="cal">${['PZT', 'SAL', 'ÇAR', 'PER', 'CUM', 'CMT', 'PAZ'].map((d) => `<span class="hd">${d}</span>`).join('')}${cells.join('')}</div></div>
-    ${dayForm}
-    <form id="liste" method="post" action="/daily/list" class="panel" style="margin-top:12px"><div class="card-h"><h2>Üretim listesi</h2><span class="muted small">${esc(runOutNote)}</span></div>
-      <p class="muted small">Her satır bir gün. Liste sıradaki boş günlere sırayla yerleşir ve üretim başlar (en çok ${LIST_MAX} satır, yaklaşık 3 ay). Otomatik ayarla yapılmış ileri günler boş sayılır. Geçmiş günler ve bulmacası olan bugün atlanır.</p>
-      <div class="scroll flat"><table class="list"><thead><tr><th>#</th><th>Zorluk</th><th>Hakem bot</th><th>Çarpan</th><th>Bölüm no</th><th>Hedef</th><th></th></tr></thead><tbody>${listRow(dl.auto)}</tbody></table></div>
-      <div class="row" style="margin-top:10px;align-items:flex-end"><label>Son satırı kopyala<input type="number" name="addn" value="1" min="1" max="${LIST_MAX}" style="width:80px"></label><button type="button" data-add>+ SATIR EKLE</button>
+  let body = '';
+  if (tab === '') {
+    const pad = (new Date(`${mStart}T00:00:00Z`).getUTCDay() + 6) % 7;
+    const cells = [];
+    for (let k = 0; k < pad; k++) cells.push('<span class="c out"></span>');
+    for (let day = mStart; day <= mEnd; day = addDays(day, 1)) {
+      const r = byDay.get(day);
+      const st = rate.get(String(dayId(day)));
+      let cls = 'c', txt;
+      if (day < today) { cls += ' past'; txt = r?.made ? `<em>${st && st.s ? `%${Math.round((100 * st.w) / st.s)} çözdü` : '–'}</em>` : '<em>bulmaca yoktu</em>'; }
+      else if (!r) { cls += ' empty'; txt = badge('', 'boş'); }
+      else if (!r.made) { cls += ' wait'; txt = badge('yellow', running && current === day ? 'üretiliyor' : 'sırada'); }
+      else {
+        cls += r.info?.inBand === false ? ' miss' : ' made';
+        txt = day >= first && day <= last && day <= utcDay(1) && day >= today ? badge('green', 'oyunda') : r.info?.inBand === false ? badge('red', 'hedef dışı') : badge('', 'hazır');
+        if (r.pending) cls += ' wait';
+      }
+      if (day === today) cls += ' today';
+      if (day === sel) cls += ' sel';
+      cells.push(`<a class="${cls}" href="/daily?m=${m}&d=${day}#gun"><b>${Number(day.slice(8))}</b>${txt}</a>`);
+    }
+    const prevM = addDays(mStart, -1).slice(0, 7), nextM = addDays(mEnd, 1).slice(0, 7);
+    const [y, mo] = m.split('-').map(Number);
+
+    // The selected day's panel.
+    let dayForm = `<div class="panel">${empty({ title: 'Bir gün seç', why: 'Takvimde bir güne dokununca zorluğu, hakemi, başlığı ve önizlemesi burada açılır.' })}</div>`;
+    if (sel) {
+      const r = byDay.get(sel) ?? (await db.query(`SELECT ${COLS} FROM daily_puzzles WHERE day = $1`, [sel])).rows[0];
+      const locked = lockedDay(sel);
+      const live = liveDay(sel) && r?.made;
+      const cur = r ? { tier: r.tier, bot: r.bot, mult: Number(r.mult), n: r.n } : dl.auto;
+      const st = rate.get(String(dayId(sel)));
+      const state = !r ? badge('', 'boş') : !r.made ? badge('yellow', 'sırada') : sel <= last && sel >= first ? badge('green', 'oyunda') : badge('', 'hazır');
+      const warn = 'Bazı oyuncular bu bulmacayı çözmüş olabilir (bugün, doğudaki ülkelerde yarın da başlamış olabilir). Yeni bulmaca hazır olunca telefonlar onu indirir.';
+      dayForm = `<form id="gun" method="post" action="/daily/day" class="panel setcard"><input type="hidden" name="d" value="${sel}">
+        <div class="card-h"><h2>${esc(dayTitle(sel))}</h2>${state}${r?.made ? `<a class="btn" href="/play/play.html?lv=${liveN(r)}&src=${encodeURIComponent(`dp:${sel}`)}">▶ Önizle</a>` : ''}</div>
+        ${r?.auto || (r?.pending && r?.made) ? `<p class="lead">${r?.auto ? 'Otomatik üretimle yapıldı. ' : ''}${r?.pending && r?.made ? 'Yenisi üretilecek; hazır olana kadar oyuncular bunu alır.' : ''}</p>` : ''}
+        ${locked ? `<p class="lead">Geçmiş gün: değişmez.${st && st.s ? ` ${st.s} oyuncu açtı, ${st.w} çözdü.` : ''}</p>` : ''}
+        ${live && !locked ? `<p class="lead"><span class="b yellow">dikkat</span> Bu gün oynanıyor olabilir; değişirse telefonlar yenisini indirir.${st && st.s ? ` Şimdiye kadar ${st.s} oyuncu açtı, ${st.w} çözdü.` : ''}</p>` : ''}
+        ${settingRow({ label: 'Zorluk ve hakem', help: 'Hakem bot bu aralıkta kazanana kadar yeni düzen denenir. Yeniden üretilirken oyuncular eskisini almaya devam eder.', wide: true, control: `<div class="nctl"${locked ? ' style="pointer-events:none;opacity:.55"' : ''}>${pickers('', cur)}<label>Bölüm numarası${numField({ name: 'n', value: cur.n, unit: 'bölüm', min: 1, max: 5000 })}</label></div>` })}
+        ${r?.info ? settingRow({ label: 'Son üretim', help: `${resultText(r.info, r.info.bot ?? r.bot)} · bölüm ${liveN(r)} · ${r.info.carts} araç, ${r.info.bags} valiz, ${r.info.colors} renk` }) : ''}
+        ${settingRow({ label: 'Başlık (11 dil, isteğe bağlı)', help: 'Çoğu gün boş kalır. Boş diller İngilizceyi kullanır.', wide: true, control: `<details><summary class="small">Başlığı ${r?.title && Object.keys(r.title).length ? 'düzenle' : 'ekle'}</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(r?.title?.[l] ?? '')}" maxlength="40" ${locked ? 'disabled' : ''}></label>`).join('')}</div></details>` })}
+        <div class="setfoot"><span class="muted small">Ödül Ayarlar sekmesinden: ${dl.reward} jeton, yardımsız çözünce ×${dl.clean}.</span>
+          ${locked ? '' : `<span class="row">${r?.made ? `<button name="do" value="title"${live ? ` data-confirm="${esc(warn)} Başlık değişsin mi?" data-confirm-ok="Başlığı kaydet" data-confirm-tone="calm"` : ''}>Yalnızca başlığı kaydet</button>` : ''}<button class="primary" name="do" value="gen" ${r?.made ? `data-confirm="${esc(live ? `${warn} Yeniden üretilsin mi?` : 'Bu günün bulmacası yeniden üretilsin mi? Yenisi hazır olunca eskisinin yerine geçer.')}" data-confirm-ok="Yeniden üret" data-confirm-tone="calm"` : ''}>${r?.made ? 'Yeniden üret' : 'Bot ile üret'}</button></span>`}</div>
+      </form>`;
+    }
+    body = `<div class="calgrid"><div class="panel"><div class="card-h"><h2>${MONTHS[mo - 1]} ${y}</h2><span class="row"><a class="btn" href="/daily?m=${prevM}" aria-label="Önceki ay">←</a><a class="btn" href="/daily">Bugün</a><a class="btn" href="/daily?m=${nextM}" aria-label="Sonraki ay">→</a></span></div>
+        <div class="cal">${['PZT', 'SAL', 'ÇAR', 'PER', 'CUM', 'CMT', 'PAZ'].map((d) => `<span class="hd">${d}</span>`).join('')}${cells.join('')}</div>
+        <div class="legend">${badge('green', 'oyunda')} oyuncular alıyor ${badge('', 'hazır')} üretildi ${badge('yellow', 'sırada')} üretilecek ${badge('red', 'hedef dışı')} hakem hedefi tutmadı ${badge('', 'boş')} ${dl.auto.on ? '2 gün kala otomatik üretilir' : 'bulmaca olmayacak'} · geçmiş günlerde çözen oranı · gün, oyuncunun kendi yerel günü</div></div>
+      ${dayForm}</div>`;
+  } else if (tab === 'liste') {
+    body = `<form id="liste" method="post" action="/daily/list" class="panel setcard"><div class="card-h"><h2>Üretim listesi</h2></div>
+      <p class="lead">${esc(runOutNote)}</p>
+      <p class="lead muted small">Her satır bir gün. Liste sıradaki boş günlere sırayla yerleşir ve üretim başlar (en çok ${LIST_MAX} satır, yaklaşık 3 ay). Otomatik üretimle yapılmış ileri günler boş sayılır. Geçmiş günler ve bulmacası olan bugün atlanır.</p>
+      <div class="scroll flat cardable" style="padding:0 12px"><table class="list"><thead><tr><th>#</th><th>Zorluk</th><th>Hakem bot</th><th>Zorluk ayarı</th><th>Bölüm no</th><th>Hakem hedefi</th><th></th></tr></thead><tbody>${listRow(dl.auto)}</tbody></table></div>
+      <div class="row" style="padding:12px 20px;align-items:flex-end"><label>Son satırı kopyala${numField({ name: 'addn', value: 1, unit: 'satır', min: 1, max: LIST_MAX })}</label><button type="button" data-add>+ Satır ekle</button>
         <label>Başlangıç (isteğe bağlı)<input type="date" name="start" min="${today}"></label>
-        <label class="row" style="align-items:center;flex-direction:row;gap:8px"><input type="checkbox" name="over" value="1" style="width:auto;min-height:0"> Dolu günlerin üzerine yaz</label></div>
-      <div class="setfoot"><span class="muted small"><b data-count>1</b> satır</span><button class="primary">LİSTEYİ GÖNDER</button></div></form>
-    <form method="post" action="/daily/auto" class="panel" style="margin-top:12px"><div class="card-h"><h2>Otomatik ayar</h2>${seg('a_on', dl.auto.on)}</div>
-      <p class="muted small">Açıksa liste bitince boş günler bu ayarla üretilir, ama yalnızca ${AHEAD} gün kala (önden doldurmaz). Kapalıysa hiçbir gün kendiliğinden üretilmez.</p>
-      <div class="row">${pickers('a_', dl.auto)}<label>Bölüm numarası<input type="number" name="a_n" value="${dl.auto.n}" min="1" max="5000" style="width:96px"></label></div>
-      <div class="row" style="margin-top:12px"><button>Kaydet</button></div></form>
-    ${sum}`;
-  return page('/daily', 'Günün bulmacası', body + BAND_SCRIPT + LIST_SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+        <label class="tick"><input type="checkbox" name="over" value="1"> Dolu günlerin üzerine yaz</label></div>
+      <div class="setfoot"><span class="muted small"><b data-count>1</b> satır</span><button class="primary">Listeyi gönder</button></div></form>`;
+  } else if (tab === 'ayarlar') {
+    const defaults = { dailyOn: '1', reward: DAILY_DEFAULTS.reward, clean: DAILY_DEFAULTS.clean, from: DAILY_DEFAULTS.from, at: DAILY_DEFAULTS.at, a_on: '1', a_tier: DAILY_DEFAULTS.auto.tier, a_bot: DAILY_DEFAULTS.auto.bot, a_mult: DAILY_DEFAULTS.auto.mult, a_n: DAILY_DEFAULTS.auto.n };
+    body = `<div class="settings-grid"><form method="post" action="/streak/save" id="dform" data-savebar>
+      ${setCard('Günün bulmacası', `
+        ${settingRow({ label: 'Durum', help: 'Kapalıyken oyunculara gönderilmez, otomatik üretim yapılmaz.', def: 'Varsayılan Açık', control: toggle('dailyOn', dl.on), changed: !dl.on })}
+        ${settingRow({ label: 'Ödül', help: 'Bulmacayı ilk çözüşte verilen jeton.', def: defLine(DAILY_DEFAULTS.reward, ...LIM.reward, 'jeton'), control: numField({ name: 'reward', value: dl.reward, unit: 'jeton', min: LIM.reward[0], max: LIM.reward[1] }), changed: dl.reward !== DAILY_DEFAULTS.reward, dimWhen: 'dailyOn=0' })}
+        ${settingRow({ label: 'Yardımsız çözünce', help: 'Joker ve devam kullanmadan çözünce ödül bu kadar katlanır.', def: `Varsayılan ×${DAILY_DEFAULTS.clean}`, control: `<select name="clean">${CLEAN_CHOICES.map((c) => `<option value="${c}" ${c === dl.clean ? 'selected' : ''}>×${String(c).replace('.', ',')}</option>`).join('')}</select>`, changed: dl.clean !== DAILY_DEFAULTS.clean, dimWhen: 'dailyOn=0' })}
+        ${settingRow({ label: 'Açıldığı bölüm', help: 'Oyuncu bu bölümü kazandıktan sonra görür.', def: defLine(DAILY_DEFAULTS.from, ...LIM.from, 'bölüm'), control: numField({ name: 'from', value: dl.from, unit: 'bölüm', min: LIM.from[0], max: LIM.from[1] }), changed: dl.from !== DAILY_DEFAULTS.from, dimWhen: 'dailyOn=0' })}
+        ${settingRow({ label: 'Yeni bulmaca saati', help: 'Oyuncunun kendi yerel saati.', def: 'Varsayılan 00:00', control: `<select name="at">${hourOptions(dl.at)}</select>`, changed: dl.at !== DAILY_DEFAULTS.at, dimWhen: 'dailyOn=0' })}`)}
+      ${setCard('Otomatik üretim', `
+        ${settingRow({ label: 'Durum', help: `Açıksa liste bitince boş günler bu ayarla üretilir, ama yalnızca ${AHEAD} gün kala (önden doldurmaz). Kapalıysa hiçbir gün kendiliğinden üretilmez.`, def: 'Varsayılan Açık', control: toggle('a_on', dl.auto.on), changed: !dl.auto.on })}
+        ${settingRow({ label: 'Zorluk ve hakem', help: 'Şehirler sayfasındaki gibi: hakem bot bu aralıkta kazanana kadar yeni düzen denenir.', wide: true, dimWhen: 'a_on=0', control: `<div class="nctl">${pickers('a_', dl.auto)}</div>` })}
+        ${settingRow({ label: 'Bölüm numarası', help: 'Bulmaca bu bölüm gibi üretilir: o bölüme kadar gelen bütün mekanikler olabilir.', def: defLine(DAILY_DEFAULTS.auto.n, ...LIM.n), control: numField({ name: 'a_n', value: dl.auto.n, unit: 'bölüm', min: LIM.n[0], max: LIM.n[1] }), changed: dl.auto.n !== DAILY_DEFAULTS.auto.n, dimWhen: 'a_on=0' })}`)}
+      ${saveBar({ extra: resetButton(defaults) })}
+    </form>
+    ${helpBox(['Oyunda sabit değer yok; panel ulaşılamazsa yalnızca varsayılanlar kullanılır.', 'Günler oyuncunun kendi yerel gününe göredir: herkes kendi gününde aynı bulmacayı alır.', 'Takvimdeki tek bir günü değiştirmek için Takvim sekmesinde güne dokun.'])}</div>`;
+  } else {
+    body = `<p class="muted">Son 7 gün.</p>${await summary(db)}`;
+  }
+  return page('/daily', 'Günün bulmacası', CSS + head + body + BAND_SCRIPT + LIST_SCRIPT, flashOf(url));
 }
 
-/** GET /streak: every number of the streak and the puzzle (BulAyar). */
+/** GET /streak: the streak's settings (BulAyar): ticket strip, 7th-day chest, rescue, records. */
 export async function streakPage(db, url) {
-  const [st, dl, rc, sum] = await Promise.all([readSetting(db, 'streak', cleanStreak), readSetting(db, 'daily', cleanDaily), readSetting(db, 'records', cleanRecords), summary(db)]);
-  const seg = (name, on, aria) => `<div class="seg" role="radiogroup" aria-label="${aria}"><label><input type="radio" name="${name}" value="1" ${on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="${name}" value="0" ${on ? '' : 'checked'}><span>Kapalı</span></label></div>`;
-  const kindSel = (i, k) => `<select name="tk_${i}">${ITEM_KINDS.map(([v, l]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  const weekSel = (i, w) => `<select name="cw_${i}">${Array.from({ length: 8 }, (_, k) => k + 1).map((x) => `<option value="${x}" ${x === w ? 'selected' : ''}>${x}. hafta${i === 2 ? ' +' : ''}</option>`).join('')}</select>`;
-  const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h * 60}" ${h * 60 === dl.at ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
-  const body = `${CSS}<div class="top"><div><h1>Seri ve bulmaca ayarları</h1><p class="muted" style="margin:0">Günlük ödül, sandık, kurtarma, günün bulmacası. Oyuncuya bir sonraki açılışta ulaşır. Oyunda sabit değer yok; panel ulaşılamazsa yalnızca varsayılanlar (bu ekrandaki ilk değerler) kullanılır.</p></div>
-      <a class="btn" href="/daily">Günün bulmacası takvimi</a></div>
-    <form method="post" action="/streak/save" class="panel setcard">
-      <div class="card-h"><h2>Günlük seri</h2></div>
-      <div class="setrow"><div><b>Seri özelliği</b><span>Kapalıyken oyunda seri, günlük bilet, sandık, kurtarma ve seri hatırlatması görünmez. Bir sorun çıkarsa güncelleme beklemeden kapatmak için.</span></div>${seg('streakOn', st.on, 'Seri özelliği')}</div>
-      <div class="card-h" style="padding-top:22px"><h2>Günlük ödül biletleri</h2></div>
-      <div class="setrow" style="display:block"><div class="tix">${st.tickets.map((t, i) => `<label>${i + 1}. gün<span class="row" style="gap:6px">${kindSel(i, t.k)}<input type="number" name="tn_${i}" value="${t.n}" min="1" max="100000" style="width:90px"></span></label>`).join('')}</div></div>
-      <div class="setrow"><div><b>Sandığı reklamla 2 katı al</b></div>${seg('chestAd', st.chestAd, 'Sandık reklamla 2 kat')}</div>
-      <div class="card-h" style="padding-top:22px"><h2>7. gün sandığı</h2><span class="muted small">Seri haftası floor((gün−1)/7)+1. Altından sonra hep altın: büyümez.</span></div>
-      <div class="setrow" style="display:block"><div class="scroll flat"><table class="chest"><thead><tr><th>Kademe</th><th>Hangi hafta</th><th>Jeton</th><th>Vinç</th><th>Ayırıcı</th><th>Rampa</th></tr></thead><tbody>${st.chests.map((c, i) => `<tr><td><b>${CHEST_NAMES[i]}</b></td><td>${i === 0 ? '<input type="hidden" name="cw_0" value="1">1. hafta' : weekSel(i, c.from)}</td>${['coins', 'crane', 'sorter', 'dock'].map((k) => `<td><input type="number" name="c${k}_${i}" value="${c[k]}" min="0" max="${k === 'coins' ? 100000 : 99}"></td>`).join('')}</tr>`).join('')}</tbody></table></div></div>
-      <div class="card-h" style="padding-top:22px"><h2>Seriyi kurtarma</h2><span class="muted small">Kurtarma yalnızca 1 gün kaçırınca çıkar.</span></div>
-      <div class="setrow"><div><b>Kurtarma fiyatı</b><span>Jetonla kurtarmanın bedeli.</span></div><div class="unit"><input type="number" name="price" value="${st.save.price}" min="0" max="100000"><em>jeton</em></div></div>
-      <div class="setrow"><div><b>Jetonla kurtarma</b></div>${seg('saveCoin', st.save.coin, 'Jetonla kurtarma')}</div>
-      <div class="setrow"><div><b>Reklamla kurtarma</b><span>Biri kapalıyken sayfada yalnızca diğer düğme kalır; ikisi de kapalıysa sayfa çıkmaz, seri sıfırlanır.</span></div>${seg('saveAd', st.save.ad, 'Reklamla kurtarma')}</div>
-      <div class="card-h" style="padding-top:22px"><h2>Günün bulmacası</h2></div>
-      <div class="setrow"><div><b>Günün bulmacası</b><span>Kapalıyken oyunculara gönderilmez, otomatik üretim yapılmaz. Takvim ve otomatik ayar Günün bulmacası sayfasında.</span></div>${seg('dailyOn', dl.on, 'Günün bulmacası')}</div>
-      <div class="setrow"><div><b>Ödül</b></div><div class="unit"><input type="number" name="reward" value="${dl.reward}" min="0" max="100000"><em>jeton</em></div></div>
-      <div class="setrow"><div><b>Yardımsız çarpanı</b><span>Joker ve devam kullanmadan çözünce ödül bu kadar katlanır.</span></div><select name="clean">${CLEAN_CHOICES.map((c) => `<option value="${c}" ${c === dl.clean ? 'selected' : ''}>×${c}</option>`).join('')}</select></div>
-      <div class="setrow"><div><b>Açıldığı bölüm</b><span>Oyuncu bu bölümü kazandıktan sonra görür.</span></div><div class="unit"><input type="number" name="from" value="${dl.from}" min="1" max="5000"><em>'dan sonra</em></div></div>
-      <div class="setrow"><div><b>Yeni bulmaca saati</b><span>Oyuncunun yerel saati.</span></div><select name="at">${hours}</select></div>
-      <div class="card-h" style="padding-top:22px"><h2>Kişisel rekorlar</h2></div>
-      <div class="setrow"><div><b>Rekorların açıldığı bölüm</b><span>Rekor ekranı ve "Yeni rekor!" oyuncu bu bölümü kazandıktan sonra görünür.</span></div><div class="unit"><input type="number" name="rfrom" value="${rc.from}" min="1" max="5000"><em>'dan sonra</em></div></div>
-      <div class="setfoot"><span class="muted small">Oyuncuya bir sonraki açılışta ulaşır.</span><span><button type="submit" name="do" value="reset" class="link" data-confirm="Bütün değerler varsayılana dönsün mü?">VARSAYILANA DÖN</button> <button class="primary" name="do" value="save">KAYDET</button></span></div>
+  const [st, rc] = await Promise.all([readSetting(db, 'streak', cleanStreak), readSetting(db, 'records', cleanRecords)]);
+  const D = STREAK_DEFAULTS;
+  const unitOf = (k) => (k === 'coins' ? 'jeton' : 'adet');
+  const kindSel = (i, k) => `<select name="tk_${i}" data-unit-for="tn_${i}" aria-label="${i + 1}. gün ödülü">${ITEM_KINDS.map(([v, l]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const weekSel = (i, w) => `<select name="cw_${i}" aria-label="${CHEST_NAMES[i]} sandık haftası">${Array.from({ length: 8 }, (_, k) => k + 1).map((x) => `<option value="${x}" ${x === w ? 'selected' : ''}>${x}. hafta${i === 2 ? ' ve sonrası' : ''}</option>`).join('')}</select>`;
+  const defaults = { streakOn: '1', chestAd: '1', price: D.save.price, saveCoin: '1', saveAd: '1', rfrom: RECORDS_DEFAULTS.from,
+    ...Object.fromEntries(D.tickets.flatMap((t, i) => [[`tk_${i}`, t.k], [`tn_${i}`, t.n]])),
+    ...Object.fromEntries(D.chests.flatMap((c, i) => [[`cw_${i}`, c.from], ...['coins', 'crane', 'sorter', 'dock'].map((k) => [`c${k}_${i}`, c[k]])])) };
+  const week = st.tickets.map((t, i) => `<div class="day"><span class="t">${i + 1}. gün</span>${kindSel(i, t.k)}${numField({ name: `tn_${i}`, value: t.n, unit: unitOf(t.k), min: 1, max: t.k === 'coins' ? LIM.coins[1] : LIM.item[1], sm: true, id: `tn_${i}` })}</div>`).join('')
+    + '<div class="day chest"><span class="t">7. gün</span><span class="c">Sandık</span><a href="#sandik">Sandığa git ↓</a></div>';
+  const body = `${CSS}${header('Günlük seri', 'Her gün en az bir bölüm kazanan oyuncunun serisi büyür: günlük ödül, 7. gün sandığı ve seriyi kurtarma. Bulmaca ayarları <a href="/daily?tab=ayarlar">Günün bulmacası</a> sayfasında.')}
+    <form method="post" action="/streak/save" id="sform" data-savebar>
+      ${setCard('Günlük seri', settingRow({ label: 'Seri özelliği', help: 'Kapalıyken oyunda seri, günlük ödül, sandık, kurtarma ve seri hatırlatması görünmez. Bir sorun çıkarsa güncelleme beklemeden kapatmak için.', def: 'Varsayılan Açık', control: toggle('streakOn', st.on), changed: !st.on }))}
+      ${setCard('Günlük ödül', `<p class="lead">Oyuncu serinin her gününde bir ödül alır; 7. gün sandık gelir. 8. günden sonra şerit başa döner.</p><div class="week">${week}</div>
+        ${settingRow({ label: 'Sandığı reklamla 2 katı al', help: 'Oyuncu reklam izleyerek sandığın içindekileri iki katı alabilir.', def: 'Varsayılan Açık', control: toggle('chestAd', st.chestAd), changed: !st.chestAd })}`)}
+      ${setCard('7. gün sandığı', `<p class="lead">Oyuncu 1. hafta bronz, gümüşün haftasından itibaren gümüş, altının haftasından sonra hep altın sandık alır; altından sonra büyümez.</p>
+        <div class="scroll flat cardable" style="padding:0 12px 12px"><table class="chest"><thead><tr><th>Kademe</th><th>Hangi haftadan itibaren</th><th>Jeton (adet)</th><th>Vinç (adet)</th><th>Ayırıcı (adet)</th><th>Rampa (adet)</th></tr></thead><tbody>${st.chests.map((c, i) => `<tr><td><b>${CHEST_NAMES[i]}</b></td><td data-label="Hangi haftadan itibaren">${i === 0 ? '<input type="hidden" name="cw_0" value="1">1. hafta' : weekSel(i, c.from)}</td>${['coins', 'crane', 'sorter', 'dock'].map((k) => `<td data-label="${KIND_TR[k]} (adet)">${numField({ name: `c${k}_${i}`, value: c[k], min: 0, max: k === 'coins' ? 100000 : 99, sm: true })}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, { id: 'sandik' })}
+      ${setCard('Seriyi kurtarma', `<p class="lead">Oyuncu yalnızca 1 gün kaçırınca çıkar. İkisi de kapalıysa kurtarma sayfası çıkmaz, seri sıfırlanır.</p>
+        ${settingRow({ label: 'Kurtarma fiyatı', help: 'Jetonla kurtarmanın bedeli.', def: defLine(D.save.price, ...LIM.price, 'jeton'), control: numField({ name: 'price', value: st.save.price, unit: 'jeton', min: LIM.price[0], max: LIM.price[1] }), changed: st.save.price !== D.save.price, dimWhen: 'saveCoin=0' })}
+        ${settingRow({ label: 'Jetonla kurtarma', def: 'Varsayılan Açık', control: toggle('saveCoin', st.save.coin), changed: !st.save.coin })}
+        ${settingRow({ label: 'Reklamla kurtarma', help: 'Biri kapalıyken kurtarma sayfasında yalnızca diğer düğme kalır.', def: 'Varsayılan Açık', control: toggle('saveAd', st.save.ad), changed: !st.save.ad })}`)}
+      ${setCard('Kişisel rekorlar', settingRow({ label: 'Açıldığı bölüm', help: 'Rekor ekranı ve "Yeni rekor!" oyuncu bu bölümü kazandıktan sonra görünür.', def: defLine(RECORDS_DEFAULTS.from, ...LIM.from, 'bölüm'), control: numField({ name: 'rfrom', value: rc.from, unit: 'bölüm', min: LIM.from[0], max: LIM.from[1] }), changed: rc.from !== RECORDS_DEFAULTS.from }))}
+      ${saveBar({ name: 'do', value: 'save', extra: resetButton(defaults) })}
     </form>
-    ${sum}`;
-  return page('/streak', 'Seri ve bulmaca', body + BAND_SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+    <p class="muted small">Oyunda sabit değer yok; panel ulaşılamazsa yalnızca varsayılanlar kullanılır. Seri ve bulmaca sayıları <a href="/daily?tab=ozet">Günün bulmacası → Özet</a> sekmesinde.</p>
+    <script>(function(){document.querySelectorAll('[data-unit-for]').forEach(function(s){function u(){var i=document.getElementById(s.getAttribute('data-unit-for'));if(!i)return;var em=i.parentNode.querySelector('em');if(em)em.textContent=s.value==='coins'?'jeton':'adet';i.max=s.value==='coins'?${LIM.coins[1]}:${LIM.item[1]}}s.addEventListener('change',u)})})();</script>`;
+  return page('/streak', 'Günlük seri', body, flashOf(url));
 }
 
 // ---------------------------------------------------------------- actions
@@ -539,63 +571,88 @@ export async function dailyAction(db, path, form) {
       clearDailyCache();
       return back('/streak', 'Varsayılan değerlere dönüldü.');
     }
+    // One address, several forms: the streak page sends the streak and records, the puzzle's settings tab
+    // sends the puzzle and its automatic setting (older pages sent streak, puzzle and records together).
+    // Only what a form carries is checked and saved; the rest stays as stored.
+    const hasStreak = form.has('streakOn'), hasDaily = form.has('dailyOn'), hasAuto = form.has('a_on'), hasRecords = form.has('rfrom');
+    const at = hasDaily && !hasStreak ? '/daily?tab=ayarlar' : '/streak';
     const n = (k) => (form.get(k) === null || form.get(k) === '' ? undefined : Number(form.get(k)));
-    const raw = {
-      on: form.get('streakOn') === '1',
-      tickets: Array.from({ length: 6 }, (_, i) => ({ k: form.get(`tk_${i}`), n: n(`tn_${i}`) })),
-      chestAd: form.get('chestAd') === '1',
-      chests: Array.from({ length: 3 }, (_, i) => ({ from: n(`cw_${i}`), coins: n(`ccoins_${i}`), crane: n(`ccrane_${i}`), sorter: n(`csorter_${i}`), dock: n(`cdock_${i}`) })),
-      save: { price: n('price'), coin: form.get('saveCoin') === '1', ad: form.get('saveAd') === '1' },
-    };
-    const st = cleanStreak(raw);
-    // Anything out of range would quietly become a default: say so instead of saving.
     const bad = [];
-    raw.tickets.forEach((t, i) => { if (st.tickets[i].n !== t.n) bad.push(`${i + 1}. gün miktarı`); });
-    raw.chests.forEach((c, i) => ['coins', 'crane', 'sorter', 'dock'].forEach((k) => { if (st.chests[i][k] !== c[k]) bad.push(`${CHEST_NAMES[i]} ${KIND_TR[k].toLowerCase()}`); }));
-    if (st.chests.some((c, i) => c.from !== raw.chests[i].from)) bad.push('sandık haftaları (artan sırada olmalı)');
-    if (st.save.price !== raw.save.price) bad.push('kurtarma fiyatı');
+    const badNames = [];
+    let st = null;
+    if (hasStreak) {
+      const raw = {
+        on: form.get('streakOn') === '1',
+        tickets: Array.from({ length: 6 }, (_, i) => ({ k: form.get(`tk_${i}`), n: n(`tn_${i}`) })),
+        chestAd: form.get('chestAd') === '1',
+        chests: Array.from({ length: 3 }, (_, i) => ({ from: n(`cw_${i}`), coins: n(`ccoins_${i}`), crane: n(`ccrane_${i}`), sorter: n(`csorter_${i}`), dock: n(`cdock_${i}`) })),
+        save: { price: n('price'), coin: form.get('saveCoin') === '1', ad: form.get('saveAd') === '1' },
+      };
+      st = cleanStreak(raw);
+      // Anything out of range would quietly become a default: say so instead of saving.
+      raw.tickets.forEach((t, i) => { if (st.tickets[i].n !== t.n) { bad.push(`${i + 1}. gün miktarı`); badNames.push(`tn_${i}`); } });
+      raw.chests.forEach((c, i) => ['coins', 'crane', 'sorter', 'dock'].forEach((k) => { if (st.chests[i][k] !== c[k]) { bad.push(`${CHEST_NAMES[i]} ${KIND_TR[k].toLowerCase()}`); badNames.push(`c${k}_${i}`); } }));
+      if (st.chests.some((c, i) => c.from !== raw.chests[i].from)) { bad.push('sandık haftaları (artan sırada olmalı)'); badNames.push('cw_1', 'cw_2'); }
+      if (st.save.price !== raw.save.price) { bad.push('kurtarma fiyatı'); badNames.push('price'); }
+    }
     const prev = await readSetting(db, 'daily', cleanDaily);
-    const dRaw = { on: form.get('dailyOn') === '1', reward: n('reward'), clean: n('clean'), from: n('from'), at: n('at'), auto: prev.auto };
-    const dl = cleanDaily(dRaw);
-    for (const [k, l] of [['reward', 'bulmaca ödülü'], ['from', 'açıldığı bölüm'], ['at', 'bulmaca saati'], ['clean', 'yardımsız çarpanı']]) if (dl[k] !== dRaw[k]) bad.push(l);
-    const rRaw = { from: n('rfrom') };
-    const rc = cleanRecords(rRaw);
-    if (rc.from !== rRaw.from) bad.push('rekorların açıldığı bölüm');
-    if (bad.length) return back('/streak', `Kaydedilmedi, geçersiz değer: ${bad.join(', ')}.`);
-    await writeSetting(db, 'streak', st);
-    const { updated: _u, ...dlv } = dl;
-    await writeSetting(db, 'daily', dlv);
-    await writeSetting(db, 'records', rc);
+    let dl = null;
+    if (hasDaily || hasAuto) {
+      let auto = prev.auto;
+      if (hasAuto) {
+        const p = pickOf(form, 'a_');
+        const an = Number(form.get('a_n'));
+        if (!p) { bad.push('otomatik üretim zorluğu'); badNames.push('a_tier', 'a_bot', 'a_mult'); }
+        if (!Number.isInteger(an) || an < LIM.n[0] || an > LIM.n[1]) { bad.push('otomatik üretim bölüm numarası'); badNames.push('a_n'); }
+        if (p) auto = { on: form.get('a_on') === '1', ...p, n: an };
+      }
+      const dRaw = hasDaily ? { on: form.get('dailyOn') === '1', reward: n('reward'), clean: n('clean'), from: n('from'), at: n('at'), auto } : { ...prev, auto };
+      dl = cleanDaily(dRaw);
+      if (hasDaily) for (const [k, l] of [['reward', 'bulmaca ödülü'], ['from', 'açıldığı bölüm'], ['at', 'bulmaca saati'], ['clean', 'yardımsız çarpanı']]) if (dl[k] !== dRaw[k]) { bad.push(l); badNames.push(k); }
+    }
+    let rc = null;
+    if (hasRecords) {
+      const rRaw = { from: n('rfrom') };
+      rc = cleanRecords(rRaw);
+      if (rc.from !== rRaw.from) { bad.push('rekorların açıldığı bölüm'); badNames.push('rfrom'); }
+    }
+    if (bad.length) return `${at}${at.includes('?') ? '&' : '?'}bad=${badNames.join(',')}&kind=err&msg=${encodeURIComponent(`Kaydedilmedi, geçersiz değer: ${bad.join(', ')}.`)}`;
+    if (st) await writeSetting(db, 'streak', st);
+    if (dl) {
+      const { updated: _u, ...dlv } = dl;
+      await writeSetting(db, 'daily', dlv);
+    }
+    if (rc) await writeSetting(db, 'records', rc);
     clearDailyCache();
-    if (dl.on && !prev.on) void autoFillDaily(db);
-    return back('/streak', 'Kaydedildi. Oyuncular bir sonraki açılışta görür.');
+    if (dl && ((dl.on && !prev.on) || (dl.auto.on && !prev.auto.on))) void autoFillDaily(db);
+    return back(at, 'Kaydedildi. Oyuncular bir sonraki açılışta alır.');
   }
 
   if (path === '/daily/auto') {
     const p = pickOf(form, 'a_');
     const n = Number(form.get('a_n'));
-    if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back('/daily', 'Otomatik ayar geçersiz, kaydedilmedi.');
+    if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back('/daily?tab=ayarlar', 'Otomatik üretim geçersiz, kaydedilmedi.');
     const dl = await readSetting(db, 'daily', cleanDaily);
     const { updated: _u, ...v } = dl;
     const on = form.get('a_on') === '1';
     await writeSetting(db, 'daily', { ...v, auto: { on, ...p, n } });
     if (on) void autoFillDaily(db);
-    return back('/daily', on ? `Otomatik ayar açık: boş günler ${AHEAD} gün kala ${TIER_NAMES[p.tier]} · ${botById(p.bot).name} ×${p.mult} · bölüm ${n} ile üretilecek.` : 'Otomatik ayar kapalı: hiçbir gün kendiliğinden üretilmeyecek.');
+    return back('/daily?tab=ayarlar', on ? `Otomatik üretim açık: boş günler ${AHEAD} gün kala ${TIER_NAMES[p.tier]} · hakem ${botName(p.bot)} · ${multWord(p.mult)} · bölüm ${n} ile üretilecek.` : 'Otomatik üretim kapalı: hiçbir gün kendiliğinden üretilmeyecek.');
   }
 
   if (path === '/daily/list') {
     const [tiers, bots, mults, ns] = ['l_tier', 'l_bot', 'l_mult', 'l_n'].map((k) => form.getAll(k));
-    if (!tiers.length || tiers.length > LIST_MAX || [bots, mults, ns].some((a) => a.length !== tiers.length)) return back('/daily', `Liste geçersiz (1–${LIST_MAX} satır).`);
+    if (!tiers.length || tiers.length > LIST_MAX || [bots, mults, ns].some((a) => a.length !== tiers.length)) return back('/daily?tab=liste', `Liste gönderilmedi: 1–${LIST_MAX} satır olmalı.`);
     const list = [];
     for (let i = 0; i < tiers.length; i++) {
       const p = pickOf(new URLSearchParams({ tier: tiers[i], bot: bots[i], mult: mults[i] }));
       const n = Number(ns[i]);
-      if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back('/daily', `Liste gönderilmedi: ${i + 1}. satır geçersiz.`);
+      if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back('/daily?tab=liste', `Liste gönderilmedi: ${i + 1}. satır geçersiz.`);
       list.push({ ...p, n });
     }
     const start = form.get('start');
     const r = await placeList(db, list, isDay(start) ? start : null, form.get('over') === '1');
-    return back(`/daily?m=${r.first.slice(0, 7)}`, `${r.placed} gün sıraya eklendi: ${r.first} – ${r.last}. Üretim arka planda sürüyor.`);
+    return back(`/daily?m=${r.first.slice(0, 7)}`, `${r.placed} gün sıraya eklendi: ${fmt.day(r.first)} – ${fmt.day(r.last)}. Üretim arka planda sürüyor.`);
   }
 
   if (path === '/daily/day') {
@@ -611,11 +668,11 @@ export async function dailyAction(db, path, form) {
     }
     const p = pickOf(form);
     const n = Number(form.get('n'));
-    if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back(at, 'Ayar geçersiz.');
+    if (!p || !Number.isInteger(n) || n < LIM.n[0] || n > LIM.n[1]) return back(at, 'Kaydedilmedi: zorluk ayarı geçersiz.');
     await queueDay(db, day, { ...p, n }, title);
     clearDailyCache();
     void runDaily(db);
-    return back(at, `${dayTitle(day)} sıraya eklendi: ${TIER_NAMES[p.tier]} · ${botById(p.bot).name} ×${p.mult} · bölüm ${n}.`);
+    return back(at, `${dayTitle(day)} sıraya eklendi: ${TIER_NAMES[p.tier]} · hakem ${botName(p.bot)} · ${multWord(p.mult)} · bölüm ${n}. Üretim sürüyor.`);
   }
   return null;
 }

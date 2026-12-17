@@ -3,7 +3,7 @@
 // {notice: {id, title, body, button, url, minV, maxV}}; the game reports "notice" events
 // ({id, act: "show" | "tap"}) so the panel can count views and button taps.
 import { LANG_TR, LANGS } from './editor.js';
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
 import { cmpVersion } from './versionpage.js';
 
 export const NOTICES_SCHEMA = `
@@ -95,14 +95,14 @@ export async function noticesPage(db, url) {
       <td>${n.starts ? esc(fmt(n.starts)) : '–'} → ${n.ends ? esc(fmt(n.ends)) : '–'}</td><td>${esc([n.min_v, n.max_v].filter(Boolean).join(' – ') || 'hepsi')}</td>
       <td>${x?.shown ?? 0}</td><td>${n.url ? (x?.tapped ?? 0) : '<span class="muted">–</span>'}</td>
       <td><form method="post" action="/notices/toggle" class="inline"><input type="hidden" name="id" value="${n.id}"><button>${n.active ? 'Kapat' : 'Yayına al'}</button></form>
-        <form method="post" action="/notices/delete" class="inline" onsubmit="return confirm('Duyuru #${n.id} silinsin mi?')"><input type="hidden" name="id" value="${n.id}"><button class="danger">Sil</button></form></td></tr>`;
+        <form method="post" action="/notices/delete" class="inline" data-confirm="Duyuru #${n.id} silinsin mi? Oyunda gösteriliyorsa bir sonraki açılışta kalkar. Geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Duyuruyu sil"><input type="hidden" name="id" value="${n.id}"><button class="danger">Sil</button></form></td></tr>`;
   }).join('');
   const body = `<div class="top"><div><h1>Duyurular</h1><p class="muted" style="margin:0">Oyuncular oyunu açınca bir kez gördüğü mesaj. Ayda birkaç kezden fazla kullanma; her açılışta pencere oyuncuyu bıktırır.</p></div>
       ${edit ? '<a class="btn" href="/notices">+ Yeni duyuru</a>' : ''}</div>
     ${form(edit)}
     <h2>Duyurular</h2>
     ${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Duyuru</th><th>Durum</th><th>Tarih</th><th>Sürüm</th><th>Gören</th><th>Butona basan</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Henüz duyuru yok.</p>'}`;
-  return page('/notices', 'Duyurular', body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/notices', 'Duyurular', body + SCRIPT, flashOf(url));
 }
 
 export async function noticesAction(db, path, f) {

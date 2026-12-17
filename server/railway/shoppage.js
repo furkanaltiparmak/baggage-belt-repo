@@ -4,7 +4,7 @@
 // "cosm" events ({id, act: "buy" | "claim" | "use", price}). A free item claimed during a campaign
 // stays the player's for good.
 import { LANG_TR, LANGS } from './editor.js';
-import { esc, page } from './ui.js';
+import { badge, empty, esc, flashOf, header, helpBox, numField, page, saveBar, setCard, settingRow, since, tabOf, tabs, toggle } from './ui.js';
 
 export const CATALOG = [
   { id: 'theme:apron', kind: 'Tema', name: 'Gece Apronu', base: 0, fixed: true },
@@ -102,7 +102,7 @@ const MAX_PRICE = 100000;
 const now = () => Math.floor(Date.now() / 1000);
 const parseTime = (v) => (v ? Math.floor(Date.parse(`${v}:00+03:00`) / 1000) || null : null);
 const toInput = (ts) => (ts ? new Date((Number(ts) + 3 * 3600) * 1000).toISOString().slice(0, 16) : '');
-const fmt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : '–');
+const when = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : '–');
 
 export const SHOP_SCHEMA = `
 CREATE TABLE IF NOT EXISTS shop_campaigns (
@@ -148,7 +148,28 @@ export async function shopForGame(db) {
   return value;
 }
 
+const SHOP_TABS = [['', 'Ürünler'], ['kesif', 'Keşif'], ['kampanyalar', 'Kampanyalar']];
+const KIND_ORDER = ['Tema', 'Sürüş izi', 'Dokunma efekti', 'Kutlama'];
+const KIND_PLURAL = { Tema: 'Temalar', 'Sürüş izi': 'Sürüş izleri', 'Dokunma efekti': 'Dokunma efektleri', Kutlama: 'Kutlamalar' };
+const SHOP_CSS = `<style>
+.fbar .seg{flex-wrap:wrap}
+.shopt td.n{text-align:right;font-variant-numeric:tabular-nums}
+.shopt tr.off td:not(:first-child):not(:nth-child(2)){opacity:.55}
+.shopt .unit input{width:90px}
+.cprices{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px}
+.cprices label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.cprices h3{grid-column:1/-1;margin:10px 0 0;font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+</style>`;
+const SHOP_FILTER = `<script>(function(){var t=document.querySelector('.shopt');if(!t)return;
+function run(){var v=(document.querySelector('[name=sf]:checked')||{}).value||'all',q=(document.getElementById('sq').value||'').toLocaleLowerCase('tr');
+  t.querySelectorAll('tbody tr').forEach(function(r){if(r.classList.contains('grp'))return;var on=r.querySelector('[name^=on_]'),nw=r.querySelector('[name^=new_]');
+    var ok=v==='all'||(v==='on'&&(!on||on.checked))||(v==='off'&&on&&!on.checked)||(v==='new'&&nw&&nw.checked);
+    if(q&&r.textContent.toLocaleLowerCase('tr').indexOf(q)<0)ok=false;r.hidden=!ok;r.classList.toggle('off',!!on&&!on.checked)});
+  t.querySelectorAll('tbody tr.grp').forEach(function(g){var n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any})}
+document.querySelectorAll('[name=sf]').forEach(function(r){r.addEventListener('change',run)});document.getElementById('sq').addEventListener('input',run);t.addEventListener('change',run);run()})();</script>`;
+
 export async function shopPage(db, url) {
+  const tab = tabOf(url, SHOP_TABS.map(([k]) => k));
   const it = await items(db);
   const [camps, stats] = await Promise.all([
     db.query('SELECT * FROM shop_campaigns ORDER BY starts DESC LIMIT 30'),
@@ -157,75 +178,92 @@ export async function shopPage(db, url) {
         SUM((data->>'price')::int) FILTER (WHERE data->>'act' = 'buy') AS coins FROM events WHERE name = 'cosm' GROUP BY 1`),
   ]);
   const st = new Map(stats.rows.map((r) => [r.id, r]));
-  const edit = url.searchParams.get('c') ? camps.rows.find((c) => c.id === Number(url.searchParams.get('c'))) : null;
+  const cid = Number(url.searchParams.get('c')) || null;
+  const edit = cid ? camps.rows.find((c) => c.id === cid) : null;
   const live = camps.rows.find((c) => stateOf(c) === 'yayında');
-  const rows = CATALOG.map((c) => {
-    const s = st.get(c.id) ?? {};
-    const sale = live?.prices?.[c.id];
-    return `<tr><td><b>${esc(c.name)}</b> <span class="muted small">${esc(c.kind)}</span>${c.off ? ' <span class="tag" title="Oyunun bir sonraki sürümüyle gelir; eski sürümler göstermez.">yeni set</span>' : ''}</td>
-      <td>${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${it[c.id].on ? 'checked' : ''}>satışta</label>`}</td>
-      <td>${c.fixed ? '<span class="muted">ücretsiz</span>' : `<div class="unit"><input type="number" name="price_${c.id}" value="${it[c.id].price}" inputmode="numeric" min="1" max="${MAX_PRICE}" step="1" required style="width:90px"><em style="min-width:60px">jeton</em></div>`}</td>
-      <td>${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? '<span class="tag green">ücretsiz</span>' : `<s class="muted">${it[c.id].price}</s> <b>${sale}</b>`}</td>
-      <td>${c.fixed ? '' : `<label class="tick" style="padding:0" title="Oyunda YENİ noktası ve etiketi (YENİ noktası açıksa)"><input type="checkbox" name="new_${c.id}" value="1" ${it[c.id].new ? 'checked' : ''}>yeni</label>`}</td>
-      <td>${s.bought ?? 0}</td><td>${s.claimed ?? 0}</td><td>${s.used ?? 0}</td><td>${Number(s.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`;
-  }).join('');
-  const campRows = camps.rows.map((c) => {
-    const s = stateOf(c);
-    const n = Object.keys(c.prices ?? {}).length;
-    return `<tr><td><a href="/shop?c=${c.id}#kampanya">${esc(c.name)}</a></td><td><span class="tag ${s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : ''}">${s}</span></td>
-      <td>${esc(fmt(c.starts))} → ${esc(fmt(c.ends))}</td><td>${n} ürün</td>
-      <td><form method="post" action="/shop/delete" class="inline" onsubmit="return confirm('Kampanya silinsin mi?')"><input type="hidden" name="id" value="${c.id}"><button class="danger">Sil</button></form></td></tr>`;
-  }).join('');
-  const pr = edit?.prices ?? {};
-  const bn = edit?.banner ?? {};
-  const campForm = `<form method="post" action="/shop/campaign" class="panel setcard" id="kampanya">
-    <input type="hidden" name="id" value="${edit?.id ?? ''}">
-    <div class="card-h"><h2>${edit ? `Kampanya: ${esc(edit.name)}` : 'Yeni kampanya'}</h2>${edit ? '<a class="btn" href="/shop#kampanya">+ Yeni</a>' : ''}</div>
-    <div class="setrow"><div><b>Ad ve tarih</b><span>Ad sadece panelde görünür. Tarihler İstanbul saati; bitince fiyatlar kendiliğinden eskiye döner.</span></div>
-      <div class="nctl"><label>Ad<input name="name" value="${esc(edit?.name ?? '')}" required placeholder="ör. Kış kampanyası" style="width:200px"></label>
-      <label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(edit?.starts)}" required></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(edit?.ends)}" required></label></div></div>
-    <div class="setrow notifrow"><div><b>Oyunda görünen bant yazısı</b><span>Mağazanın üstündeki kampanya bandı. Türkçe ve İngilizce zorunlu; boş diller İngilizceyi gösterir.</span>
-      <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="b_${l}" value="${esc(bn[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
-      <div class="nctl"><label>Türkçe<input name="b_tr" value="${esc(bn.tr ?? '')}" required maxlength="40" placeholder="Kış kampanyası"></label><label>İngilizce<input name="b_en" value="${esc(bn.en ?? '')}" required maxlength="40" placeholder="Winter sale"></label></div></div>
-    <div class="setrow notifrow"><div><b>Ürünler</b><span>Boş: kampanyada değil. 0: ücretsiz (alan kalıcı sahip olur). Başka bir sayı: indirimli fiyat; oyunda eski fiyat üstü çizili görünür.</span></div>
-      <div class="langgrid" style="flex:1;max-width:560px">${CATALOG.filter((c) => !c.fixed).map((c) => `<label>${esc(c.name)} <span class="muted">(${it[c.id].price})</span><input type="number" name="p_${c.id}" value="${pr[c.id] ?? ''}" inputmode="numeric" min="0" max="${MAX_PRICE}" step="1" placeholder="–"></label>`).join('')}</div></div>
-    <div class="setfoot"><span class="muted small">Aynı anda tek kampanya geçerli olur; çakışırsa en son oluşturulan.</span><button class="primary">Kaydet</button></div>
-  </form>`;
+  const sold = CATALOG.filter((c) => !c.fixed);
+  const onCount = sold.filter((c) => it[c.id].on).length;
   const d = await discover(db);
-  const seg = (name, on) => `<div class="seg"><label><input type="radio" name="${name}" value="1" ${on ? 'checked' : ''}><span>Açık</span></label><label><input type="radio" name="${name}" value="0" ${on ? '' : 'checked'}><span>Kapalı</span></label></div>`;
-  const numIn = (part, k) => {
-    const [, , lo, hi, label] = DISCOVER_NUMS.find((x) => x[0] === part && x[1] === k);
-    return `<input type="number" name="${part}_${k}" value="${d[part][k]}" inputmode="numeric" min="${lo}" max="${hi}" step="1" required aria-label="${esc(label)}" style="width:80px">`;
-  };
-  const sel = (name, value, list, empty) => `<select name="${name}">${empty ? `<option value="" ${value === '' ? 'selected' : ''}>${esc(empty)}</option>` : ''}${list.map((c) => `<option value="${c.id}" ${c.id === value ? 'selected' : ''}>${esc(c.name)} (${esc(c.kind)})</option>`).join('')}</select>`;
-  const themes = CATALOG.filter((c) => isTheme(c.id));
-  const discForm = `<form method="post" action="/shop/discover" class="panel setcard" id="kesif">
-    <div class="card-h"><h2>Keşif</h2><span class="tag">1.2</span></div>
-    <p class="muted small" style="margin:0;padding:0 20px 16px">Oyuncuların temaları ve efektleri bulması. Her biri ayrı açılıp kapanır; kapalı olan bugünkü davranışa döner. 1.1.0 bunları yok sayar.</p>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Vitrin</b><span>Mağaza "Vitrin" sekmesiyle açılır: öne çıkan kart, yeni temalar ve efektler. Öne çıkan boşsa en yeni setin en pahalı teması.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('shopShowcase_on', d.shopShowcase.on)}<label>Öne çıkan${sel('shopShowcase_featured', d.shopShowcase.featured, CATALOG.filter((c) => isItem(c.id)), 'Kendiliğinden')}</label><label class="tick"><input type="checkbox" name="shopShowcase_video" value="1" ${d.shopShowcase.video ? 'checked' : ''}>video</label></div></div>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hediye tema</b><span>Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('introGift_on', d.introGift.on)}<label>Bölüm${numIn('introGift', 'level')}</label><label>Tema${sel('introGift_theme', d.introGift.theme, themes)}</label><label>Yedek${sel('introGift_fallback', d.introGift.fallback, themes)}</label></div></div>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Bir bölüm dene</b><span>Öğeyi satın almadan bir bölüm kullanma. Her öğe ömür boyu bir kez denenir. Günlük bulmaca ve meydan okumada yok.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('tryIt_on', d.tryIt.on)}<label class="tick"><input type="checkbox" name="tryIt_effects" value="1" ${d.tryIt.effects ? 'checked' : ''}>efektlerde de</label></div></div>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>Hatırlatma</b><span>Jetonu bir temaya yetince kazanma ekranında tek satır. Rekor ya da başka satır varsa o kazanmada çıkmaz.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('buyHint_on', d.buyHint.on)}<label>Kaç günde bir${numIn('buyHint', 'everyDays')}</label><label>En düşük bölüm${numIn('buyHint', 'minLevel')}</label></div></div>
-    <div class="setrow notifrow" style="display:grid;grid-template-columns:1fr;gap:10px"><div><b>YENİ noktası</b><span>Görülmemiş yeni öğe varsa Mağaza sekmesinde nokta. Yeni öğeler yukarıdaki tablodaki "yeni" işaretinden; kart etiketi bu kadar gün kalır.</span></div>
-      <div class="nctl" style="justify-content:flex-start;flex-wrap:wrap">${seg('newDot_on', d.newDot.on)}<label>Etiket günü${numIn('newDot', 'newDays')}</label></div></div>
-    <div class="setfoot"><span class="muted small">${d.updated ? `Son değişiklik: ${esc(fmt(d.updated))}` : 'Henüz kaydedilmedi; hepsi açık.'}</span><button class="primary">Kaydet</button></div>
-  </form>`;
-  const body = `<div class="top"><div><h1>Mağaza</h1><p class="muted" style="margin:0">Jetonla satılan temalar ve sürüş izleri: satış, fiyat ve kampanyalar. Oyunun 1.1.0 ve sonraki sürümleri.</p></div></div>
-    ${live ? `<div class="flash">Şu an kampanya yayında: <b>${esc(live.name)}</b>, ${esc(fmt(live.ends))} tarihine kadar.</div>` : ''}
-    <form method="post" action="/shop/items" class="panel" style="padding:0;overflow:hidden">
-      <div class="scroll flat"><table><thead><tr><th>Ürün</th><th>Satış</th><th>Fiyat</th><th>Şu an kampanyada</th><th>YENİ</th><th>Satın alan</th><th>Ücretsiz alan</th><th>Kullanan</th><th>Harcanan jeton</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="setfoot"><span class="muted small">Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.</span><button class="primary">Fiyatları kaydet</button></div>
-    </form>
-    <h2>Keşif</h2>
-    ${discForm}
-    <h2>Kampanyalar</h2>
-    ${campForm}
-    ${camps.rows.length ? `<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Kampanya</th><th>Durum</th><th>Tarih</th><th>Ürün</th><th></th></tr></thead><tbody>${campRows}</tbody></table></div>` : ''}`;
-  return page('/shop', 'Mağaza', body, { flash: url.searchParams.get('msg') ?? '' });
+  const dOn = Object.values(d).filter((x) => x && typeof x === 'object' && x.on).length;
+  const head = header('Mağaza', 'Jetonla satılan temalar ve efektler: satış, fiyat, keşif ve kampanyalar.', {
+    tabs: tabs('/shop', [['', 'Ürünler', `${onCount}/${sold.length}`], ['kesif', 'Keşif', `${dOn}/5`], ['kampanyalar', 'Kampanyalar', camps.rows.length || undefined]], tab),
+  }) + (live ? `<p class="lead" style="padding:0;margin:0 0 14px">${badge('green', 'oyunda')} Kampanya: <b>${esc(live.name)}</b>, ${esc(when(live.ends))} tarihine kadar.</p>` : '');
+
+  let body = '';
+  if (tab === '') {
+    const row = (c) => {
+      const s = st.get(c.id) ?? {};
+      const sale = live?.prices?.[c.id];
+      const cur = it[c.id];
+      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.new ? ` ${badge('info', '1.2 seti', 'Oyunun 1.2 sürümüyle gelen set; eski sürümler göstermez.')}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}</td>
+        <td data-label="Satışta">${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${cur.on ? 'checked' : ''}>satışta</label>`}</td>
+        <td data-label="Fiyat">${c.fixed ? '<span class="muted">ücretsiz</span>' : numField({ name: `price_${c.id}`, value: cur.price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true })}</td>
+        <td data-label="Kampanyada">${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? badge('green', 'ücretsiz') : `<s class="muted">${cur.price}</s> <b>${sale}</b>`}</td>
+        <td data-label="YENİ etiketi">${c.fixed ? '' : `<label class="tick" style="padding:0" title="Oyunda YENİ noktası ve etiketi (Keşif sekmesinde YENİ noktası açıksa)"><input type="checkbox" name="new_${c.id}" value="1" ${cur.new ? 'checked' : ''}>yeni</label>`}</td>
+        <td class="n" data-label="Satın alan">${Number(s.bought ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Ücretsiz alan">${Number(s.claimed ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Kullanan">${Number(s.used ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Harcanan jeton">${Number(s.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`;
+    };
+    const groups = KIND_ORDER.map((k) => {
+      const list = CATALOG.filter((c) => c.kind === k);
+      return `<tr class="grp"><td colspan="9">${esc(KIND_PLURAL[k])} <span class="muted small">${list.filter((c) => !c.fixed && it[c.id].on).length} satışta / ${list.filter((c) => !c.fixed).length}</span></td></tr>${list.map(row).join('')}`;
+    }).join('');
+    body = `${SHOP_CSS}<form method="post" action="/shop/items" id="itemsform" data-savebar>
+      <div class="fbar"><span class="seg sm" role="radiogroup" aria-label="Göster">${[['all', 'Hepsi'], ['on', 'Satışta'], ['off', 'Satışta değil'], ['new', 'YENİ işaretli']].map(([v, l], i) => `<label><input type="radio" name="sf" value="${v}" form="nofilter" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>
+        <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
+      <div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Ürün</th><th>Satış</th><th>Fiyat</th><th>Şu an kampanyada</th><th>YENİ</th><th class="n">Satın alan</th><th class="n">Ücretsiz alan</th><th class="n">Kullanan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${groups}</tbody></table></div></div>
+      ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Fiyatları kaydet' })}
+    </form>${SHOP_FILTER}`;
+  } else if (tab === 'kesif') {
+    const numIn = (part, k, unit) => {
+      const [, , lo, hi, label] = DISCOVER_NUMS.find((x) => x[0] === part && x[1] === k);
+      return numField({ name: `${part}_${k}`, value: d[part][k], unit, min: lo, max: hi, step: 1, required: true, extra: { 'aria-label': label } });
+    };
+    const sel = (name, value, list, none) => `<select name="${name}">${none ? `<option value="" ${value === '' ? 'selected' : ''}>${esc(none)}</option>` : ''}${list.map((c) => `<option value="${c.id}" ${c.id === value ? 'selected' : ''}>${esc(c.name)} (${esc(c.kind)})</option>`).join('')}</select>`;
+    const themes = CATALOG.filter((c) => isTheme(c.id));
+    const chk = (name, on, text) => `<label class="tick"><input type="checkbox" name="${name}" value="1" ${on ? 'checked' : ''}>${esc(text)}</label>`;
+    const D = DISCOVER_DEFAULTS;
+    body = `<div class="settings-grid"><form method="post" action="/shop/discover" id="kesif" data-savebar>
+      <p class="muted" style="margin:0 0 12px">Oyuncuların temaları ve efektleri bulması. Her biri ayrı açılıp kapanır; kapalı olan bugünkü davranışa döner. ${since('1.2')}</p>
+      ${setCard('Vitrin', `${settingRow({ label: 'Durum', help: 'Mağaza "Vitrin" sekmesiyle açılır: öne çıkan kart, yeni temalar ve efektler.', def: 'Varsayılan Açık', control: toggle('shopShowcase_on', d.shopShowcase.on), changed: !d.shopShowcase.on })}
+        ${settingRow({ label: 'Öne çıkan', help: 'Boşsa en yeni setin en pahalı teması.', def: 'Varsayılan Kendiliğinden', control: sel('shopShowcase_featured', d.shopShowcase.featured, CATALOG.filter((c) => isItem(c.id)), 'Kendiliğinden'), changed: d.shopShowcase.featured !== D.shopShowcase.featured, dimWhen: 'shopShowcase_on=0' })}
+        ${settingRow({ label: 'Video', help: 'Öne çıkan kartta kısa önizleme.', control: chk('shopShowcase_video', d.shopShowcase.video, 'video göster'), dimWhen: 'shopShowcase_on=0' })}`)}
+      ${setCard('Hediye tema', `${settingRow({ label: 'Durum', help: 'Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz.', def: 'Varsayılan Açık', control: toggle('introGift_on', d.introGift.on), changed: !d.introGift.on })}
+        ${settingRow({ label: 'Bölüm', def: `Varsayılan ${D.introGift.level}`, control: numIn('introGift', 'level', 'bölüm'), changed: d.introGift.level !== D.introGift.level, dimWhen: 'introGift_on=0' })}
+        ${settingRow({ label: 'Tema', control: sel('introGift_theme', d.introGift.theme, themes), changed: d.introGift.theme !== D.introGift.theme, dimWhen: 'introGift_on=0' })}
+        ${settingRow({ label: 'Yedek tema', help: 'Hediye temadan farklı olmalı.', control: sel('introGift_fallback', d.introGift.fallback, themes), changed: d.introGift.fallback !== D.introGift.fallback, dimWhen: 'introGift_on=0' })}`)}
+      ${setCard('Bir bölüm dene', `${settingRow({ label: 'Durum', help: 'Öğeyi satın almadan bir bölüm kullanma. Her öğe ömür boyu bir kez denenir. Günün bulmacası ve meydan okumada yok.', def: 'Varsayılan Açık', control: toggle('tryIt_on', d.tryIt.on), changed: !d.tryIt.on })}
+        ${settingRow({ label: 'Efektler', control: chk('tryIt_effects', d.tryIt.effects, 'efektlerde de'), dimWhen: 'tryIt_on=0' })}`)}
+      ${setCard('Hatırlatma', `${settingRow({ label: 'Durum', help: 'Jetonu bir temaya yetince kazanma ekranında tek satır. Rekor ya da başka satır varsa o kazanmada çıkmaz.', def: 'Varsayılan Açık', control: toggle('buyHint_on', d.buyHint.on), changed: !d.buyHint.on })}
+        ${settingRow({ label: 'Sıklık', def: `Varsayılan ${D.buyHint.everyDays} günde bir`, control: numIn('buyHint', 'everyDays', 'günde bir'), changed: d.buyHint.everyDays !== D.buyHint.everyDays, dimWhen: 'buyHint_on=0' })}
+        ${settingRow({ label: 'En düşük bölüm', def: `Varsayılan ${D.buyHint.minLevel}`, control: numIn('buyHint', 'minLevel', 'bölüm'), changed: d.buyHint.minLevel !== D.buyHint.minLevel, dimWhen: 'buyHint_on=0' })}`)}
+      ${setCard('YENİ noktası', `${settingRow({ label: 'Durum', help: 'Görülmemiş yeni öğe varsa Mağaza sekmesinde nokta. Hangi öğenin yeni olduğu Ürünler sekmesindeki "yeni" işaretinden.', def: 'Varsayılan Açık', control: toggle('newDot_on', d.newDot.on), changed: !d.newDot.on })}
+        ${settingRow({ label: 'Etiket süresi', help: 'Kart etiketi bu kadar gün kalır.', def: `Varsayılan ${D.newDot.newDays} gün`, control: numIn('newDot', 'newDays', 'gün'), changed: d.newDot.newDays !== D.newDot.newDays, dimWhen: 'newDot_on=0' })}`)}
+      ${saveBar({ note: d.updated ? `Son değişiklik: ${when(d.updated)}` : 'Henüz kaydedilmedi; hepsi açık.' })}
+    </form>${helpBox(['Oyunun 1.1.0 sürümü bu ayarları yok sayar.', 'Kapalı olan özellik oyunda bugünkü davranışa döner; oyuncunun aldığı hiçbir şey geri alınmaz.'])}</div>`;
+  } else {
+    const pr = edit?.prices ?? {};
+    const bn = edit?.banner ?? {};
+    const campRows = camps.rows.map((c) => {
+      const s = stateOf(c);
+      const n = Object.keys(c.prices ?? {}).length;
+      return `<tr${c.id === cid ? ' class="sel"' : ''}><td data-label="Kampanya"><a href="/shop?tab=kampanyalar&c=${c.id}#kampanya">${esc(c.name)}</a></td><td data-label="Durum">${badge(s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : '', s === 'yayında' ? 'oyunda' : s)}</td>
+        <td data-label="Tarih">${esc(when(c.starts))} → ${esc(when(c.ends))}</td><td data-label="Ürün">${n} ürün</td>
+        <td><form method="post" action="/shop/delete" class="inline"><input type="hidden" name="id" value="${c.id}"><button class="danger" data-confirm="“${esc(c.name)}” kampanyası silinsin mi? ${s === 'yayında' ? 'Şu an oyunda: fiyatlar hemen eskiye döner. ' : ''}Geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Kampanyayı sil">Sil</button></form></td></tr>`;
+    }).join('');
+    const priceInputs = KIND_ORDER.map((k) => `<h3>${esc(KIND_PLURAL[k])}</h3>${CATALOG.filter((c) => c.kind === k && !c.fixed).map((c) => `<label>${esc(c.name)} <span class="muted">normal ${it[c.id].price}</span><input type="number" name="p_${c.id}" value="${pr[c.id] ?? ''}" inputmode="numeric" min="0" max="${MAX_PRICE}" step="1" placeholder="kampanyada değil"></label>`).join('')}`).join('');
+    body = `${SHOP_CSS}<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px">${camps.rows.length ? `<div class="scroll flat cardable"><table><thead><tr><th>Kampanya</th><th>Durum</th><th>Tarih (İstanbul)</th><th>Ürün</th><th></th></tr></thead><tbody>${campRows}</tbody></table></div>` : empty({ title: 'Henüz kampanya yok', why: 'Bir tarih aralığında fiyat indirimi ya da ücretsiz ürün. Aşağıdan ilkini oluştur.' })}</div>
+      <form method="post" action="/shop/campaign" id="kampanya" data-savebar>
+      <input type="hidden" name="id" value="${edit?.id ?? ''}">
+      ${setCard(edit ? `Kampanya: ${edit.name}` : 'Yeni kampanya', `
+        ${settingRow({ label: 'Ad', help: 'Yalnızca panelde görünür.', control: `<input name="name" value="${esc(edit?.name ?? '')}" required placeholder="ör. Kış kampanyası" style="width:220px">` })}
+        ${settingRow({ label: 'Tarih', help: 'İstanbul saati. Bitince fiyatlar kendiliğinden eskiye döner.', wide: true, control: `<div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(edit?.starts)}" required></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(edit?.ends)}" required></label></div>` })}
+        ${settingRow({ label: 'Oyunda görünen bant yazısı', help: 'Mağazanın üstündeki kampanya bandı. Türkçe ve İngilizce zorunlu; boş diller İngilizceyi gösterir.', wide: true, control: `<div class="nctl"><label>Türkçe<input name="b_tr" value="${esc(bn.tr ?? '')}" required maxlength="40" placeholder="Kış kampanyası"></label><label>İngilizce<input name="b_en" value="${esc(bn.en ?? '')}" required maxlength="40" placeholder="Winter sale"></label></div>
+          <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="b_${l}" value="${esc(bn[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details>` })}
+        ${settingRow({ label: 'Ürünler ve fiyatlar', help: 'Boş: kampanyada değil. 0: ücretsiz (alan kalıcı sahip olur). Başka bir sayı: indirimli fiyat; oyunda eski fiyat üstü çizili görünür.', wide: true, control: `<div class="cprices">${priceInputs}</div>` })}`,
+        { badge: edit ? '<a class="btn" href="/shop?tab=kampanyalar#kampanya">+ Yeni kampanya</a>' : '' })}
+      ${saveBar({ note: 'Aynı anda tek kampanya geçerli olur; çakışırsa en son oluşturulan.', button: edit ? 'Kampanyayı kaydet' : 'Kampanyayı oluştur' })}
+    </form>`;
+  }
+  return page('/shop', 'Mağaza', head + body, flashOf(url));
 }
 
 export async function shopAction(db, path, f) {
@@ -237,17 +275,17 @@ export async function shopAction(db, path, f) {
 
 async function shopChange(db, path, f) {
   if (!path.startsWith('/shop/')) return null;
-  const back = (m, c, bad) => `/shop?${c ? `c=${c}&` : ''}${bad ? `bad=${bad}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
+  const back = (m, c, bad, tab = 'kampanyalar') => `/shop?${tab ? `tab=${tab}&` : ''}${c ? `c=${c}&` : ''}${bad ? `bad=${bad}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
   if (path === '/shop/items') {
     const out = {};
     for (const c of CATALOG) {
       if (c.fixed) continue;
       const p = Number(String(f.get(`price_${c.id}`) ?? '').trim());
-      if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`${c.name}: fiyat 1–${MAX_PRICE} arası tam sayı olmalı; kaydedilmedi.`, undefined, `price_${c.id}`);
+      if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`Kaydedilmedi: ${c.name} fiyatı 1–${MAX_PRICE} arası tam sayı olmalı.`, undefined, `price_${c.id}`, '');
       out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: p, new: f.get(`new_${c.id}`) === '1' };
     }
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
-    return back('Fiyatlar kaydedildi. Oyuncular bir sonraki açılışta görür.');
+    return back('Fiyatlar kaydedildi. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
   }
   if (path === '/shop/discover') {
     const raw = {};
@@ -267,10 +305,10 @@ async function shopChange(db, path, f) {
       if (isTheme(v)) raw.introGift[k] = v; else bad.push([`introGift_${k}`, `${l} katalogdaki bir tema olmalı`]);
     }
     if (!bad.length && raw.introGift.theme === raw.introGift.fallback) bad.push(['introGift_fallback', 'yedek tema hediye temadan farklı olmalı']);
-    if (bad.length) return `/shop?bad=${bad.map((b) => b[0]).join(',')}&msg=${encodeURIComponent(`Keşif kaydedilmedi: ${bad.map((b) => b[1]).join('; ')}.`)}#kesif`;
+    if (bad.length) return `/shop?tab=kesif&bad=${bad.map((b) => b[0]).join(',')}&kind=err&msg=${encodeURIComponent(`Keşif kaydedilmedi: ${bad.map((b) => b[1]).join('; ')}.`)}`;
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('discover', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(raw), now()]);
     const on = Object.entries(raw).filter(([, x]) => x.on).length;
-    return `/shop?msg=${encodeURIComponent(`Keşif kaydedildi: ${on} / 5 özellik açık. Oyuncular bir sonraki açılışta alır.`)}#kesif`;
+    return `/shop?tab=kesif&msg=${encodeURIComponent(`Keşif kaydedildi: ${on} / 5 özellik açık. Oyuncular bir sonraki açılışta alır.`)}`;
   }
   if (path === '/shop/delete') {
     await db.query('DELETE FROM shop_campaigns WHERE id = $1', [Number(f.get('id')) || 0]);
@@ -298,7 +336,7 @@ async function shopChange(db, path, f) {
     let cid = id;
     if (id) await db.query('UPDATE shop_campaigns SET name = $1, starts = $2, ends = $3, banner = $4, prices = $5 WHERE id = $6', [...vals, id]);
     else cid = (await db.query('INSERT INTO shop_campaigns (name, starts, ends, banner, prices, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id', [...vals, now()])).rows[0].id;
-    return back(`Kampanya kaydedildi (${fmt(starts)} → ${fmt(ends)}).`, cid);
+    return back(`Kampanya kaydedildi (${when(starts)} → ${when(ends)}).`, cid);
   }
   return null;
 }

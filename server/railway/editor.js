@@ -11,7 +11,8 @@ import { cityCard as handDrawn, CARD_COUNT as HAND_DRAWN } from './postcard/citi
 import { compose } from './postcard/kit.ts';
 import { SPECS } from './postcard/specs.ts';
 import { CITIES } from './pages.js';
-import { esc, page, table } from './ui.js';
+import { esc, page, table, flashOf } from './ui.js';
+import { botName } from './terms.js';
 import { adRulesForGame, helpForGame } from './adsettings.js';
 import { versionForGame } from './versionpage.js';
 import { noticeForGame } from './noticespage.js';
@@ -270,7 +271,7 @@ export async function editor(db, url) {
   const n = Number(url.searchParams.get('lv'));
   const msg = url.searchParams.get('msg') ?? '';
   // Levels are found from the Şehirler page (filters, then a city's level table).
-  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, { flash: msg });
+  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, flashOf(url));
 
   const a = await active(db);
   const draftRow = (await db.query('SELECT * FROM level_drafts WHERE lv = $1', [n])).rows[0];
@@ -293,13 +294,13 @@ export async function editor(db, url) {
   ]);
   const draft = draftRow?.packed ? { packed: draftRow.packed, ...draftRow.info } : null;
   const pct = (v) => (v === undefined || v === null ? '–' : `%${Math.round(Number(v))}`);
-  const botLine = (b, judge) => (b ? `<p class="botline">${BOTS.map((x) => `<span class="${x.id === judge ? 'judge' : ''}">${esc(x.name)} <b>${pct(b[x.id])}</b></span>`).join('')}</p>` : '');
+  const botLine = (b, judge) => (b ? `<p class="botline">${BOTS.map((x) => `<span class="${x.id === judge ? 'judge' : ''}">${esc(botName(x.id))} <b>${pct(b[x.id])}</b></span>`).join('')}</p>` : '');
   const col = (title, item, note, bots, judge) => `<div class="panel"><h2 style="margin-top:0">${title}</h2>${note ?? ''}${levelSvg(n, item.packed)}${botLine(bots, judge)}<div style="margin-top:12px">${infoBlock(item)}</div></div>`;
   const grp = targetOf(plan, n, live.tier);
   const grpBot = botById(grp.bot);
   const mechChecks = MECHS.map(([v, l]) => `<label><input type="checkbox" name="mech" value="${v}">${l}</label>`).join('');
   const tierSel = `<select name="tier"><option value="">Şimdiki (${esc(TIER_TR[live.tier] ?? live.tier)})</option>${TIERS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
-  const botSel = `<select name="bot"><option value="">Grubun botu (${esc(grpBot.name)})</option>${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select>`;
+  const botSel = `<select name="bot"><option value="">Grubun botu (${esc(botName(grpBot.id))})</option>${BOTS.map((b) => `<option value="${b.id}">${esc(botName(b.id))}</option>`).join('')}</select>`;
   const rbr = await rebuildRange(db);
   const locked = n <= a.open && !(rbr && n >= rbr[0] && n <= rbr[1]);
   const em = locked ? `<label style="flex:1 1 100%">Acil düzeltme sebebi (en az ${EMERGENCY_MIN} harf)<input name="emergency" minlength="${EMERGENCY_MIN}" maxlength="200" required placeholder="ör. bölüm açılınca oyun donuyor"></label>` : '';
@@ -313,16 +314,16 @@ export async function editor(db, url) {
     ${locked ? `<h2>Değiştirme</h2><div class="panel"><p style="margin-top:0"><span class="tag green">Kilitli</span> Bu bölüm oyunculara açık; oynayanların gördüğü bölüm değişmesin diye düzenlenemez.</p><details><summary class="bad">Acil düzeltme (yalnızca bozuk bir bölüm için)</summary><p class="muted small">Bölüm oyunu bozuyorsa ya da geçilemiyorsa kullan. Sebep zorunlu ve yayın notuna yazılır. Oyuncular yeni hali bir sonraki açılışta alır.</p>` : ''}
     <h2>Yeni düzen üret</h2><div class="panel"><form method="post" action="/editor/generate" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
       <input type="hidden" name="lv" value="${n}">${em}
-      <p class="muted small" style="margin:0">Grubun ayarı (${place ? `${esc(place.city.name)}, bölüm ${place.city.start + place.gi * 10}–${Math.min(place.city.end, place.city.start + place.gi * 10 + 9)}` : 'plan dışı'}): <b>${esc(grpBot.name)} ×${grp.mult}</b>. Zorluk türünü değiştirirsen o türün hedefi bu botla ve çarpanla kurulur; rampa ve bant botun sınırları içinde kalır.</p>
+      <p class="muted small" style="margin:0">Grubun ayarı (${place ? `${esc(place.city.name)}, bölüm ${place.city.start + place.gi * 10}–${Math.min(place.city.end, place.city.start + place.gi * 10 + 9)}` : 'plan dışı'}): <b>${esc(botName(grpBot.id))} ×${grp.mult}</b>. Zorluk türünü değiştirirsen o türün hedefi bu botla ve çarpanla kurulur; rampa ve bant botun sınırları içinde kalır.</p>
       <div class="row"><label>Zorluk${tierSel}</label><label>Hakem bot${botSel}</label><label style="flex:2">Not<input name="note" placeholder="ör. oyuncular takılıyor"></label></div>
       <div><span class="muted small">Mekanikler (hiçbiri seçilmezse bölümün sırasına göre seçilir)</span><div class="checks">${mechChecks}</div></div>
-      <div><button class="primary">Üret ve taslağa koy</button> <span class="muted small">Bakış 0 ile birkaç saniye, Bakış 3 ve Hesap 10 ile yarım-bir dakika sürer; sayfa bu sırada bekler.</span></div></form></div>
+      <div><button class="primary">Üret ve taslağa koy</button> <span class="muted small">Acemi bot ile birkaç saniye, Dikkatli ve Usta ile yarım-bir dakika sürer; sayfa bu sırada bekler.</span></div></form></div>
     ${none && !draft ? '' : `<h2>Aynı düzende küçük ayar</h2><div class="panel"><form method="post" action="/editor/tweak" class="row"><input type="hidden" name="lv" value="${n}">${em}
       <label>Rampa<input type="number" name="docks" min="1" max="6" value="${(draft ?? live).docks}"></label><label>Bant yeri<input type="number" name="belt" min="4" max="18" value="${(draft ?? live).belt}"></label>
       <button class="primary">Uygula ve taslağa koy</button><span class="muted small">${draft ? 'Taslağın üzerinde' : 'Oyundaki halin üzerinde'} yapılır.</span></form></div>`}
     ${livePacked && n <= BUNDLED ? `<h2>Yayından kaldır</h2><div class="panel"><form method="post" action="/editor/unpublish" class="row"><input type="hidden" name="lv" value="${n}">${em}<button class="danger">Paketteki haline döndür (taslak)</button></form></div>` : ''}
     ${locked ? '</details></div>' : ''}`;
-  return page('/groups', `Bölüm ${n}`, `${back}${body}`, { flash: msg });
+  return page('/groups', `Bölüm ${n}`, `${back}${body}`, flashOf(url));
 }
 
 export async function saveDraft(db, n, result, note) {
@@ -419,8 +420,8 @@ export async function action(db, path, form) {
     const bot = BOTS.some((b) => b.id === form.get('bot')) ? form.get('bot') : g.bot;
     const r = await work('generate', { n, salt: 1 + Math.floor(Math.random() * 1e6), tier: tier ?? live.tier, mech: mech.length ? mech : undefined, bot, target: g.target });
     if (!r.solvable) return back(n, 'Üretilen düzen çözülemedi, taslağa konmadı. Tekrar dene.');
-    await saveDraft(db, n, r, noteOf(`${botById(bot).name} ×${g.mult}`));
-    return back(n, `Yeni düzen taslağa kondu. ${botById(bot).name} kazanma: %${r.wr} (hedef ${r.band[0]}–${r.band[1]})${r.inBand === false ? ', hedefin dışında: en yakını alındı' : ''}.`);
+    await saveDraft(db, n, r, noteOf(`${botName(bot)} ×${g.mult}`));
+    return back(n, `Yeni düzen taslağa kondu. ${botName(bot)} kazanma: %${r.wr} (hedef ${r.band[0]}–${r.band[1]})${r.inBand === false ? ', hedefin dışında: en yakını alındı' : ''}.`);
   }
   if (path === '/editor/tweak' && n) {
     const a = await active(db);
@@ -629,7 +630,7 @@ export async function releases(db, url) {
       inp.addEventListener('change',function(){var file=inp.files[0];btn.disabled=true;if(!file)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result),n=(j.levels||[]).length;if(!n)throw 0;var lv=j.levels.map(function(l){return l.lv});ta.value=r.result;info.textContent=n+' bölüm ('+Math.min.apply(null,lv)+'–'+Math.max.apply(null,lv)+')';btn.disabled=false}catch(e){info.textContent='Bu dosya okunamadı.'}};r.readAsText(file)});
       f.addEventListener('submit',function(){btn.disabled=true;info.textContent='Yükleniyor…'});})();</script>`;
   // Right under the page's intro, so it is found without scrolling.
-  return page('/releases', 'Yayınlar', body.replace('</p>', `</p>${upload}`), { flash: url.searchParams.get('msg') ?? '' });
+  return page('/releases', 'Yayınlar', body.replace('</p>', `</p>${upload}`), flashOf(url));
 }
 
 const cardsHtml = (items) => items.map(([label, v]) => `<div class="card"><span>${esc(label)}</span><b>${esc(v)}</b></div>`).join('');
@@ -648,7 +649,7 @@ export async function privacy(db, url) {
         <ol class="steps"><li>Oyuncu, oyunun <b>Ayarlar</b> ekranındaki "Oyuncu kimliği"ni sana gönderir.</li>
           <li>İstersen önce <a href="/players">Oyuncular</a> sayfasında kimliği arayıp geçmişine bak.</li>
           <li>Kimliği aşağıya yapıştır ve sil. O kimlikle gelen bütün olaylar silinir.</li></ol>
-        <form method="post" action="/privacy/delete" class="pidform" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
+        <form method="post" action="/privacy/delete" class="pidform" data-confirm="Bu oyuncunun bütün olayları kalıcı olarak silinecek. Geri alınamaz." data-confirm-word="SİL" data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Oyuncu verisini sil">
           <label>Oyuncu kimliği<input name="pid" class="mono" placeholder="xxxxxxxx-xxxx-4xxx-xxxx-xxxxxxxxxxxx" required pattern="[0-9a-fA-F-]{36}" autocomplete="off" spellcheck="false"></label>
           <button class="danger">Kalıcı olarak sil</button></form>
         <p class="muted small" style="margin:12px 0 0">Kimliği olmayan eski olaylar (build 5 öncesi) kimseye bağlanamaz; onlar için bir şey yapmak gerekmez.</p>
@@ -661,7 +662,7 @@ export async function privacy(db, url) {
     </div>
     <h2>Sürüme göre sil (test verisi)</h2>
     <p class="muted small">Yayından önceki test build'lerinin istatistiklerini temizlemek için. Seçilen sürümlerden gelen bütün olaylar silinir. Yayınlar, bölümler, kartpostal ve reklam ayarları etkilenmez.</p>
-    ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" onsubmit="return confirm('Seçilen sürümlerin bütün olayları kalıcı olarak silinecek. Geri alınamaz. Emin misin?')">
+    ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" data-confirm="Seçilen sürümlerin bütün olayları kalıcı olarak silinecek. Geri alınamaz." data-confirm-word="SİL" data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Sürüm verisini sil">
       <div class="scroll flat"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" aria-label="Hepsini seç"></th><th>Sürüm</th><th>Olay</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="setfoot"><span class="muted small" id="versel">Sürüm seçilmedi.</span><div class="row"><label class="inline-label"><span>Onay için <b>SİL</b> yaz</span><input name="confirm" required autocomplete="off" size="5"></label><button class="danger" id="verbtn" disabled>Seçilenleri kalıcı olarak sil</button></div></div>
     </form>
@@ -670,7 +671,7 @@ export async function privacy(db, url) {
       function upd(){var n=boxes().filter(function(x){return x.checked}).length;t.textContent=n?n+' sürüm seçildi.':'Sürüm seçilmedi.';
         b.disabled=!(n&&f.confirm.value.trim().toLocaleUpperCase('tr-TR')==='SİL');all.checked=n&&n===boxes().length}
       all.onchange=function(){boxes().forEach(function(x){x.checked=all.checked});upd()};f.addEventListener('input',upd);f.addEventListener('change',upd);upd()})();</script>` : '<p class="muted">Hiç olay yok.</p>'}`;
-  return page('/privacy', 'Veri silme', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/privacy', 'Veri silme', body, flashOf(url));
 }
 
 // ---------------------------------------------------------------- postcards
@@ -691,7 +692,7 @@ export async function postcards(db, url) {
   const a = await active(db);
   const p = Math.max(0, Math.min(Math.floor((CARD_TOTAL - 1) / PAGE), Number(url.searchParams.get('p')) || 0));
   const from = p * PAGE;
-  const form = (n, label, cls = '', confirm = '') => `<form method="post" action="/cards/open" class="inline"${confirm ? ` onsubmit="return confirm('${esc(confirm)}')"` : ''}><input type="hidden" name="cards" value="${n}"><button class="${cls}">${esc(label)}</button></form>`;
+  const form = (n, label, cls = '', confirm = '') => `<form method="post" action="/cards/open" class="inline"${confirm ? ` data-confirm="${esc(confirm)}" data-confirm-ok="${esc(label)}" data-confirm-tone="calm"` : ''}><input type="hidden" name="cards" value="${n}"><button class="${cls}">${esc(label)}</button></form>`;
   const tiles = Array.from({ length: Math.min(PAGE, CARD_TOTAL - from) }, (_, k) => {
     const i = from + k, n = i + 1, open = n <= a.cards;
     return `<div class="panel" style="margin:0;padding:10px"><div style="background:#F4F1E8;padding:6px;border-radius:6px">${cardSvg(i)}</div>
@@ -706,7 +707,7 @@ export async function postcards(db, url) {
     <p style="margin-top:16px">${pages}</p>
     <div class="grid2" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${tiles}</div>
     <h2>Oyuncular</h2>${stats}`;
-  return page('/cards', 'Kartpostallar', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/cards', 'Kartpostallar', body, flashOf(url));
 }
 
 // ---------------------------------------------------------------- new cities

@@ -8,7 +8,8 @@ import { CITY_CODES, CITY_POOL, cityCodeFallback } from './citypool.js';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
-import { esc, page, table } from './ui.js';
+import { esc, page, table, flashOf } from './ui.js';
+import { botName, botShort } from './terms.js';
 
 export const CITY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS city_plan (
@@ -203,7 +204,7 @@ export async function runQueue(db) {
       // "Durdur" while this level was being made takes it off the queue: then it is not kept either.
       const still = (await db.query('SELECT 1 FROM gen_queue WHERE lv = $1 AND NOT done', [next.lv])).rows.length;
       if (!still) continue;
-      if (r.solvable) await saveDraft(db, next.lv, r, `${next.label} · ${botById(bot).name} ×${mult}`);
+      if (r.solvable) await saveDraft(db, next.lv, r, `${next.label} · ${botName(bot)} ×${mult}`);
       await db.query('UPDATE gen_queue SET done = true, inband = $2 WHERE lv = $1', [next.lv, r.solvable ? r.inBand !== false : false]);
     }
   } catch (e) {
@@ -250,12 +251,11 @@ function progressBox(j, link = '', ci = null) {
   return `<div class="gprog ${cls}" data-progress data-live="${live}" data-stopping="${j.stopping ? 1 : 0}"><div class="gbar"><i style="width:${pct}%"></i></div><div class="gtext"><span data-ptext>${text}</span>${link}${btns}</div></div>`;
 }
 
-const BOT_SHORT = { b0: 'B0', b3: 'B3', h10: 'H10' };
 const multLabel = (g) => {
   const v = TIER_KEYS.map((t) => g.mult?.[t] ?? 1);
   return v.every((x) => x === v[0]) ? `×${v[0]}` : `×${Math.min(...v)}–${Math.max(...v)}`;
 };
-const groupLabel = (g) => `${BOT_SHORT[g.bot] ?? g.bot} ${multLabel(g)}`;
+const groupLabel = (g) => `${botShort(g.bot)} ${multLabel(g)}`;
 const sameGroup = (x, y) => x.bot === y.bot && TIER_KEYS.every((t) => (x.mult?.[t] ?? 1) === (y.mult?.[t] ?? 1));
 const uniform = (g) => TIER_KEYS.every((t) => (g.mult?.[t] ?? 1) === (g.mult?.easy ?? 1));
 
@@ -267,7 +267,7 @@ const groupEditable = (c, gi, open, rb) => {
 };
 
 const multOptions = (one, bot) => [...new Set([...presetsFor(bot), one])].sort((x, y) => x - y).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}${p === 1 ? ' (normal)' : p < 1 ? ' (daha kolay)' : ' (daha zor)'}</option>`).join('');
-const botOptions = (id) => /* judge list */ BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+const botOptions = (id) => /* judge list */ BOTS.map((x) => `<option value="${x.id}" ${x.id === id ? 'selected' : ''}>${esc(botName(x.id))}</option>`).join('');
 const preview = (multOf) => TIER_KEYS.map((t) => {
   const [lo, hi] = bandFor(t, multOf(t));
   return `<span data-t="${t}">${TIER_NAMES[t]} <b>%${Math.round(lo * 100)}–${Math.round(hi * 100)}</b></span>`;
@@ -276,7 +276,7 @@ const preview = (multOf) => TIER_KEYS.map((t) => {
 function groupRow(c, gi, g, editable, busy) {
   const a = c.start + gi * 10, b = Math.min(c.end, a + 9);
   const one = uniform(g) ? g.mult?.easy ?? 1 : 1;
-  if (!editable) return `<div class="grow locked"><div class="ghead"><b>Bölüm ${a}–${b}</b><span class="tag green">açık · değişmez</span><span class="muted small">${esc(botById(g.bot).name)} ${multLabel(g)}</span></div></div>`;
+  if (!editable) return `<div class="grow locked"><div class="ghead"><b>Bölüm ${a}–${b}</b><span class="tag green">açık · değişmez</span><span class="muted small">${esc(botName(g.bot))} ${multLabel(g)}</span></div></div>`;
   return `<div class="grow" data-g="${gi}">
     <div class="ghead"><b>Bölüm ${a}–${b}</b></div>
     <div class="gctl">
@@ -351,7 +351,7 @@ document.querySelectorAll('[data-all]').forEach(function(all){var f=all.closest(
   upd();});
 document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(ev){var b=ev.submitter;
   if(f.dataset.sent){ev.preventDefault();return}
-  var msg=b&&b.dataset.confirm;if(msg&&!confirm(msg)){ev.preventDefault();return}
+  var msg=b&&b.dataset.confirm;
   if(msg){var c=f.querySelector('input[name=confirm]');if(c)c.value='1'}
   if(f.dataset.once!==undefined||b&&b.dataset.gen!==undefined||b&&b.value==='gen'){f.dataset.sent='1';setTimeout(function(){f.querySelectorAll('button').forEach(function(x){x.disabled=true})},0)}
 })});
@@ -455,7 +455,7 @@ function listPage(ctx, url) {
     <div class="panel cfilter" data-cfilter>
       <label style="flex:2 1 220px">Ara<input type="search" data-f="q" placeholder="Şehir adı ya da bölüm numarası (ör. Paris, 145)" autocomplete="off"></label>
       <label>Durum<select data-f="state"><option value="">Hepsi</option><option value="open">Açık</option><option value="draft">Taslak bekliyor</option><option value="pub">Yayında, kapalı</option><option value="partial">Kısmen hazır</option><option value="none">Üretilmedi</option><option value="gen">Üretiliyor</option></select></label>
-      <label>Hakem bot<select data-f="bot"><option value="">Hepsi</option>${BOTS.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>
+      <label>Hakem bot<select data-f="bot"><option value="">Hepsi</option>${BOTS.map((b) => `<option value="${b.id}">${esc(botName(b.id))}</option>`).join('')}</select></label>
       <label>Çarpan<select data-f="mult"><option value="">Hepsi</option><option value="eq">×1 (normal)</option><option value="lt">1'den küçük (kolay)</option><option value="gt">1'den büyük (zor)</option></select></label>
       <span class="muted small" data-fcount></span>
     </div>
@@ -480,7 +480,7 @@ function listPage(ctx, url) {
       ${rb ? `<div class="row" style="align-items:center"><span>Şu an izinli: <b>${rb[0]}–${rb[1]}</b></span><form method="post" action="/cities/rebuild-clear" class="inline"><button>İzni kaldır</button></form></div>`
         : `<form method="post" action="/cities/rebuild" class="row"><label>İlk bölüm<input type="number" name="from" min="2" max="${a.open}" required></label><label>Son bölüm<input type="number" name="to" min="2" max="${a.open}" required></label><label>Onay için <b>İZİN</b> yaz<input name="confirm" required autocomplete="off" size="6"></label><button class="danger">İzin ver</button></form>`}
     </details>`;
-  return page('/groups', 'Şehirler', body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/groups', 'Şehirler', body + SCRIPT, flashOf(url));
 }
 
 function newCityPage(ctx, url) {
@@ -503,10 +503,10 @@ function newCityPage(ctx, url) {
       <div class="setrow" data-all><div><b>Zorluk</b><span>Bütün şehir için. Varsayılan: bir önceki şehrin ayarı. Sonradan şehir sayfasında her 10 bölüme ayrı ayar verebilirsin.</span></div>
         <div class="nctl"><label>Hakem bot<select name="all_bot" data-bot-for="all_mult">${botOptions(g.bot)}</select></label><label>Çarpan<select name="all_mult">${multOptions(one, g.bot)}</select></label>
           <p class="gprev" style="flex-basis:100%"><span class="muted">Hakem botun kazanma hedefi:</span> ${preview(() => one)}</p></div></div>
-      <div class="setfoot"><span class="muted small">${busy ? 'Şu an başka bir üretim sürüyor: şehri şimdi oluşturup üretimi o bitince başlatabilirsin.' : 'Bakış 3 ile 20 bölüm yaklaşık 20–30 dakika sürer.'}</span>
+      <div class="setfoot"><span class="muted small">${busy ? 'Şu an başka bir üretim sürüyor: şehri şimdi oluşturup üretimi o bitince başlatabilirsin.' : 'Dikkatli bot ile 20 bölüm yaklaşık 20–30 dakika sürer.'}</span>
         <button name="do" value="save">Sadece oluştur</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''}>Oluştur ve üret</button></div>
     </form>`;
-  return page('/groups', 'Yeni şehir', body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/groups', 'Yeni şehir', body + SCRIPT, flashOf(url));
 }
 
 function cityPage(db, ctx, c, url) {
@@ -554,7 +554,7 @@ function cityPage(db, ctx, c, url) {
       <div class="setrow"><div><b>Uzunluk</b><span>${canLen ? 'Son bölümü büyük kalkıştır.' : lockedCity ? 'Şehir açık: uzunluğu değişmez.' : 'Sonraki şehirlerde bölüm var: uzunluk değişirse onlar kayar, bu yüzden kilitli.'}</span></div>
         <div class="nctl">${canLen ? `<label>Bölüm sayısı<select name="len">${LENGTHS.map((l) => `<option value="${l}" ${l === c.len ? 'selected' : ''}>${l} bölüm</option>`).join('')}</select></label>` : `<label>Bölüm sayısı<input value="${c.len} bölüm" disabled></label>`}</div></div>
       ${rb && c.start <= rb[1] && c.end >= rb[0] ? `<p class="muted small">Yeniden yapılandırma izni: ${rb[0]}–${rb[1]} arası açık olsa da yeniden üretilebilir (tek seferlik).</p>` : ''}
-      <div class="setfoot"><span class="muted small">${busy ? 'Bir üretim sürüyor; bitince ya da durdurunca üretebilirsin.' : 'Bakış 0 ile bölüm başına birkaç saniye, Bakış 3 ile yarım dakika ile iki dakika arası sürer.'}</span>
+      <div class="setfoot"><span class="muted small">${busy ? 'Bir üretim sürüyor; bitince ya da durdurunca üretebilirsin.' : 'Acemi bot ile bölüm başına birkaç saniye, Dikkatli bot ile yarım dakika ile iki dakika arası sürer.'}</span>
         <button name="do" value="save">Sadece kaydet</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''} ${confirmAll}>${s.pub + s.dr >= c.len ? 'Kaydet ve yeniden üret' : 'Kaydet ve üret'}</button></div>
     </form>` : `<div class="panel"><p class="muted" style="margin:0">Şehrin bütün bölümleri açık; ayarları ve bölümleri artık değişmez.</p></div>`;
 
@@ -571,18 +571,18 @@ function cityPage(db, ctx, c, url) {
     <details class="panel"><summary><b>Şehrin adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}
       <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: şehrin kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
-      <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (B0 · B3 · H10)</label>
+      <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (Acemi · Dikkatli · Usta)</label>
       <div class="lvtable">${table(lvRows, [
         ['n', 'Bölüm', (v, r) => `<a href="/editor?lv=${v}">${v}</a>${r.finale ? ' <span class="tag yellow">büyük kalkış</span>' : ''}`],
         ['tier', 'Tür', (v) => esc(TIER_NAMES[v] ?? v)],
         ['open', 'Durum', (v, r) => lvState(r)],
-        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botById(v.info.bot ?? 'b0').name)} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
-        ['d', 'Taslak: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
-        ['m', 'Yayındaki: B0 · B3 · H10', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
+        ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botName(v.info.bot ?? 'b0'))} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
+        ['d', 'Taslak: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
+        ['m', 'Yayındaki: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
         ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Yayındaki hali">▶</a>` : '<button class="btn" disabled title="Henüz yayında bir düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
       ])}</div></details>
-    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `<form method="post" action="/cities/remove" style="margin-top:18px" onsubmit="return confirm('Bu şehir plandan silinecek. Emin misin?')"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil</button></form>` : ''}`;
-  return page('/groups', c.name, body + SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `<form method="post" action="/cities/remove" style="margin-top:18px" data-confirm="Bu şehir plandan silinecek. Henüz yayında bölümü yok; geri alınamaz." data-confirm-ok="Şehri sil" data-confirm-title="Şehri plandan sil"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil</button></form>` : ''}`;
+  return page('/groups', c.name, body + SCRIPT, flashOf(url));
 }
 
 // ---------------------------------------------------------------- actions

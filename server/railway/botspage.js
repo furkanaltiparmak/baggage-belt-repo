@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { BOTS } from './core/bots.ts';
 import { esc, page } from './ui.js';
+import { botName } from './terms.js';
 
 const REF = JSON.parse(readFileSync(new URL('./bots-reference.json', import.meta.url), 'utf8'));
 const TIERS = [['easy', 'Kolay'], ['normal', 'Normal'], ['hard', 'Zor'], ['super', 'Çok zor']];
@@ -57,7 +58,7 @@ export async function botsPage(db) {
     const ms = home.length ? Math.round(home.reduce((a, s) => a + s.bots[b.id].ms, 0) / home.length) : null;
     const rows = REF.settings.map((s) => `<tr class="${settingFits(b, s) ? 'home' : 'off'}"><td>${esc(s.label)}</td>${TIERS.map(([t]) => cell(s.bots[b.id][t], t)).join('')}</tr>`).join('');
     return `<div class="panel bot"><div class="bot-info">
-      <div class="card-h"><h2>${esc(b.name)}</h2><span class="tag yellow">${b.id === 'b0' ? 'bugünkü bölümler' : b.id === 'b3' ? 'dikkatli oyuncu' : 'iyi oyuncu'}</span></div>
+      <div class="card-h"><h2>${esc(botName(b.id))}</h2><span class="tag yellow">${b.id === 'b0' ? 'bugünkü bölümler' : b.id === 'b3' ? 'dikkatli oyuncu' : 'iyi oyuncu'}</span></div>
       <p class="about">${esc(b.about)}</p>
       <div class="cards mini">
         <div class="card"><span>Rampa</span><b>${b.docks[0] === b.docks[1] ? b.docks[0] : `${b.docks[0]}–${b.docks[1]}`}</b></div>
@@ -75,9 +76,9 @@ export async function botsPage(db) {
     for (const r of real.rows) for (const id of Object.keys(diff)) if (r.bots?.[id] !== undefined) diff[id].push(Math.abs(Number(r.bots[id]) - Number(r.real)));
     const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
     const closest = Object.entries(diff).filter(([, a]) => a.length).sort((x, y) => avg(x[1]) - avg(y[1]))[0]?.[0];
-    realHtml = `<div class="cards mini">${BOTS.map((b) => `<div class="card"><span>${esc(b.name)}: ortalama fark</span><b>${avg(diff[b.id]) === null ? '–' : `${avg(diff[b.id])} puan`}</b></div>`).join('')}</div>
+    realHtml = `<div class="cards mini">${BOTS.map((b) => `<div class="card"><span>${esc(botName(b.id))}: ortalama fark</span><b>${avg(diff[b.id]) === null ? '–' : `${avg(diff[b.id])} puan`}</b></div>`).join('')}</div>
       <p class="muted small">${real.rows.length} bölüm. Oyunculara en yakın bot: <b>${esc(BOTS.find((b) => b.id === closest)?.name ?? '–')}</b>. Gerçek oran: ilk denemede yardımsız kazananlar.</p>
-      <div class="scroll"><table><thead><tr><th>Bölüm</th><th>Üreten bot</th><th>Oyuncu (ilk deneme)</th>${BOTS.map((b) => `<th>${esc(b.name)}</th>`).join('')}<th>Deneme</th></tr></thead><tbody>
+      <div class="scroll"><table><thead><tr><th>Bölüm</th><th>Üreten bot</th><th>Oyuncu (ilk deneme)</th>${BOTS.map((b) => `<th>${esc(botName(b.id))}</th>`).join('')}<th>Deneme</th></tr></thead><tbody>
       ${real.rows.map((r) => `<tr><td><a href="/editor?lv=${r.lv}">${r.lv}</a></td><td>${esc(BOTS.find((b) => b.id === r.bot)?.name ?? '–')}</td><td><b>%${esc(r.real)}</b></td>${BOTS.map((b) => `<td>${r.bots?.[b.id] === undefined ? '–' : `%${esc(r.bots[b.id])}`}</td>`).join('')}<td>${esc(r.tries)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -87,7 +88,7 @@ export async function botsPage(db) {
     <h2>Gerçek oyuncularla karşılaştırma</h2>${realHtml}
     <h2>Nasıl okunur</h2><div class="panel"><ul class="notes">
       <li><b>Hedef oranlar (×1):</b> kolay %65–80, normal %45–60, zor %25–38, çok zor %10–18. Seçtiğin bot bu oranlarla kazanacak şekilde üretilir; çarpan bunu zorlaştırır ya da kolaylaştırır.</li>
-      <li><b>Referans testi:</b> ${REF.levels} bölüm (her türden ${REF.perTier}), ${REF.date}. Bölümler bugünkü motorla Bakış 0'a göre yapılmıştı; rampa ve bant değiştirilerek denendi.</li>
-      <li>Aynı zorluk farklı botlarla farklı görünür: Hesap 10 için yapılmış bir bölümü Bakış 0 neredeyse hiç geçemez. Bu yüzden her bölümde üç botun sonucu birlikte gösterilir.</li></ul></div>`;
+      <li><b>Referans testi:</b> ${REF.levels} bölüm (her türden ${REF.perTier}), ${REF.date}. Bölümler bugünkü motorla Acemi bota göre yapılmıştı; rampa ve bant değiştirilerek denendi.</li>
+      <li>Aynı zorluk farklı botlarla farklı görünür: Usta bot için yapılmış bir bölümü Acemi bot neredeyse hiç geçemez. Bu yüzden her bölümde üç botun sonucu birlikte gösterilir.</li></ul></div>`;
   return page('/bots', 'Botlar', body);
 }

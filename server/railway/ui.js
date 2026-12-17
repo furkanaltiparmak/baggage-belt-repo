@@ -1,43 +1,16 @@
 // Page layout for the admin panel: login, a sidebar with every section, tables, small charts.
 // Same look as the game ("Gece Apronu"): asphalt, signage yellow, Barlow.
+// Shared pieces (docs/design/panel-yenileme.md, part 3): toast, confirm window, save bar, tabs,
+// badges, setting rows, number + unit, empty state, danger zone, filter bar, tables that turn
+// into cards on a phone. Pages call these instead of writing their own HTML for them.
+import { NAV_GROUPS, PHONE_TABS } from './terms.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Sidebar sections: [title, [[href, label, icon path], ...]]. */
-export const NAV_GROUPS = [
-  ['Analiz', [
-    ['/overview', 'Genel bakış', 'M3 12h4l3-8 4 16 3-8h4'],
-    ['/players', 'Oyuncular', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8'],
-    ['/levels', 'Bölüm sağlığı', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
-    ['/funnels', 'Huniler', 'M3 4h18l-7 8v6l-4 2v-8z'],
-    ['/sessions', 'Oturumlar', 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
-    ['/economy', 'Ekonomi', 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
-    ['/revenue', 'Gelir ve kaynak', 'M3 3v18h18M7 15l4-4 3 3 6-6M20 8v4M20 8h-4'],
-    ['/errors', 'Hatalar', 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z'],
-  ]],
-  ['İçerik', [
-    ['/bots', 'Botlar', 'M12 2v3M8 9h.01M16 9h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 14h6'],
-    ['/releases', 'Yayınlar', 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7'],
-    ['/groups', 'Şehirler', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
-    ['/difficulty', 'Zorluk haritası', 'M3 17l5-6 4 4 4-7 5 9M3 21h18'],
-    ['/cards', 'Kartpostallar', 'M3 5h18v14H3zM13 9h5M13 12h5M6 9h4v5H6z'],
-    ['/daily', 'Günün bulmacası', 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4M8 14h3v3H8z'],
-    ['/challenge', 'Meydan okuma', 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z'],
-    ['/gifts', 'Hediye gönder', 'M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9c-1.5-3.5-5.5-3.5-5-1 .3 1.3 2.5 1 5 1zm0 0c1.5-3.5 5.5-3.5 5-1-.3 1.3-2.5 1-5 1z'],
-    ['/shop', 'Mağaza', 'M4 9h16l-1.3 10.2a2 2 0 0 1-2 1.8H7.3a2 2 0 0 1-2-1.8zM8.5 9V7a3.5 3.5 0 0 1 7 0v2'],
-  ]],
-  ['Ayarlar', [
-    ['/ads', 'Reklam ayarları', 'M3 5h18v12H3zM8 21h8M12 17v4M10 9l4 2-4 2z'],
-    ['/streak', 'Seri ve bulmaca', 'M20 12l-8 8-9-9V4h7zM7.5 7.5h.01'],
-    ['/notices', 'Duyurular', 'M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14'],
-    ['/notify', 'Bildirimler', 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0'],
-    ['/version', 'Sürüm kontrolü', 'M12 3v12M7 10l5 5 5-5M5 21h14'],
-    ['/privacy', 'Veri silme', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'],
-  ]],
-];
+export { NAV_GROUPS };
 export const NAV = NAV_GROUPS.flatMap(([, items]) => items);
 /** The phone's bottom bar: the pages used most, then "Menü" for the rest. */
-const TABS = [['/overview', 'Genel'], ['/players', 'Oyuncular'], ['/levels', 'Bölümler'], ['/ads', 'Reklam']];
+const TABS = PHONE_TABS;
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Condensed:wght@600;700&display=swap');
@@ -420,6 +393,146 @@ ${Array.from({length:10},(_,i)=>`.dchip.s${i+1}{--s:${i+1}}`).join('')}
 main .top{padding-right:56px}
 @media (max-width:900px){.bell{top:max(8px,env(safe-area-inset-top));right:10px;width:40px;height:40px;min-height:40px}.mtop{padding-right:58px}main .top{padding-right:0}}
 @media (max-width:380px){.cards{gap:8px}.card b{font-size:23px}}
+/* ---- shared components (panel-yenileme part 3) ---- */
+:root{--faint:#677186}
+.b{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700;background:var(--raised);color:var(--soft);border:1px solid var(--line2);line-height:1.6;white-space:nowrap;vertical-align:middle}
+.b.green{background:rgba(67,214,147,.14);border-color:rgba(67,214,147,.4);color:var(--green)}
+.b.yellow{background:rgba(255,199,44,.14);border-color:rgba(255,199,44,.45);color:var(--yellow)}
+.b.red{background:rgba(255,115,96,.15);border-color:rgba(255,115,96,.4);color:var(--red)}
+.b.info{background:transparent;border-color:rgba(108,180,255,.5);color:var(--blue)}
+.b svg{width:12px;height:12px}
+.ph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px 20px;flex-wrap:wrap;margin-bottom:18px;padding-right:56px}
+.ph>div:first-child{min-width:0;max-width:78ch}
+.ph h1{margin:0 0 4px}
+.ph p{margin:0;color:var(--muted);font-size:14px}
+.ph .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tabsbar{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px 0 20px;overflow-x:auto;scrollbar-width:none}
+.tabsbar a{padding:10px 14px;color:var(--muted);font-weight:700;font-size:14px;border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none;white-space:nowrap}
+.tabsbar a:hover{color:var(--text)}
+.tabsbar a.on{color:var(--text);border-bottom-color:var(--yellow)}
+.tabsbar a small{color:var(--faint);font-weight:600;margin-left:5px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;padding:14px 20px;border-top:1px solid var(--line)}
+.srow>.sl{flex:1 1 55%;min-width:0;display:flex;flex-direction:column;gap:2px}
+.srow>.sl b{font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.srow>.sl .help{color:var(--muted);font-size:13px}
+.srow>.sl .def{color:var(--faint);font-size:12px}
+.srow>.sl .chg{width:7px;height:7px;border-radius:50%;background:var(--yellow);display:inline-block}
+.srow>.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:0 1 auto}
+.srow.dim>.sl{opacity:.5}
+.srow.dim>.ctl{opacity:.6}
+.srow .dimnote{display:none;color:var(--faint);font-size:12px}
+.srow.dim .dimnote{display:block}
+.srow.wide{flex-direction:column;align-items:stretch}
+.srow.wide>.ctl{justify-content:flex-start}
+.setcard>.card-h .b{margin-left:auto}
+.setcard+.setcard,.setcard+form,.stack>*+*{margin-top:16px}
+.stack{display:flex;flex-direction:column}
+.unit.sm input{width:76px;min-height:34px;padding:4px 10px}.unit.sm em{min-width:0;font-size:12px;padding:0 8px}
+.seg.sm span{padding:3px 10px;font-size:12.5px}
+.seg.danger input:checked+span{background:var(--red);color:#1A0B08}
+.savebar{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;padding:12px 16px;background:#11161F;border:1px solid var(--line2);border-radius:var(--r);margin-top:16px;position:sticky;bottom:12px;z-index:20;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+.savebar .msg{flex:1 1 240px;color:var(--muted);font-size:13.5px}
+.savebar .btns{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.savebar .msg b{color:var(--yellow)}
+.savebar .msg .n{display:none}
+.savebar.dirty .msg .n{display:inline}
+.savebar.dirty .msg .z{display:none}
+.savebar:not(.dirty) button.save{opacity:.5}
+.savebar button.ghost,.btn.ghost{background:transparent}
+.toasts{position:fixed;top:16px;right:76px;z-index:80;display:flex;flex-direction:column;gap:10px;width:min(420px,calc(100vw - 32px))}
+.toast{display:flex;gap:12px;align-items:flex-start;border-radius:12px;padding:12px 14px;background:#141A24;border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14px;font-weight:600;transition:opacity .3s,transform .3s}
+.toast.hide{opacity:0;transform:translateY(-8px)}
+.toast i{width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px}
+.toast.ok{border-left:4px solid var(--green)}.toast.ok i{background:var(--green);color:#06140d}
+.toast.err{border-left:4px solid var(--red)}.toast.err i{background:var(--red);color:#1a0b08}
+.toast.info{border-left:4px solid var(--blue)}.toast.info i{background:var(--blue);color:#06111f}
+.toast p{margin:0;flex:1;overflow-wrap:anywhere}
+.toast button{min-height:0;padding:0 4px;background:none;border:0;color:var(--muted);font-size:18px;line-height:1}
+.toast a{margin-left:auto}
+.modal-scrim{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.modal-scrim[hidden]{display:none}
+.modal{width:460px;max-width:100%;background:#141A24;border:1px solid var(--line2);border-top:3px solid var(--red);border-radius:16px;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modal.calm{border-top-color:var(--yellow)}
+.modal h3{margin:0 0 8px;font-family:var(--cond);font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+.modal p{margin:0 0 14px;color:var(--soft);font-size:14px;white-space:pre-line}
+.modal label{margin-bottom:14px}
+.modal input{width:100%}
+.modal .acts{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.empty{border:1px dashed var(--line2);border-radius:var(--r);padding:22px 20px;text-align:center;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:6px}
+.empty b{font-size:15px;color:var(--text)}
+.empty span{color:var(--muted);font-size:13.5px;max-width:60ch}
+.empty .btn,.empty button{margin-top:6px}
+.dz{margin-top:24px}
+.dz>.card-h h2{color:var(--red)}
+.dz .srow:first-of-type{border-top:0}
+.fbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin:-4px 0 18px}
+.fbar .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fbar .lbl{font-size:12px;color:var(--muted);font-weight:700}
+.fbar .grp.na{opacity:.45}
+.fbar .grp.na .lbl::after{content:" · bu sayfada kullanılmaz";font-weight:600}
+.fbar select,.fbar input{min-height:36px;padding:5px 10px}
+.fbar select{padding-right:30px}
+.fbar .ossw a{padding:5px 12px}
+.fbar form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.legend .b{margin-right:2px}
+.help-box h2{font-size:17px;margin:0 0 10px}
+details.more{margin-top:16px}
+details.more>summary{cursor:pointer;color:var(--soft);font-weight:700;list-style:none;display:flex;align-items:center;gap:8px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.more[open]>summary::before{transform:rotate(45deg)}
+details.more[open]>summary{margin-bottom:12px}
+.idc{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;letter-spacing:.02em}
+.copy{min-height:0;padding:2px 6px;font-size:12px;margin-left:4px;background:none;border:1px solid var(--line2);color:var(--muted)}
+td .nm{font-weight:700;color:var(--text);text-decoration:none}
+td a.nm::after{content:" ›";color:var(--yellow)}
+tr.grp td{background:#121823!important;color:var(--soft);font-family:var(--cond);font-size:15px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;padding:8px 14px}
+tr.grp td small{color:var(--faint);font-family:Barlow,system-ui,sans-serif;letter-spacing:0;text-transform:none;font-weight:600;margin-left:6px}
+.rowact{display:inline-flex;gap:6px;justify-content:flex-end}
+.iconb{min-height:32px;width:32px;padding:0;border-radius:8px;background:transparent;color:var(--muted)}
+.iconb.red{color:var(--red);border-color:rgba(255,115,96,.4)}
+.iconb svg{width:16px;height:16px}
+.attn{border:1px solid rgba(255,199,44,.45);background:linear-gradient(180deg,rgba(255,199,44,.08),rgba(255,199,44,.02));border-radius:var(--r);padding:6px 10px 6px 16px;margin-bottom:16px}
+.attn.red{border-color:rgba(255,115,96,.5);background:linear-gradient(180deg,rgba(255,115,96,.08),rgba(255,115,96,.02))}
+.attn .it{display:flex;align-items:center;gap:12px;padding:8px 0;flex-wrap:wrap}
+.attn .it+.it{border-top:1px solid rgba(255,199,44,.18)}
+.attn .it p{margin:0;flex:1 1 260px;font-size:14px}
+.attn .it p b{display:block}
+.attn .it p span{color:var(--muted);font-size:13px}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.steps3>*{padding:14px 18px;background:var(--surface);text-decoration:none;color:var(--text);display:flex;flex-direction:column;gap:2px}
+.steps3>*+*{border-left:1px solid var(--line)}
+.steps3>a:hover{background:var(--hover)}
+.steps3>.on{box-shadow:inset 0 -3px 0 var(--yellow)}
+.steps3 b{display:flex;align-items:center;gap:8px;font-family:var(--cond);font-size:17px;letter-spacing:.05em;text-transform:uppercase}
+.steps3 b i{width:22px;height:22px;border-radius:50%;background:var(--yellow);color:var(--yellow-ink);font-style:normal;display:grid;place-items:center;font-size:13px}
+.steps3 span{color:var(--muted);font-size:13px}
+@media (max-width:900px){
+  .ph{padding-right:0}
+  .mtop .where{display:none}
+  .srow{flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px}
+  .srow>.ctl{justify-content:flex-start}
+  .toasts{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));right:16px}
+  .savebar{bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 12px}
+  .steps3{grid-template-columns:1fr}
+  .steps3>*+*{border-left:0;border-top:1px solid var(--line)}
+}
+/* Tables become a list of cards on a phone (3.8): every cell shows its column name. */
+@media (max-width:720px){
+  .savebar:not(.dirty) .msg,.savebar:not(.dirty) [data-revert]{display:none}
+  .savebar:not(.dirty){padding-top:8px;padding-bottom:8px}
+  .scroll.cardable{max-height:none;border:0;background:none;overflow:visible}
+  .cardable table,.cardable tbody,.cardable tr,.cardable td{display:block;width:100%}
+  .cardable thead{display:none}
+  .cardable tr{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:10px}
+  .cardable tr.grp{background:none;border:0;padding:6px 0 0;margin:6px 0 4px}
+  .cardable tr.grp td{background:none!important;padding:0}
+  .cardable td{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:5px 0;border:0;white-space:normal;text-align:right;position:static;background:none!important}
+  .cardable td:first-child{font-size:15px;font-weight:700;padding-bottom:7px;margin-bottom:3px;border-bottom:1px solid var(--line);justify-content:flex-start;text-align:left}
+  .cardable td[data-label]:not(:first-child)::before{content:attr(data-label);color:var(--muted);font-size:12.5px;font-weight:600;text-align:left;flex:none;max-width:55%}
+  .cardable td:empty,.cardable td.hidem{display:none}
+  .cardable tbody tr:hover td{background:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
 
@@ -462,10 +575,10 @@ body.testenv .side{top:30px;height:calc(100vh - 30px)}body.testenv .mtop{top:30p
 const envStrip = () => (IS_TEST_ENV ? `<div class="envstrip" role="note">TEST ORTAMI · ${esc(ENV_NAME)} <small>Oyunculara gitmez. Canlı panel ayrı.</small></div>` : '');
 const testTitle = (t) => (IS_TEST_ENV ? `[TEST] ${t}` : t);
 
-// A save that is refused ("…kaydedilmedi…") redirects back with the stored values, which would lose what was
+// A refused save (an error toast: ?kind=err) redirects back with the stored values, which would lose what was
 // typed. Each post form's values are kept in sessionStorage on submit and put back after such a redirect;
 // fields named in ?bad= (comma separated input names) are marked. Nothing is kept after a successful save.
-const KEEP_SCRIPT = `<script>(function(){var K='bb-form',m=document.querySelector('main>.flash'),fail=m&&/kaydedilmedi/i.test(m.textContent);
+const KEEP_SCRIPT = `<script>(function(){var K='bb-form',fail=!!document.querySelector('#toasts .toast.err');
 var saved;try{saved=JSON.parse(sessionStorage.getItem(K)||'null')}catch(e){}sessionStorage.removeItem(K);
 if(fail&&saved){var f=Array.prototype.find.call(document.querySelectorAll('form[method=post]'),function(x){return x.getAttribute('action')===saved.a});
 if(f){saved.v.forEach(function(p){var els=f.querySelectorAll('[name="'+p[0].replace(/"/g,'')+'"]');els.forEach(function(el){if(el.type==='radio'||el.type==='checkbox')el.checked=p[1].indexOf(el.value)>=0;else if(el.type!=='file'&&el.type!=='hidden')el.value=p[1][0]})});
@@ -476,7 +589,73 @@ document.addEventListener('submit',function(e){var f=e.target;if(!f.matches||!f.
 try{sessionStorage.setItem(K,JSON.stringify({a:f.getAttribute('action'),v:Object.keys(by).map(function(k){return[k,by[k]]})}))}catch(x){}})})();</script>`;
 const KEEP_CSS = '<style>input.invalid,select.invalid{border-color:#ff6b6b!important;box-shadow:0 0 0 2px rgba(255,107,107,.25)}</style>';
 
-export function page(path, title, body, { flash = '' } = {}) {
+// Toasts, the confirm window, save bars, "fill with defaults", dependent rows, copy buttons.
+const UX_SCRIPT = `<script>(function(){
+var D=document;
+function q(s,r){return (r||D).querySelector(s)}function qa(s,r){return Array.prototype.slice.call((r||D).querySelectorAll(s))}
+// Toasts: success and info leave after 5 s; an error stays until closed.
+qa('#toasts .toast').forEach(function(t){var x=q('button',t);if(x)x.addEventListener('click',function(){t.remove()});
+  if(!t.classList.contains('err'))setTimeout(function(){t.classList.add('hide');setTimeout(function(){t.remove()},350)},5000)});
+// Confirm window: data-confirm on a button, link or form. data-confirm-word asks to type a word first;
+// data-confirm-ok names the button; data-confirm-tone="calm" for a yellow (not red) window; data-confirm-if="field"
+// asks only when that field is filled and changed, and puts its value in place of {v}.
+var scrim=q('#modal'),box=scrim&&q('.modal',scrim),pending=null;
+function ask(el,go){var t=(el.getAttribute('data-confirm')||'Emin misin?').replace('{v}',el._v||''),w=el.getAttribute('data-confirm-word'),ok=el.getAttribute('data-confirm-ok')||'Evet, devam et',title=el.getAttribute('data-confirm-title')||'Onay';
+  box.className='modal'+(el.getAttribute('data-confirm-tone')==='calm'?' calm':'');
+  q('h3',box).textContent=title;q('p',box).textContent=t;var lab=q('label',box),inp=q('input',box),btn=q('[data-ok]',box);
+  btn.textContent=ok;btn.className=el.getAttribute('data-confirm-tone')==='calm'?'primary':'danger';
+  lab.hidden=!w;inp.value='';q('span',lab).textContent=w?('Onaylamak için '+w+' yaz'):'';btn.disabled=!!w;
+  inp.oninput=function(){btn.disabled=inp.value.trim().toLocaleUpperCase('tr-TR')!==String(w).toLocaleUpperCase('tr-TR')};
+  pending=go;scrim.hidden=false;(w?inp:btn).focus()}
+function close(){scrim.hidden=true;pending=null}
+if(scrim){q('[data-cancel]',box).addEventListener('click',close);scrim.addEventListener('click',function(e){if(e.target===scrim)close()});
+  q('[data-ok]',box).addEventListener('click',function(){var g=pending;close();if(g)g()});
+  q('input',box).addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var b=q('[data-ok]',box);if(!b.disabled)b.click()}});
+  addEventListener('keydown',function(e){if(e.key==='Escape'&&!scrim.hidden)close()})}
+D.addEventListener('submit',function(e){var f=e.target,b=e.submitter,el=b&&b.hasAttribute('data-confirm')?b:f.hasAttribute('data-confirm')?f:null;
+  if(el&&el.hasAttribute('data-confirm-if')){var fi=f.elements[el.getAttribute('data-confirm-if')];if(!fi||fi.value.trim()===''||fi.value===fi.defaultValue)el=null;else el._v=fi.value.trim()}
+  if(!el||!scrim||f.dataset.ok==='1'){f.dataset.ok='';return}
+  e.preventDefault();e.stopImmediatePropagation();ask(el,function(){f.dataset.ok='1';if(f.requestSubmit)f.requestSubmit(b||undefined);else f.submit()})},true);
+D.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-confirm]');if(!a||!scrim)return;e.preventDefault();ask(a,function(){location.href=a.href})});
+// Save bar: counts the fields that differ from the page as it opened; warns before leaving unsaved.
+qa('form[data-savebar]').forEach(function(f){var bar=q('.savebar',f)||q('.savebar[data-for="'+f.id+'"]');if(!bar)return;
+  function snap(){var o={};qa('input,select,textarea',f).concat(f.id?qa('[form="'+f.id+'"]'):[]).forEach(function(el){if(!el.name||el.type==='hidden'||el.type==='submit')return;var k=el.name+(el.type==='radio'?'':'#'+(o[el.name+'#n']=(o[el.name+'#n']||0)+1));
+    if(el.type==='radio'){if(el.checked)o[k]=el.value;else if(!(k in o))o[k]=''}else if(el.type==='checkbox')o[k]=el.checked?'1':'';else o[k]=el.value});return o}
+  var first=snap(),sent=false;f._first=first;
+  function count(){var now=snap(),n=0;Object.keys(now).forEach(function(k){if(k.slice(-2)!=='#n'&&now[k]!==first[k])n++});
+    bar.classList.toggle('dirty',n>0);var c=q('[data-count]',bar);if(c)c.textContent=n+' değişiklik';return n}
+  f.addEventListener('input',count);f.addEventListener('change',count);
+  var r=q('[data-revert]',bar);if(r)r.addEventListener('click',function(){f.reset();f.dispatchEvent(new Event('change',{bubbles:true}));count()});
+  f.addEventListener('submit',function(){sent=true});
+  addEventListener('beforeunload',function(e){if(!sent&&count()>0){e.preventDefault();e.returnValue=''}});
+  count()});
+// "Varsayılana dön": data-fill='{"name":"value",…}' fills the form (after a confirm); saving is still a Kaydet press.
+qa('[data-fill]').forEach(function(b){b.addEventListener('click',function(e){e.preventDefault();var f=b.form||b.closest('form');
+  ask(b,function(){var m=JSON.parse(b.getAttribute('data-fill'));Object.keys(m).forEach(function(n){qa('[name="'+n+'"]',f).forEach(function(el){if(el.type==='radio')el.checked=String(el.value)===String(m[n]);else if(el.type==='checkbox')el.checked=!!m[n]&&m[n]!=='0';else el.value=m[n]})});
+    f.dispatchEvent(new Event('change',{bubbles:true}))})})});
+// Rows that depend on another field: data-dim-when="name=value" dims the row while it holds.
+function dims(){qa('[data-dim-when]').forEach(function(r){var p=r.getAttribute('data-dim-when').split('='),f=r.closest('form')||D;
+  var el=qa('[name="'+p[0]+'"]',f).filter(function(x){return x.type!=='radio'||x.checked})[0];r.classList.toggle('dim',!!el&&el.value===p[1])})}
+D.addEventListener('change',dims);dims();
+// Copy buttons.
+D.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-copy]');if(!b)return;e.preventDefault();
+  if(navigator.clipboard)navigator.clipboard.writeText(b.getAttribute('data-copy')).then(function(){var t=b.textContent;b.textContent='Kopyalandı';setTimeout(function(){b.textContent=t},1200)})});
+})();</script>`;
+const MODAL = `<div id="modal" class="modal-scrim" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle"><h3 id="mtitle">Onay</h3><p></p><label hidden><span></span><input autocomplete="off" autocapitalize="characters"></label><div class="acts"><button type="button" data-cancel>Vazgeç</button><button type="button" data-ok class="danger">Evet, devam et</button></div></div></div>`;
+
+/** A refused save, a warning or plain news: from ?kind= when the action set it, else read from the message. */
+export function flashKind(msg, kind = '') {
+  if (['ok', 'err', 'info'].includes(kind)) return kind;
+  if (!msg) return '';
+  if (/kaydedilmedi|gönderilmedi|yüklenmedi|yayınlanmadı|eklenmedi|silinmedi|üretilmedi|açılmadı|başlatılmadı|değiştirilmedi|olmalı|geçersiz|gerekli|okunamadı|bulunamadı|yazılmadı|seçilmedi|yalnızca artabilir|zaten|olamaz|izin yok|hata/i.test(msg)) return 'err';
+  if (/sürüyor|sıraya|başladı|bekliyor|durduruldu/i.test(msg)) return 'info';
+  return 'ok';
+}
+/** The flash options a page passes to page(): its message and kind from the address. */
+export const flashOf = (url) => ({ flash: url.searchParams.get('msg') ?? '', kind: url.searchParams.get('kind') ?? '' });
+const TOAST_ICON = { ok: '✓', err: '!', info: 'i' };
+
+export function page(path, title, body, { flash = '', kind = '' } = {}) {
   const groups = NAV_GROUPS.map(([g, items]) => `<div class="navg"><p>${esc(g)}</p>${items
     .map(([href, label, d]) => `<a href="${href}" class="${path === href ? 'on' : ''}"${path === href ? ' aria-current="page"' : ''}>${icon(d)}${esc(label)}</a>`).join('')}</div>`).join('');
   const current = NAV.find(([href]) => href === path)?.[1] ?? title;
@@ -484,6 +663,8 @@ export function page(path, title, body, { flash = '' } = {}) {
     const d = NAV.find(([h]) => h === href)[2];
     return `<a href="${href}" class="${path === href ? 'on' : ''}">${icon(d)}${esc(label)}</a>`;
   }).join('');
+  const k = flashKind(flash, kind);
+  const toast = flash ? `<div class="toast ${k}" role="${k === 'err' ? 'alert' : 'status'}"><i aria-hidden="true">${TOAST_ICON[k]}</i><p>${esc(flash)}</p><button type="button" aria-label="Kapat">×</button></div>` : '';
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0D13"><title>${esc(testTitle(title))} · Baggage Belt</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}
 <input type="checkbox" id="nav" aria-hidden="true" tabindex="-1">
@@ -495,9 +676,10 @@ export function page(path, title, body, { flash = '' } = {}) {
 <button type="button" id="bell" class="bell" aria-label="Uyarılar" aria-expanded="false" aria-controls="drawer">${icon(BELL)}<span class="badge" hidden></span></button>
 <div id="dscrim" class="dscrim"></div>
 <aside id="drawer" class="drawer" tabindex="-1" aria-label="Uyarılar"><div class="dhead"><b>Uyarılar</b><button type="button" class="iconbtn" data-close aria-label="Kapat">${icon(CLOSE)}</button></div><div id="dlist" class="dlist"><p class="muted">Yükleniyor…</p></div></aside>
-<main>${flash ? `<div class="flash" role="status">${esc(flash)}</div>` : ''}${body}</main>
+<div id="toasts" class="toasts">${toast}</div>
+<main>${body}</main>
 <nav class="tabs" aria-label="Kısayollar">${tabs}<label for="nav">${icon(MENU)}Menü</label></nav>
-</div>${SCRIPT}${KEEP_CSS}${KEEP_SCRIPT}</body></html>`;
+</div>${MODAL}${SCRIPT}${KEEP_CSS}${KEEP_SCRIPT}${UX_SCRIPT}</body></html>`;
 }
 
 export function loginPage(error = '') {
@@ -509,14 +691,18 @@ ${error ? `<p class="bad" style="margin:0">${esc(error)}</p>` : ''}
 <button class="primary" type="submit">Giriş yap</button></form></div></body></html>`;
 }
 
-/** A table: cols = [[key, label, fmt?]]. */
-export function table(rows, cols, { empty = 'Henüz veri yok.' } = {}) {
-  if (!rows.length) return `<p class="muted">${esc(empty)}</p>`;
-  return `<div class="scroll"><table><thead><tr>${cols.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows
-    .map((r) => `<tr>${cols.map(([k, , f]) => `<td>${f ? f(r[k], r) : esc(r[k] ?? '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+/**
+ * A table: cols = [[key, label, fmt?, opts?]]. On a phone it becomes a list of cards (3.8): the first
+ * column is the card's title, the others carry their column name. opts.cls sets a cell class
+ * ("hidem" hides it on a phone, "l" aligns left).
+ */
+export function table(rows, cols, { empty: none = 'Henüz veri yok.', cardable = true, cls = '' } = {}) {
+  if (!rows.length) return typeof none === 'string' && !none.startsWith('<') ? `<p class="muted">${esc(none)}</p>` : none;
+  return `<div class="scroll${cardable ? ' cardable' : ''}"><table${cls ? ` class="${cls}"` : ''}><thead><tr>${cols.map(([, l, , o]) => `<th${o?.cls ? ` class="${o.cls}"` : ''}>${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows
+    .map((r) => `<tr>${cols.map(([k, l, f, o]) => `<td data-label="${esc(l)}"${o?.cls ? ` class="${o.cls}"` : ''}>${f ? f(r[k], r) : esc(r[k] ?? '–')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-export const cards = (items) => `<div class="cards">${items.map(([label, v]) => `<div class="card"><span>${esc(label)}</span><b>${esc(v ?? '–')}</b></div>`).join('')}</div>`;
+export const cards = (items) => `<div class="cards">${items.map(([label, v, sub]) => `<div class="card"><span>${esc(label)}</span><b>${esc(v ?? '–')}</b>${sub ? `<small class="muted">${esc(sub)}</small>` : ''}</div>`).join('')}</div>`;
 
 /** A simple bar chart: points = [[label, value]]. */
 export function bars(points) {
@@ -525,4 +711,100 @@ export function bars(points) {
   return `<div class="bar${points.length > 16 ? ' many' : ''}${points.length > 8 ? ' n8' : ''}">${points.map(([l, v]) => `<div title="${esc(l)}: ${esc(v)}"><small>${esc(v)}</small><i style="--h:${((Number(v) || 0) / max).toFixed(3)}"></i><small>${esc(l)}</small></div>`).join('')}</div>`;
 }
 
-export const pct = (v) => (v === null || v === undefined ? '–' : `${v}%`);
+// ---------------------------------------------------------------- numbers, dates (3.14)
+const TZ = 'Europe/Istanbul';
+const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const parts = (d) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
+const asDate = (v) => (v instanceof Date ? v : typeof v === 'number' ? new Date(v < 1e12 ? v * 1000 : v) : new Date(v));
+export const fmt = {
+  /** 12.500 */
+  num: (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? '–' : nf0.format(Number(v))),
+  /** %45, %4,5 (a decimal only under 10) */
+  pct: (v) => (v === null || v === undefined || v === '' || Number.isNaN(Number(v)) ? '–' : `%${(Math.abs(Number(v)) < 10 ? nf1 : nf0).format(Number(v))}`),
+  /** $15,96 */
+  usd: (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? '–' : `${Number(v) < 0 ? '−' : ''}$${nf2.format(Math.abs(Number(v)))}`),
+  /** 17 Ara 2026 (the year left out when it is this year, unless full) */
+  date: (v, full = false) => { if (v === null || v === undefined || v === '') return '–'; const d = asDate(v); if (Number.isNaN(+d)) return String(v); const p = parts(d), y = parts(new Date()).year; return `${Number(p.day)} ${MONTHS[p.month - 1]}${full || p.year !== y ? ` ${p.year}` : ''}`; },
+  /** 17 Ara, 14:05 (Istanbul time) */
+  dateTime: (v, full = false) => { if (v === null || v === undefined || v === '') return '–'; const d = asDate(v); if (Number.isNaN(+d)) return String(v); const p = parts(d); return `${fmt.date(d, full)}, ${p.hour}:${p.minute}`; },
+  /** A calendar day kept as YYYY-MM-DD (no time zone): 17 Ara 2026 */
+  day: (s, full = false) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? '')); if (!m) return String(s ?? '–'); return `${Number(m[3])} ${MONTHS[m[2] - 1]}${full || m[1] !== parts(new Date()).year ? ` ${m[1]}` : ''}`; },
+  /** 3 sa önce / dün 14:05 / 17 Ara, 14:05 */
+  rel: (v) => { if (!v) return '–'; const d = asDate(v), s = (Date.now() - d) / 1000; if (s < 60) return 'az önce'; if (s < 3600) return `${Math.floor(s / 60)} dk önce`; if (s < 86400) return `${Math.floor(s / 3600)} sa önce`; if (s < 172800) { const p = parts(d); return `dün ${p.hour}:${p.minute}`; } return fmt.dateTime(d); },
+};
+export const pct = fmt.pct;
+
+// ---------------------------------------------------------------- components (part 3)
+const attrs = (o = {}) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false).map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${esc(v)}"`)).join('');
+
+/** A badge (3.9): green = players see it, yellow = waiting, red = problem, grey = neutral, info = a label. */
+export const badge = (kind, text, title) => `<span class="b${kind ? ` ${kind}` : ''}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
+/** "1.2+": only the game's 1.2 and later use it. */
+export const since = (v) => badge('info', `${v}+`, `Yalnızca oyunun ${v} ve sonraki sürümleri kullanır.`);
+
+/** Page head (3.1): title, one line on what the page is for, one main action on the right, tabs under it. */
+export function header(title, desc = '', { actions = '', tabs = '' } = {}) {
+  return `<div class="ph"><div><h1>${esc(title)}</h1>${desc ? `<p>${desc}</p>` : ''}</div>${actions ? `<div class="act">${actions}</div>` : ''}</div>${tabs}`;
+}
+
+/** In-page tabs (2.4): items = [[key, label, count?]]; the first is the default (no ?tab=). */
+export function tabs(base, items, active, keep = {}) {
+  const href = (key) => { const q = new URLSearchParams(keep); if (key) q.set('tab', key); const t = q.toString(); return `${base}${t ? `?${t}` : ''}`; };
+  return `<nav class="tabsbar" aria-label="Sekmeler">${items.map(([key, label, n], i) => {
+    const on = (active || items[0][0]) === key || (!active && i === 0);
+    return `<a href="${href(i === 0 ? '' : key)}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${esc(label)}${n !== undefined && n !== null ? `<small>${esc(n)}</small>` : ''}</a>`;
+  }).join('')}</nav>`;
+}
+/** The tab a page was opened on, if it is one of its own. */
+export const tabOf = (url, keys) => { const t = url.searchParams.get('tab') ?? ''; return keys.includes(t) ? t : keys[0]; };
+
+/** Two or more choices in one control (3.5): options = [[value, label]]. Sends exactly the value given. */
+export function seg(name, value, options, { sm = false, form, disabled = false, id, cls = '' } = {}) {
+  return `<span class="seg${sm ? ' sm' : ''}${cls ? ` ${cls}` : ''}" role="radiogroup">${options.map(([v, label], i) => `<label><input type="radio" name="${esc(name)}" value="${esc(v)}"${String(v) === String(value) ? ' checked' : ''}${attrs({ form, disabled, id: i === 0 ? id : undefined })}><span>${esc(label)}</span></label>`).join('')}</span>`;
+}
+/** Açık | Kapalı (3.5), sending onValue / offValue as the form did before. */
+export const toggle = (name, on, { onValue = '1', offValue = '0', labels = ['Açık', 'Kapalı'], ...o } = {}) => seg(name, on ? onValue : offValue, [[onValue, labels[0]], [offValue, labels[1]]], o);
+
+/** A number with its unit (3.4). */
+export function numField({ name, value, unit = '', min, max, step, form, disabled, required, sm = false, id, extra = {} }) {
+  return `<span class="unit${sm ? ' sm' : ''}"><input type="number" inputmode="${step && String(step).includes('.') ? 'decimal' : 'numeric'}" name="${esc(name)}" value="${esc(value ?? '')}"${attrs({ min, max, step: step ?? 1, form, disabled, required, id, ...extra })}>${unit ? `<em>${esc(unit)}</em>` : ''}</span>`;
+}
+
+/** A setting row (3.3): name, one line on what it does, default and limits, the control on the right. */
+export function settingRow({ label, help = '', def = '', control = '', changed = false, dimWhen, dimNote = '', wide = false, id, cls = '' }) {
+  return `<div class="srow${wide ? ' wide' : ''}${cls ? ` ${cls}` : ''}"${attrs({ 'data-dim-when': dimWhen, id })}><div class="sl"><b>${label}${changed ? `<i class="chg" title="Varsayılandan farklı"></i>` : ''}</b>${help ? `<span class="help">${help}</span>` : ''}${def ? `<span class="def">${def}</span>` : ''}${dimNote ? `<span class="dimnote">${esc(dimNote)}</span>` : ''}</div><div class="ctl">${control}</div></div>`;
+}
+/** "Varsayılan 8 · 1–500 arası" */
+export const defLine = (def, min, max, unit = '') => [def !== undefined && def !== null && def !== '' ? `Varsayılan ${esc(def)}${unit ? ` ${esc(unit)}` : ''}` : '', min !== undefined && max !== undefined ? `${fmt.num(min)}–${fmt.num(max)} arası` : ''].filter(Boolean).join(' · ');
+
+/** A settings card (3.2): one subject, one title, at most one badge. */
+export const setCard = (title, rows, { badge: b = '', id, cls = '' } = {}) => `<section class="panel setcard${cls ? ` ${cls}` : ''}"${id ? ` id="${esc(id)}"` : ''}><div class="card-h"><h2>${esc(title)}</h2>${b}</div>${rows}</section>`;
+
+/** The save bar (3.6): one per form, sticks to the bottom, counts changes. */
+export function saveBar({ note, button = 'Kaydet', name, value, extra = '', revert = true } = {}) {
+  const n = note ?? 'Oyuncular bir sonraki açılışta alır.';
+  return `<div class="savebar"><span class="msg"><span class="z">Değişiklik yok. ${esc(n)}</span><span class="n"><b data-count>0 değişiklik</b> kaydedilmedi. ${esc(n)}</span></span><span class="btns">${extra}${revert ? '<button type="button" class="ghost" data-revert>Vazgeç</button>' : ''}<button class="primary save"${attrs({ name, value })}>${esc(button)}</button></span></div>`;
+}
+/** "Varsayılana dön" for a save bar: fills the form with defaults after a confirm; saving is still Kaydet. */
+export const resetButton = (defaults, text = 'Varsayılana dön') => `<button type="button" class="ghost" data-fill="${esc(JSON.stringify(defaults))}" data-confirm="Formdaki bütün değerler varsayılana dönsün mü? Kaydet'e basmadan hiçbir şey değişmez." data-confirm-tone="calm" data-confirm-ok="Varsayılanları doldur" data-confirm-title="Varsayılana dön">${esc(text)}</button>`;
+
+/** Empty state (3.12): what is missing, why, what to do. */
+export const empty = ({ title, why = '', action = '' }) => `<div class="empty"><b>${esc(title)}</b>${why ? `<span>${why}</span>` : ''}${action}</div>`;
+
+/** Danger zone (3.11): the red-edged box at the end of a page. */
+export const dangerZone = (inner, title = 'Tehlikeli alan') => `<section class="panel setcard danger-zone dz"><div class="card-h"><h2>${esc(title)}</h2></div>${inner}</section>`;
+
+/** The "Bilmen gerekenler" box (3.10). items: list of HTML strings, or one HTML block. */
+export const helpBox = (items, title = 'Bilmen gerekenler') => `<section class="panel help-box"><h2>${esc(title)}</h2>${Array.isArray(items) ? `<ul class="notes">${items.map((i) => `<li>${i}</li>`).join('')}</ul>` : items}</section>`;
+
+/** A short id with a copy button (3.8). */
+export const shortId = (id, n = 8) => (id ? `<span class="idc" title="${esc(id)}">${esc(String(id).slice(0, n))}…</span><button type="button" class="copy" data-copy="${esc(id)}" aria-label="Kimliği kopyala">kopyala</button>` : '–');
+
+/** A collapsed "Gelişmiş" block. */
+export const more = (summary, inner, open = false) => `<details class="more"${open ? ' open' : ''}><summary>${esc(summary)}</summary>${inner}</details>`;
+
+/** The attention box at the top of a page: items = [{title, text, href, link, level}]. */
+export const attention = (items, title = 'Dikkat') => (items.length ? `<div class="attn${items.some((i) => i.level === 'red') ? ' red' : ''}"><h2 class="small" style="margin:6px 0 0;font-size:12px;color:var(--yellow)">${esc(title)}</h2>${items.map((i) => `<div class="it"><p><b>${esc(i.title)}</b>${i.text ? `<span>${esc(i.text)}</span>` : ''}</p>${i.href ? `<a class="btn" href="${esc(i.href)}">${esc(i.link || 'Git')} →</a>` : ''}</div>`).join('')}</div>` : '');

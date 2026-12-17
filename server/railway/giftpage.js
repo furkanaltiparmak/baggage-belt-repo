@@ -2,7 +2,7 @@
 // player ID the game shows in Settings (save.pid). Version 1.1 and later ask GET /gifts.json?pid=…
 // when they open, show what is waiting, and report what was taken with POST /gifts/claim
 // {pid, ids}. Each gift is taken once. Nothing here is tied to a person: only the random ID.
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
 
 export const GIFTS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS gifts (
@@ -85,7 +85,7 @@ export async function giftPage(db, url) {
       <td>${esc(what(g))}</td>
       <td>${g.note ? `“${esc(g.note)}”` : '<span class="muted">not yok</span>'}${g.label ? `<br><span class="muted small">${esc(g.label)}</span>` : ''}</td>
       <td>${g.claimed ? `<span class="tag green">alındı</span> <span class="muted small">${esc(fmt(g.claimed))}</span>` : '<span class="tag yellow">bekliyor</span>'}</td>
-      <td>${g.claimed ? '' : `<form method="post" action="/gifts/cancel" onsubmit="return confirm('Bu hediye iptal edilsin mi? Oyuncu almadıysa hiç görmez.')"><input type="hidden" name="id" value="${g.id}"><button class="link">İptal et</button></form>`}</td>
+      <td>${g.claimed ? '' : `<form method="post" action="/gifts/cancel" data-confirm="Bu hediye iptal edilsin mi? Oyuncu henüz almadı; iptal edilince hiç görmez." data-confirm-ok="Hediyeyi iptal et" data-confirm-title="Hediyeyi iptal et"><input type="hidden" name="id" value="${g.id}"><button class="link">İptal et</button></form>`}</td>
     </tr>`).join('');
   const body = `<div class="top"><div><h1>Hediye gönder</h1><p class="muted" style="margin:0">Bir oyuncuya jeton ve güçlendirici gönder. Oyuncu oyunu bir sonraki açışında görür (1.1 ve sonrası). Hediye kayıtları gönderildikten 24 ay sonra kendiliğinden silinir.</p></div></div>
     <div class="settings-grid">
@@ -118,7 +118,7 @@ export async function giftPage(db, url) {
       <form method="get" action="/gifts" class="row" style="gap:8px"><input name="q" value="${esc(q)}" placeholder="Oyuncu kimliğiyle ara" aria-label="Oyuncu kimliğiyle ara" style="width:260px">${q ? '<a href="/gifts" class="btn">Temizle</a>' : ''}<button class="btn">Ara</button></form></div>
     ${q ? `<p class="muted small">${list.rows.length} hediye, kimliği <code>${esc(q)}</code> ile başlayan oyunculara.</p>` : ''}
     ${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Tarih</th><th>Oyuncu</th><th>Hediye</th><th>Not</th><th>Durum</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : (q ? '<p class="muted">Bu aramayla hediye yok.</p>' : '<p class="muted">Henüz hediye gönderilmedi.</p>')}`;
-  return page('/gifts', 'Hediye gönder', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/gifts', 'Hediye gönder', body, flashOf(url));
 }
 
 export async function giftAction(db, path, form) {

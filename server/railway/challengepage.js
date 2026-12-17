@@ -7,7 +7,8 @@ import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { LANG_TR, LANGS, work } from './editor.js';
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
+import { botName } from './terms.js';
 
 export const CHALLENGE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS challenges (
@@ -105,7 +106,7 @@ function form(c) {
       <div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div></div>
     <div class="setrow"><div><b>Paket</b><span>Bölüm sayısı, hakem bot ve çarpan (şehirlerdeki gibi). Paket başlayınca bölümler kilitlenir.</span></div>
       <div class="nctl"><label>Bölüm<input name="len" value="${c?.len ?? 10}" inputmode="numeric" style="width:80px" ${dis}></label>
-        <label>Hakem bot<select name="bot" data-bot-for="mult" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+        <label>Hakem bot<select name="bot" data-bot-for="mult" ${dis}>${BOTS.map((b) => `<option value="${b.id}" ${b.id === (c?.bot ?? 'b3') ? 'selected' : ''}>${esc(botName(b.id))}</option>`).join('')}</select></label>
         <label>Çarpan<select name="mult" data-plain ${dis}>${[...new Set([...presetsFor(c?.bot ?? 'b3'), one])].sort((a, b) => a - b).map((p) => `<option value="${p}" ${p === one ? 'selected' : ''}>×${p}</option>`).join('')}</select></label></div></div>
     <div class="setrow"><div><b>Ödül</b><span>Her bölüm normal ödülünü verir; jokersiz ve reklamsız geçilen bölüm 2 katını. Paketin hepsini bitirene ek bonus.</span></div>
       <div class="unit"><input name="bonus" value="${c?.bonus ?? 500}" inputmode="numeric"><em>jeton bonus</em></div></div>
@@ -137,7 +138,7 @@ export async function challengePage(db, url) {
       const s = statOf(edit.id, k);
       const n = genLevel(k);
       return `<tr><td>${k}</td><td>${esc(TIER_NAMES[r?.info?.tier ?? tierFor(n)])}</td>
-        <td>${!r ? '<span class="muted">üretilmedi</span>' : r.info?.bot ? `${esc(botById(r.info.bot).name)} <b class="${r.info.inBand === false ? 'bad' : 'good'}">${pct(r.info.wr)}</b>` : '<span class="muted" title="Üretim bilgisi yok (ör. canlıdan kopyalanmış bölüm)">bilinmiyor</span>'}</td>
+        <td>${!r ? '<span class="muted">üretilmedi</span>' : r.info?.bot ? `${esc(botName(r.info.bot))} <b class="${r.info.inBand === false ? 'bad' : 'good'}">${pct(r.info.wr)}</b>` : '<span class="muted" title="Üretim bilgisi yok (ör. canlıdan kopyalanmış bölüm)">bilinmiyor</span>'}</td>
         <td><span class="bots3">${r?.info ? `${pct(r.info.bots?.b0)} · ${pct(r.info.bots?.b3)} · ${pct(r.info.bots?.h10)}` : '–'}</span></td>
         <td>${s.players ?? 0}</td><td>${s.winners ?? 0}</td><td>${s.clean ?? 0}</td>
         <td>${r ? `<a class="btn primary" href="/play/play.html?lv=${n}&src=ch&c=${edit.id}">▶</a>` : ''}${r && !locked ? ` <form method="post" action="/challenge/regen" class="inline"><input type="hidden" name="id" value="${edit.id}"><input type="hidden" name="k" value="${k}"><button>Yeniden üret</button></form>` : ''}</td></tr>`;
@@ -145,20 +146,20 @@ export async function challengePage(db, url) {
     const done = stats.rows.filter((r) => r.cid === edit.id).reduce((t, r) => Math.max(t, Number(r.done ?? 0)), 0);
     detail = `<h2 id="paket">Bölümler</h2>
       ${running?.cid === edit.id ? `<div class="flash">Üretiliyor: ${running.done} / ${running.total}. Sayfayı yenileyince ilerleme görünür.</div>` : Number(edit.made) < edit.len ? `<div class="flash">${edit.made} / ${edit.len} bölüm hazır. <form method="post" action="/challenge/fill" class="inline"><input type="hidden" name="id" value="${edit.id}"><button class="primary">Eksikleri üret</button></form></div>` : ''}
-      <div class="scroll"><table><thead><tr><th>#</th><th>Tür</th><th>Hakem</th><th>B0 · B3 · H10</th><th>Deneyen</th><th>Geçen</th><th>Yardımsız geçen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>#</th><th>Tür</th><th>Hakem</th><th>Acemi · Dikkatli · Usta</th><th>Deneyen</th><th>Geçen</th><th>Yardımsız geçen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted small">Paketi bitiren oyuncu: <b>${done}</b>. Oyuncular paket tamamen hazır olmadan görmez.</p>`;
   }
   const rows = list.rows.map((c) => {
     const s = stateOf(c);
     return `<tr><td><a href="/challenge?c=${c.id}#paket">#${c.id} ${esc(c.title?.tr ?? '')}</a></td><td><span class="tag ${s === 'yayında' ? 'green' : s === 'zamanlandı' ? 'yellow' : ''}">${s}</span></td>
-      <td>${esc(fmt(c.starts))} → ${esc(fmt(c.ends))}</td><td>${c.made} / ${c.len}</td><td>${esc(botById(c.bot).name)}</td><td>${c.bonus}</td><td>${c.from_level ?? 21}. bölüm</td>
-      <td>${s === 'zamanlandı' ? `<form method="post" action="/challenge/delete" class="inline" onsubmit="return confirm('Paket silinsin mi?')"><input type="hidden" name="id" value="${c.id}"><button class="danger">Sil</button></form>` : ''}</td></tr>`;
+      <td>${esc(fmt(c.starts))} → ${esc(fmt(c.ends))}</td><td>${c.made} / ${c.len}</td><td>${esc(botName(c.bot))}</td><td>${c.bonus}</td><td>${c.from_level ?? 21}. bölüm</td>
+      <td>${s === 'zamanlandı' ? `<form method="post" action="/challenge/delete" class="inline" data-confirm="Bu zamanlanmış paket silinsin mi? Henüz oyuncuya gitmedi; geri alınamaz." data-confirm-ok="Sil" data-confirm-title="Paketi sil"><input type="hidden" name="id" value="${c.id}"><button class="danger">Sil</button></form>` : ''}</td></tr>`;
   }).join('');
   const body = `<div class="top"><div><h1>Meydan okuma</h1><p class="muted" style="margin:0">Belirli tarihlerde açık özel bölüm paketleri. Ana ekranda bir kartla görünür (oyunun 1.1.0 ve sonraki sürümleri).</p></div></div>
     ${form(edit)}
     ${detail}
     <h2>Paketler</h2>${list.rows.length ? `<div class="scroll"><table><thead><tr><th>Paket</th><th>Durum</th><th>Tarih</th><th>Bölüm</th><th>Hakem</th><th>Bonus</th><th>Açılış</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Henüz paket yok.</p>'}`;
-  return page('/challenge', 'Meydan okuma', body + MULT_FIT_SCRIPT, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/challenge', 'Meydan okuma', body + MULT_FIT_SCRIPT, flashOf(url));
 }
 
 export async function challengeAction(db, path, f) {
@@ -219,5 +220,5 @@ export async function challengeAction(db, path, f) {
   } else cid = (await db.query('INSERT INTO challenges (title, starts, ends, len, bot, mult, bonus, created, from_level) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id', [...vals, now(), from])).rows[0].id;
   void fill(db, cid);
   cache = null;
-  return back(`Kaydedildi; ${len} bölüm arka planda üretiliyor (${botById(bot).name} ×${m}).`, cid);
+  return back(`Kaydedildi; ${len} bölüm arka planda üretiliyor (${botName(bot)} ×${m}).`, cid);
 }

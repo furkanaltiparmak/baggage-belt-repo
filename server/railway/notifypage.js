@@ -4,7 +4,7 @@
 // {notify: {...}} only when switched on; the game (1.1 and later) asks for permission after the
 // first daily gift and reports "notify" events ({k, act: "perm" | "deny" | "open"}).
 import { LANG_TR, LANGS } from './editor.js';
-import { esc, page } from './ui.js';
+import { esc, page, flashOf } from './ui.js';
 
 const DEFAULTS = {
   // On unless switched off in the panel (an emergency stop): nothing reaches a player who has not
@@ -136,7 +136,7 @@ export async function notifyPage(db, url) {
           <li>Günde birden fazla bildirim oyuncuyu bildirimleri kapatmaya iter.</li></ul></div>
       </div>
     </div>`;
-  return page('/notify', 'Bildirimler', body, { flash: url.searchParams.get('msg') ?? '' });
+  return page('/notify', 'Bildirimler', body, flashOf(url));
 }
 
 /** Longest notification text the panel saves: the game cuts at 160 (src/services/panel.ts), 120 stays whole. */

@@ -273,7 +273,7 @@ async function player(db, pid, url) {
     ])}
     ${giftSection}
     <h2>Son 300 olay</h2>${table(tl.rows, [['ts', 'Zaman (UTC)', (v) => esc(when(v))], ['name', 'Ne oldu', (v, r) => describe(r)]])}
-    <h2>Veri silme</h2><div class="panel"><form method="post" action="/privacy/delete" class="row" onsubmit="return confirm('Bu oyuncunun bütün olayları kalıcı olarak silinecek. Emin misin?')">
+    <h2>Veri silme</h2><div class="panel"><form method="post" action="/privacy/delete" class="row" data-confirm="Bu oyuncunun bütün olayları kalıcı olarak silinecek. Geri alınamaz." data-confirm-word="SİL" data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Oyuncu verisini sil">
       <input type="hidden" name="pid" value="${esc(pid)}"><span class="muted small" style="flex:1">Oyuncu verilerinin silinmesini isterse bu kimlikle gelen bütün olaylar kalıcı olarak silinir.</span><button class="danger">Bu oyuncunun verisini sil</button></form></div>`;
   return page('/players', `Oyuncu ${short(pid)}`, body);
 }
