@@ -2,10 +2,10 @@
 // Designer's v3 art code, imported unchanged by scripts/v3-import.mjs from kaynak/kit.js. Do not edit by hand:
 // change the source and import it again.
 // Drawing kit for the new theme wallpapers, in game units (the stage is 780 wide).
-export const NT_KIT = (Z, ART, hex, pal) => {
+export const NT_KIT = (Z, ART, hex, pal, pre = '') => {
   const D = [];
   let n = 0;
-  const uid = (p) => `${p}${++n}`;
+  const uid = (p) => `${pre}${p}${++n}`;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const K = {

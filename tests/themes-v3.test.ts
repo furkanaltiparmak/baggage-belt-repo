@@ -1,4 +1,4 @@
-// v3 board themes (src/game/v3): the picture builds for every theme, on small, tall and wide screens and
+// v3 board themes (src/game/v3): the picture builds for every theme, on small, tall, wide and landscape screens and
 // small, middle and big boards, with no broken numbers, every animation turned into a moving piece, and
 // within the size budget (docs/design/temalar-v3.md).
 import { readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ function zone(vw: number, vh: number, cols: number, rows: number): Zone {
 }
 
 const kz = JSON.parse(readFileSync(new URL('../src/game/kz/art/istanbul.json', import.meta.url), 'utf8'));
-const screens: [string, number, number][] = [['9:16', 780, 1387], ['9:20', 780, 1733], ['tablet', 1040, 1387], ['wide', 1400, 1387]];
+const screens: [string, number, number][] = [['9:16', 780, 1387], ['9:20', 780, 1733], ['tablet', 1040, 1387], ['wide', 1400, 1387], ['landscape 1280x800', 2701, 1688]];
 const boards: [number, number][] = [[3, 3], [6, 6], [7, 8]];
 for (const th of V3_THEMES) {
   for (const [name, vw, vh] of screens) for (const [c, r] of boards) {

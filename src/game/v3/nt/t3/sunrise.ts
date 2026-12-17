@@ -31,10 +31,35 @@ import { NT3_THEMES } from '../registry.ts';
   }
   T.sunrise = {
     base: 0x3a2233,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The airfield widens: a hangar in shadow on the far left with a windsock catching the dawn breeze; on the sun
+      // side a second jet just lifting off, leaving a thin gilded contrail.
+      const hz = g.y + g.h * 0.66;
+      if (B.has(-1)) { const o0 = o.length;
+        const w = 210, x0 = B.at(-1, 250), h = 58, b = hz + 3;
+        o += `<path d="M${x0} ${b} V${b - h * 0.55} Q${x0 + w / 2} ${b - h * 1.35} ${x0 + w} ${b - h * 0.55} V${b} Z" fill="#3a2236"/>`;
+        o += `<path d="M${x0 + w * 0.5} ${b - h * 0.95} Q${x0 + w * 0.78} ${b - h * 0.9} ${x0 + w} ${b - h * 0.55}" stroke="#ffb98a" stroke-width="2" fill="none" opacity=".6"/>`;
+        o += `<rect x="${x0 + w * 0.22}" y="${b - h * 0.5}" width="${w * 0.56}" height="${h * 0.5}" fill="#ffcf8a" opacity=".22"/>`;
+        for (let i = 1; i < 6; i++) o += `<path d="M${f1(x0 + w * 0.22 + w * 0.56 * i / 6)} ${f1(b - h * 0.5)} v${f1(h * 0.5)}" stroke="#3a2236" stroke-width="1.5"/>`;
+        const wx = x0 + w + 40;
+        o += `<path d="M${wx} ${b} v-46" stroke="#2a1828" stroke-width="2"/><path d="M${wx} ${b - 46} l26 4 l-1 7 l-25 1 Z" fill="#ff8a4a"><animateTransform attributeName="transform" type="rotate" values="0 ${wx} ${b - 42};-5 ${wx} ${b - 42};0 ${wx} ${b - 42}" dur="4s" repeatCount="indefinite"/></path>`;
+        // (horizon piece: stays at its own distance, not enlarged)
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 150), y = hz - 170;
+        o += `<path d="M${f1(x - 10)} ${f1(y + 6)} L${f1(x - 230)} ${f1(y + 92)}" stroke="#ffe0b8" stroke-width="2.4" opacity=".35" stroke-linecap="round"/>`;
+        o += `<g transform="rotate(-14 ${x} ${y})" opacity=".85">${plane(K, x, y, 0.42)}</g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(19);
       const hz = g.y + g.h * 0.66; // horizon behind the board's lower third
-      const sx = Z.R - 26, sy = hz - 4; // the sun at the right end of the runway
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.R - 26, sy = hz - 4; // the sun at the right end of the runway
       let o = K.bg([[0, '#24183f'], [0.3, '#4a2752'], [0.55, '#8c3f5d'], [0.75, '#d46a5a'], [0.9, '#f59b5e'], [1, '#ffc27a']]);
       // sky warms toward the sun: a horizontal wash, strongest at the right
       o += `<rect x="${Z.L}" y="${Z.T}" width="${Z.W}" height="${hz - Z.T}" fill="${K.lin([[0, '#ffb070', 0], [0.6, '#ffb070', 0.1], [1, '#ffcf8a', 0.38]], 0, 0, 1, 0)}"/>`;
@@ -69,6 +94,8 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 16; i++) { const t = Math.pow((i + 1) / 17, 1.5); o += `<circle cx="${f1(sx - 60 + (Z.L - 40 - sx + 60) * t)}" cy="${f1(hz + 3 + (ry0 + 40 - hz) * t * 0.9)}" r="${f1(0.6 + t * 1.8)}" fill="#6fb3ff" opacity=".7"/>`; }
       // approach lights running toward the sun, one after another (the one bright loop)
       for (let i = 0; i < 12; i++) { const t = Math.pow((i + 1) / 13, 1.6); const lx = sx - 12 + ((rl + rr) / 2 - sx + 12) * t, ly2 = hz + 1 + (ry0 + 60 - hz - 1) * t; for (const off of [-1, 1]) o += `<circle cx="${f1(lx + off * (8 + t * 70))}" cy="${f1(ly2)}" r="${f1(0.8 + t * 2.4)}" fill="#fff4d6" opacity=".25"><animate attributeName="opacity" values=".25;1;.25;.25" keyTimes="0;.08;.2;1" dur="2.4s" begin="${-(12 - i) * 0.2}s" repeatCount="indefinite"/></circle>`; }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: a jet on the taxiway catching the sun, long shadow to the left
       const ps = clamp(Z.W / 600, 1.2, 1.7), pxp = Z.R - 120 * ps, pyp = Math.max(Z.gb + 40, ry0 - 8);
       if (pyp - 34 * ps > Z.gb + 4) o += `<ellipse cx="${pxp - 40 * ps}" cy="${pyp + 15 * ps}" rx="${80 * ps}" ry="${5 * ps}" fill="#1a0e18" opacity=".45"/>` + plane(K, pxp, pyp, ps);

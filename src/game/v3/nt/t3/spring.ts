@@ -26,6 +26,27 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.spring = {
     base: 0x3a6a4a,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The meadow widens: a white picket gate with a climbing rose on the left, and a pair of beehives by a young
+      // tree on the right. The tulip stripes stay in the far layer.
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 200);
+        for (let px = x0; px < F.L + 20; px += 16) o += `<path d="M${px} ${top + 6} v-34 l4 -6 l4 6 v34 Z" fill="#ffffff" stroke="#c8d0c0" stroke-width="1"/>`;
+        o += `<path d="M${x0 - 4} ${top - 10} H${F.L + 24} M${x0 - 4} ${top - 22} H${F.L + 24}" stroke="#ffffff" stroke-width="3"/>`;
+        for (let i = 0; i < 6; i++) o += `<circle cx="${x0 + 8 + i * 9}" cy="${top - 30 + (i % 2) * 8}" r="4" fill="#ff6a8a"/>`;
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 110), b = top + 8;
+        for (let i = 0; i < 2; i++) { const hx = x + i * 40; o += `<rect x="${hx - 14}" y="${b - 30}" width="28" height="30" fill="#f2d070"/><path d="M${hx - 14} ${b - 20} h28 M${hx - 14} ${b - 10} h28" stroke="#c8a040"/><path d="M${hx - 18} ${b - 30} L${hx} ${b - 40} L${hx + 18} ${b - 30} Z" fill="#ffffff"/>`; }
+        o += `<path d="M${x + 90} ${b} v-90" stroke="#6a4a34" stroke-width="5"/><circle cx="${x + 90}" cy="${b - 104}" r="30" fill="#7ac860"/><circle cx="${x + 78}" cy="${b - 114}" r="18" fill="#9ad870"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(73);
       const hz = g.y + g.h * 0.3;
@@ -35,22 +56,25 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 3; i++) { const cx = Z.L + Z.W * (0.15 + i * 0.35), cy = Z.roadY + 70 + (i % 2) * 30; if (cy > g.y - 30) continue; o += `<g opacity=".9"><ellipse cx="${cx}" cy="${cy}" rx="46" ry="14" fill="#fff"/><ellipse cx="${cx - 18}" cy="${cy - 8}" rx="22" ry="14" fill="#fff"/><ellipse cx="${cx + 14}" cy="${cy - 10}" rx="26" ry="16" fill="#fff"/>${K.drift(20, 0, 60, i * 10)}</g>`; }
       // FAR: blue hills, a windmill on the horizon (behind the board)
       o += `<path d="M${Z.L - 20} ${hz} Q${Z.L + Z.W * 0.3} ${hz - 50} ${Z.L + Z.W * 0.6} ${hz - 24} T${Z.R + 20} ${hz - 30} V${hz + 4} H${Z.L - 20} Z" fill="#9ccbe0"/>`;
-      const wx = Z.L + Z.W * 0.74;
+      const C = Z.F || Z; // windmill and the stripes' vanishing point follow the focus scene (no seam, no second windmill)
+      const wx = C.L + C.W * 0.74;
       o += `<path d="M${wx - 8} ${hz - 4} L${wx - 5} ${hz - 46} H${wx + 5} L${wx + 8} ${hz - 4} Z" fill="#e8e2d6"/><path d="M${wx - 7} ${hz - 46} L${wx} ${hz - 56} L${wx + 7} ${hz - 46} Z" fill="#8a5a3a"/>`;
       o += `<g transform="translate(${wx} ${hz - 50})"><g>${[0, 90, 180, 270].map((a) => `<rect x="-2" y="-34" width="4" height="32" fill="#f6f2ea" transform="rotate(${a})"/>`).join('')}<animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="24s" repeatCount="indefinite"/></g><circle r="3" fill="#8a5a3a"/></g>`;
       // tulip fields: coloured stripes converging to the horizon (behind the board)
       const cols = ['#e5334f', '#ffd23f', '#ff7aa8', '#f6f2ea', '#b06ae0', '#ff8a3a'];
-      const vx = Z.cx + Z.W * 0.1, n = 14;
+      const vx = C.cx + C.W * 0.1, n = 14, i0 = Z.farOnly ? -10 : 0, i1 = Z.farOnly ? n + 10 : n;
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="#5aa450"/>`;
-      for (let i = 0; i < n; i++) {
-        const x1 = Z.L - Z.W * 0.6 + (Z.W * 2.2 * i) / n, x2 = Z.L - Z.W * 0.6 + (Z.W * 2.2 * (i + 0.55)) / n;
-        o += `<path d="M${f1(vx + (x1 - vx) * 0.02)} ${hz} L${f1(vx + (x2 - vx) * 0.02)} ${hz} L${f1(x2)} ${BZ} L${f1(x1)} ${BZ} Z" fill="${cols[i % cols.length]}" opacity=".5"/>`;
+      for (let i = i0; i < i1; i++) {
+        const x1 = C.L - C.W * 0.6 + (C.W * 2.2 * i) / n, x2 = C.L - C.W * 0.6 + (C.W * 2.2 * (i + 0.55)) / n;
+        o += `<path d="M${f1(vx + (x1 - vx) * 0.02)} ${hz} L${f1(vx + (x2 - vx) * 0.02)} ${hz} L${f1(x2)} ${BZ} L${f1(x1)} ${BZ} Z" fill="${cols[((i % cols.length) + cols.length) % cols.length]}" opacity=".5"/>`;
       }
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${(BZ - hz) * 0.45}" fill="${K.lin([[0, '#d6eef8', 0.6], [1, '#d6eef8', 0]])}"/>`;
       // NEAR: grass verge with individual tulips along the bottom
       const top = Math.max(Z.gb + 40, G - 60);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top - 10} ${Z.R + 20} ${top + 4} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#7cc46a'], [1, '#4a9440']])}"/>`;
       for (let i = 0; i < 34; i++) { const xx = Z.L + 8 + r() * (Z.W - 16), yy = top + 10 + r() * 24, c = cols[i % cols.length]; o += `<path d="M${f1(xx)} ${f1(yy)} v-16" stroke="#3a7a34" stroke-width="1.6"/>` + leaf(xx, yy - 4, 9, -60, '#4a9440') + `<path d="M${f1(xx - 4)} ${f1(yy - 16)} q0 -9 4 -10 q4 1 4 10 q-4 3 -8 0 Z" fill="${c}"/><path d="M${f1(xx)} ${f1(yy - 26)} v10" stroke="#000" stroke-width=".5" opacity=".2"/>`; }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: bird house on a post and a white bench
       const bh = clamp(top - Z.gb - 70, 50, 180);
       o += birdHouse(Z.L + 30, top + 6, bh);

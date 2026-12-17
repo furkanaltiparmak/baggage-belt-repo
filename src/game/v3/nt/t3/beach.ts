@@ -22,12 +22,31 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.beach = {
     base: 0x1a7ab0,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The bay widens: a beach hut row on the left with striped doors, and far out on the right a small motorboat
+      // pulling a white wake. The sand runs the full width (drawn in the far layer).
+      const top = Math.max(Z.gb + 30, G - 70), hz = g.y + g.h * 0.28;
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 220), C3 = ['#e5533a', '#2a8ae0', '#f2c14e'];
+        for (let i = 0; i < 3; i++) { const x = x0 + i * 52; o += `<rect x="${x}" y="${top - 6}" width="42" height="44" fill="#fff6e8"/><path d="M${x - 4} ${top - 6} L${x + 21} ${top - 26} L${x + 46} ${top - 6} Z" fill="${C3[i]}"/>`; for (let k = 0; k < 4; k++) o += `<rect x="${x + 12 + k * 5}" y="${top + 8}" width="3" height="28" fill="${C3[i]}" opacity=".8"/>`; }
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 140), y = hz + 50;
+        o += `<g><path d="M${x - 22} ${y} h40 l-6 7 h-30 Z" fill="#ffffff"/><rect x="${x - 6}" y="${y - 7}" width="12" height="7" fill="#2a6ab0"/><path d="M${x + 22} ${y + 4} q60 2 120 10" stroke="#ffffff" stroke-width="2" fill="none" opacity=".6"/>${K.drift(-24, 0, 30)}</g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(83);
       const hz = g.y + g.h * 0.28;
       let o = K.bg([[0, '#2a9ae8'], [0.7, '#8fd4fa'], [1, '#d6f2ff']]);
       // the sun, upper left, outside the board
-      const sx = Z.L + clamp(Z.gutL * 0.5, 40, 120), sy = Z.roadY + 110;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.L + clamp(C.gutL * 0.5, 40, 120), sy = Z.roadY + 110;
       o += K.glow(sx, sy, 260, '#fffbe0', 0.6) + `<circle cx="${sx}" cy="${sy}" r="26" fill="#fffbe8"/>`;
       // gulls
       for (let i = 0; i < 4; i++) { const gx = Z.L + Z.W * (0.3 + i * 0.16), gy = Z.roadY + 80 + (i % 2) * 24; if (gy > g.y - 20) continue; o += `<g><path d="M${gx - 8} ${gy} q4 -5 8 0 q4 -5 8 0" stroke="#2a3a4a" stroke-width="1.6" fill="none"/>${K.drift(40, -6, 14 + i * 3, i * 2)}</g>`; }
@@ -47,6 +66,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<path d="M${Z.L - 20} ${top - 6} Q${Z.cx} ${top + 8} ${Z.R + 20} ${top - 12}" stroke="#ffffff" stroke-width="5" fill="none" opacity=".85"><animate attributeName="opacity" values=".85;.4;.85" dur="4s" repeatCount="indefinite"/></path>`;
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top + 14} ${Z.R + 20} ${top - 6} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#f6e0b0'], [1, '#e8c890']])}"/>`;
       for (let i = 0; i < 40; i++) o += `<circle cx="${f1(Z.L + r() * Z.W)}" cy="${f1(top + 8 + r() * (BZ - top))}" r=".9" fill="#c8a870" opacity=".6"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: wooden pier running out to sea from the right edge (behind the board's lower right) + lifeguard tower
       o += '<g opacity=".45">'; // behind the cells: kept quiet so the bags read first
       const py = hz + (Z.gb - hz) * 0.55;

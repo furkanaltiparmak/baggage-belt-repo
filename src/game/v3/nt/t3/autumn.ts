@@ -21,12 +21,33 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.autumn = {
     base: 0x4a2a14,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The park goes on: a row of young birches gone gold on the left, and a park lamp with a bench under a drift of
+      // leaves on the right. The path keeps its curve.
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 200);
+        for (let i = 0; i < 3; i++) { const x = x0 + i * 60, h = 170 - i * 24; o += `<path d="M${x} ${top + 10} v-${h}" stroke="#efe6da" stroke-width="5"/><path d="M${x} ${top - h * 0.3} h3 M${x - 2} ${top - h * 0.6} h3" stroke="#3a2a24" stroke-width="1.4"/>` + crown(K, x, top - h * 0.9, 34, h * 0.28, ['#f2c43a', '#ffd25a', '#e8a22a'], 20 + i); }
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 110), b = top + 12;
+        o += `<path d="M${x - 46} ${b - 18} h70 M${x - 46} ${b - 26} h70" stroke="#6a3a24" stroke-width="4"/><path d="M${x - 40} ${b - 14} v14 M${x + 18} ${b - 14} v14" stroke="#2a2024" stroke-width="3"/>`;
+        o += `<path d="M${x + 44} ${b} v-120 q0 -8 -10 -8" stroke="#2a2024" stroke-width="3" fill="none"/><path d="M${x + 26} ${b - 128} h16 l-3 10 h-10 Z" fill="#2a2024"/><circle cx="${x + 34}" cy="${b - 116}" r="4" fill="#ffe0a0"/>` + K.glow(x + 34, b - 116, 46, '#ffc870', 0.3);
+        for (let i = 0; i < 9; i++) o += maple(x - 60 + i * 13, b - 2 - (i % 3) * 3, 4, i * 40, ['#e5333a', '#f2b43a', '#c8802a'][i % 3]);
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(93);
       const hz = g.y + g.h * 0.45;
       let o = K.bg([[0, '#f2b45a'], [0.45, '#e88a3a'], [0.8, '#a84a24'], [1, '#5a2a14']]);
       // low sun, far left, outside the board
-      const sx = Z.L + 10, sy = g.y + g.h * 0.25;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.L + 10, sy = g.y + g.h * 0.25;
       o += K.glow(sx, sy, 400, '#fff0c0', 0.55);
       // FAR: a misty stand of trunks and golden canopy behind the board
       for (let i = 0; i < 18; i++) { const xx = Z.L + (i / 18) * Z.W + r() * 20, w = 6 + r() * 8; o += `<rect x="${f1(xx)}" y="${f1(hz - 260 - r() * 80)}" width="${f1(w)}" height="${f1(300 + r() * 80)}" fill="#7a3e22" opacity="${(0.35 + r() * 0.25).toFixed(2)}"/>`; }
@@ -49,6 +70,8 @@ import { NT3_THEMES } from '../registry.ts';
       for (let k = 0; k < 5; k++) o += `<circle cx="${bkx - 18 + k * 9}" cy="${bky - 18 - (k % 2) * 4}" r="6" fill="${k % 2 ? '#c8202e' : '#e8402e'}"/><circle cx="${bkx - 20 + k * 9}" cy="${bky - 20 - (k % 2) * 4}" r="1.6" fill="#fff" opacity=".6"/>`;
       o += `<circle cx="${bkx + 36}" cy="${bky + 4}" r="6" fill="#c8202e"/>`;
       for (const [mx, ms] of [[Z.L + Z.W * 0.36, 1], [Z.L + Z.W * 0.4, 0.7]]) o += `<rect x="${f1(mx - 2 * ms)}" y="${f1(top + 10 - 10 * ms)}" width="${f1(4 * ms)}" height="${f1(10 * ms)}" fill="#f2e6d0"/><path d="M${f1(mx - 9 * ms)} ${f1(top + 10 - 9 * ms)} Q${mx} ${f1(top + 10 - 22 * ms)} ${f1(mx + 9 * ms)} ${f1(top + 10 - 9 * ms)} Z" fill="#c8402e"/><circle cx="${f1(mx - 3 * ms)}" cy="${f1(top + 10 - 14 * ms)}" r="${f1(1.6 * ms)}" fill="#fff"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: red maple. RIGHT: golden oak. Trunks at the edges, crowns kept to the gutters/below the board
       const th = clamp(top - Z.gb + (Z.gutL > 100 ? 300 : 80), 160, 520);
       const lx = Z.L + clamp(Z.gutL * 0.35, 14, 60), rx = Z.R - clamp(Z.gutR * 0.35, 14, 60);

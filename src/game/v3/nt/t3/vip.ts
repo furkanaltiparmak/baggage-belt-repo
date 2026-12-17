@@ -14,6 +14,27 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.vip = {
     base: 0x0a0a10,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The lounge gets wider: a tall potted palm on the left by the window, and on the right a low sideboard with
+      // a gold lamp and a vase. Everything is calm; no new motion.
+      const top = Math.max(Z.gb + 40, G - 70);
+      if (B.has(-1)) { const o0 = o.length;
+        const x = B.at(-1, 120), b = top + 8;
+        o += `<path d="M${x - 18} ${b} l4 -36 h28 l4 36 Z" fill="#1a1416"/><path d="M${x - 14} ${b - 36} h28" stroke="#c8a050" stroke-width="2"/>`;
+        for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.38; o += `<path d="M${x} ${b - 36} q${f1(Math.cos(a) * 40)} ${f1(Math.sin(a) * 80 - 20)} ${f1(Math.cos(a) * 70)} ${f1(Math.sin(a) * 100 + 20)}" stroke="#2a4a34" stroke-width="5" fill="none" stroke-linecap="round"/>`; }
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 130), b = top + 8;
+        o += `<rect x="${x - 60}" y="${b - 34}" width="120" height="34" fill="#1a1416"/><path d="M${x - 60} ${b - 34} h120" stroke="#c8a050" stroke-width="2"/><path d="M${x} ${b - 34} v34" stroke="#2a2224"/>`;
+        o += `<path d="M${x - 40} ${b - 34} v-40 M${x - 54} ${b - 74} h28 l-6 -18 h-16 Z" stroke="#c8a050" stroke-width="2" fill="#f2d8a0"/>` + K.glow(x - 40, b - 82, 60, '#ffd890', 0.35);
+        o += `<path d="M${x + 30} ${b - 34} q-10 -14 0 -30 h8 q10 16 0 30 Z" fill="#e8e0d8"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(133);
       let o = K.bg([[0, '#0a0a12'], [1, '#16141e']]);
@@ -37,6 +58,8 @@ import { NT3_THEMES } from '../registry.ts';
       const top = Math.max(Z.gb + 40, G - 70);
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="${K.lin([[0, '#2a2632'], [1, '#14121a']])}"/>`;
       for (let i = 0; i < 8; i++) o += `<path d="M${f1(Z.L + r() * Z.W)} ${f1(top + r() * 40)} q30 10 70 ${f1(4 + r() * 10)}" stroke="#5a5466" stroke-width=".7" fill="none" opacity=".5"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: leather armchair and a gold arc floor lamp
       const cs = clamp((top - Z.gb) / 110, 0.8, 1.5), ax = Z.L + 30;
       o += `<g transform="translate(${ax} ${top + 6}) scale(${cs})"><rect x="0" y="-60" width="70" height="48" rx="10" fill="${K.lin([[0, '#7a3a22'], [1, '#4a1e12']])}"/><rect x="-6" y="-34" width="16" height="30" rx="6" fill="#5a2a18"/><rect x="60" y="-34" width="16" height="30" rx="6" fill="#5a2a18"/><rect x="6" y="-26" width="58" height="18" rx="5" fill="#6a321e"/><path d="M14 -52 v20 M35 -52 v20 M56 -52 v20" stroke="#3a160c" stroke-width="1"/><rect x="4" y="-6" width="4" height="8" fill="#c8a04a"/><rect x="62" y="-6" width="4" height="8" fill="#c8a04a"/></g>`;

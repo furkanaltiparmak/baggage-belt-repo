@@ -46,6 +46,27 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.retro = {
     base: 0x2b1a14,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The 1950s field stretches: a row of streamline hangars on the left with their sun-lit curved roofs, and on the
+      // right a beacon tower turning slowly. The sunburst stays on the focus scene.
+      const hz = g.y + g.h * 0.58;
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 300);
+        for (let i = 0; i < 3; i++) { const x = x0 + i * 92, w = 84, h = 40; o += `<path d="M${x} ${hz + 2} V${hz - h * 0.4} Q${x + w / 2} ${hz - h * 1.2} ${x + w} ${hz - h * 0.4} V${hz + 2} Z" fill="#6a4a3a"/><path d="M${x + w / 2} ${hz - h * 0.8} Q${x + w * 0.85} ${hz - h * 0.75} ${x + w} ${hz - h * 0.4}" stroke="#ffd08a" stroke-width="2" fill="none" opacity=".7"/><rect x="${x + 14}" y="${hz - h * 0.35}" width="${w - 28}" height="${h * 0.37}" fill="#3a2a24"/>`; }
+        // (horizon piece: stays at its own distance, not enlarged)
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 120), b = hz + 2, h = 150;
+        o += `<path d="M${x - 9} ${b} L${x - 4} ${b - h} H${x + 4} L${x + 9} ${b} Z" fill="#e8d4b0"/><path d="M${x + 1} ${b - h} L${x + 9} ${b}" stroke="#fff2d8" stroke-width="1.4" opacity=".8"/>`;
+        for (let i = 1; i < 6; i++) o += `<path d="M${x - 9 + i * 0.9} ${b - h * i / 6} h${18 - i * 1.8}" stroke="#a8825a" stroke-width="1.2"/>`;
+        o += `<rect x="${x - 8}" y="${b - h - 14}" width="16" height="14" rx="3" fill="#6a4a3a"/>`;
+        o += `<circle cx="${x}" cy="${b - h - 8}" r="4" fill="#ffe8a8"><animate attributeName="opacity" values="1;.25;1" dur="3s" repeatCount="indefinite"/></circle>` + K.glow(x, b - h - 8, 34, '#ffd08a', 0.4);
+        // (horizon piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(83);
       const hz = g.y + g.h * 0.58;
@@ -55,7 +76,8 @@ import { NT3_THEMES } from '../registry.ts';
       // two searchlights crossing slowly from the left tower and from beyond the right edge (behind the board)
       const beam = (x, y, deg, dur, begin) => `<g><path d="M${x} ${y} L${x - 26} ${y - 1400} L${x + 26} ${y - 1400} Z" fill="${K.lin([[0, '#fff3c4', 0.28], [1, '#fff3c4', 0]], 0, 1, 0, 0)}"/>${K.sway(x, y, deg, dur, begin)}</g>`;
       // low sun disk at the horizon right of centre, banded like a travel poster
-      const sx = Z.L + Z.W * 0.62, sy = hz - 10;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.L + C.W * 0.62, sy = hz - 10;
       // the old theme's sunburst, kept: alternating rays from the sun, a poster's sky (above the horizon only)
       let rays = '';
       for (let i = 0; i < 22; i++) { const a0 = Math.PI + (i / 22) * Math.PI, a1 = Math.PI + ((i + 0.5) / 22) * Math.PI; rays += `<path d="M${sx} ${sy} L${f1(sx + Math.cos(a0) * 2000)} ${f1(sy + Math.sin(a0) * 2000)} L${f1(sx + Math.cos(a1) * 2000)} ${f1(sy + Math.sin(a1) * 2000)} Z" fill="#ffe4a8"/>`; }
@@ -68,6 +90,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#8a6a3a'], [0.4, '#5e4a2a'], [1, '#3a2c1c']])}"/>`;
       for (let i = 1; i < 10; i++) { const t = Math.pow(i / 10, 1.7); o += `<rect x="${Z.L}" y="${f1(hz + (BZ - hz) * t)}" width="${Z.W}" height="${f1(1 + t * 8)}" fill="#ffcf8a" opacity="${(0.05 + t * 0.06).toFixed(2)}"/>`; }
       o += `<path d="M${Z.L - 20} ${hz + 30} L${Z.R + 20} ${hz + 18} L${Z.R + 20} ${hz + 40} L${Z.L - 20} ${hz + 60} Z" fill="#4a3a2c"/><path d="M${Z.L} ${hz + 44} L${Z.R} ${hz + 29}" stroke="#f6e7c8" stroke-width="2" stroke-dasharray="26 18" opacity=".7"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: the propliner parked, facing the sun
       const ps = clamp(Z.W / 650, 1.1, 1.6), pyy = Math.max(Z.gb + 40, G - 40);
       o += `<ellipse cx="${Z.R - 110 * ps}" cy="${pyy + 22 * ps}" rx="${90 * ps}" ry="${5 * ps}" fill="#20140e" opacity=".5"/>` + propliner(K, Z.R - 110 * ps, pyy, ps);

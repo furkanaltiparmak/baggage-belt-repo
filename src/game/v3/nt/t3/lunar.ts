@@ -49,13 +49,32 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.lunar = {
     base: 0x2a0a10,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The festival goes on: on the left a row of tea-house roofs with paper lanterns under the eaves, on the right
+      // the river continues with one more lantern boat drifting downstream.
+      const top = Math.max(Z.gb + 40, G - 70), hz = g.y + g.h * 0.42;
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 220);
+        for (let i = 0; i < 2; i++) { const x = x0 + i * 110, w = 100, h = 70 - i * 10; o += `<rect x="${x}" y="${top - h}" width="${w}" height="${h}" fill="#3a1a1e"/><path d="M${x - 16} ${top - h} Q${x + w / 2} ${top - h - 16} ${x + w + 16} ${top - h} q-4 -4 -10 -14 H${x - 6} q-6 10 -10 14 Z" fill="#1a0e14"/><rect x="${x + 14}" y="${top - h + 18}" width="${w - 28}" height="${h * 0.4}" fill="#ffc870" opacity=".35"/>`; o += lantern(K, x + 14, top - h + 8, 0.6, 3, 10 + i) + lantern(K, x + w - 14, top - h + 8, 0.6, 3, 12 + i); }
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 120), y = hz + (top - hz) * 0.55;
+        o += `<g><path d="M${x - 26} ${y} h52 l-8 8 h-36 Z" fill="#2a1418"/><path d="M${x - 10} ${y} v-16 h20 v16" fill="none" stroke="#2a1418" stroke-width="2"/><rect x="${x - 7}" y="${y - 14}" width="14" height="12" rx="4" fill="#ff6a3a"/>${K.glow(x, y - 8, 30, '#ff8a4a', 0.4)}<path d="M${x - 20} ${y + 14} h40" stroke="#ff8a4a" stroke-width="2" opacity=".3"/>${K.drift(30, 0, 40)}</g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(33);
       const hz = g.y + g.h * 0.42;
       let o = K.bg([[0, '#120814'], [0.5, '#2a0f24'], [1, '#4a1a2a']]);
       o += skyStars(K, Z, 40, 5, hz - 80, '#ffe6c8', 8);
       // full moon, left, outside the board
-      const mx = Z.L + clamp(Z.gutL * 0.5, 30, 120), my = g.y + g.h * 0.2;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const mx = C.L + clamp(C.gutL * 0.5, 30, 120), my = g.y + g.h * 0.2;
       o += K.glow(mx, my, 220, '#ffe6b0', 0.3) + `<circle cx="${mx}" cy="${my}" r="28" fill="${K.radial([[0, '#fff6dc'], [1, '#f2d9a0']], 0.4, 0.4, 0.6)}"/><circle cx="${mx + 8}" cy="${my - 6}" r="5" fill="#e8cc90" opacity=".6"/>`;
       // FAR: misty hills with a pagoda silhouette and the stone arch bridge (behind the board)
       o += `<path d="M${Z.L - 20} ${hz} Q${Z.L + Z.W * 0.2} ${hz - 90} ${Z.L + Z.W * 0.45} ${hz - 40} T${Z.R + 20} ${hz - 60} V${hz + 4} H${Z.L - 20} Z" fill="#3a1a34" opacity=".9"/>`;
@@ -76,6 +95,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#3a2a34"/>`;
       for (let x = Z.L; x < Z.R; x += 34) o += `<rect x="${f1(x)}" y="${top}" width="32" height="14" fill="#4a3a44"/><rect x="${f1(x + 17)}" y="${top + 16}" width="32" height="14" fill="#4a3a44"/>`;
       o += `<rect x="${Z.L}" y="${top - 4}" width="${Z.W}" height="5" fill="#6e5a66"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: the festival gate with lanterns hung from its beam, rising from the embankment
       const gh = clamp(top - Z.gb - 20, 90, 240), gw = clamp(Z.W * 0.34, 140, 260), gx = Z.L + 18;
       o += gate(K, gx, top, gw, gh);

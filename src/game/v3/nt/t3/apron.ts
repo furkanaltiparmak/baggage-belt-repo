@@ -48,6 +48,17 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.apron = {
     base: 0x161b26,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // More apron: a second jet parked at the far stand on the left (smaller, in haze), and on the right another
+      // floodlight mast; its light pool lies on the concrete.
+      const hz = g.y + g.h * 0.36;
+      if (B.has(-1)) o += `<g opacity=".75">${jet(K, B.at(-1, 260), Math.max(hz + 80, Z.roadY + 160), 0.55, false)}</g>`; // horizon piece, not enlarged
+      if (B.has(1)) { const mx = B.at(1, 110), mh = clamp((G - Z.roadY) * 0.7, 260, 620); o += mast(K, mx, G - 20, mh); }
+      o += `<rect x="${Z.L}" y="${Math.max(Z.gb + 40, G - 14) + 12}" width="${Z.W}" height="2" fill="#4a8ae0" opacity=".35"/>`;
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(61);
       const hz = g.y + g.h * 0.36; // far edge of the apron, behind the board
@@ -71,6 +82,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<path d="M${Z.L} ${hz + 70} H${Z.R}" stroke="#ffc72c" stroke-width="1.6" stroke-dasharray="18 12" opacity=".5"/>`;
       // stand numbers painted on the concrete
       o += `<text x="${Z.L + Z.W * 0.3}" y="${hz + (BZ - hz) * 0.36}" font-family="sans-serif" font-weight="800" font-size="34" fill="#ffc72c" opacity=".35" transform="skewX(-20)">B12</text>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: the jet bridge reaching a parked jet, nose to the left, in the left/bottom area
       const jb = Math.max(Z.gb + 70, G - 66);
       const js = clamp(Z.W / 780, 0.85, 1.25);

@@ -35,6 +35,27 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.valentine = {
     base: 0x3a1428,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The garden widens: on the left a clipped hedge arch with a bench, on the right a little fountain of three
+      // tiers (water drawn still; no new motion).
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) { const o0 = o.length;
+        const x = B.at(-1, 140), b = top + 8, w = 110, h = 110;
+        o += `<path d="M${x - w / 2} ${b} V${b - h * 0.6} A${w / 2} ${w / 2} 0 0 1 ${x + w / 2} ${b - h * 0.6} V${b} H${x + w / 2 - 18} V${b - h * 0.6} A${w / 2 - 18} ${w / 2 - 18} 0 0 0 ${x - w / 2 + 18} ${b - h * 0.6} V${b} Z" fill="#3a7a4a"/>`;
+        o += `<path d="M${x - 26} ${b - 16} h52 M${x - 26} ${b - 24} h52" stroke="#ffffff" stroke-width="3"/><path d="M${x - 22} ${b - 14} v14 M${x + 22} ${b - 14} v14" stroke="#e8d8d8" stroke-width="2"/>`;
+        for (let i = 0; i < 5; i++) o += rose(x - w / 2 + 10 + i * 22, b - h * 0.6 - Math.sin(i / 4 * Math.PI) * 40, 5, '#e5334f', '#a8182e');
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 110), b = top + 8;
+        o += `<ellipse cx="${x}" cy="${b - 4}" rx="44" ry="8" fill="#d8c8d0"/><path d="M${x - 4} ${b - 6} v-40 h8 v40" fill="#e8dce0"/><ellipse cx="${x}" cy="${b - 46}" rx="24" ry="5" fill="#d8c8d0"/><path d="M${x - 2} ${b - 48} v-22 h4 v22" fill="#e8dce0"/><ellipse cx="${x}" cy="${b - 70}" rx="12" ry="3" fill="#d8c8d0"/>`;
+        o += `<path d="M${x - 12} ${b - 70} q-12 14 -18 22 M${x + 12} ${b - 70} q12 14 18 22 M${x - 24} ${b - 46} q-10 16 -16 38 M${x + 24} ${b - 46} q10 16 16 38" stroke="#cfe6ff" stroke-width="1.6" fill="none" opacity=".75"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(43);
       const hz = g.y + g.h * 0.4;
@@ -57,6 +78,8 @@ import { NT3_THEMES } from '../registry.ts';
       const top = Math.max(Z.gb + 40, G - 60);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top - 16} ${Z.R + 20} ${top + 4} L${Z.R + 20} ${BZ} Z" fill="#1e3a28"/>`;
       for (let i = 0; i < 26; i++) { const xx = Z.L + r() * Z.W, yy = top + 4 + r() * 30; o += `<ellipse cx="${f1(xx)}" cy="${f1(yy)}" rx="9" ry="5" transform="rotate(${f1(r() * 180)} ${f1(xx)} ${f1(yy)})" fill="${i % 2 ? '#2a5a38' : '#1e4a2c'}"/>`; if (i % 2 === 0) o += rose(xx + 4, yy - 4, 4.5 + r() * 2, i % 4 ? '#ff5a7a' : '#ffc0cf', i % 4 ? '#b81e44' : '#e890a8'); }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: the gazebo
       const gzw = clamp(Z.W * 0.28, 110, 200), gzh = clamp(top - Z.gb - 20, 100, 260);
       o += gazebo(K, Z.L + 20, top + 6, gzw, gzh);

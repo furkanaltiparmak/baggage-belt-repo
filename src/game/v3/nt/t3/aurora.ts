@@ -23,6 +23,23 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.aurora = {
     base: 0x06121e,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The lake widens: the pine shore goes on at the left; on the right a small cabin of logs with one lit window
+      // and a canoe pulled up on the snow.
+      const top = Math.max(Z.gb + 40, G - 60), P = { dark: '#0e2a24', mid: '#16362e', trunk: '#2a2230', snowShade: '#a8c8d8', rim: '#9affd8' };
+      if (B.has(-1)) { const x = B.at(-1, 110); o += snowPine(K, x, top + 8, 230, 88, P, 81, true) + snowPine(K, x + 52, top + 12, 150, 60, P, 82, true) + snowPine(K, x - 46, top + 14, 110, 44, P, 83, true); }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 120), b = top + 10, w = 84, h = 40;
+        o += `<rect x="${x - w / 2}" y="${b - h}" width="${w}" height="${h}" fill="#2a2230"/>`;
+        for (let i = 1; i < 5; i++) o += `<path d="M${x - w / 2} ${b - h + i * h / 5} h${w}" stroke="#3a3040" stroke-width="2"/>`;
+        o += `<path d="M${x - w / 2 - 8} ${b - h + 2} L${x} ${b - h - 30} L${x + w / 2 + 8} ${b - h + 2} Z" fill="#e8f2f8"/><rect x="${x + 8}" y="${b - h + 12}" width="14" height="12" fill="#ffc870"/>` + K.glow(x + 15, b - h + 18, 40, '#ffc870', 0.35);
+        o += `<path d="M${x - 90} ${b + 4} q36 10 72 0 q-36 -4 -72 0 Z" fill="#c8503a"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(113);
       const hz = g.y + g.h * 0.48;
@@ -30,7 +47,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += skyStars(K, Z, 120, 17, hz, '#e6f4ff', 10);
       // aurora: three curtains above the mountains, behind the board's upper half
       const ay = hz - 60;
-      let au = curtain(K, Z.L - 40, Z.R + 40, ay, 360, '#3affb0', '#7a5aff', 3, 11) + curtain(K, Z.L - 20, Z.R + 60, ay - 50, 300, '#7affd0', '#c86aff', 5, 14) + curtain(K, Z.L + Z.W * 0.2, Z.R + 40, ay - 110, 220, '#c86aff', '#ff6ab0', 7, 9);
+      const S = Z.S || Z; // the curtains are drawn over the real screen width in both layers: identical, no seam
+      let au = curtain(K, S.L - 40, S.R + 40, ay, 360, '#3affb0', '#7a5aff', 3, 11) + curtain(K, S.L - 20, S.R + 60, ay - 50, 300, '#7affd0', '#c86aff', 5, 14) + curtain(K, Z.S || Z.farOnly ? S.L - 40 : S.L + S.W * 0.2, S.R + 40, ay - 110, 220, '#c86aff', '#ff6ab0', 7, 9);
       o += `<defs></defs>${au}`;
       // FAR: snow mountains
       o += `<path d="M${Z.L - 20} ${hz} L${Z.L + Z.W * 0.12} ${hz - 90} L${Z.L + Z.W * 0.26} ${hz - 40} L${Z.L + Z.W * 0.44} ${hz - 140} L${Z.L + Z.W * 0.62} ${hz - 50} L${Z.L + Z.W * 0.8} ${hz - 110} L${Z.R + 20} ${hz - 30} V${hz} Z" fill="#1a2e44"/>`;
@@ -43,6 +61,8 @@ import { NT3_THEMES } from '../registry.ts';
       const top = Math.max(Z.gb + 40, G - 60);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top - 12} ${Z.R + 20} ${top + 6} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#d8e8f4'], [1, '#a8c0d8']])}"/>`;
       o += `<path d="M${Z.L - 20} ${top} Q${Z.cx} ${top - 12} ${Z.R + 20} ${top + 6}" stroke="#7affd0" stroke-width="1.4" fill="none" opacity=".35"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: snowy pines
       const ph = clamp(top - Z.gb + (Z.gutL > 100 ? 200 : 40), 110, 380);
       const P = { dark: '#0e2a24', mid: '#16362e', trunk: '#2a2230', snowShade: '#a8c8d8', rim: '#9affd8' };

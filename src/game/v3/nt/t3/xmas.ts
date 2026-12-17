@@ -54,6 +54,23 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.xmas = {
     base: 0x0f2418,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The square widens: more shopfronts on the left, and on the right a market stall with a striped awning and a
+      // warm lamp. The snow bank runs the full width.
+      const top = Math.max(Z.gb + 30, G - 60);
+      if (B.has(-1)) o += B.big(-1, shops(K, Z.L - 10, F.L + 40, top + 10, clamp(top - Z.gb - 10, 70, 200) * 0.9, 13));
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 110), b = top + 8, w = 110;
+        o += `<rect x="${x - w / 2}" y="${b - 46}" width="${w}" height="46" fill="#6a3a2a"/><rect x="${x - w / 2 + 6}" y="${b - 40}" width="${w - 12}" height="20" fill="#ffd48a" opacity=".55"/>`;
+        for (let i = 0; i < 6; i++) o += `<path d="M${x - w / 2 - 6 + i * (w + 12) / 6} ${b - 64} h${(w + 12) / 6} v14 q-${(w + 12) / 12} 8 -${(w + 12) / 6} 0 Z" fill="${i % 2 ? '#ffffff' : '#c8202e'}"/>`;
+        o += `<path d="M${x - w / 2 - 6} ${b - 66} h${w + 12}" stroke="#f4f8ff" stroke-width="4" stroke-linecap="round"/>` + K.glow(x, b - 30, 70, '#ffd48a', 0.35);
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      o += `<path d="M${Z.L - 20} ${Z.B + 10} L${Z.L - 20} ${top + 4} Q${Z.cx} ${top - 14} ${Z.R + 20} ${top + 8} L${Z.R + 20} ${Z.B + 10} Z" fill="${K.lin([[0, '#ffffff'], [1, '#cfe0f2']])}"/>`;
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(23);
       const hz = g.y + g.h * 0.5;
@@ -74,6 +91,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<path d="M${Z.L} ${hz + 20} Q${Z.cx} ${hz + 70} ${Z.R} ${hz + 20}" stroke="#2a2a30" stroke-width="1" fill="none"/>`;
       for (let i = 1; i < 24; i++) { const t = i / 24, xx = Z.L + Z.W * t, yy = hz + 20 + Math.sin(t * Math.PI) * 50 * 0.98; o += `<circle cx="${f1(xx)}" cy="${f1(yy + 3)}" r="2.6" fill="${['#e5334f', '#f2c14e', '#3fa7ff', '#5fd08a'][i % 4]}">${i % 3 === 0 ? K.twinkle(0.3, 1, 1.6, i * 0.2) : ''}</circle>`; }
       o += '</g>';
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: shopfronts along the left and bottom
       const top = Math.max(Z.gb + 30, G - 60);
       o += shops(K, Z.L - 10, Z.L + Z.W * 0.5, top + 10, clamp(top - Z.gb - 10, 70, 200), 5);

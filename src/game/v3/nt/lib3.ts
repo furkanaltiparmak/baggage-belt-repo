@@ -106,5 +106,14 @@ export const NT3_LIB = (() => {
     for (let yy = y; yy + ch <= y + h; yy += ch + gy) for (let xx = x; xx + cw <= x + w; xx += cw + gx) if (r() < p) o += `<rect x="${f1(xx)}" y="${f1(yy)}" width="${cw}" height="${ch}" fill="${col}" opacity="${(0.55 + r() * 0.45).toFixed(2)}"/>`;
     return o;
   }
-  return { clamp, R, limH, mirror, snowPine, fitW, frost, flakeSym, glint, f1, gridCells, band, skyStars, off, windows };
+  // wide screens: the two bands outside the focus frame, and a helper that places a piece a given distance OUT
+  // from the focus edge (never further than the band allows, so key pieces stay near the board)
+  function bands(Z, F) {
+    const wl = Math.max(0, F.L - Z.L), wr = Math.max(0, Z.R - F.R);
+    const at = (side, k) => (side < 0 ? F.L - Math.min(k, Math.max(30, (wl - 70) / 1.5)) : F.R + Math.min(k, Math.max(30, (wr - 70) / 1.5)));
+    // mid-layer pieces are drawn at 1.5× around the focus edge at ground level, so they match the focus scene's scale
+    const k = 1.5, big = (side, svg) => { const ex = side < 0 ? F.L : F.R, gy = Z.ground; return svg ? `<g transform="translate(${ex} ${gy}) scale(${k}) translate(${-ex} ${-gy})">${svg}</g>` : ''; };
+    return { wl, wr, at, big, has: (side) => (side < 0 ? wl : wr) > 90 };
+  }
+  return { bands, clamp, R, limH, mirror, snowPine, fitW, frost, flakeSym, glint, f1, gridCells, band, skyStars, off, windows };
 })();

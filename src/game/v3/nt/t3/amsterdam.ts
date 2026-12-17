@@ -33,6 +33,21 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.amsterdam = {
     base: 0x1a2a3a,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The canal goes on: the gabled row continues on the left, lower and further back, and on the right a tall
+      // windmill on the far bank turns very slowly beyond the bridge.
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) o += `<g opacity=".8">${gabledRow(K, Z.L - 6, top, F.L + 50, clamp(top - Z.gb + 200, 120, 300), R(31))}</g>`;
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 130), b = g.y + g.h * 0.42 + 4, h = 120;
+        o += `<g opacity=".7"><path d="M${x - 18} ${b} L${x - 11} ${b - h} H${x + 11} L${x + 18} ${b} Z" fill="#3a3448"/><path d="M${x - 13} ${b - h} L${x} ${b - h - 18} L${x + 13} ${b - h} Z" fill="#2a2434"/>`;
+        o += `<g><path d="M${x} ${b - h + 2} l0 -60 l8 0 l0 56 M${x} ${b - h + 2} l60 0 l0 8 l-56 0 M${x} ${b - h + 2} l0 60 l-8 0 l0 -56 M${x} ${b - h + 2} l-60 0 l0 -8 l56 0" stroke="#5a5268" stroke-width="2" fill="#e8e0d0" fill-opacity=".25"/><animateTransform attributeName="transform" type="rotate" from="0 ${x} ${b - h + 2}" to="360 ${x} ${b - h + 2}" dur="40s" repeatCount="indefinite"/></g></g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(163);
       const hz = g.y + g.h * 0.42;
@@ -59,15 +74,33 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 4; i++) { const px = hbx + hbW * 0.72 + i * 14; o += `<path d="M${px - 4} ${hby - 10} l1 -8 h6 l1 8 Z" fill="#b8603a"/><path d="M${px} ${hby - 18} v-8" stroke="#3a7a34" stroke-width="1.2"/><path d="M${px - 3} ${hby - 26} q0 -7 3 -8 q3 1 3 8 q-3 2 -6 0" fill="${['#e5334f', '#ffd23f', '#ff7aa8', '#ff8a3a'][i]}"/>`; }
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#3a3a44"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="4" fill="#6a6a74"/>`;
       for (let x = Z.L + 40; x < Z.R; x += 90) o += `<rect x="${x}" y="${top - 12}" width="6" height="14" rx="2" fill="#7a1a1a"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: gabled houses along the near bank, rising beside the board
       const gh = clamp(top - Z.gb + (Z.gutL > 100 ? 300 : 40), 120, 480);
       o += gabledRow(K, Z.L - 6, top, Z.L + clamp(Z.W * 0.34, 110, 220), gh, R(11));
       // RIGHT: the bicycle against the bridge railing + an elm hanging leaves from the top right
       const cx = Z.R - clamp(Z.W * 0.16, 60, 110), cy = top - 2, wr = 13;
       o += `<g stroke="#1a1a22" stroke-width="1.8" fill="none"><circle cx="${cx - 22}" cy="${cy - wr}" r="${wr}"/><circle cx="${cx + 22}" cy="${cy - wr}" r="${wr}"/><path d="M${cx - 22} ${cy - wr} L${cx - 4} ${cy - wr} L${cx + 6} ${cy - wr - 18} L${cx - 12} ${cy - wr - 18} Z M${cx - 4} ${cy - wr} L${cx - 14} ${cy - wr - 22} M${cx + 22} ${cy - wr} L${cx + 8} ${cy - wr - 24} h6"/></g><path d="M${cx - 18} ${cy - wr - 22} h8" stroke="#3a2a1a" stroke-width="3"/><rect x="${cx + 10}" y="${cy - wr - 30}" width="14" height="10" fill="none" stroke="#8a6a3a" stroke-width="1.4"/><path d="M${cx + 12} ${cy - wr - 30} l2 -8 l3 8 M${cx + 18} ${cy - wr - 30} l2 -8 l3 8" stroke="#3a7a34" stroke-width="1"/><circle cx="${cx + 15}" cy="${cy - wr - 38}" r="2.4" fill="#ffd23f"/><circle cx="${cx + 21}" cy="${cy - wr - 38}" r="2.4" fill="#e5334f"/>`;
-      // elm leaves drooping from the top right corner (above the board, in the gutter)
-      const ex = Z.R + 10, ey = Z.roadY + 40;
-      for (let i = 0; i < 50; i++) { const xx = ex - r() * clamp(Z.gutR + 60, 60, 200), yy = ey + r() * clamp(g.h * 0.4, 80, 300); if (xx > g.x + g.w - 6 && yy > g.y - 6 && yy < Z.gb + 6) { if (xx < g.x + g.w + 6) continue; } if (xx < g.x + g.w + 4 && yy > g.y - 4) continue; o += `<ellipse cx="${f1(xx)}" cy="${f1(yy)}" rx="5" ry="3" transform="rotate(${f1(r() * 180)} ${f1(xx)} ${f1(yy)})" fill="${i % 3 ? '#2a4a2a' : '#3a5a2a'}"/>`; }
+      // an elm bough reaching in from the top right edge: drooping branches first, leaves clustered along them
+      // (kept to the right gutter and above the board, never over it)
+      const ex = Z.R + 6, ey = Z.roadY + 30, reach = clamp(Z.gutR + 40, 50, 190), drop = clamp(g.h * 0.35, 80, 280);
+      const twigs = [];
+      for (let k = 0; k < 4; k++) {
+        const len = reach * (0.55 + k * 0.15), dy = drop * (0.35 + k * 0.2), sx = ex, sy = ey + k * 14;
+        const mx = sx - len * 0.6, my = sy - 10 + k * 4, tx = sx - len, ty = sy + dy;
+        twigs.push([sx, sy, mx, my, tx, ty]);
+        o += `<path d="M${f1(sx)} ${f1(sy)} Q${f1(mx)} ${f1(my)} ${f1(tx)} ${f1(ty)}" stroke="#2a2018" stroke-width="${(6 - k * 1.1).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
+      }
+      const inBoard = (x, y) => x > g.x - 6 && x < g.x + g.w + 6 && y > g.y - 6 && y < Z.gb + 6;
+      twigs.forEach(([sx, sy, mx, my, tx, ty], k) => {
+        for (let i = 0; i < 22; i++) {
+          const t = 0.2 + (i / 22) * 0.8, x = (1 - t) * (1 - t) * sx + 2 * (1 - t) * t * mx + t * t * tx, y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * my + t * t * ty;
+          const lx = x + (r() - 0.5) * 12, ly = y + 4 + r() * 8;
+          if (inBoard(lx, ly)) continue;
+          o += `<path d="M${f1(x)} ${f1(y)} L${f1(lx)} ${f1(ly - 3)}" stroke="#2a2018" stroke-width=".6"/><ellipse cx="${f1(lx)}" cy="${f1(ly)}" rx="3.8" ry="6.6" transform="rotate(${f1((r() - 0.5) * 50)} ${f1(lx)} ${f1(ly)})" fill="${(i + k) % 3 ? '#2a4a2a' : '#3e6030'}"/>`;
+        }
+      });
       o += K.grain(0.04);
       return o;
     },

@@ -14,6 +14,7 @@ export interface V3Spec {
   draw(K: unknown, Z: Zone, pal: Palette, s: unknown): string;
   boardFn(K: unknown, Z: Zone, s: unknown, C: ReturnType<typeof cells>): string;
   over?(K: unknown, Z: Zone, pal: Palette, s: unknown): string;
+  wide?(K: unknown, Z: Zone, F: Zone): string;
   road?(g: unknown, y: number, L: number, R: number): void;
 }
 
@@ -42,18 +43,41 @@ export interface V3Picture {
 
 export function v3Picture(theme: ThemeId, Z: Zone, pal: Palette, kzArt?: KzArt): V3Picture {
   const spec = THEMES[theme];
-  const K = (NT_KIT as (...a: unknown[]) => { defs(): string; grain(op?: number): string })(Z, ART, hex, pal);
+  type Kit = { defs(): string; grain(op?: number): string };
   // Film grain as a 128-unit noise tile repeated: the kit's full-screen noise filter was most of the time
   // the wallpaper took to draw on a phone, and the grain looks the same.
   let grains = 0;
-  K.grain = (op = 0.06) => {
-    const f = `ntgf${++grains}`, p = `ntgp${grains}`;
-    return `<defs><filter id="${f}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>`
-      + `<pattern id="${p}" width="128" height="128" patternUnits="userSpaceOnUse"><rect width="128" height="128" filter="url(#${f})"/></pattern></defs>`
-      + `<rect x="${Z.L}" y="${Z.T}" width="${Z.W}" height="${Z.H}" fill="url(#${p})" opacity="${op}" style="mix-blend-mode:overlay"/>`;
+  const kit = (Zk: Zone, pre = '') => {
+    const k = (NT_KIT as (...a: unknown[]) => Kit)(Zk, ART, hex, pal, pre);
+    k.grain = (op = 0.06) => {
+      const f = `${pre}ntgf${++grains}`, p = `${pre}ntgp${grains}`;
+      return `<defs><filter id="${f}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>`
+        + `<pattern id="${p}" width="128" height="128" patternUnits="userSpaceOnUse"><rect width="128" height="128" filter="url(#${f})"/></pattern></defs>`
+        + `<rect x="${Z.L}" y="${Z.T}" width="${Z.W}" height="${Z.H}" fill="url(#${p})" opacity="${op}" style="mix-blend-mode:overlay"/>`;
+    };
+    return k;
   };
   const s = { themeId: theme, pal, lvl: { cols: Z.cols, rows: Z.rows } };
-  let body = spec.draw(K, Z, pal, s);
+  // Wide screens (landscape tablet, 1280x800; the designer's genis-ekran.md): the theme's own pieces are
+  // composed in a focus frame F round the board, so they stay beside it; the far layers (sky, water, hills)
+  // are drawn once over the whole screen (farOnly), and the theme's wide() adds 1-2 pieces to each band,
+  // kept below the road. Portrait phones and tablets: F is the screen, nothing changes.
+  const g = Z.g;
+  const fpad = Math.max(230, Math.min(360, g.w * 0.5));
+  const fL = Math.max(Z.L, g.x - fpad), fR = Math.min(Z.R, g.x + g.w + fpad);
+  const wide = fL > Z.L + 8 || fR < Z.R - 8;
+  const F: Zone = wide ? { ...Z, L: fL, R: fR, W: fR - fL, gutL: g.x - fL, gutR: fR - (g.x + g.w), cx: (fL + fR) / 2, wide: true, nearOnly: true, S: Z } as Zone : Z;
+  const K = kit(F);
+  let body = spec.draw(K, F, pal, s);
+  let wideDefs = '';
+  if (wide) {
+    const KW = kit(Z, 'w');
+    const mid = spec.wide ? spec.wide(KW, Z, F) : '';
+    const under = spec.draw(KW, { ...Z, farOnly: true, F } as Zone, pal, s)
+      + (mid ? `<clipPath id="ntMidC"><rect x="${Z.L}" y="${Z.roadY + 40}" width="${Z.W}" height="${Z.B - Z.roadY}"/></clipPath><g clip-path="url(#ntMidC)">${mid}</g>` : '');
+    wideDefs = KW.defs();
+    body = under + body;
+  }
   let kzDefs = '';
   if (spec.kzUpper && kzArt) {
     kzDefs = kzArt.defs + (kzArt.clip || '');
@@ -63,7 +87,7 @@ export function v3Picture(theme: ThemeId, Z: Zone, pal: Palette, kzArt?: KzArt):
   // Gradients, filters and clips the theme writes inline, next to what uses them: the moving pieces need
   // them too once they are cut out into the atlas.
   const inline = (body + boardBody).match(/<(linearGradient|radialGradient|filter|pattern|clipPath|mask)\b[\s\S]*?<\/\1>/g) ?? [];
-  const defs = K.defs() + kzDefs;
+  const defs = wideDefs + K.defs() + kzDefs;
   const pieceDefs = defs + inline.join('');
   const w = splitSmil(body), b = splitSmil(boardBody);
   const L = Math.floor(Z.L), W = Math.ceil(Z.R) - L, H = Math.ceil(Z.H);

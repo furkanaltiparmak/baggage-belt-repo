@@ -99,6 +99,25 @@ import { NT3_THEMES } from '../registry.ts';
   T.istanbul = {
     kzUpper: true,
     base: 0x0c1631,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The Golden Horn opens up: the old houses keep climbing the Galata side, and on the water a white city ferry
+      // crosses with lit windows. The quay runs the full width.
+      const hz = g.y + g.h * 0.5, qy = Math.max(Z.gb + 60, G - 70);
+      if (B.has(-1)) o += B.big(-1, houses(K, Z.L - 10, F.L + 60, qy, qy - 110, 9));
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 170), y = hz + (qy - hz) * 0.5;
+        o += `<path d="M${x - 70} ${y} h140 l-10 13 h-120 Z" fill="#141826"/><rect x="${x - 54}" y="${y - 12}" width="104" height="12" fill="#e8e4ec"/><rect x="${x - 38}" y="${y - 21}" width="66" height="9" fill="#d8d2e0"/>`;
+        for (let i = 0; i < 10; i++) o += `<rect x="${x - 50 + i * 10}" y="${y - 9}" width="5" height="4" fill="#ffd48a"/>`;
+        o += `<rect x="${x - 2}" y="${y - 36}" width="9" height="15" fill="#141826"/><rect x="${x - 2}" y="${y - 32}" width="9" height="3" fill="#e8e4ec"/>`;
+        o += `<path d="M${x - 62} ${y + 16} h124" stroke="#ffd48a" stroke-width="2" opacity=".25"/><path d="M${x + 74} ${y + 10} q30 4 60 2" stroke="#c8c0e0" stroke-width="1.2" fill="none" opacity=".4"/>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      o += `<rect x="${Z.L}" y="${qy}" width="${Z.W}" height="${Z.B + 10 - qy}" fill="${K.lin([[0, '#3a3350'], [0.08, '#2a2640'], [1, '#17152a']])}"/><rect x="${Z.L}" y="${qy}" width="${Z.W}" height="3" fill="#8c7a8c" opacity=".7"/>`;
+      for (const s of [-1, 1]) if (B.has(s)) { const lx = B.at(s, 60); o += `<path d="M${lx} ${qy} v-64" stroke="#141224" stroke-width="3"/><circle cx="${lx}" cy="${qy - 66}" r="5" fill="#ffe2a0"/>` + K.glow(lx, qy - 66, 40, '#ffd48a', 0.35); }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(41);
       const hz = g.y + g.h * 0.5; // the far (Asian) shore, behind the board
@@ -107,7 +126,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${Z.T}" width="${Z.W}" height="${hz - Z.T + 20}" fill="${K.lin([[0, '#ffae7a', 0.3], [0.55, '#ffae7a', 0], [1, '#ffae7a', 0]], 0, 0, 1, 0)}"/>`;
       o += '<!--UPPER-->';
       // crescent and evening star, upper right
-      const mx = Z.R - Math.max(28, Math.min(Z.gutR * 0.5, 120)), my = g.y + g.h * 0.12;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const mx = C.R - Math.max(28, Math.min(C.gutR * 0.5, 120)), my = g.y + g.h * 0.12;
       o += K.glow(mx, my, 160, '#f7ebc4', 0.22) + `<g transform="translate(${mx} ${my}) rotate(-20)"><circle r="20" fill="#f7ebc4"/><circle cx="9" cy="-5" r="17.5" fill="#24295a"/></g>` + glint(mx - 34, my + 6, 4.5, '#f7ebc4', 0.95);
       for (let i = 0; i < 70; i++) { const x = Z.L + r() * Z.W, y = Z.T + r() * (hz - Z.T - 160); o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.5 + r() * 1.1)}" fill="#fff6d8" opacity="${(0.25 + r() * 0.5).toFixed(2)}">${i % 8 === 0 ? K.twinkle(0.2, 0.9, 3 + r() * 3, r() * 4) : ''}</circle>`; }
       // FAR: Asian shore low hills with scattered lights, Kız Kulesi on its rock (behind the board, right)
@@ -126,6 +146,8 @@ import { NT3_THEMES } from '../registry.ts';
       // a ferry crossing slowly below the board, with its lit cabin and wake
       const fy = qy - 26;
       if (fy - 20 > Z.gb + 4) o += `<g><g transform="translate(${Z.L + Z.W * 0.32} ${fy})"><path d="M-46 8 L46 8 L40 16 L-40 16 Z" fill="#141a30"/><rect x="-38" y="0" width="76" height="8" fill="#e9eef5"/><rect x="-28" y="-7" width="56" height="7" fill="#e9eef5"/><rect x="4" y="-17" width="7" height="10" fill="#141a30"/><rect x="4" y="-17" width="7" height="3" fill="#c9302c"/>${Array.from({ length: 10 }, (_, i) => `<rect x="${-34 + i * 7}" y="2" width="4" height="3.4" fill="#ffcf7a"/>`).join('')}${Array.from({ length: 7 }, (_, i) => `<rect x="${-24 + i * 7}" y="-5" width="4" height="3" fill="#ffcf7a"/>`).join('')}<path d="M-46 16 h-40" stroke="#c6d4ec" stroke-width="1.2" opacity=".5"/><path d="M-42 18 h-60" stroke="#c6d4ec" stroke-width="1" opacity=".3"/></g>${K.drift(Z.W * 0.22, 0, 60)}</g>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: the one mosque on its hill, on the far side of the water, minarets up the right gutter
       const ms = clamp(Math.min((qy - Z.gb - 10) / 0.48, Z.W * 0.42), 150, 360);
       const mcx = Z.R - ms * 0.5;

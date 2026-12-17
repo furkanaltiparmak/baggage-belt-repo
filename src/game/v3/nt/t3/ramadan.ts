@@ -54,6 +54,23 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.ramadan = {
     base: 0x0f1530,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The lane goes on: on the left one more cumba house with a lit bay, and on the right a stone fountain
+      // (çeşme) under its little roof. The lane's edge runs the full width.
+      const top = Math.max(Z.gb + 40, G - 30);
+      if (B.has(-1)) { const hh = clamp(top - Z.gb + 160, 140, 300), w = 120; o += cumbaHouse(K, B.at(-1, 150), top, w, hh, '#6a5a3a', R(57)); }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 100), b = top, w = 70, h = 60;
+        o += `<rect x="${x - w / 2}" y="${b - h}" width="${w}" height="${h}" fill="#d8ccb8"/><path d="M${x - w / 2 - 8} ${b - h} L${x} ${b - h - 26} L${x + w / 2 + 8} ${b - h} Z" fill="#8a3a2a"/>`;
+        o += `<path d="M${x - 16} ${b - 6} V${b - h + 18} Q${x} ${b - h + 4} ${x + 16} ${b - h + 18} V${b - 6} Z" fill="#a89878"/><rect x="${x - 24}" y="${b - 8}" width="48" height="8" fill="#b8a888"/>`;
+        o += `<path d="M${x} ${b - h + 24} v12" stroke="#cfe6ff" stroke-width="1.6" opacity=".8"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${Z.B + 10 - top}" fill="#1a1428"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="3" fill="#4a3e5e"/>`;
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(53);
       const hz = g.y + g.h * 0.5;
@@ -67,6 +84,8 @@ import { NT3_THEMES } from '../registry.ts';
       // the lane: cobbles in perspective, warm light spilling from doors
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#3a3050'], [1, '#1a1428']])}"/>`;
       for (let i = 1; i < 14; i++) { const t = Math.pow(i / 14, 1.5), y = hz + (BZ - hz) * t; for (let k = -12; k <= 12; k++) o += `<ellipse cx="${f1(Z.cx + k * (8 + t * 40))}" cy="${f1(y)}" rx="${f1(3 + t * 16)}" ry="${f1(1 + t * 5)}" fill="#4a3e5e" opacity=".5"/>`; }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: wooden houses with cumba
       const top = Math.max(Z.gb + 40, G - 30);
       const hh = clamp(top - Z.gb - 10, 110, 300);

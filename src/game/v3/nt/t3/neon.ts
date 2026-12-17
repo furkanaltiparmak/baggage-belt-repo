@@ -15,6 +15,28 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.neon = {
     base: 0x0c0718,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The night city gets wider: a parking garage with lit ramps on the left, and on the right a second neon
+      // tower with one long vertical sign. The wet kerb runs the full width.
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 230), w = 170, b = G - 16, h = 210;
+        o += `<rect x="${x0}" y="${b - h}" width="${w}" height="${h}" fill="#140c24"/>`;
+        for (let i = 1; i < 6; i++) { const y = b - h + i * h / 6; o += `<path d="M${x0} ${f1(y)} h${w}" stroke="#2a1a44" stroke-width="3"/><path d="M${x0 + 8} ${f1(y - 6)} h${w - 16}" stroke="#ffd08a" stroke-width="1" opacity=".25"/>`; }
+        o += `<path d="M${x0} ${b - h} h${w}" stroke="#3ff0ff" stroke-width="1.6" opacity=".6"/>`;
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 110), b = G - 16, h = clamp((G - Z.roadY) * 0.75, 300, 700);
+        o += `<rect x="${x - 40}" y="${b - h}" width="80" height="${h}" fill="#120a20"/>`;
+        o += `<rect x="${x + 22}" y="${b - h * 0.85}" width="14" height="${h * 0.45}" rx="3" fill="none" stroke="#ff4fc4" stroke-width="2.4" opacity=".85"/>` + `<rect x="${x + 22}" y="${b - h * 0.85}" width="14" height="${h * 0.45}" rx="3" fill="#ff4fc4" opacity=".12"/>`;
+        for (let i = 0; i < 14; i++) for (let j = 0; j < 3; j++) if ((i * 7 + j * 3) % 5 < 2) o += `<rect x="${x - 32 + j * 14}" y="${b - h + 20 + i * h / 16}" width="6" height="4" fill="#ffd08a" opacity=".5"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      o += `<rect x="${Z.L}" y="${G - 16}" width="${Z.W}" height="${Z.B + 10 - G + 16}" fill="#0b0616"/><path d="M${Z.L} ${G - 16} H${Z.R}" stroke="#3ff0ff" stroke-width="1.4" opacity=".5"/>`;
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(91);
       const sy = g.y + g.h * 0.55; // the street's far end, behind the board
@@ -28,6 +50,8 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 60; i++) { const xx = Z.L + r() * Z.W, yy = sy + 4 + Math.pow(r(), 0.8) * (BZ - sy - 10); o += `<rect x="${f1(xx)}" y="${f1(yy)}" width="${f1(1.5 + r() * 3)}" height="${f1(12 + r() * 40)}" fill="${r() > 0.5 ? '#3ff0ff' : '#ff4fc4'}" opacity="${(0.12 + r() * 0.25).toFixed(2)}"/>`; }
       // perspective lane lines toward the vanishing point
       for (let i = -3; i <= 3; i++) o += `<path d="M${f1(Z.cx + i * 10)} ${sy} L${f1(Z.cx + i * 220)} ${BZ}" stroke="#ff4fc4" stroke-width="1" opacity="${i === 0 ? 0.35 : 0.15}" ${i === 0 ? 'stroke-dasharray="20 16"' : ''}/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: a tower of vertical signs in the left gutter, one of them flickering
       const lb = G, lw = Math.max(36, Math.min(Z.gutL - 6, 130));
       o += `<rect x="${Z.L - 10}" y="${Z.T}" width="${lw + 10}" height="${lb - Z.T}" fill="#120a24"/>` + windows(r, Z.L, Z.T + 120, lw - 6, lb - Z.T - 200, 4, 5, 5, 8, '#ffcf7a', 0.2);
