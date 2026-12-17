@@ -4,8 +4,7 @@ import { KZ_PALETTES, type KzThemeId } from './kz/palettes.ts';
 
 /**
  * Colours of the play screen ("Night Apron"): asphalt surfaces, a dark belt and signage yellow.
- * Every level looks the same so the eye learns where things are; only the accent changes:
- * red for hard and very hard levels, yellow for a city's big departure.
+ * Every level looks the same so the eye learns where things are, whatever its difficulty.
  */
 export interface Palette {
   /** Ground around everything. */
@@ -20,7 +19,7 @@ export interface Palette {
   road: number; roadLine: number;
   /** Garage floor, parking bays and their edge. */
   garage: number; cell: number; cellEdge: number;
-  /** Accent of this level (frame of the garage, danger glow). */
+  /** The theme's accent (frame of the garage). */
   accent: number;
   name: string;
 }
@@ -113,10 +112,8 @@ export const THEMES: Record<ThemeId, Palette> = {
   },
 };
 
-export function themeFor(level: number, tier: Tier, _city: number, theme: ThemeId = 'apron', finale = isFinale(level)): Palette {
-  const base = THEMES[theme] ?? BASE;
-  // The accent still says how hard the level is: yellow for a big departure, red for hard ones.
-  if (finale) return { ...base, accent: 0xffc72c, name: `${base.name}-finale` };
-  if (tier === 'hard' || tier === 'super') return { ...base, accent: 0xe5533c, name: `${base.name}-${tier}` };
-  return base;
+export function themeFor(_level: number, _tier: Tier, _city: number, theme: ThemeId = 'apron', _finale?: boolean): Palette {
+  // The board's frame is the theme's own colour on every level: how hard a level is shows on its
+  // flight card's tag ("Zor / Çok zor"), not as a red or yellow frame (user's call, 17 Dec).
+  return THEMES[theme] ?? BASE;
 }
