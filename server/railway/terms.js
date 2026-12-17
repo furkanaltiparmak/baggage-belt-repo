@@ -1,5 +1,6 @@
-// Every word the panel uses for a decision the user may still change, kept in one place
-// (docs/design/panel-yenileme.md, part 6). Only screen labels live here: form values, stored
+// The panel's wording decisions, kept in one place (docs/design/panel-yenileme.md, part 6; the user
+// confirmed the design's proposals on 17.12.2026: Acemi / Dikkatli / Usta, the help pack on the Ads
+// page, "oyunda / hazır", the "Para" menu group, the phone bar Bugün · Oyuncular · Şehirler · Bulmaca · Menü). Only screen labels live here: form values, stored
 // settings and what the game receives never depend on these words.
 
 /** Referee bots: the id is what forms send and what is stored (b0 / b3 / h10); only the label changes. */
