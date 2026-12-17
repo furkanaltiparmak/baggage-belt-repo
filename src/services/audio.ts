@@ -66,6 +66,7 @@ function check(): Promise<boolean> {
   if (checking) return checking;
   checking = (async () => {
     const wasRunning = ctx?.state === 'running';
+    const wasHeld = musicHold;
     setMuted(true, 'check');
     if (wasRunning) await wait(250);
     let known = false;
@@ -79,6 +80,9 @@ function check(): Promise<boolean> {
     checking = null;
     setMuted(false, 'check');
     if (musicHold) armRecheck();
+    // The hold from launch is over (the other app's sound ended) before any tap: no audio context
+    // yet, so start it here, as at launch.
+    else if (wasHeld && known && !ctx) startWithoutTap();
     return known;
   })();
   return checking;
@@ -118,6 +122,15 @@ export async function startAudioAtLaunch() {
   if (!known || musicHold) return;
   if (!save.sound || !save.music || quiet()) return;
   if (ctx) return setMusic(true); // a tap came first (setMuted has resumed it)
+  startWithoutTap();
+}
+
+/**
+ * Creates the audio context and starts the music with no tap. Where the web view still wants a tap
+ * (the context stays suspended), the music's note timer is stopped again and the first tap starts it.
+ */
+function startWithoutTap() {
+  if (!save.sound || !save.music || quiet()) return;
   unlockAudio();
   setTimeout(() => {
     if (ctx && ctx.state !== 'running') setMusic(false);
