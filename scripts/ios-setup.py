@@ -3,7 +3,7 @@
 
 - iPhone only, portrait only, arm64
 - Home-screen name and App Tracking Transparency text in 11 languages, AdMob app id, SKAdNetwork list (Google and mediation partners)
-- Google's mediation adapters as Swift packages (AppLovin, Unity Ads, Liftoff Monetize, Mintegral)
+- Google's mediation adapters as Swift packages (Unity Ads, Liftoff Monetize, Mintegral; AppLovin removed in 1.2.0)
 - ITSAppUsesNonExemptEncryption = NO (the app uses only Apple's standard HTTPS)
 - PrivacyInfo.xcprivacy (required-reason API: UserDefaults) and localized InfoPlist.strings
 """
@@ -31,7 +31,7 @@ tl55sbb4fm c3frkrj4fj e5fvkxwrpn 8c4e2ghe7u 3rd42ekr43 97r2b46745 3qcr597p9d""".
 # Mediation partners (rewarded and interstitial only): the ids that the networks' own lists add to Google's.
 # Sources, 2026-12-16: AppLovin skadnetwork-ids.applovin.com/v1/skadnetworkids.json, Unity
 # skan.mz.unity3d.com/v3/partner/skadnetworks.plist.json, Mintegral dev.mintegral.com/skadnetworkids.json.
-# Liftoff (Vungle): its own id gta9lk7p23 is already in Google's list; its full list could not be fetched here.
+# AppLovin's adapter was removed in 1.2.0; its ids stay, because the networks' lists share most of them.
 SKAN_PARTNERS = """238da6jt44 24t9a8vw3c 24zw6aqk47 252b5q8x7y 275upjj5gd 294l99pt4k 32z4fx6l9h 3l6bd9hu43 424m5254lk 44n7hlldy6 488r3q3dtq
 4mn522wn87 4pfyvq9l8r 4w7y6s5ca2 523jb4fst2 52fl2v3hgk 54nzkqm89y 5a6flpkh64 5l3tpt7t6e 5lm9lj6jb7 5tjdwbrq8w 6964rsfnh4
 6g9af3uyq4 6p4ks3rnbw 6v7lgmsu45 6xzpu9s2p8 737z793b9f 74b6s63p6l 79pbpufp6p 7fmhfwg9en 7rz58n8ntl 84993kbrcf 89z7zv988g
@@ -42,14 +42,23 @@ krvm3zuq6h lr83yxwka7 m297p6643m m5mvw97r93 m8dbw4sv7c mj797d8u6f mls7yz5dvl mp6
 n6fk4nfna4 n9x2a789qt nzq8sh4pbs prcb7njmu6 pwa73g5rt2 pwdxu55a5a qqp299437r qu637u8glc r45fhb6rf7 rvh3l7un93 rx5hdcabgc
 s69wq72ugq u679fj5vs4 v79kvwwj4g vcra2ehyfk vhf287vqwu w9q455wk68 x44k69ngh6 x5l83yy675 x8jxxk4ff5 x8uqf25wch xga6mpmplv
 xy9t38ct57 y45688jllp zmvfpc5aq8 zq492l623r 5f5u5tfb26 6yxyv74ff7 77y3x8wds4 k6y4y55b64 ns5j362hk7""".split()
+# Liftoff Monetize (Vungle), from its iOS integration guide (support.vungle.com/hc/en-us/articles/360002925791):
+# vungle-static-assets.s3.amazonaws.com/dashboard/admin/prod/skadnetworkids.xml (list dated 2026-02-02, read
+# 2026-12-17). 155 ids; these are the ones not already above.
+SKAN_LIFTOFF = """6rd35atwn8 87u5trcl3r apzhy3va96 bvpn9ufa9b cwn433xbcr f2zub97jtl fq6vru337s fz2k2k5tej ln5gz23vtd qwpu75vrh2
+sczv5946wb t6d3zquu66 tmhh9296z4 z959bm4gru""".split()
 
 # Google's mediation adapters (Swift packages added to the App target). Each needs GoogleMobileAds >= 13.0 / 13.3,
 # so the 13.11.0 that the AdMob plugin pins is kept. Versions are exact: raise them on purpose, after a test.
-ADAPTERS = [  # (repository, version, product)
-    ('googleads-mobile-ios-mediation-applovin', '13.7.100', 'AppLovinAdapterTarget'),
-    ('googleads-mobile-ios-mediation-unity', '4.22.000', 'UnityAdapterTarget'),
-    ('googleads-mobile-ios-mediation-liftoffmonetize', '7.8.000', 'LiftoffMonetizeAdapterTarget'),
-    ('googleads-mobile-ios-mediation-mintegral', '8.2.000', 'MintegralAdapterTarget'),
+# The slot number fixes the adapter's object ids in project.pbxproj, so removing one never renumbers the others.
+ADAPTERS = [  # (slot, repository, version, product)
+    (1, 'googleads-mobile-ios-mediation-unity', '4.22.000', 'UnityAdapterTarget'),
+    (2, 'googleads-mobile-ios-mediation-liftoffmonetize', '7.8.000', 'LiftoffMonetizeAdapterTarget'),
+    (3, 'googleads-mobile-ios-mediation-mintegral', '8.2.000', 'MintegralAdapterTarget'),
+]
+# Adapters taken out: removed from the project if an older run added them. AppLovin: left out of 1.2.0 (user decision).
+REMOVED_ADAPTERS = [  # (slot, repository)
+    (0, 'googleads-mobile-ios-mediation-applovin'),
 ]
 
 # Home-screen name and the App Tracking Transparency text, per language (same set as src/ui/locales).
@@ -101,7 +110,7 @@ def info_plist():
     d['ITSAppUsesNonExemptEncryption'] = False
     d['NSUserTrackingUsageDescription'] = STRINGS['en'][1]
     d['GADApplicationIdentifier'] = GAD_APP_ID
-    d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': f'{s}.skadnetwork'} for s in dict.fromkeys(SKAN + SKAN_PARTNERS)]
+    d['SKAdNetworkItems'] = [{'SKAdNetworkIdentifier': f'{s}.skadnetwork'} for s in dict.fromkeys(SKAN + SKAN_PARTNERS + SKAN_LIFTOFF)]
     p.write_bytes(plistlib.dumps(d))
 
 def resources():
@@ -187,7 +196,13 @@ def swift_sources():
 def adapters():
     """Adds Google's mediation adapter packages to the App target (remote Swift packages, exact versions)."""
     s = PBX.read_text()
-    for n, (repo, version, product) in enumerate(ADAPTERS):
+    for n, repo in REMOVED_ADAPTERS:
+        for oid in (f'B0BA64{k}000000000000{n:04X}' for k in ('00', '01', '02')):
+            s = re.sub(rf'\t+{oid} /\*[^*]*\*/ = \{{\n.*?\n\t\t\}};\n', '', s, flags=re.S)  # object blocks
+            s = re.sub(rf'^\t+{oid} /\*.*\n', '', s, flags=re.M)  # one-line objects and list entries
+        if repo in s:
+            sys.exit(f'{repo} still in project.pbxproj')
+    for n, repo, version, product in ADAPTERS:
         pkg, dep, build = (f'B0BA64{k}000000000000{n:04X}' for k in ('00', '01', '02'))
         url = f'https://github.com/googleads/{repo}.git'
         if pkg in s:
