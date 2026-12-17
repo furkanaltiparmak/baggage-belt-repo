@@ -5,8 +5,8 @@
 // ornaments, road verges, falling snow, the booster bar's CSS ornaments); the rest is removed (v3Prune).
 import Phaser from 'phaser';
 import type { Palette, ThemeId } from '../themes.ts';
-import { addPieces, playPieces, stillOld, type PieceTex } from './motion.ts';
-import type { Anim } from './smil.ts';
+import { addLayer, playPieces, stillOld, type PieceTex } from './motion.ts';
+import { systems, type Anim } from './smil.ts';
 import { v3Picture, v3Spec, type KzArt } from './svg.ts';
 import type { Zone } from './zone.ts';
 
@@ -131,9 +131,10 @@ export function v3Background(s: Phaser.Scene, theme: ThemeId): number {
     const tex = s.textures.get(ak);
     b.atlas!.frames.forEach((f, i) => { if (!tex.has(String(i))) tex.add(String(i), 0, f[0], f[1], f[2], f[3]); });
   }
-  let live = hasAtlas ? addPieces(s, ak, b.pieces.filter((p) => p.layer === 0)) : [];
+  const sys = systems(b.pieces);
+  let live = hasAtlas ? addLayer(s, ak, b.pieces, sys, 0) : [];
   if (s.textures.exists(`${b.key}-b`)) s.add.image(b.box[0], b.box[1], `${b.key}-b`).setOrigin(0).setDepth(0);
-  if (hasAtlas) live = live.concat(addPieces(s, ak, b.pieces.filter((p) => p.layer === 1)));
+  if (hasAtlas) live = live.concat(addLayer(s, ak, b.pieces, sys, 1));
   playPieces(s, live);
   return v3Spec(theme).roadAlpha ?? 0.92;
 }
@@ -155,6 +156,9 @@ export function v3Road(theme: ThemeId, g: Phaser.GameObjects.Graphics, y: number
 export function v3Prune(s: Phaser.Scene, from: number, g: Zone['g'], theme: ThemeId): Phaser.GameObjects.GameObject[] {
   const spec = v3Spec(theme);
   const box = { x0: g.x - 6, y0: g.y - 6, x1: g.x + g.w + 6, y1: g.y + g.h + 6 };
+  // Whether a piece at this box goes: on the board, below it, or huge.
+  const offBoard = (l: number, t: number, w: number, h: number) =>
+    (l + w > box.x0 && l < box.x1 && t + h > box.y0 && t < box.y1) || t >= box.y1 - 12 || (h > 360 && w > 600);
   const kept: Phaser.GameObjects.GameObject[] = [];
   for (const o of s.children.list.slice(from)) {
     const key = (o as Phaser.GameObjects.Image).texture?.key ?? '';
@@ -164,12 +168,15 @@ export function v3Prune(s: Phaser.Scene, from: number, g: Zone['g'], theme: Them
     else if (spec.keep?.some((k) => key.startsWith(k))) drop = false;
     else if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) drop = !!spec.hideParticles || key !== 'dc-flake';
     else if (/^kz-(bg|frame|a-)|^d2-aurora$/.test(key)) drop = true;
-    else {
-      const gb = (o as Phaser.GameObjects.Image).getBounds?.();
-      if (gb && isFinite(gb.x) && gb.width > 0) {
-        const hits = gb.right > box.x0 && gb.left < box.x1 && gb.bottom > box.y0 && gb.top < box.y1;
-        drop = hits || gb.top >= box.y1 - 12 || (gb.height > 360 && gb.width > 600);
+    else if (o instanceof Phaser.GameObjects.Blitter) {
+      // A string of blinking lights (blink.ts): each light by the same rule as a lone image.
+      for (const bob of o.children.list.slice()) {
+        if (offBoard(o.x + bob.x, o.y + bob.y, o.frame.width, o.frame.height)) bob.destroy();
       }
+      drop = o.children.length === 0;
+    } else {
+      const gb = (o as Phaser.GameObjects.Image).getBounds?.();
+      if (gb && isFinite(gb.x) && gb.width > 0) drop = offBoard(gb.left, gb.top, gb.width, gb.height);
     }
     if (drop) {
       s.tweens.killTweensOf(o);

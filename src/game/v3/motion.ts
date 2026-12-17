@@ -2,7 +2,7 @@
 // designer's SMIL: one update loop for all of them. With "reduce motion", or when the phone draws at 30 fps
 // or less (iOS Low Power Mode and battery savers cap the display), they stand still where they start.
 import Phaser from 'phaser';
-import { sample, type Anim } from './smil.ts';
+import { sample, type Anim, type Systems } from './smil.ts';
 
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -24,7 +24,7 @@ function slowDisplay(): Promise<boolean> {
   });
 }
 
-interface Live { o: Phaser.GameObjects.Image; x: number; y: number; anims: Anim[] }
+interface Live { o: Phaser.GameObjects.Image | Phaser.GameObjects.Blitter; x: number; y: number; anims: Anim[] }
 
 function apply(l: Live, t: number) {
   let x = l.x, y = l.y;
@@ -38,19 +38,32 @@ function apply(l: Live, t: number) {
   l.o.setPosition(x, y);
 }
 
-/** Adds one layer's pieces as sprites (in the display list where called). */
-export function addPieces(s: Phaser.Scene, key: string, pieces: PieceTex[]): Live[] {
-  return pieces.map((p) => {
-    const [bx, by, bw, bh] = p.box;
-    const rot = p.anims.find((a) => a.kind === 'rotate');
-    // A turning piece turns round the point its SMIL names.
-    const cx = rot ? (rot.values[0][1] ?? bx) : bx, cy = rot ? (rot.values[0][2] ?? by) : by;
-    const o = s.add.image(cx, cy, key, p.frame).setOrigin((cx - bx) / bw, (cy - by) / bh).setDepth(0);
-    return { o, x: cx, y: cy, anims: p.anims };
+/**
+ * Adds one layer's moving pieces (in the display list where called), in the order they were drawn: a piece
+ * of its own is one image; a twinkle group is one Blitter (all its lights in one draw, one alpha).
+ */
+export function addLayer(s: Phaser.Scene, key: string, pieces: PieceTex[], sys: Systems, layer: 0 | 1): Live[] {
+  const items = [
+    ...sys.singles.filter((i) => pieces[i].layer === layer).map((i) => ({ at: i, single: i, group: -1 })),
+    ...sys.groups.map((g, k) => ({ at: g.members[0], single: -1, group: k })).filter((x) => sys.groups[x.group].layer === layer),
+  ].sort((a, b) => a.at - b.at);
+  return items.map(({ single, group }): Live => {
+    if (single >= 0) {
+      const p = pieces[single];
+      const [bx, by, bw, bh] = p.box;
+      const rot = p.anims.find((a) => a.kind === 'rotate');
+      // A turning piece turns round the point its SMIL names.
+      const cx = rot ? (rot.values[0][1] ?? bx) : bx, cy = rot ? (rot.values[0][2] ?? by) : by;
+      const o = s.add.image(cx, cy, key, p.frame).setOrigin((cx - bx) / bw, (cy - by) / bh).setDepth(0);
+      return { o, x: cx, y: cy, anims: p.anims };
+    }
+    const g = sys.groups[group];
+    const o = s.add.blitter(0, 0, key).setDepth(0);
+    g.members.forEach((i, k) => o.create(pieces[i].box[0], pieces[i].box[1], pieces[i].frame).setAlpha(g.peak[k]));
+    return { o, x: 0, y: 0, anims: [g.anim] };
   });
 }
 
-/** Moves the pieces every frame from now on (or sets them once, still). */
 /**
  * Calls `still` when motion should stop: at once with "reduce motion", or once the level has settled
  * if the phone draws at 30 fps or less (Low Power Mode, battery savers).

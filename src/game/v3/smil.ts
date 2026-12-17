@@ -94,3 +94,47 @@ export function sample(a: Anim, t: number): number[] {
   const v0 = a.values[i], v1 = a.values[i + 1];
   return v0.map((v, k) => v + ((v1[k] ?? v) - v) * u);
 }
+
+/**
+ * How the moving pieces are shown: pieces that only twinkle (one looping opacity animation) share one
+ * object per layer and group (at most 3 per layer, neighbours in different groups), whose alpha follows one curve; the rest (drifting,
+ * falling, swaying pieces) are one object each. Keeps a theme to a few motion systems however many lights
+ * its SVG draws (Space's LED strip runs the width of a landscape screen).
+ */
+export interface Systems {
+  /** Twinkle groups: the member pieces, each at its own peak alpha, and the curve (0..1) they follow together. */
+  groups: { layer: 0 | 1; members: number[]; peak: number[]; anim: Anim }[];
+  /** Pieces shown one by one. */
+  singles: number[];
+}
+
+export function systems(pieces: { anims: Anim[]; layer: 0 | 1 }[]): Systems {
+  const isTwinkle = (a: Anim[]) => a.length === 1 && a[0].kind === 'opacity' && !a[0].once;
+  // Neighbouring lights (drawn one after the other) go to different groups and the groups run a third of a
+  // cycle apart, so a string lights in a wave rather than in blocks.
+  const buckets = new Map<string, number[]>();
+  const singles: number[] = [];
+  const seen = [0, 0];
+  pieces.forEach((p, i) => {
+    if (!isTwinkle(p.anims)) return singles.push(i);
+    const k = `${p.layer}:${seen[p.layer]++ % 3}`;
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k)!.push(i);
+  });
+  const groups: Systems['groups'] = [];
+  for (const [k, members] of buckets) {
+    if (members.length < 2) { singles.push(...members); continue; }
+    const [layer, b] = k.split(':').map(Number);
+    const first = pieces[members[0]].anims[0];
+    const top = Math.max(...first.values.map((v) => v[0])) || 1;
+    const durs = members.map((i) => pieces[i].anims[0].dur).sort((x, y) => x - y);
+    const dur = durs[Math.floor(durs.length / 2)];
+    groups.push({
+      layer: layer as 0 | 1, members,
+      peak: members.map((i) => Math.max(...pieces[i].anims[0].values.map((v) => v[0]))),
+      anim: { kind: 'opacity', values: first.values.map((v) => [v[0] / top]), dur, begin: -((b + 0.5) / 3) * dur, ease: first.ease, once: false },
+    });
+  }
+  singles.sort((x, y) => x - y);
+  return { groups, singles };
+}

@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { isKzTheme, kzDock } from './kz/themes.ts';
 import { bake } from './bake.ts';
+import { blinkLights } from './blink.ts';
 import type { DecorGeo } from './decor.ts';
 import { DECOR_ART2 } from './decorArt2.ts';
 import type { ThemeId } from './themes.ts';
@@ -45,12 +46,9 @@ function falling(s: Phaser.Scene, geo: DecorGeo, key: string, tints: number[], e
   make(geo.L + 80, geo.W - 80).frequency = every * 3;
 }
 
-/** Twinkling points at the given spots. */
+/** Twinkling points at the given spots, in 3 groups lit in turn (blink.ts). */
 function twinkles(s: Phaser.Scene, pts: [number, number][], tint: number, size = 0.9) {
-  pts.forEach(([x, y], k) => {
-    const t = img(s, 'd2-twinkle', x, y, size, 1).setTint(tint).setAlpha(0.3);
-    s.tweens.add({ targets: t, alpha: 1, scale: (size * 1.3) / 2, duration: 900 + (k % 3) * 300, yoyo: true, repeat: -1, delay: k * 260, ease: 'Sine.inOut' });
-  });
+  blinkLights(s, 'd2-twinkle', pts.map(([x, y]) => ({ x, y, tint })), { scale: size / 2, depth: 1, from: 0.3, to: 1, dur: 1200, ease: 'Sine.inOut' });
 }
 
 /** Under the belt, garage and carts: wallpaper, road edges, corner pieces. */
@@ -246,9 +244,17 @@ export function dockDecor(s: Phaser.Scene, theme: ThemeId, x: number, top: numbe
   } else if (theme === 'autumn') {
     out.push(img(s, 'd2-maple', cx, top + h * 0.42, 3.0, D).setTint([0xe5533c, 0xff8a1f, 0xf4c430, 0xc2421f][i % 4]).setAlpha(0.4).setAngle(15));
   } else if (theme === 'halloween') {
-    const p = img(s, 'd2-pumpkin', cx, top + h * 0.45, 2.0, D).setAlpha(0.5);
-    s.tweens.add({ targets: p, alpha: 0.32, duration: 1300, yoyo: true, repeat: -1, delay: i * 300, ease: 'Sine.inOut' });
-    out.push(p);
+    // Glows with the other docks' pumpkins: one tween for all of them (dockDecorDone).
+    out.push(img(s, 'd2-pumpkin', cx, top + h * 0.45, 2.0, D).setAlpha(0.5).setName('d2-glow'));
   }
   return out;
+}
+
+/**
+ * After all docks have their ornaments: the pumpkins that glow (Halloween) share one tween, a third of a
+ * cycle apart from dock to dock, instead of one tween each.
+ */
+export function dockDecorDone(s: Phaser.Scene, objs: Phaser.GameObjects.GameObject[]) {
+  const glow = objs.filter((o) => o.name === 'd2-glow');
+  if (glow.length) s.tweens.add({ targets: glow, alpha: 0.32, duration: 1300, yoyo: true, repeat: -1, delay: (_t: unknown, _k: string, _v: unknown, i: number) => (i % 3) * 867, ease: 'Sine.inOut' });
 }

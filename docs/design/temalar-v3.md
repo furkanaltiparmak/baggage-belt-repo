@@ -22,6 +22,17 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
   - Eski parçacıklardan yalnızca kar yağışı kalır; tasarımcı onu Kar ve Yılbaşı'nda koruyor.
   - Ay Yeni Yılı, Sevgililer, Sakura ve Sonbahar'ın eski düşen parçaları ve Kuzey Işıkları'nın eski bandı kaldırıldı; v3 resmi bunları kendisi çiziyor.
 
+## Hareket sistemleri
+
+Yalnızca yanıp sönen parçalar (opaklık döngüsü; yıldız, LED, pencere ışığı) katman başına evrelerine göre en fazla 3 grupta toplanır. Her grup tek bir Blitter nesnesidir: tek çizim, tek alfa eğrisi (`smil.systems`, `motion.addLayer`).
+- Kayan, düşen ve sallanan parçalar tek tek kalır.
+- `themes-v3` testi, gruplama sonrasında tema başına hareketli nesne sayısının ≤ 80 olduğunu ve katman başına en fazla 3 grup bulunduğunu denetler.
+- Ölçüm: Uzay yatayda 85 parçayı 9 nesneyle çiziyor. Bütün temalarda en çok 30 nesne var.
+- Komşu ışıklar farklı gruplara düşer (sıra no % 3); gruplar üçte bir tur arayla yanar, böylece bir dizi bloklar halinde değil dalga gibi yanıp söner.
+- Eski süs katmanı da aynı kuralla çalışır (`blink.ts`): Yılbaşı bant ampulleri ve parıltılar 3 Blitter ve 3 tween ile çizilir, Cadılar Bayramı rampa balkabakları tek tween paylaşır. Tahtaya düşen ışıklar `v3Prune` ile tek tek ayıklanır.
+- Phaser'ın Blitter çizicisi nesne ölçeğini yok sayar; bu yüzden ışık dokusunun ölçeklenmiş bir kopyası bir kez üretilir.
+- "Hareketi azalt" açıkken oyun arayüzü de durur: bant yarım yuva kaydırılmış konumda sabit kalır (hiçbir valiz kapakların altında kalmaz), son rampa uyarısı sabit kırmızı yanar, büyük kalkış ışıkları sabit yanık kalır. Araba hareketi, valizin banda uçuşu ve öğretici el olduğu gibi kalır.
+
 ## Yeni tema eklemek
 
 1. Tasarımcı `kaynak/t3/<tema>.js` dosyasını bıraktığında: `node scripts/v3-import.mjs "<kaynak klasörü>"`.
