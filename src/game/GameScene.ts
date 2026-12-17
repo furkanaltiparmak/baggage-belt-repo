@@ -15,7 +15,7 @@ import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
 import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
-import { dockDecor } from './decor2.ts';
+import { dockDecor, dockDecorDone } from './decor2.ts';
 import { isV3, v3Background, v3Preload, v3Prune, v3Road, v3Still, type Zone } from './v3/engine.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
@@ -510,7 +510,7 @@ export class GameScene extends Phaser.Scene {
       // Big departure: a few gold lights along the road.
       for (let i = 0; i < 12; i++) {
         const st = this.add.circle(30 + i * 66, y - 26, 4, 0xffc72c, 0.8).setDepth(0);
-        this.tweens.add({ targets: st, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, delay: i * 90 });
+        if (!REDUCED_MOTION) this.tweens.add({ targets: st, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, delay: i * 90 });
       }
     }
   }
@@ -652,10 +652,7 @@ export class GameScene extends Phaser.Scene {
           this.dockLabels.push(bt);
         }
       } else {
-        const dd = dockDecor(this, this.themeId, x, top, ww, h, d);
-        // The ornaments on the dock stop with the rest (reduce motion, Low Power Mode).
-        v3Still(this, dd);
-        this.dockDecorObjs.push(...dd);
+        this.dockDecorObjs.push(...dockDecor(this, this.themeId, x, top, ww, h, d));
         g.lineStyle(4, this.pal.bay, 1);
         g.beginPath();
         g.moveTo(x, top);
@@ -675,6 +672,9 @@ export class GameScene extends Phaser.Scene {
         this.sparkle(p.x, p.y, [0xffc72c, 0xffffff], 14);
       }
     }
+    // The ornaments on the docks: shared glow, then they stop with the rest (reduce motion, Low Power Mode).
+    dockDecorDone(this, this.dockDecorObjs);
+    v3Still(this, this.dockDecorObjs);
     this.dockBake.refresh();
   }
 
@@ -1427,8 +1427,9 @@ export class GameScene extends Phaser.Scene {
       const n = this.visibleDocks();
       const w = this.dockW();
       g.fillStyle(0xe5533c, 1).fillRoundedRect(390 - (n * w) / 2 - 4, this.lay.dockTop - 12, n * w + 8, DOCK_H + 20, 18);
-      g.setAlpha(0);
-      this.tweens.add({ targets: g, alpha: 0.2, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      // Pulses red; with "reduce motion" it stays lit instead.
+      g.setAlpha(REDUCED_MOTION ? 0.16 : 0);
+      if (!REDUCED_MOTION) this.tweens.add({ targets: g, alpha: 0.2, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       if (!this.warnedLast) {
         this.warnedLast = true;
         this.hooks.toast('lastDock');
@@ -1753,7 +1754,9 @@ export class GameScene extends Phaser.Scene {
     const raw = (this.game.loop as unknown as { rawDelta: number }).rawDelta;
     if (raw > 4 && raw < 40) this.frameMs += (raw - this.frameMs) * 0.1;
     if (this.idleSince < 0) this.idleSince = this.time.now;
-    this.beltOffset = (this.beltOffset + (dt * 70) / this.beltLen) % 1;
+    // "Reduce motion": the belt stands still, its bags half a slot clear of the covers at both ends so
+    // every one stays in sight.
+    this.beltOffset = REDUCED_MOTION ? 0.5 / this.lvl.beltCap : (this.beltOffset + (dt * 70) / this.beltLen) % 1;
     for (const [uid, slot] of this.slotOfBag) {
       const b = this.bags.get(uid);
       if (b) {

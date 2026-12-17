@@ -4,6 +4,7 @@
 // frame; falling snow is faint and lets every tap through.
 import Phaser from 'phaser';
 import { bake } from './bake.ts';
+import { blinkLights } from './blink.ts';
 import type { ThemeId } from './themes.ts';
 import { ART_FOR, DECOR_ART } from './decorArt.ts';
 import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
@@ -229,10 +230,7 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
       img(s, 'dc-gift', L + 30, gr.y + gr.h - 10, 1, 6);
       img(s, 'dc-gift2', W - 30, gr.y + gr.h - 16, 0.9, 6);
       const colors = [0xe5533c, 0xffd34d, 0x2fb37a, 0x3d8bf2];
-      beltInner(geo, 34).forEach(([x, y], k) => {
-        const b = img(s, 'dc-bulb', x, y, 0.8, 7).setTint(colors[k % 4]);
-        s.tweens.add({ targets: b, alpha: 0.35, duration: 650, yoyo: true, repeat: -1, delay: (k % 4) * 320 });
-      });
+      blinkLights(s, 'dc-bulb', beltInner(geo, 34).map(([x, y], k) => ({ x, y, tint: colors[k % 4] })), { scale: 0.4, depth: 7, from: 1, to: 0.35, dur: 650 });
       snowfall(s, geo, 420);
     }
   } else if (theme === 'sunrise') {

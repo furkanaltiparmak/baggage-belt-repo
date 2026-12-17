@@ -97,7 +97,7 @@ export function sample(a: Anim, t: number): number[] {
 
 /**
  * How the moving pieces are shown: pieces that only twinkle (one looping opacity animation) share one
- * object per layer and phase (at most 3 per layer), whose alpha follows one curve; the rest (drifting,
+ * object per layer and group (at most 3 per layer, neighbours in different groups), whose alpha follows one curve; the rest (drifting,
  * falling, swaying pieces) are one object each. Keeps a theme to a few motion systems however many lights
  * its SVG draws (Space's LED strip runs the width of a landscape screen).
  */
@@ -110,13 +110,14 @@ export interface Systems {
 
 export function systems(pieces: { anims: Anim[]; layer: 0 | 1 }[]): Systems {
   const isTwinkle = (a: Anim[]) => a.length === 1 && a[0].kind === 'opacity' && !a[0].once;
+  // Neighbouring lights (drawn one after the other) go to different groups and the groups run a third of a
+  // cycle apart, so a string lights in a wave rather than in blocks.
   const buckets = new Map<string, number[]>();
   const singles: number[] = [];
+  const seen = [0, 0];
   pieces.forEach((p, i) => {
     if (!isTwinkle(p.anims)) return singles.push(i);
-    const a = p.anims[0];
-    const phase = ((((-a.begin) % a.dur) + a.dur) % a.dur) / a.dur;
-    const k = `${p.layer}:${Math.min(2, Math.floor(phase * 3))}`;
+    const k = `${p.layer}:${seen[p.layer]++ % 3}`;
     if (!buckets.has(k)) buckets.set(k, []);
     buckets.get(k)!.push(i);
   });
