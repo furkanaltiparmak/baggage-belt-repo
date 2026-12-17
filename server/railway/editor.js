@@ -691,14 +691,17 @@ export async function privacy(db, url) {
     <h2>Sürüme göre sil (test verisi)</h2>
     <p class="muted small">Yayından önceki test build'lerinin istatistiklerini temizlemek için. Seçilen sürümlerden gelen bütün olaylar silinir. Yayınlar, bölümler, kartpostal ve reklam ayarları etkilenmez.</p>
     ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" data-confirm="Seçilen sürümlerin bütün kayıtları kalıcı olarak silinecek. Geri alınamaz." data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Sürüm verisini sil">
-      <div class="scroll flat cardable"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" aria-label="Hepsini seç"></th><th>Sürüm</th><th>Kayıt</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <label class="tick verall-m"><input type="checkbox" data-verall>Hepsini seç</label><style>.verall-m{display:none;padding:12px 16px 0}@media (max-width:720px){.verall-m{display:flex}}</style>
+      <div class="scroll flat cardable"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" data-verall aria-label="Hepsini seç"></th><th>Sürüm</th><th>Kayıt</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="setfoot"><span class="muted small" id="versel">Sürüm seçilmedi.</span><div class="row"><label class="inline-label"><span>Onay için <b>SİL</b> yaz</span><input name="confirm" required autocomplete="off" size="5"></label><button class="danger" id="verbtn" disabled>Seçilenleri kalıcı olarak sil</button></div></div>
     </form>
-    <script>(function(){var f=document.getElementById('verform'),b=document.getElementById('verbtn'),t=document.getElementById('versel'),all=document.getElementById('verall');
+    <script>(function(){var f=document.getElementById('verform'),b=document.getElementById('verbtn'),t=document.getElementById('versel'),alls=[].slice.call(f.querySelectorAll('[data-verall]'));
       function boxes(){return [].slice.call(f.querySelectorAll('input[name=v]'))}
       function upd(){var n=boxes().filter(function(x){return x.checked}).length;t.textContent=n?n+' sürüm seçildi.':'Sürüm seçilmedi.';
-        b.disabled=!(n&&f.confirm.value.trim().toLocaleUpperCase('tr-TR')==='SİL');all.checked=n&&n===boxes().length}
-      all.onchange=function(){boxes().forEach(function(x){x.checked=all.checked});upd()};f.addEventListener('input',upd);f.addEventListener('change',upd);upd()})();</script>` : '<p class="muted">Hiç olay yok.</p>'}`;
+        b.disabled=!(n&&f.confirm.value.trim().toLocaleUpperCase('tr-TR')==='SİL');alls.forEach(function(a){a.checked=!!n&&n===boxes().length})}
+      alls.forEach(function(a){a.onchange=function(){boxes().forEach(function(x){x.checked=a.checked});upd()}});
+      // The select-all boxes run upd from their own change handler; upd on their input event would undo the tick first.
+      function other(e){if(!e.target.hasAttribute('data-verall'))upd()}f.addEventListener('input',other);f.addEventListener('change',other);upd()})();</script>` : '<p class="muted">Hiç olay yok.</p>'}`;
   return page('/privacy', 'Veri silme', body, flashOf(url));
 }
 
