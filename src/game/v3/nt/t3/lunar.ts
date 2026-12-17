@@ -64,11 +64,13 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<path d="M${Z.L - 20} ${hz} H${Z.R + 20}" stroke="#ffb070" stroke-width="1" opacity=".3"/>`;
       // the river: dark water with moonlight and lantern reflections
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#3a1430'], [0.5, '#22091c'], [1, '#14050f']])}"/>`;
+      o += '<g opacity=".4">'; // behind the cells: kept quiet so the bags read first
       const bx = Z.L + Z.W * 0.32, bw = Z.W * 0.36;
       o += `<path d="M${bx} ${hz + 30} Q${bx + bw / 2} ${hz - 20} ${bx + bw} ${hz + 30} L${bx + bw} ${hz + 38} Q${bx + bw / 2} ${hz - 6} ${bx} ${hz + 38} Z" fill="#4a3448"/><path d="M${bx} ${hz + 38} Q${bx + bw / 2} ${hz + 80} ${bx + bw} ${hz + 38}" stroke="#4a3448" stroke-width="1" fill="none" opacity=".4"/>`;
       for (let i = 0; i < 30; i++) { const xx = Z.L + r() * Z.W, yy = hz + 40 + r() * (BZ - hz - 60); o += `<rect x="${f1(xx)}" y="${f1(yy)}" width="${f1(6 + r() * 18)}" height="1.4" fill="${r() > 0.4 ? '#ff8a4a' : '#ffe6b0'}" opacity="${(0.15 + r() * 0.35).toFixed(2)}"/>`; }
       // floating lanterns on the river, drifting (behind the board, a few)
       for (let i = 0; i < 6; i++) { const xx = Z.L + Z.W * (0.1 + i * 0.15), yy = hz + 60 + ((i * 37) % 160); o += `<g><path d="M${f1(xx - 6)} ${f1(yy)} h12 l-2 6 h-8 Z" fill="#ffb070"/>${K.glow(xx, yy, 18, '#ff8a4a', 0.5)}<rect x="${f1(xx - 4)}" y="${f1(yy + 7)}" width="8" height="10" fill="#ff8a4a" opacity=".25"/>${K.drift(18, 0, 18 + i * 3, i * 2)}</g>`; }
+      o += '</g>';
       // NEAR: the stone embankment along the bottom
       const top = Math.max(Z.gb + 40, G - 70);
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#3a2a34"/>`;

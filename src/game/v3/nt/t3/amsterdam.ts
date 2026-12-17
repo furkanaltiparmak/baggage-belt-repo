@@ -46,10 +46,12 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#2a3a5a'], [1, '#0e1a2a']])}"/>`;
       for (let i = 0; i < 40; i++) { const xx = Z.L + r() * Z.W, yy = hz + 6 + r() * (Z.gb - hz); o += `<rect x="${f1(xx)}" y="${f1(yy)}" width="3" height="${f1(8 + r() * 16)}" fill="#ffcf7a" opacity="${(0.15 + r() * 0.3).toFixed(2)}"/>`; }
       // hump bridge across the canal, behind the board, strung with lights (the far half)
+      o += '<g opacity=".4">'; // behind the cells: kept quiet so the bags read first
       const bx = Z.L + Z.W * 0.25, bw = Z.W * 0.5, by = hz + (Z.gb - hz) * 0.3;
       o += `<path d="M${f1(bx)} ${f1(by + 20)} Q${f1(bx + bw / 2)} ${f1(by - 30)} ${f1(bx + bw)} ${f1(by + 20)} V${f1(by + 34)} H${f1(bx + bw * 0.7)} A${f1(bw * 0.2)} ${f1(bw * 0.12)} 0 0 0 ${f1(bx + bw * 0.3)} ${f1(by + 34)} H${f1(bx)} Z" fill="#5a3a30"/>`;
       for (let i = 0; i <= 16; i++) { const t = i / 16, xx = bx + bw * t, yy = (1 - t) * (1 - t) * (by + 18) + 2 * (1 - t) * t * (by - 32) + t * t * (by + 18); o += `<circle cx="${f1(xx)}" cy="${f1(yy)}" r="2" fill="#ffe6a8">${i % 4 === 0 ? K.twinkle(0.5, 1, 2, i * 0.1) : ''}</circle>`; }
       o += `<path d="M${f1(bx + bw * 0.3)} ${f1(by + 36)} A${f1(bw * 0.2)} ${f1(bw * 0.12)} 0 0 0 ${f1(bx + bw * 0.7)} ${f1(by + 36)}" stroke="#ffe6a8" stroke-width="1" fill="none" opacity=".3"/>`;
+      o += '</g>';
       // NEAR: the quay with bollards; the houseboat moored along it
       const top = Math.max(Z.gb + 40, G - 60);
       const hbW = clamp(Z.W * 0.4, 150, 300), hbx = Z.cx - hbW * 0.3, hby = top - 6;

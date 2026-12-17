@@ -70,8 +70,10 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<ellipse cx="${Z.cx}" cy="${hz + (Z.gb - hz) * 0.5}" rx="${Z.W * 0.36}" ry="${(Z.gb - hz) * 0.28}" fill="${K.lin([[0, '#9bb8d8'], [1, '#c9dcf0']])}"/>`;
       for (let i = 0; i < 6; i++) o += `<path d="M${f1(Z.cx - Z.W * 0.25 + r() * Z.W * 0.5)} ${f1(hz + (Z.gb - hz) * (0.35 + r() * 0.3))} q30 -6 60 4" stroke="#ffffff" stroke-width="1" fill="none" opacity=".6"/>`;
       // a string of lights hung across the square, behind the board, in the far half
+      o += '<g opacity=".35">'; // behind the cells: kept quiet so the bags read first
       o += `<path d="M${Z.L} ${hz + 20} Q${Z.cx} ${hz + 70} ${Z.R} ${hz + 20}" stroke="#2a2a30" stroke-width="1" fill="none"/>`;
       for (let i = 1; i < 24; i++) { const t = i / 24, xx = Z.L + Z.W * t, yy = hz + 20 + Math.sin(t * Math.PI) * 50 * 0.98; o += `<circle cx="${f1(xx)}" cy="${f1(yy + 3)}" r="2.6" fill="${['#e5334f', '#f2c14e', '#3fa7ff', '#5fd08a'][i % 4]}">${i % 3 === 0 ? K.twinkle(0.3, 1, 1.6, i * 0.2) : ''}</circle>`; }
+      o += '</g>';
       // LEFT: shopfronts along the left and bottom
       const top = Math.max(Z.gb + 30, G - 60);
       o += shops(K, Z.L - 10, Z.L + Z.W * 0.5, top + 10, clamp(top - Z.gb - 10, 70, 200), 5);

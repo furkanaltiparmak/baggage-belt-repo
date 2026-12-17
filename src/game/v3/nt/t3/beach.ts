@@ -38,17 +38,21 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<rect x="${Z.L}" y="${hz}" width="${Z.W}" height="${BZ - hz}" fill="${K.lin([[0, '#1a6ab8'], [0.5, '#2ab0d0'], [1, '#6ae0d8']])}"/>`;
       for (let i = 0; i < 40; i++) { const xx = Z.L + r() * Z.W, yy = hz + 6 + Math.pow(r(), 1.6) * (Z.gb - hz); o += `<rect x="${f1(xx)}" y="${f1(yy)}" width="${f1(6 + r() * 18)}" height="1.4" fill="#ffffff" opacity="${(0.25 + r() * 0.4).toFixed(2)}">${i % 4 === 0 ? K.twinkle(0.1, 0.8, 1.6 + r() * 2, r() * 3) : ''}</rect>`; }
       // sailboat crossing behind the board
+      o += '<g opacity=".6">'; // behind the cells: kept quiet so the bags read first
       const bx = Z.L + Z.W * 0.4, byy = hz + 40;
       o += `<g><path d="M${bx - 24} ${byy} h48 l-8 8 h-32 Z" fill="#f6f2ea"/><path d="M${bx} ${byy - 2} V${byy - 60}" stroke="#4a3a2a" stroke-width="1.6"/><path d="M${bx + 2} ${byy - 58} L${bx + 26} ${byy - 6} H${bx + 2} Z" fill="#ffffff"/><path d="M${bx - 2} ${byy - 50} L${bx - 20} ${byy - 6} H${bx - 2} Z" fill="#e5533a"/>${K.drift(Z.W * 0.25, 0, 60, 0)}</g>`;
+      o += '</g>';
       // NEAR: sand with a foam line
       const top = Math.max(Z.gb + 30, G - 70);
       o += `<path d="M${Z.L - 20} ${top - 6} Q${Z.cx} ${top + 8} ${Z.R + 20} ${top - 12}" stroke="#ffffff" stroke-width="5" fill="none" opacity=".85"><animate attributeName="opacity" values=".85;.4;.85" dur="4s" repeatCount="indefinite"/></path>`;
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top + 14} ${Z.R + 20} ${top - 6} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#f6e0b0'], [1, '#e8c890']])}"/>`;
       for (let i = 0; i < 40; i++) o += `<circle cx="${f1(Z.L + r() * Z.W)}" cy="${f1(top + 8 + r() * (BZ - top))}" r=".9" fill="#c8a870" opacity=".6"/>`;
       // RIGHT: wooden pier running out to sea from the right edge (behind the board's lower right) + lifeguard tower
+      o += '<g opacity=".45">'; // behind the cells: kept quiet so the bags read first
       const py = hz + (Z.gb - hz) * 0.55;
       o += `<path d="M${Z.R + 20} ${f1(py + 30)} L${f1(Z.R - Z.W * 0.3)} ${f1(py)} L${f1(Z.R - Z.W * 0.3)} ${f1(py + 5)} L${Z.R + 20} ${f1(py + 38)} Z" fill="#a8825a"/>`;
       for (let k = 0; k < 8; k++) { const t = k / 7, xx = Z.R + 20 - (Z.W * 0.3 + 20) * t, yy = py + 38 - 33 * t; o += `<rect x="${f1(xx - 1.5)}" y="${f1(yy)}" width="3" height="${f1(22 - t * 14)}" fill="#6a4a32"/>`; }
+      o += '</g>';
       const lh = clamp(top - Z.gb - 10, 80, 220), lx = Z.R - clamp(Z.gutR * 0.5, 30, 90);
       o += `<g><path d="M${lx - 20} ${top + 10} L${lx - 12} ${top + 10 - lh * 0.6} M${lx + 20} ${top + 10} L${lx + 12} ${top + 10 - lh * 0.6} M${lx - 16} ${top - lh * 0.2} H${lx + 16} M${lx - 18} ${top - 4} L${lx + 14} ${top - lh * 0.4}" stroke="#f6f2ea" stroke-width="3"/><rect x="${lx - 20}" y="${top + 10 - lh * 0.6 - 4}" width="40" height="6" fill="#f6f2ea"/><rect x="${lx - 16}" y="${top + 10 - lh * 0.6 - 30}" width="32" height="26" fill="#e5533a"/><rect x="${lx - 10}" y="${top + 10 - lh * 0.6 - 24}" width="20" height="12" fill="#bfe8ff"/><path d="M${lx - 22} ${top + 10 - lh * 0.6 - 30} L${lx} ${top + 10 - lh} L${lx + 22} ${top + 10 - lh * 0.6 - 30} Z" fill="#f6f2ea"/><path d="M${lx} ${top + 10 - lh} v-14" stroke="#4a3a2a" stroke-width="1.4"/><path d="M${lx} ${top - 4 - lh} h12 l-3 4 l3 4 h-12" fill="#e5533a">${K.sway(lx, top - lh, 6, 2.4, 0)}</path></g>`;
       // LEFT: umbrellas, towel, ball, a sandcastle
