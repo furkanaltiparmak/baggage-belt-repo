@@ -96,7 +96,7 @@ export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefin
  * change the live address after release: older versions keep using it.
  */
 export const ANALYTICS_URL =
-  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (BUILD_KIND === 'live' ? 'https://api.sixfinstudio.com/e' : '');
+  (import.meta.env.VITE_ANALYTICS_URL as string | undefined) ?? (BUILD_KIND === 'live' ? 'https://baggagebelt-api.sixfinstudio.com/e' : '');
 
 /**
  * Levels published from the admin panel, on the same server as the statistics. The browser

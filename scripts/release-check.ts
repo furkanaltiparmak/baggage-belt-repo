@@ -40,7 +40,7 @@ function checkDist(kind: string | undefined) {
   };
   // The live fallback in src/config.ts (`BUILD_KIND === 'live' ? '…/e'`).
   const liveHost = host('.env.production', read('src/config.ts').match(/BUILD_KIND === 'live' \? '(https:\/\/[^']+)'/)?.[1] ?? '');
-  // Railway's own addresses still answer; a build should use our domain (api.sixfinstudio.com, api-staging.…).
+  // Railway's own addresses still answer; a build should use our domain (baggagebelt-api.sixfinstudio.com, baggagebelt-api-staging.…).
   const OLD_HOSTS = /analytics-(production|staging)-[0-9a-f]+\.up\.railway\.app/;
   const testHost = host('.env.staging', '');
   const TEST_PUB = '3940256099942544';

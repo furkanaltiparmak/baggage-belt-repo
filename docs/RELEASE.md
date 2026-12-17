@@ -32,7 +32,7 @@ Her sürümün iki ayrı yapısı var. Web kodu aynı, ayarları farklı:
 |---|---|---|
 | Komut | `npm run build:test` | `npm run build:prod` |
 | Ayar dosyası | `.env.staging` (repoda, gizli bilgi yok) | `.env.production` (repoda yok, `.env.example` ile aynı biçimde) |
-| Panel | test paneli `https://api-staging.sixfinstudio.com/e` | canlı panel `https://api.sixfinstudio.com/e` (eski `…up.railway.app` adresleri yapıda olursa release-check durdurur) |
+| Panel | test paneli `https://baggagebelt-api-staging.sixfinstudio.com/e` | canlı panel `https://baggagebelt-api.sixfinstudio.com/e` (eski `…up.railway.app` adresleri yapıda olursa release-check durdurur) |
 | Reklamlar | Google'ın resmî test birimleri, `isTesting` açık | gerçek AdMob birimleri |
 | Görünüm | ekranın en sol alt kenarında, düğmelerin altındaki boş şeritte ince kırmızı "TEST" yazısı; Ayarlar'daki sürüm satırı "Sürüm 1.2.0-b15 · TEST" biçiminde (b sonrası o yapının build numarası) | iz yok |
 | Nereye | TestFlight, Play dahili / kapalı test | App Store, Play üretim |

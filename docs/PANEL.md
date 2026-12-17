@@ -57,7 +57,7 @@ Her şey önce test panelinde denenir; kullanıcı onaylayınca canlıya (produc
 
 | | |
 |---|---|
-| Adres | https://api-staging.sixfinstudio.com (Railway'in `analytics-staging-cc9dc493.up.railway.app` adresi de çalışır) |
+| Adres | https://baggagebelt-api-staging.sixfinstudio.com (Railway'in `analytics-staging-cc9dc493.up.railway.app` adresi de çalışır) |
 | Railway | proje `baggage-belt-analytics`, ortam `staging`, servis `analytics`; kendi Postgres'i (canlıdan ayrı, oyuncu verisi yok) |
 | Görünüş | Her sayfanın üstünde turuncu **TEST ORTAMI** şeridi, sekme başlığında `[TEST]` (`RAILWAY_ENVIRONMENT_NAME` production değilse; yerelde `PANEL_ENV=staging` ile denenir) |
 
