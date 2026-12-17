@@ -62,10 +62,12 @@ import { NT3_THEMES } from '../registry.ts';
       if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
       if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // window struts: left and right inner window frames with bolts, in the gutters (thin), and a sill at the bottom
-      const top = Math.max(Z.gb + 30, G - 40);
-      for (const [x, d] of [[Z.L, 1], [Z.R, -1]]) { const ww = clamp((d > 0 ? Z.gutL : Z.gutR) * 0.3, 8, 36); o += `<path d="M${x} ${Z.dockTop + 260} L${x + d * ww} ${Z.dockTop + 300} V${top - 30} L${x} ${top}" fill="#1a2030" stroke="#3a4658" stroke-width="1"/>`; for (let y = Z.dockTop + 330; y < top - 40; y += 80) o += `<circle cx="${x + d * ww * 0.5}" cy="${y}" r="1.8" fill="#5a6a80"/>`; }
-      o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="${K.lin([[0, '#2a3244'], [1, '#141a26']])}"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="3" fill="#5a6a80"/>`;
-      for (let x = Z.L + 30; x < Z.R - 20; x += 60) o += `<rect x="${x}" y="${top + 10}" width="30" height="4" rx="2" fill="#3aa0ff" opacity=".5">${K.twinkle(0.3, 0.9, 3 + (x % 3), (x % 7) * 0.3)}</rect>`;
+      // On wide screens the window is the whole screen: struts sit on the real screen edges and the sill runs full width
+      // (S = the full screen; on phones S = Z, unchanged).
+      const top = Math.max(Z.gb + 30, G - 40), S = Z.S || Z, sgL = g.x - S.L, sgR = S.R - (g.x + g.w);
+      for (const [x, d] of [[S.L, 1], [S.R, -1]]) { const ww = clamp((d > 0 ? sgL : sgR) * 0.3, 8, 36); o += `<path d="M${x} ${Z.dockTop + 260} L${x + d * ww} ${Z.dockTop + 300} V${top - 30} L${x} ${top}" fill="#1a2030" stroke="#3a4658" stroke-width="1"/>`; for (let y = Z.dockTop + 330; y < top - 40; y += 80) o += `<circle cx="${x + d * ww * 0.5}" cy="${y}" r="1.8" fill="#5a6a80"/>`; }
+      o += `<rect x="${S.L}" y="${top}" width="${S.W}" height="${BZ - top}" fill="${K.lin([[0, '#2a3244'], [1, '#141a26']])}"/><rect x="${S.L}" y="${top}" width="${S.W}" height="3" fill="#5a6a80"/>`;
+      for (let x = S.L + 30; x < S.R - 20; x += 60) o += `<rect x="${x}" y="${top + 10}" width="30" height="4" rx="2" fill="#3aa0ff" opacity=".5">${K.twinkle(0.3, 0.9, 3 + (x % 3), (x % 7) * 0.3)}</rect>`;
       // window glass reflection: one faint diagonal streak
       o += `<path d="M${C.L + C.W * 0.6} ${Z.dockTop + 260} L${C.L + C.W * 0.72} ${Z.dockTop + 260} L${C.L + C.W * 0.3} ${top} L${C.L + C.W * 0.18} ${top} Z" fill="#ffffff" opacity=".025"/>`;
       return o;

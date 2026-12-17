@@ -49,7 +49,7 @@ for (const th of V3_THEMES) {
     const loose = front.filter((el) => !el.startsWith('<g clip-path="url(#ntOffB)">') && !isFaded(el) && !el.startsWith('<!--') && !el.startsWith('<defs'));
     ok(!loose.length, `${tag}: front piece not clipped off the board: ${loose[0]?.slice(0, 80)}`);
     ok(front.filter(isFaded).every((el) => Number(el.match(/opacity="([\d.]+)"/)![1]) <= FADED), `${tag}: faded group too strong`);
-    ok(s.pieces.length <= 80, `${tag}: too many moving pieces (${s.pieces.length})`);
+    ok(s.pieces.length <= 100, `${tag}: too many moving pieces (${s.pieces.length})`);
     ok((s.wall.match(/<svg/g) || []).length === 1 && s.wall.endsWith('</svg>'), `${tag}: not one SVG document`);
   }
 }
