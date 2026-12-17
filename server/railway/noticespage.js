@@ -21,9 +21,11 @@ CREATE TABLE IF NOT EXISTS notices (
 
 const now = () => Math.floor(Date.now() / 1000);
 const SEMVER = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-/** datetime-local values are Istanbul time (UTC+3 all year). */
-const parseTime = (v) => (v ? Math.floor(Date.parse(`${v}:00+03:00`) / 1000) || null : null);
-const toInput = (ts) => (ts ? new Date((Number(ts) + 3 * 3600) * 1000).toISOString().slice(0, 16) : '');
+/** datetime-local values are Istanbul time (UTC+3 all year). Seconds are kept when the stored time has them. */
+const parseTime = (v) => (v ? Math.floor(Date.parse(`${v}${String(v).length === 16 ? ':00' : ''}+03:00`) / 1000) || null : null);
+const toInput = (ts) => (ts ? new Date((Number(ts) + 3 * 3600) * 1000).toISOString().slice(0, Number(ts) % 60 ? 19 : 16) : '');
+/** step="1" only when the time has seconds: a minute step would refuse such a value. */
+const stepOf = (ts) => (ts && Number(ts) % 60 ? ' step="1"' : '');
 const fmt = (ts) => (ts ? new Date(Number(ts) * 1000).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 function state(n, t = now()) {
@@ -51,7 +53,7 @@ export async function noticeForGame(db) {
   return value;
 }
 
-function form(n) {
+function form(n, others = []) {
   const tx = n?.texts ?? {};
   const field = (l, req) => `<div class="langrow"><b>${LANG_TR[l]}${req ? ' *' : ''}</b>
     <input name="t_${l}" value="${esc(tx[l]?.t ?? '')}" maxlength="60" placeholder="Başlık" ${req ? 'required' : ''} data-l="${l}" data-k="t">
@@ -66,12 +68,12 @@ function form(n) {
       <details><summary class="small">Diğer diller (${LANGS.length - 2})</summary>${LANGS.slice(2).map((l) => field(l, false)).join('')}</details></div>
       <div class="nf-side">
         <label>Buton linki (boş: buton sadece kapatır)<input name="url" value="${esc(n?.url ?? '')}" placeholder="https://…" class="mono"></label>
-        <div class="row"><label>Başlangıç (İstanbul saati)<input type="datetime-local" name="starts" value="${toInput(n?.starts)}"></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(n?.ends)}"></label></div>
+        <div class="row"><label>Başlangıç (İstanbul saati)<input type="datetime-local" name="starts" value="${toInput(n?.starts)}"${stepOf(n?.starts)}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(n?.ends)}"${stepOf(n?.ends)}></label></div>
         <div><span class="small" style="display:block;margin-bottom:4px">Hangi sürümler görsün</span><div class="row" style="align-items:center;gap:6px;flex-wrap:nowrap"><input name="min_v" value="${esc(n?.min_v ?? '')}" placeholder="1.1.0" aria-label="En düşük sürüm" style="width:110px">–<input name="max_v" value="${esc(n?.max_v ?? '')}" placeholder="boş = hepsi" aria-label="En yüksek sürüm" style="width:130px"></div></div>
         <div class="phone" aria-label="Önizleme"><div class="phone-in"><div class="pv-card"><b data-pv="t">Başlık</b><p data-pv="b">Metin</p><span class="pv-btn" data-pv="k">Tamam</span></div></div>
           <div class="seg pv-lang"><label><input type="radio" name="pvl" value="tr" checked><span>TR</span></label><label><input type="radio" name="pvl" value="en"><span>EN</span></label></div></div>
       </div></div>
-    <div class="setfoot"><span class="muted small">Oyuncu her duyuruyu bir kez görür. Oyunun ${'1.1.0'} ve sonraki sürümleri gösterir.</span><button class="primary">Kaydet</button></div>
+    <div class="setfoot"><span class="muted small">Oyuncu her duyuruyu bir kez görür. Oyunun ${'1.1.0'} ve sonraki sürümleri gösterir.</span><button class="primary" data-ask-others="${esc(others.length ? `Bu duyuru açık kaydedilirse ${others.map((o) => `“${o.texts?.tr?.t ?? `#${o.id}`}” (#${o.id})`).join(', ')} kapanacak. Devam edilsin mi?` : '')}" data-confirm-tone="calm" data-confirm-ok="Kaydet" data-confirm-title="Diğer duyuru kapanacak">Kaydet</button></div>
   </form>`;
 }
 
@@ -79,7 +81,10 @@ const SCRIPT = `<script>(function(){var f=document.querySelector('.noticeform');
 function lang(){return f.querySelector('input[name=pvl]:checked').value}
 function v(l,k){var e=f.querySelector('[data-l='+l+'][data-k='+k+']');return e?e.value.trim():''}
 function draw(){var l=lang();['t','b','k'].forEach(function(k){var x=v(l,k)||(l!=='en'?v('en',k):'');f.querySelector('[data-pv='+k+']').textContent=x||({t:'Başlık',b:'Metin',k:l==='tr'?'Tamam':'OK'})[k]})}
-f.addEventListener('input',draw);f.addEventListener('change',draw);draw()})();</script>`;
+f.addEventListener('input',draw);f.addEventListener('change',draw);draw();
+// Saving as Açık closes the other open announcements: ask first (the confirm window reads data-confirm on submit).
+var b=f.querySelector('[data-ask-others]');function ask(){var on=f.querySelector('input[name=active]:checked');if(b.dataset.askOthers&&on&&on.value==='1')b.setAttribute('data-confirm',b.dataset.askOthers);else b.removeAttribute('data-confirm')}
+f.addEventListener('change',ask);ask()})();</script>`;
 
 export async function noticesPage(db, url) {
   const [list, stats] = await Promise.all([
@@ -90,6 +95,7 @@ export async function noticesPage(db, url) {
   const st = new Map(stats.rows.map((r) => [r.id, r]));
   const edit = url.searchParams.get('id') ? list.rows.find((n) => n.id === Number(url.searchParams.get('id'))) : null;
   const on = list.rows.find((n) => n.active);
+  const others = list.rows.filter((n) => n.active && n.id !== edit?.id);
   const rows = list.rows.map((n) => {
     const s = state(n);
     const x = st.get(n.id);
@@ -103,7 +109,7 @@ export async function noticesPage(db, url) {
   }).join('');
   const body = `${header('Duyurular', 'Oyuncular oyunu açınca bir kez gördüğü mesaj. Ayda birkaç kezden fazla kullanma; her açılışta pencere oyuncuyu bıktırır.', { actions: '<a class="btn primary" href="/notices#yeni">+ Yeni duyuru</a>' })}
     ${list.rows.length ? `<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="scroll flat cardable"><table><thead><tr><th>Duyuru</th><th>Durum</th><th>Oyunda</th><th>Tarih (İstanbul)</th><th>Sürüm</th><th>Gören</th><th>Butona basan</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>` : `<div class="panel">${empty({ title: 'Henüz duyuru yok', why: 'Aşağıdan ilk duyuruyu yaz.' })}</div>`}
-    ${form(edit)}`;
+    ${form(edit, others)}`;
   return page('/notices', 'Duyurular', body + SCRIPT, flashOf(url));
 }
 
@@ -125,7 +131,7 @@ export async function noticesAction(db, path, f) {
   if (path !== '/notices/save') return null;
   const texts = {};
   for (const l of LANGS) {
-    const t = String(f.get(`t_${l}`) ?? '').trim().slice(0, 60), b = String(f.get(`b_${l}`) ?? '').trim().slice(0, 400), k = String(f.get(`k_${l}`) ?? '').trim().slice(0, 24);
+    const t = String(f.get(`t_${l}`) ?? '').trim().slice(0, 60), b = String(f.get(`b_${l}`) ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 400), k = String(f.get(`k_${l}`) ?? '').trim().slice(0, 24);
     if (t || b || k) texts[l] = { t, b, k };
   }
   if (!texts.tr?.t || !texts.tr?.b || !texts.en?.t || !texts.en?.b) return back('Türkçe ve İngilizce başlık ve metin gerekli; kaydedilmedi.', id);

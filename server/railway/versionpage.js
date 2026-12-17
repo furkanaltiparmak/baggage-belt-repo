@@ -69,7 +69,7 @@ export async function versionPage(db, url) {
         <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2></div><p class="big" style="font-size:15px">${status}<br>${suggest}</p>
           ${v.min ? `<p class="muted small" style="margin:0">Son 7 günde bu ayarla güncellemeye zorlanacak oyuncu: <b>${blocked}</b>${tooOld ? ` · ${tooOld} oyuncu ${FIRST_AWARE} öncesi sürümde (ayarı tanımaz, etkilenmez)` : ''}.</p>` : ''}</div>
         <div class="panel"><div class="card-h"><h2>Son 7 günde sürümler</h2><span class="muted small">${total} oyuncu</span></div>
-          <div class="scroll flat"><table><thead><tr><th>Sürüm</th><th>Oyuncu</th><th>Bu ayarla</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+          <div class="scroll flat cardable"><table><thead><tr><th>Sürüm</th><th>Oyuncu</th><th>Bu ayarla</th></tr></thead><tbody>${rows}</tbody></table></div></div>
         ${helpBox([`Bu ayarı oyunun <b>${FIRST_AWARE}</b> ve sonraki sürümleri tanır. 1.0 kullananlar etkilenmez; onları güncellemeye zorlamanın yolu yok.`, 'Zorunlu güncellemeyi ancak yeni sürüm <b>App Store\'da yayına girdikten sonra</b> aç; yoksa oyuncular güncelleyemeden kilitli kalır.', 'İnternet yokken oyun son bildiği ayarla çalışır.'])}
       </div>
     </div>`;

@@ -143,7 +143,7 @@ export async function challengePage(db, url) {
     const done = stats.rows.filter((r) => r.cid === edit.id).reduce((t, r) => Math.max(t, Number(r.done ?? 0)), 0);
     detail = `<h2 id="paket">Bölümler</h2>
       ${running?.cid === edit.id ? `<div class="flash">Üretiliyor: ${running.done} / ${running.total}. Sayfayı yenileyince ilerleme görünür.</div>` : Number(edit.made) < edit.len ? `<div class="flash">${edit.made} / ${edit.len} bölüm hazır. <form method="post" action="/challenge/fill" class="inline"><input type="hidden" name="id" value="${edit.id}"><button class="primary">Eksikleri üret</button></form></div>` : ''}
-      <div class="scroll"><table><thead><tr><th>#</th><th>Tür</th><th>Hakem</th><th>Acemi · Dikkatli · Usta</th><th>Deneyen</th><th>Geçen</th><th>Yardımsız geçen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="scroll cardable"><table><thead><tr><th>#</th><th>Tür</th><th>Hakem</th><th>Acemi · Dikkatli · Usta</th><th>Deneyen</th><th>Geçen</th><th>Yardımsız geçen</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted small">Paketi bitiren oyuncu: <b>${done}</b>. Oyuncular paket tamamen hazır olmadan görmez.</p>`;
   }
   const rows = list.rows.map((c) => {

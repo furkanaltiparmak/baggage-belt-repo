@@ -65,7 +65,7 @@ export async function botsPage(db) {
         <div class="card"><span>Bant yeri</span><b>${b.belt[0]}–${b.belt[1]}</b></div>
         <div class="card"><span>Bir oyun</span><b>${ms === null ? '–' : ms < 20 ? 'anlık' : `${(ms / 1000).toFixed(1)} sn`}</b></div>
       </div></div>
-      <div class="bot-ref">${more('Referans testi tablosu', `<div class="scroll flat"><table class="ref"><thead><tr><th>Ayar</th>${TIERS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`)}</div></div>`;
+      <div class="bot-ref">${more('Referans testi tablosu', `<div class="scroll flat cardable"><table class="ref"><thead><tr><th>Ayar</th>${TIERS.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`)}</div></div>`;
   }).join('');
 
   let realHtml;
@@ -78,7 +78,7 @@ export async function botsPage(db) {
     const closest = Object.entries(diff).filter(([, a]) => a.length).sort((x, y) => avg(x[1]) - avg(y[1]))[0]?.[0];
     realHtml = `<div class="cards mini">${BOTS.map((b) => `<div class="card"><span>${esc(botName(b.id))}: ortalama fark</span><b>${avg(diff[b.id]) === null ? '–' : `${avg(diff[b.id])} puan`}</b></div>`).join('')}</div>
       <p class="muted small">${real.rows.length} bölüm. Oyunculara en yakın bot: <b>${closest ? esc(botName(closest)) : '–'}</b>. Gerçek oran: ilk denemede yardımsız kazananlar.</p>
-      <div class="scroll"><table><thead><tr><th>Bölüm</th><th>Üreten bot</th><th>Oyuncu (ilk deneme)</th>${BOTS.map((b) => `<th>${esc(botName(b.id))}</th>`).join('')}<th>Deneme</th></tr></thead><tbody>
+      <div class="scroll cardable"><table><thead><tr><th>Bölüm</th><th>Üreten bot</th><th>Oyuncu (ilk deneme)</th>${BOTS.map((b) => `<th>${esc(botName(b.id))}</th>`).join('')}<th>Deneme</th></tr></thead><tbody>
       ${real.rows.map((r) => `<tr><td><a href="/editor?lv=${r.lv}">${r.lv}</a></td><td>${r.bot ? esc(botName(r.bot)) : '–'}</td><td><b>%${esc(r.real)}</b></td>${BOTS.map((b) => `<td>${r.bots?.[b.id] === undefined ? '–' : `%${esc(r.bots[b.id])}`}</td>`).join('')}<td>${esc(r.tries)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 

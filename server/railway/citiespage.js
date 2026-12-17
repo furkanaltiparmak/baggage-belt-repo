@@ -9,7 +9,7 @@ import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TI
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { CITIES } from './pages.js';
 import { attention, badge, cards, dangerZone, esc, flashOf, fmt, header, numField, page, settingRow, table, tabOf, tabs, toggle } from './ui.js';
-import { botName, botShort } from './terms.js';
+import { botName, botShort, STATE } from './terms.js';
 
 export const CITY_SCHEMA = `
 CREATE TABLE IF NOT EXISTS city_plan (
@@ -326,7 +326,7 @@ function stateKey(s, len, generating) {
 function stepper(s, len) {
   const made = Math.min(len, s.pub + s.dr);
   const step = (label, n) => `<span class="cstep ${n >= len ? 'on' : n > 0 ? 'half' : ''}" title="${label}: ${n}/${len}"><i></i>${label}</span>`;
-  return `<span class="csteps">${step('Üretildi', made)}${step('Yayında', s.pub)}${step('Açık', s.openN)}</span>`;
+  return `<span class="csteps">${step('Üretildi', made)}${step('Hazır', s.pub)}${step('Oyunda', s.openN)}</span>`;
 }
 
 /**
@@ -431,7 +431,7 @@ function nextStep(c, s, ctx, here = false) {
     return { key: 'make', text: `${c.len - s.pub} bölüm henüz üretilmedi.`, html: here ? '' : cityLink(busy ? 'Ayarla' : 'Üret', busy ? '' : 'primary') };
   }
   if (a.open < c.start - 1) return { key: 'wait', text: 'Hazır. Önceki şehir açılınca açılabilir.', html: '' };
-  return { key: 'ready', text: 'Bütün bölümler yayında. Oyunculara açılabilir.', html: `<form method="post" action="/groups/open" class="inline" data-once><input type="hidden" name="open" value="${c.end}"><input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="note" value="${esc(c.name)} açıldı"><button class="primary" data-confirm="${esc(c.name)} oyunculara açılacak (${c.end}. bölüme kadar). Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Oyunculara aç</button></form>` };
+  return { key: 'ready', text: 'Bütün bölümler hazır. Oyunculara açılabilir.', html: `<form method="post" action="/groups/open" class="inline" data-once><input type="hidden" name="open" value="${c.end}"><input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="note" value="${esc(c.name)} açıldı"><button class="primary" data-confirm="${esc(c.name)} oyunculara açılacak (${c.end}. bölüme kadar). Açılan bölümler bir daha kapanmaz. Devam edilsin mi?">Oyunculara aç</button></form>` };
 }
 
 export async function citiesPage(db, url) {
@@ -471,7 +471,7 @@ function listPage(ctx, url) {
     ${dangerZone(`<div style="padding:0 20px 18px">
       <b>Açık bölüm sınırı</b>
       <p class="muted small" style="margin:4px 0 10px">Normalde her şehrin satırındaki "Oyunculara aç" düğmesi yeterli. 100. bölümden sonrası açılmadan önce panelde üretilip yayınlanmış olmalı. Oyunun 1.0 sürümü şehirleri 20'şer sayar; 1.1 yaygınlaşana kadar 100'den sonraki şehirleri 20 bölüm tutmak en sorunsuzu.</p>
-      <form method="post" action="/groups/open" class="row" style="align-items:flex-end" data-once data-confirm="Açık bölüm sınırı {v}. bölüme çıkacak. Açılan bölümler bir daha kapanmaz." data-confirm-if="open" data-confirm-word="{v}" data-confirm-ok="Sınırı yükselt" data-confirm-title="Açık bölüm sınırı"><label>Açık bölüm sınırı (yalnızca artar)${numField({ name: 'open', value: a.open, unit: 'bölüm', min: a.open + 1, max: last.end })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Paris açıldı"></label><button class="danger">Uygula</button></form>
+      <form method="post" action="/groups/open" class="row" style="align-items:flex-end" data-once data-confirm="Açık bölüm sınırı {v}. bölüme çıkacak. Açılan bölümler bir daha kapanmaz." data-confirm-if="open" data-confirm-word="{v}" data-confirm-ok="Sınırı yükselt" data-confirm-title="Açık bölüm sınırı"><input type="hidden" name="tab" value="ayarlar"><label>Açık bölüm sınırı (yalnızca artar)${numField({ name: 'open', value: a.open, unit: 'bölüm', min: a.open + 1, max: last.end })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Paris açıldı"></label><button class="danger">Uygula</button></form>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
       <b>Yeniden yapılandırma izni (tek seferlik)</b>
       <p class="muted small" style="margin:4px 0 12px">Açık bölümler normalde değişmez. Bu izinle verilen aralıktaki açık bölümler yeniden üretilebilir; taslaklar Yayınlar'da ayrıca işaretlenmeden oyunculara gitmez.</p>
@@ -555,7 +555,7 @@ function cityPage(db, ctx, c, url) {
     const st = c.start + gi * 10;
     for (let n = st; n <= Math.min(c.end, st + 9); n++) if (published(n) && n > BUNDLED) pubClosed.push(n);
   });
-  const confirmAll = pubClosed.length ? `data-confirm="${pubClosed[0]}–${pubClosed.at(-1)} arası zaten yayında. Yeniden üretirsen yeni hallerini tekrar yayınlaman gerekir; o zamana kadar şehir açılamaz. Devam edilsin mi?"` : '';
+  const confirmAll = pubClosed.length ? `data-confirm="${pubClosed[0]}–${pubClosed.at(-1)} arası zaten yayınlandı. Yeniden üretirsen yeni hallerini tekrar yayınlaman gerekir; o zamana kadar şehir açılamaz. Devam edilsin mi?"` : '';
   const next = nextStep(c, s, ctx, true);
   const lvRows = Array.from({ length: c.len }, (_, k) => {
     const n = c.start + k;
@@ -563,7 +563,7 @@ function cityPage(db, ctx, c, url) {
   });
   const pct = (v) => (v === undefined || v === null ? '–' : `%${Math.round(Number(v))}`);
   const bots3 = (b) => (b ? `<span class="bots3">${pct(b.b0)} · ${pct(b.b3)} · ${pct(b.h10)}</span>` : '<span class="muted">–</span>');
-  const lvState = (r) => r.open ? '<span class="tag green">açık</span>' : r.d ? '<span class="tag yellow">taslak</span>' : r.pub ? '<span class="tag">yayında, kapalı</span>' : '<span class="tag red">yok</span>';
+  const lvState = (r) => r.open ? badge('green', STATE.live) : r.d ? badge('yellow', 'taslak') : r.pub ? badge('info', STATE.ready) : badge('red', 'yok');
 
   const stepMake = anyEditable ? `<form method="post" action="/cities/save" class="panel setcard cityform">
       <input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="confirm" value="">
@@ -584,8 +584,8 @@ function cityPage(db, ctx, c, url) {
         <button name="do" value="save">Sadece kaydet</button><button name="do" value="gen" class="primary" ${busy ? 'disabled' : ''} ${confirmAll}>${s.pub + s.dr >= c.len ? 'Kaydet ve yeniden üret' : 'Kaydet ve üret'}</button></div>
     </form>` : `<div class="panel"><p class="muted" style="margin:0">Şehrin bütün bölümleri açık; ayarları ve bölümleri artık değişmez.</p></div>`;
 
-  const stepPublish = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.dr ? `<b>${s.dr} bölüm taslakta</b>, yayınlanmayı bekliyor. Yayınlanınca oyunun sunucudaki bölümleri güncellenir; şehir kapalıysa oyuncular henüz görmez.` : s.pub >= c.len ? `Bütün bölümler yayında (${c.len}/${c.len}).` : `Yayında: ${s.pub}/${c.len}. Önce bölümleri üret.`}</span>${s.dr ? '<a class="btn primary" href="/releases">Yayınlar\'a git</a>' : ''}</div>`;
-  const stepOpen = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.openN === c.len ? `Şehir oyunculara açık (${c.end}. bölüme kadar).` : next.key === 'ready' ? next.text : next.key === 'wait' ? next.text : s.dr ? 'Önce taslakları yayınla.' : `Önce bütün bölümleri üretip yayınla (${s.pub}/${c.len} yayında).`}${s.openN > 0 && s.openN < c.len ? ` Şu an ${s.openN}/${c.len} bölüm açık.` : ''}</span>${next.key === 'ready' ? next.html : ''}</div>`;
+  const stepPublish = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.dr ? `<b>${s.dr} bölüm taslakta</b>, yayınlanmayı bekliyor. Yayınlanınca oyunun sunucudaki bölümleri güncellenir; şehir kapalıysa oyuncular henüz görmez.` : s.pub >= c.len ? `Bütün bölümler hazır (${c.len}/${c.len}).` : `Hazır: ${s.pub}/${c.len}. Önce bölümleri üret.`}</span>${s.dr ? '<a class="btn primary" href="/releases">Yayınlar\'a git</a>' : ''}</div>`;
+  const stepOpen = `<div class="panel row" style="justify-content:space-between;align-items:center"><span>${s.openN === c.len ? `Şehir oyunda (${c.end}. bölüme kadar).` : next.key === 'ready' ? next.text : next.key === 'wait' ? next.text : s.dr ? 'Önce taslakları yayınla.' : `Önce bütün bölümleri üretip yayınla (${s.pub}/${c.len} hazır).`}${s.openN > 0 && s.openN < c.len ? ` Şu an ${s.openN}/${c.len} bölüm oyunda.` : ''}</span>${next.key === 'ready' ? next.html : ''}</div>`;
 
   const madeDone = s.pub + s.dr >= c.len, pubDone = s.pub >= c.len && !s.dr, openDone = s.openN === c.len;
   const cstep = (n, title, done, line, inner, open) => `<details class="citystep${done ? ' done' : ''}"${open ? ' open' : ''}><summary><span class="stepno">${done ? '✓' : n}</span><b>${esc(title)}</b><span class="muted small">${esc(line)}</span></summary>${inner}</details>`;
@@ -597,8 +597,8 @@ function cityPage(db, ctx, c, url) {
     ${j && (ctx.jobIn(c) || (!j.pending && !j.running && j.lo >= c.start && j.lo <= c.end)) ? progressBox(j, '', c.idx) : j && busy ? `<p class="flash">Başka bir şehirde üretim sürüyor. <a href="/groups">Göster</a></p>` : ''}
     ${next.key !== 'gen' ? `<div class="nextbox"><span class="muted small">Sıradaki adım</span><b>${esc(next.text)}</b></div>` : ''}
     ${cstep(1, 'Üret', madeDone, madeDone ? `✓ ${c.len} bölüm üretildi` : `${s.pub + s.dr}/${c.len} bölüm üretildi`, stepMake, !madeDone || anyEditable && !pubDone)}
-    ${cstep(2, 'Yayınla', pubDone, pubDone ? `✓ ${c.len} bölüm yayında` : s.dr ? `${s.dr} taslak bekliyor` : `${s.pub}/${c.len} yayında`, stepPublish, madeDone && !pubDone)}
-    ${cstep(3, 'Oyunculara aç', openDone, openDone ? `✓ ${c.end}. bölüme kadar açık` : s.openN ? `${s.openN}/${c.len} açık` : 'kapalı', stepOpen, pubDone && !openDone)}
+    ${cstep(2, 'Yayınla', pubDone, pubDone ? `✓ ${c.len} bölüm hazır` : s.dr ? `${s.dr} taslak bekliyor` : `${s.pub}/${c.len} hazır`, stepPublish, madeDone && !pubDone)}
+    ${cstep(3, 'Oyunculara aç', openDone, openDone ? `✓ ${c.end}. bölüme kadar oyunda` : s.openN ? `${s.openN}/${c.len} oyunda` : 'henüz oyunda değil', stepOpen, pubDone && !openDone)}
     <details class="panel"><summary><b>Şehrin adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}
       <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: şehrin kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
@@ -609,10 +609,10 @@ function cityPage(db, ctx, c, url) {
         ['open', 'Durum', (v, r) => lvState(r)],
         ['d', 'Taslağın hakem sonucu', (v) => (v?.info ? `${esc(botName(v.info.bot ?? 'b0'))} ${v.info.bot ? `<b class="${v.info.inBand === false ? 'bad' : 'good'}">%${Math.round(v.info.wr)}</b> <span class="muted small">(hedef ${v.info.band?.[0]}–${v.info.band?.[1]})</span>` : ''}` : v ? '<span class="tag red">pakete dön</span>' : '–')],
         ['d', 'Taslak: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.info?.bots)}</span>`],
-        ['m', 'Yayındaki: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
-        ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Yayındaki hali">▶</a>` : '<button class="btn" disabled title="Henüz yayında bir düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
+        ['m', 'Hazır hali: Acemi · Dikkatli · Usta', (v) => `<span class="botcol">${bots3(v?.bots)}</span>`],
+        ['n', '', (v, r) => `${r.pub ? `<a class="btn" href="/play/play.html?lv=${v}&src=live" title="Sunucudaki hali">▶</a>` : '<button class="btn" disabled title="Henüz sunucuda düzeni yok">▶</button>'}${r.d?.info ? ` <a class="btn primary" href="/play/play.html?lv=${v}&src=draft">▶ Taslak</a>` : ''}`],
       ])}</div></details>
-    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `${dangerZone(`<div class="setrow"><div><b>Şehri plandan sil</b><span>Henüz yayında bölümü olmayan son şehir plandan çıkarılabilir. Geri alınamaz.</span></div><form method="post" action="/cities/remove" data-confirm="${esc(c.name)} plandan silinecek. Henüz yayında bölümü yok; geri alınamaz." data-confirm-word="${esc(c.name)}" data-confirm-ok="Şehri sil" data-confirm-title="Şehri plandan sil"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil…</button></form></div>`)}` : ''}`;
+    ${c.idx === plan.at(-1).idx && c.idx >= SHIPPED_CITIES && !lockedCity && !s.dr && !Array.from({ length: c.len }, (_, k) => c.start + k).some(published) && !ctx.jobIn(c) ? `${dangerZone(`<div class="setrow"><div><b>Şehri plandan sil</b><span>Henüz yayınlanmış bölümü olmayan son şehir plandan çıkarılabilir. Geri alınamaz.</span></div><form method="post" action="/cities/remove" data-confirm="${esc(c.name)} plandan silinecek. Henüz yayınlanmış bölümü yok; geri alınamaz." data-confirm-word="${esc(c.name)}" data-confirm-ok="Şehri sil" data-confirm-title="Şehri plandan sil"><input type="hidden" name="c" value="${c.idx}"><button class="danger">Şehri plandan sil…</button></form></div>`)}` : ''}`;
   return page('/groups', c.name, body + SCRIPT, flashOf(url));
 }
 
@@ -640,6 +640,8 @@ export async function citiesAction(db, path, form) {
     if (msg) q.push(`msg=${encodeURIComponent(msg)}`);
     return `/groups${q.length ? `?${q.join('&')}` : ''}`;
   };
+  /** The Ayarlar tab's actions come back to that tab; bad names the refused fields (red toast). */
+  const settingsBack = (msg, bad) => `/groups?tab=ayarlar&msg=${encodeURIComponent(msg)}${bad ? `&bad=${bad}` : ''}`;
   const busyNow = async () => { const q = await queueState(db); return !!q && (q.pending || q.running); };
   /** Levels of these groups that can be made now (not open, or covered by the rebuild permission). */
   const levelsOf = (city, gis) => {
@@ -677,18 +679,18 @@ export async function citiesAction(db, path, form) {
   if (path === '/cities/autoopen') {
     const on = form.get('on') === '1';
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('autoopen', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ on }), now()]);
-    return back(on ? 'Otomatik açma açıldı. Koşul sağlanınca sıradaki yayınlanmış şehir kendiliğinden açılır.' : 'Otomatik açma kapatıldı. Yalnızca uyarı verilecek.', null);
+    return settingsBack(on ? 'Otomatik açma açıldı. Koşul sağlanınca sıradaki hazır şehir kendiliğinden açılır.' : 'Otomatik açma kapatıldı. Yalnızca uyarı verilecek.');
   }
   if (path === '/cities/rebuild') {
     const from = num(form.get('from'), 2, a.open), to = num(form.get('to'), 2, a.open);
-    if (String(form.get('confirm') ?? '').trim().toLocaleUpperCase('tr-TR') !== 'İZİN') return back('Onay için İZİN yazılmadı.', null);
-    if (!from || !to || to < from) return back('Aralık geçersiz.', null);
+    if (String(form.get('confirm') ?? '').trim().toLocaleUpperCase('tr-TR') !== 'İZİN') return settingsBack('Onay için İZİN yazılmadı.', 'confirm');
+    if (!from || !to || to < from) return settingsBack('Aralık geçersiz.', 'from,to');
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('rebuild', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ from, to }), now()]);
-    return back(`Yeniden yapılandırma izni: ${from}–${to}.`, null);
+    return settingsBack(`Yeniden yapılandırma izni: ${from}–${to}.`);
   }
   if (path === '/cities/rebuild-clear') {
     await db.query("DELETE FROM app_settings WHERE key = 'rebuild'");
-    return back('Yeniden yapılandırma izni kaldırıldı.', null);
+    return settingsBack('Yeniden yapılandırma izni kaldırıldı.');
   }
   const from = form.get('c') ? c?.idx : null;
   if (path === '/cities/stop') {
@@ -728,7 +730,7 @@ export async function citiesAction(db, path, form) {
     if (c.idx !== plan.at(-1).idx || c.idx < SHIPPED_CITIES || openN > 0) return back('Bu şehir silinemez.');
     if (await busyNow()) return back('Üretim sürerken şehir silinemez; önce durdur.');
     const busy = (await db.query('SELECT 1 FROM level_drafts WHERE lv BETWEEN $1 AND $2 LIMIT 1', [c.start, c.end])).rows.length;
-    if (busy || Array.from({ length: c.len }, (_, k) => c.start + k).some((n) => a.levels[String(n)])) return back('Şehrin taslak ya da yayında bölümü var; silinemez.');
+    if (busy || Array.from({ length: c.len }, (_, k) => c.start + k).some((n) => a.levels[String(n)])) return back('Şehrin taslak ya da yayınlanmış bölümü var; silinemez.');
     await db.query('DELETE FROM city_plan WHERE idx = $1', [c.idx]);
     return back('Şehir plandan silindi.', null);
   }
@@ -768,7 +770,7 @@ export async function citiesAction(db, path, form) {
       if (await busyNow()) return back('Bir üretim sürüyor ya da yarıda kaldı; önce bitmesini bekle ya da durdur. Ayarlar kaydedilmedi.');
       if (!levels.length) return back('Üretilecek bölüm yok (hepsi açık ve kilitli).');
       const pub = levels.filter((n) => n > BUNDLED && a.levels[String(n)]);
-      if (pub.length && form.get('confirm') !== '1') return back(`${pub[0]}–${pub.at(-1)} arası zaten yayında. Yeniden üretmek için düğmeye tekrar basıp onay ver. Ayarlar kaydedilmedi.`);
+      if (pub.length && form.get('confirm') !== '1') return back(`${pub[0]}–${pub.at(-1)} arası zaten yayınlandı. Yeniden üretmek için düğmeye tekrar basıp onay ver. Ayarlar kaydedilmedi.`);
     }
     await db.query('UPDATE city_plan SET len = $1, groups = $2, points = $3, updated = $4 WHERE idx = $5', [len, JSON.stringify(groups), points, now(), c.idx]);
     if (doIt === 'save') return back('Kaydedildi. Bölümler değişmedi; değiştirmek için "Kaydet ve üret".');

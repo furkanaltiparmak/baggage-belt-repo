@@ -586,6 +586,8 @@ const testTitle = (t) => (IS_TEST_ENV ? `[TEST] ${t}` : t);
 // A refused save (an error toast: ?kind=err) redirects back with the stored values, which would lose what was
 // typed. Each post form's values are kept in sessionStorage on submit and put back after such a redirect;
 // fields named in ?bad= (comma separated input names) are marked. Nothing is kept after a successful save.
+// Runs after UX_SCRIPT: the save bar has already taken the server's values as its start, so what is put back
+// here counts as unsaved and leaving the page warns.
 const KEEP_SCRIPT = `<script>(function(){var K='bb-form',fail=!!document.querySelector('#toasts .toast.err');
 var saved;try{saved=JSON.parse(sessionStorage.getItem(K)||'null')}catch(e){}sessionStorage.removeItem(K);
 if(fail&&saved){var f=Array.prototype.find.call(document.querySelectorAll('form[method=post]'),function(x){return x.getAttribute('action')===saved.a});
@@ -626,6 +628,9 @@ D.addEventListener('submit',function(e){var f=e.target,b=e.submitter,el=b&&b.has
   if(!el||!scrim||f.dataset.ok==='1'){f.dataset.ok='';return}
   e.preventDefault();e.stopImmediatePropagation();ask(el,function(){f.dataset.ok='1';if(f.requestSubmit)f.requestSubmit(b||undefined);else f.submit()})},true);
 D.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[data-confirm]');if(!a||!scrim)return;e.preventDefault();ask(a,function(){location.href=a.href})});
+// Hand-written tables in a .cardable wrapper: label each cell from its column head, for the phone card view.
+qa('.cardable table').forEach(function(t){var h=qa('thead th',t).map(function(th){return th.textContent.trim()});if(!h.length)return;
+  qa('tbody tr',t).forEach(function(tr){var i=0;qa('td',tr).forEach(function(td){if(!td.hasAttribute('data-label')&&h[i])td.setAttribute('data-label',h[i]);i+=td.colSpan||1})})});
 // Save bar: counts the fields that differ from the page as it opened; warns before leaving unsaved.
 qa('form[data-savebar]').forEach(function(f){var bar=q('.savebar',f)||q('.savebar[data-for="'+f.id+'"]');if(!bar)return;
   function snap(){var o={};qa('input,select,textarea',f).concat(f.id?qa('[form="'+f.id+'"]'):[]).forEach(function(el){if(!el.name||el.type==='hidden'||el.type==='submit')return;var k=el.name+(el.type==='radio'?'':'#'+(o[el.name+'#n']=(o[el.name+'#n']||0)+1));
@@ -688,7 +693,7 @@ export function page(path, title, body, { flash = '', kind = '' } = {}) {
 <div id="toasts" class="toasts">${toast}</div>
 <main>${body}</main>
 <nav class="tabs" aria-label="Kısayollar">${tabs}<label for="nav">${icon(MENU)}Menü</label></nav>
-</div>${MODAL}${SCRIPT}${KEEP_CSS}${KEEP_SCRIPT}${UX_SCRIPT}</body></html>`;
+</div>${MODAL}${SCRIPT}${KEEP_CSS}${UX_SCRIPT}${KEEP_SCRIPT}</body></html>`;
 }
 
 export function loginPage(error = '') {

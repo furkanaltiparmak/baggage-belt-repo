@@ -372,7 +372,7 @@ export async function revenuePage(db, url) {
   } else if (tab === 'satin') {
     body = `${head}<p class="muted small">Her ürün nereden alındı: Jeton kartı (mağazanın Jeton sekmesi), Vitrin, Kaybedince. Gelir liste fiyatıyla (USD). Yeri bildirmeyen ürünler "belirtilmemiş".</p>
     ${table(bplRows, [
-      ['key', 'Ürün', (v) => `${esc(productName(v))} <span class="muted small">${esc(v)}</span>`], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu', num], ['ok', 'Satın alındı', num],
+      ['key', 'Ürün', (v) => `<span title="${esc(v)}">${esc(productName(v))}</span>`], ['place', 'Yer', (v) => esc(buyPlaceLabel(v))], ['tapped', 'Dokunuldu', num], ['ok', 'Satın alındı', num],
       ['ok', 'Dönüşüm', (v, r) => rate(v, r.tapped)], ['usd', 'Gelir', (v) => (v ? money(v) : '–')],
     ], { empty: 'Bu aralıkta satın alma dokunuşu yok.' })}`;
   } else if (tab === 'aglar') {

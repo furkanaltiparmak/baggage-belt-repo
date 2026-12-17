@@ -170,7 +170,7 @@ export async function difficultyPage(db, url) {
     <style>.dmini{display:flex;align-items:flex-end;gap:3px;height:34px;min-width:60px}.dmini i{display:block;width:10px;background:var(--yellow);border-radius:3px 3px 1px 1px;min-height:3px}.dmini i.est{background:rgba(255,199,44,.35)}.dmini i.warn{background:var(--red)}</style>
     <div class="scroll cardable"><table><thead><tr><th>Şehir</th><th>Durum</th><th>10'luk gruplar</th><th>Ortalama basamak</th><th>Önceki şehre göre</th></tr></thead><tbody>${cityRows}</tbody></table></div>
     ${more('Gelişmiş: basamak cetveli', `<p class="muted small">Her hakem bot ve çarpanın basamağı (küçük sayı: ölçekteki zorluk). Zorluk = 100 − üç botun ortalama kazanma oranı. ${scale ? `Bu bilgisayarda ölçüldü (${esc(scale.made)}, bölüm ${esc(scale.levels)}); üstüne gelince botların kazanma oranları görünür. Soluk hücreler panelde sunulmuyor: aynı zorluğu daha basit bir bot zaten veriyor.` : ''}</p>
-    <div class="scroll"><table class="dscale"><thead><tr><th>Hakem</th>${PRESETS.map((m) => `<th>×${m}</th>`).join('')}</tr></thead><tbody>${scaleRows}</tbody></table></div>
+    <div class="scroll cardable"><table class="dscale"><thead><tr><th>Hakem</th>${PRESETS.map((m) => `<th>×${m}</th>`).join('')}</tr></thead><tbody>${scaleRows}</tbody></table></div>
     <p class="muted small">Basamaklar: ${STEPS.map(([hi, n], i) => `${i + 1} ${n}${hi < Infinity ? ` (<${hi})` : ''}`).join(' · ')}.</p>`)}
     <script>(function(){var box=document.querySelector('.dchart'),tip=box&&box.querySelector('.dtip');if(!box)return;
       box.querySelectorAll('.dbar').forEach(function(g){g.addEventListener('mouseenter',function(){tip.textContent=g.dataset.tip;tip.hidden=false});

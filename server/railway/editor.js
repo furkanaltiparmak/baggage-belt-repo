@@ -534,12 +534,14 @@ export async function action(db, path, form) {
   }
   if (path === '/groups/open') {
     // From a city's page ("Oyunculara aç"): go back to that page.
-    const ci = num(form.get('c'), 0, 100000);
+    const ci = form.get('c') ? num(form.get('c'), 0, 100000) : undefined;
     const open = num(form.get('open'), 1, MAX_LEVEL);
-    if (open === undefined) return '/groups';
+    // From the Ayarlar tab ("Açık bölüm sınırı"): back to that tab.
+    const where = ci !== undefined ? `c=${ci}` : form.get('tab') === 'ayarlar' ? 'tab=ayarlar' : '';
+    if (open === undefined) return `/groups${where ? `?${where}` : ''}`;
     const r = await openLevels(db, open, form.get('note') || '');
-    if (r.same) return ci !== undefined ? `/groups?c=${ci}` : '/groups';
-    return `/groups?${ci !== undefined ? `c=${ci}&` : ''}msg=${encodeURIComponent(r.msg)}`;
+    if (r.same) return `/groups${where ? `?${where}` : ''}`;
+    return `/groups?${where ? `${where}&` : ''}msg=${encodeURIComponent(r.msg)}`;
   }
   if (path === '/cards/open') {
     const cards = num(form.get('cards'), 1, 100000);
@@ -689,7 +691,7 @@ export async function privacy(db, url) {
     <h2>Sürüme göre sil (test verisi)</h2>
     <p class="muted small">Yayından önceki test build'lerinin istatistiklerini temizlemek için. Seçilen sürümlerden gelen bütün olaylar silinir. Yayınlar, bölümler, kartpostal ve reklam ayarları etkilenmez.</p>
     ${vs.rows.length ? `<form method="post" action="/privacy/delete-versions" class="panel danger-zone vertable" id="verform" data-confirm="Seçilen sürümlerin bütün kayıtları kalıcı olarak silinecek. Geri alınamaz." data-confirm-ok="Kalıcı olarak sil" data-confirm-title="Sürüm verisini sil">
-      <div class="scroll flat"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" aria-label="Hepsini seç"></th><th>Sürüm</th><th>Kayıt</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="scroll flat cardable"><table><thead><tr><th class="chk"><input type="checkbox" id="verall" aria-label="Hepsini seç"></th><th>Sürüm</th><th>Kayıt</th><th>Oyuncu</th><th>Tarih aralığı</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="setfoot"><span class="muted small" id="versel">Sürüm seçilmedi.</span><div class="row"><label class="inline-label"><span>Onay için <b>SİL</b> yaz</span><input name="confirm" required autocomplete="off" size="5"></label><button class="danger" id="verbtn" disabled>Seçilenleri kalıcı olarak sil</button></div></div>
     </form>
     <script>(function(){var f=document.getElementById('verform'),b=document.getElementById('verbtn'),t=document.getElementById('versel'),all=document.getElementById('verall');

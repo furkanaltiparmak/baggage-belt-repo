@@ -256,7 +256,7 @@ export async function economy(db, url) {
     <h2>Ödüllü reklamlar</h2>${table(ads.rows, [['place', 'Yer', (v) => esc(PLACE[v] ?? v)], ['shown', 'Gösterildi'], ['watched', 'İzlendi']])}
     <h2>Joker kullanımı</h2><p class="muted small">Yer: Kaybedince = kayıp ekranındaki "Güçlendiricini kullan" düğmesi; bölüm içinden kullanılanlar "belirtilmemiş".</p>
     ${table(boosters.rows, [['id', 'Joker', (v) => esc(boosterName(v))], ['src', 'Kaynak', (v) => esc(SRC[v] ?? v)], ['place', 'Yer', (v) => esc(BOOST_PLACE[v] ?? v)], ['n', 'Kullanım', (v) => fmt.num(v)]])}
-    <h2>Satın almalar</h2>${table(buys.rows, [['id', 'Ürün', (v) => `${esc(productName(productKey(v)))} <span class="muted small">${esc(v)}</span>`], ['tapped', 'Dokunuldu', (v) => fmt.num(v)], ['ok', 'Satın alındı', (v) => fmt.num(v)]])}
+    <h2>Satın almalar</h2>${table(buys.rows, [['id', 'Ürün', (v) => `<span title="${esc(v)}">${esc(productName(productKey(v)))}</span>`], ['tapped', 'Dokunuldu', (v) => fmt.num(v)], ['ok', 'Satın alındı', (v) => fmt.num(v)]])}
     <p class="muted small">Satın almanın nereden yapıldığı (Jeton kartı, Vitrin, Kaybedince) <a href="/revenue?tab=satin">Gelir → Satın almalar</a> sekmesinde.</p>
     <h2>Yardım paketi</h2>${table(packs.rows, [['stage', 'Aşama'], ['n', 'Gösterildi']])}
     <h2>Kaybedince ne işe yarardı</h2>${table(fails.rows, [['help', 'Durum', (v) => esc(HELP[v] ?? v ?? '–')], ['n', 'Kayıp']])}`);
