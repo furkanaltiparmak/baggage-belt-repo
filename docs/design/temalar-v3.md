@@ -11,6 +11,17 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
 - `v3/engine.ts`: bölüm yüklenirken üç doku: duvar kağıdı, tahta, hareketli parçaların atlası (kutular tarayıcıda `getBBox` ile ölçülür). Çizim sırası: zemin → duvar kağıdı → arkadaki parçalar → tahta → tahtanın üstündeki parçalar → oyun. Eski tema kodundan kalanlar tasarımcının kurallarıyla ayıklanır (`v3Prune`: parçacıklar `hideParticles` yoksa, kaplar `hideContainers` yoksa, `keep` önekleri kalır).
 - `v3/motion.ts`: tüm parçalar tek bir `update` döngüsüyle SMIL zamanlamasıyla oynar. "Hareketi azalt" açıksa ya da ekran 30 fps veya altındaysa (Düşük Güç Modu) durur.
 
+## Tahta ve eski süs katmanı (tur 8)
+
+- **Ön süsler tahtada kesilir:** Temanın `if (Z.farOnly) return o;` satırından sonra çizdiği öğeler (ev, ağaç, kule) tahtanın dikdörtgeninde kırpılır (`v3/clip.ts`); yarı saydam tahtadan görünmezler.
+  - İstisna: tasarımcının bilerek soluk bıraktığı `<g opacity>` grupları (≤ 0,6; köprü, fıskiye, ışık dizisi) olduğu gibi kalır.
+  - Tahtanın üstünde kalan hareketli ön parçalar (fener, ateş böceği) hareketsiz, ilk kareleriyle aynı kırpmanın içine çizilir.
+  - Ekran boyunca düşen ya da süzülen parçacıklar hareket eder.
+  - `themes-v3` testi 22 temayı 5 ekranda ve 3 tahtada denetler.
+- **Eski süs katmanı:** `decor.ts` ve `decor2.ts`'den kalan parçacıklar ve tween'ler, peron süsleri dahil, v3 parçalarıyla birlikte durur: "hareketi azalt" açıkken hemen, ekran 30 fps veya altındaysa bölüm oturunca (`v3Still`).
+  - Eski parçacıklardan yalnızca kar yağışı kalır; tasarımcı onu Kar ve Yılbaşı'nda koruyor.
+  - Ay Yeni Yılı, Sevgililer, Sakura ve Sonbahar'ın eski düşen parçaları ve Kuzey Işıkları'nın eski bandı kaldırıldı; v3 resmi bunları kendisi çiziyor.
+
 ## Yeni tema eklemek
 
 1. Tasarımcı `kaynak/t3/<tema>.js` dosyasını bıraktığında: `node scripts/v3-import.mjs "<kaynak klasörü>"`.

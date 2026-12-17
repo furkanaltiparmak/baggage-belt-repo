@@ -5,7 +5,8 @@
 // ornaments, road verges, falling snow, the booster bar's CSS ornaments); the rest is removed (v3Prune).
 import Phaser from 'phaser';
 import type { Palette, ThemeId } from '../themes.ts';
-import { addPieces, playPieces, type PieceTex } from './motion.ts';
+import { addPieces, playPieces, stillOld, type PieceTex } from './motion.ts';
+import type { Anim } from './smil.ts';
 import { v3Picture, v3Spec, type KzArt } from './svg.ts';
 import type { Zone } from './zone.ts';
 
@@ -39,6 +40,31 @@ function measure(defs: string, markups: string[]): [number, number, number, numb
   return out;
 }
 
+/** Whether a piece's whole sweep (its box moved by its translations) crosses the board, and it does not travel far. */
+function overBoard(anims: Anim[], b: [number, number, number, number], g: Zone['g']) {
+  let dx0 = 0, dx1 = 0, dy0 = 0, dy1 = 0;
+  for (const a of anims) if (a.kind === 'translate') for (const v of a.values) {
+    dx0 = Math.min(dx0, v[0]); dx1 = Math.max(dx1, v[0]); dy0 = Math.min(dy0, v[1] ?? 0); dy1 = Math.max(dy1, v[1] ?? 0);
+  }
+  if (dy1 - dy0 > 100 || dx1 - dx0 > 200) return false;
+  const ix = Math.min(b[0] + b[2] + dx1, g.x + g.w) - Math.max(b[0] + dx0, g.x);
+  const iy = Math.min(b[1] + b[3] + dy1, g.y + g.h) - Math.max(b[1] + dy0, g.y);
+  return ix > 2 && iy > 2;
+}
+
+/** A moving piece as it stands at the start of its motion. */
+function firstFrame(p: { markup: string; anims: Anim[] }) {
+  let op = '', tf = '';
+  for (const a of p.anims) {
+    const v = a.values[0];
+    if (a.kind === 'opacity') op = ` opacity="${v[0]}"`;
+    else if (a.kind === 'translate') tf += ` translate(${v[0]} ${v[1] ?? 0})`;
+    else if (a.kind === 'rotate') tf += ` rotate(${v.join(' ')})`;
+    else tf += ` scale(${v.join(' ')})`;
+  }
+  return `<g${op}${tf ? ` transform="${tf.trim()}"` : ''}>${p.markup}</g>`;
+}
+
 /** Shelf packing: where each box goes in the atlas. */
 function pack(sizes: [number, number][]) {
   const order = sizes.map((_, i) => i).sort((a, b) => sizes[b][1] - sizes[a][1]);
@@ -63,18 +89,29 @@ export function v3Preload(s: Phaser.Scene, theme: ThemeId, Z: Zone, pal: Palette
     const pic = v3Picture(theme, Z, pal, spec.kzUpper ? (s.cache.json.get(jsonKey) as KzArt) : undefined);
     const key = `v3-${theme}-${hash(pic.wall + pic.board + pic.pieces.map((p) => p.markup).join(''))}`;
     let atlas: Built['atlas'] = null, pieces: PieceTex[] = [];
-    if (pic.pieces.length) {
-      const boxes = measure(pic.defs, pic.pieces.map((p) => p.markup));
+    let wall = pic.wall;
+    let moving = pic.pieces;
+    let boxes = moving.length ? measure(pic.defs, moving.map((p) => p.markup)) : [];
+    // A front piece (a lantern, a firefly, a mote) whose motion keeps it over the board stands still, drawn
+    // into the wallpaper inside the board clip like the rest of the front pieces (v3/clip.ts). Pieces that
+    // fall or drift across the screen (leaves, petals, snow) keep moving.
+    const still = moving.map((p, i) => p.front === true && overBoard(p.anims, boxes[i], Z.g));
+    if (still.some(Boolean)) {
+      wall = wall.replace(/<\/svg>$/, `<g clip-path="url(#ntOffB)">${moving.filter((_, i) => still[i]).map(firstFrame).join('')}</g></svg>`);
+      boxes = boxes.filter((_, i) => !still[i]);
+      moving = moving.filter((_, i) => !still[i]);
+    }
+    if (moving.length) {
       const pk = pack(boxes.map((b) => [b[2], b[3]]));
-      const inner = pic.pieces.map((p, i) => `<g transform="translate(${pk.at[i][0] - boxes[i][0]} ${pk.at[i][1] - boxes[i][1]})">${p.markup}</g>`).join('');
+      const inner = moving.map((p, i) => `<g transform="translate(${pk.at[i][0] - boxes[i][0]} ${pk.at[i][1] - boxes[i][1]})">${p.markup}</g>`).join('');
       atlas = { w: pk.w, h: pk.h, frames: boxes.map((b, i) => [pk.at[i][0], pk.at[i][1], b[2], b[3]]) };
-      pieces = pic.pieces.map((p, i) => ({ layer: p.layer, anims: p.anims, box: boxes[i], frame: String(i) }));
+      pieces = moving.map((p, i) => ({ layer: p.layer, anims: p.anims, box: boxes[i], frame: String(i) }));
       if (!s.textures.exists(`${key}-a`)) s.load.svg(`${key}-a`, uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${pk.w}" height="${pk.h}" viewBox="0 0 ${pk.w} ${pk.h}"><defs>${pic.defs}</defs>${inner}</svg>`));
     }
     // Only this level's pictures stay in memory (a full-screen one is several MB).
     const keep = new Set([key, `${key}-b`, `${key}-a`]);
     for (const k of s.textures.getTextureKeys()) if (k.startsWith('v3-') && !keep.has(k)) s.textures.remove(k);
-    if (!s.textures.exists(key)) s.load.svg(key, uri(pic.wall));
+    if (!s.textures.exists(key)) s.load.svg(key, uri(wall));
     if (!s.textures.exists(`${key}-b`)) s.load.svg(`${key}-b`, uri(pic.board));
     built.set(s, { key, L: pic.L, W: pic.W, H: pic.H, box: pic.box, base: pic.base, pieces, atlas });
   };
@@ -109,20 +146,24 @@ export function v3Road(theme: ThemeId, g: Phaser.GameObjects.Graphics, y: number
 /**
  * Removes what the old theme code just added (display list from index `from` on) that the new picture
  * replaces (the designer's rules, prototype v3engine.js): its ground, the 1.2.0 picture and frame, big
- * full-screen drawings, and anything over the board or entirely below it. Falling particles, containers
- * (unless the theme says hideContainers), texts over the board's level and keep-listed textures stay.
+ * full-screen drawings, and anything over the board or entirely below it. Containers (unless the theme
+ * says hideContainers), texts over the board's level and keep-listed textures stay.
+ * Old particles: only the snowfall stays (kept by the designer for Snow and Christmas); the falling petals,
+ * leaves and hearts of the 1.1 seasonal themes are dropped, their v3 picture has its own. The old aurora
+ * band goes too (v3 Aurora draws its own curtains). Returns what stays, for v3Still.
  */
-export function v3Prune(s: Phaser.Scene, from: number, g: Zone['g'], theme: ThemeId) {
+export function v3Prune(s: Phaser.Scene, from: number, g: Zone['g'], theme: ThemeId): Phaser.GameObjects.GameObject[] {
   const spec = v3Spec(theme);
   const box = { x0: g.x - 6, y0: g.y - 6, x1: g.x + g.w + 6, y1: g.y + g.h + 6 };
+  const kept: Phaser.GameObjects.GameObject[] = [];
   for (const o of s.children.list.slice(from)) {
-    if (o instanceof Phaser.GameObjects.Container && !spec.hideContainers) continue;
-    if (o instanceof Phaser.GameObjects.Text && o.depth >= 5) continue;
     const key = (o as Phaser.GameObjects.Image).texture?.key ?? '';
-    if (spec.keep?.some((k) => key.startsWith(k))) continue;
     let drop = false;
-    if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) drop = !!spec.hideParticles;
-    else if (/^kz-(bg|frame|a-)/.test(key)) drop = true;
+    if (o instanceof Phaser.GameObjects.Container) drop = !!spec.hideContainers;
+    else if (o instanceof Phaser.GameObjects.Text && o.depth >= 5) drop = false;
+    else if (spec.keep?.some((k) => key.startsWith(k))) drop = false;
+    else if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) drop = !!spec.hideParticles || key !== 'dc-flake';
+    else if (/^kz-(bg|frame|a-)|^d2-aurora$/.test(key)) drop = true;
     else {
       const gb = (o as Phaser.GameObjects.Image).getBounds?.();
       if (gb && isFinite(gb.x) && gb.width > 0) {
@@ -133,6 +174,12 @@ export function v3Prune(s: Phaser.Scene, from: number, g: Zone['g'], theme: Them
     if (drop) {
       s.tweens.killTweensOf(o);
       o.destroy();
-    }
+    } else kept.push(o);
   }
+  return kept;
+}
+
+/** The old theme layer kept under the picture stops with the v3 pieces (reduce motion, Low Power Mode). */
+export function v3Still(s: Phaser.Scene, kept: Phaser.GameObjects.GameObject[]) {
+  stillOld(s, kept);
 }

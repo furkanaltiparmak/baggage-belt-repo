@@ -51,6 +51,27 @@ export function addPieces(s: Phaser.Scene, key: string, pieces: PieceTex[]): Liv
 }
 
 /** Moves the pieces every frame from now on (or sets them once, still). */
+/**
+ * Calls `still` when motion should stop: at once with "reduce motion", or once the level has settled
+ * if the phone draws at 30 fps or less (Low Power Mode, battery savers).
+ */
+const probes = new WeakMap<Phaser.Scene, Promise<boolean>>();
+export function whenStill(s: Phaser.Scene, still: () => void) {
+  if (REDUCED) return still();
+  // One probe per level (pieces added later, such as dock ornaments, reuse its answer).
+  let probe = probes.get(s);
+  if (!probe) {
+    probe = new Promise<boolean>((res) => s.time.delayedCall(1500, () => void slowDisplay().then(res)));
+    probes.set(s, probe);
+    s.events.once('shutdown', () => probes.delete(s));
+  }
+  const scene = s.sys;
+  void probe.then((slow) => {
+    if (slow && scene.isActive()) still();
+  });
+}
+
+/** Moves the pieces every frame from now on (or sets them once, still). */
 export function playPieces(s: Phaser.Scene, live: Live[]) {
   if (!live.length) return;
   const t0 = s.time.now;
@@ -62,10 +83,26 @@ export function playPieces(s: Phaser.Scene, live: Live[]) {
   };
   s.events.on('update', tick);
   s.events.once('shutdown', () => s.events.off('update', tick));
-  // A phone drawing at 30 fps or less (Low Power Mode): stop, once the level has settled.
-  s.time.delayedCall(1500, () => {
-    void slowDisplay().then((slow) => {
-      if (slow) s.events.off('update', tick);
-    });
+  whenStill(s, () => s.events.off('update', tick));
+}
+
+/**
+ * The old theme layer kept under a v3 picture (snowfall, belt and dock ornaments, twinkles) stops with
+ * the v3 pieces: its particles freeze where they are and its tweens pause.
+ */
+export function stillOld(s: Phaser.Scene, objs: Phaser.GameObjects.GameObject[]) {
+  if (!objs.length) return;
+  whenStill(s, () => {
+    const all: Phaser.GameObjects.GameObject[] = [];
+    const walk = (o: Phaser.GameObjects.GameObject) => {
+      if (!o.active) return;
+      all.push(o);
+      if (o instanceof Phaser.GameObjects.Container) o.list.forEach(walk);
+    };
+    objs.forEach(walk);
+    for (const o of all) {
+      if (o instanceof Phaser.GameObjects.Particles.ParticleEmitter) o.pause();
+      for (const t of s.tweens.getTweensOf(o)) t.pause();
+    }
   });
 }
