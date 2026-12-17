@@ -33,6 +33,21 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.amsterdam = {
     base: 0x1a2a3a,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The canal goes on: the gabled row continues on the left, lower and further back, and on the right a tall
+      // windmill on the far bank turns very slowly beyond the bridge.
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) o += `<g opacity=".8">${gabledRow(K, Z.L - 6, top, F.L + 50, clamp(top - Z.gb + 200, 120, 300), R(31))}</g>`;
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 130), b = g.y + g.h * 0.42 + 4, h = 120;
+        o += `<g opacity=".7"><path d="M${x - 18} ${b} L${x - 11} ${b - h} H${x + 11} L${x + 18} ${b} Z" fill="#3a3448"/><path d="M${x - 13} ${b - h} L${x} ${b - h - 18} L${x + 13} ${b - h} Z" fill="#2a2434"/>`;
+        o += `<g><path d="M${x} ${b - h + 2} l0 -60 l8 0 l0 56 M${x} ${b - h + 2} l60 0 l0 8 l-56 0 M${x} ${b - h + 2} l0 60 l-8 0 l0 -56 M${x} ${b - h + 2} l-60 0 l0 -8 l56 0" stroke="#5a5268" stroke-width="2" fill="#e8e0d0" fill-opacity=".25"/><animateTransform attributeName="transform" type="rotate" from="0 ${x} ${b - h + 2}" to="360 ${x} ${b - h + 2}" dur="40s" repeatCount="indefinite"/></g></g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(163);
       const hz = g.y + g.h * 0.42;
@@ -59,6 +74,8 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 4; i++) { const px = hbx + hbW * 0.72 + i * 14; o += `<path d="M${px - 4} ${hby - 10} l1 -8 h6 l1 8 Z" fill="#b8603a"/><path d="M${px} ${hby - 18} v-8" stroke="#3a7a34" stroke-width="1.2"/><path d="M${px - 3} ${hby - 26} q0 -7 3 -8 q3 1 3 8 q-3 2 -6 0" fill="${['#e5334f', '#ffd23f', '#ff7aa8', '#ff8a3a'][i]}"/>`; }
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#3a3a44"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="4" fill="#6a6a74"/>`;
       for (let x = Z.L + 40; x < Z.R; x += 90) o += `<rect x="${x}" y="${top - 12}" width="6" height="14" rx="2" fill="#7a1a1a"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: gabled houses along the near bank, rising beside the board
       const gh = clamp(top - Z.gb + (Z.gutL > 100 ? 300 : 40), 120, 480);
       o += gabledRow(K, Z.L - 6, top, Z.L + clamp(Z.W * 0.34, 110, 220), gh, R(11));

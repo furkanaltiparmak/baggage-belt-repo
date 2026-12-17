@@ -29,12 +29,28 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.cappadocia = {
     base: 0x6a3a2a,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The valley widens: a row of smaller fairy chimneys on the left in the haze, and on the right a dovecote
+      // cliff with dark niches. More balloons are not added; three is the story.
+      const top = Math.max(Z.gb + 40, G - 60), rr = R(91);
+      if (B.has(-1)) { const x = B.at(-1, 160); o += `<g opacity=".8">${chimney(K, x, top + 6, 48, 150, '#7a5a48', 3, rr)}${chimney(K, x + 56, top + 8, 40, 110, '#6a4a3a', 2, rr)}${chimney(K, x - 50, top + 8, 44, 120, '#7a5a48', 3, rr)}</g>`; }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 150), h = 170, w = 160;
+        o += `<path d="M${x - w / 2} ${top + 6} V${top - h * 0.7} Q${x - w * 0.3} ${top - h} ${x} ${top - h * 0.95} Q${x + w * 0.35} ${top - h * 0.9} ${x + w / 2} ${top - h * 0.6} V${top + 6} Z" fill="${K.lin([[0, '#e8b88a'], [1, '#b8805a']], 0, 0, 1, 0)}"/>`;
+        for (let i = 0; i < 9; i++) { const nx = x - w * 0.35 + (i % 3) * w * 0.3 + (i % 2) * 6, ny = top - h * 0.7 + Math.floor(i / 3) * 40; o += `<path d="M${nx} ${ny + 14} v-8 q6 -8 12 0 v8 Z" fill="#4a2a24"/>`; }
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(143);
       const hz = g.y + g.h * 0.55;
       let o = K.bg([[0, '#3a4a8a'], [0.35, '#a878a8'], [0.65, '#f2a07a'], [1, '#ffd2a0']]);
       // sun rising from the right, outside the board
-      const sx = Z.R - clamp(Z.gutR * 0.4, 10, 80), sy = hz - 20;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.R - clamp(C.gutR * 0.4, 10, 80), sy = hz - 20;
       o += K.glow(sx, sy, 420, '#fff0c0', 0.45) + `<circle cx="${sx}" cy="${sy}" r="24" fill="#fff4d8" opacity=".9"/>`;
       // FAR: mesa ridges and a valley of small chimneys (behind the board)
       o += `<path d="M${Z.L - 20} ${hz - 30} L${Z.L + Z.W * 0.2} ${hz - 60} H${Z.L + Z.W * 0.45} L${Z.L + Z.W * 0.55} ${hz - 40} H${Z.L + Z.W * 0.8} L${Z.R + 20} ${hz - 70} V${hz + 20} H${Z.L - 20} Z" fill="#c88a7a" opacity=".7"/>`;
@@ -49,6 +65,8 @@ import { NT3_THEMES } from '../registry.ts';
       const top = Math.max(Z.gb + 40, G - 60);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top - 8} ${Z.R + 20} ${top + 4} L${Z.R + 20} ${BZ} Z" fill="#8a5a3a"/>`;
       for (let k = 0; k < 3; k++) { const y = top + 8 + k * 12; for (let x = Z.L + (k % 2) * 8; x < Z.R; x += 16) o += `<circle cx="${x}" cy="${y}" r="4" fill="${k % 2 ? '#5a7a3a' : '#6a8a3a'}"/>`; }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: the cluster of chimneys, the tallest rising into the left gutter (outside the board)
       const ch = clamp(top - Z.gb + (Z.gutL > 100 ? 220 : 60), 130, 440), rr = R(5);
       o += chimney(K, Z.L + 76, top + 6, 60, ch * 0.62, '#6a4a3a', 4, rr) + chimney(K, Z.L + 128, top + 8, 50, ch * 0.45, '#5a3a2a', 3, rr) + chimney(K, Z.L + clamp(Z.gutL * 0.4, 26, 60), top + 4, 64, ch, '#4a3428', 5, rr);

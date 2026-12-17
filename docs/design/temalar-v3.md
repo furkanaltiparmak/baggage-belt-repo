@@ -21,5 +21,14 @@ Tasarım: tasarımcının "TEMALAR · TAHTAYA GÖRE YENİDEN" panoları (v2/v3).
 
 CPU 4 kat yavaşlatılmış, 780×1733 ekran, 6×6 tahta: duvar kağıdı 28–88 ms, tahta 9–86 ms (yalnızca bölüm yüklenirken bir kez). Duvar kağıdı SVG 11–97 KB, tahta 25–63 KB, hareketli parça 1–54 (geniş ekranda en çok ~61). Bölüm açılışı tarayıcıda 330–470 ms (eski temalarla aynı aralık).
 
+## Geniş ekran (yatay tablet, 1280×800)
+
+Tasarımcının `genis-ekran.md` tanımı (`v3/svg.ts`): tahtanın çevresinde bir odak çerçevesi F hesaplanır, `F = tahta ± clamp(g.w·0.5, 230, 360)`.
+- Temanın kendi öğeleri F içinde çizilir (`nearOnly`), böylece tahtanın yanında kalır.
+- Gök, su ve tepe gibi uzak katmanlar tam ekranda bir kez çizilir (`farOnly`).
+- Her bantta temanın `wide()` öğeleri yer alır; bunlar `roadY + 40`'ın altına kırpılır.
+- Dikey ekranda F ekranın kendisidir, görünüm değişmez.
+- Yatayda duvar kağıdı yaklaşık 2700×1690 birimdir. CPU 4 kat yavaşken çizimi 86–291 ms sürer ve yalnızca bölüm açılırken bir kez yapılır. Test bu ekranı da deniyor.
+
 ## Hediye ekranı ve vitrin
 v3'e geçen 1.2.0 temalarında (İstanbul) eski bant videosu artık oyundaki görünümü göstermiyor. Bu yüzden klip yerine yeni mağaza resmi gösteriliyor (`ui/kz/video.ts`). Yeni klip çekmek için ffmpeg gerekir; makinede kurulu değil.

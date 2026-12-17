@@ -61,12 +61,31 @@ import { NT3_THEMES } from '../registry.ts';
   T.tropic = {
     base: 0x0d4a4a,
     hideContainers: true, // the old corner fronds were containers sitting on the board's corners
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The lagoon goes on: a young palm on the far left leaning toward the board, and on the right a jetty walking
+      // out to two more bungalows. The beach runs the full width.
+      const hz = g.y + g.h * 0.3, sb = hz + Math.min(g.h * 0.5, 240), top = Math.max(Z.gb + 40, G - 110);
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 90);
+        o += `<path d="M${F.R - 30} ${sb + 4} H${x + 130}" stroke="#8a6a4a" stroke-width="3"/>`;
+        for (let px = F.R - 26; px < x + 130; px += 18) o += `<path d="M${f1(px)} ${sb + 4} v8" stroke="#6a4a34" stroke-width="2"/>`;
+        o += bungalow(K, x, sb + 2, 0.62) + bungalow(K, x + 80, sb + 2, 0.5);
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      o += `<path d="M${Z.L - 20} ${Z.B + 10} L${Z.L - 20} ${top + 4} C${F.L} ${top - 14} ${F.R} ${top + 14} ${Z.R + 20} ${top + 4} L${Z.R + 20} ${Z.B + 10} Z" fill="${K.lin([[0, '#fbe9c0'], [1, '#e9cf98']])}"/>`;
+      o += `<path d="M${Z.L - 20} ${top + 4} C${F.L} ${top - 14} ${F.R} ${top + 14} ${Z.R + 20} ${top + 4}" stroke="#ffffff" stroke-width="3" fill="none" opacity=".7"/>`;
+      if (B.has(-1)) o += B.big(-1, palm(K, B.at(-1, 120), top + 40, 330, 46, 9));
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(71);
       const hz = g.y + g.h * 0.3; // the sea horizon, behind the board's upper third
       let o = K.bg([[0, '#2a7fb8'], [0.45, '#69b6d9'], [0.8, '#ffd6a0'], [1, '#ffc48a']]);
       // the sun, low and to the right, outside the board
-      const sx = Z.R - clamp(Z.gutR * 0.5, 26, 110), sy = Math.max(Z.roadY + 70, hz - 60);
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const sx = C.R - clamp(C.gutR * 0.5, 26, 110), sy = Math.max(Z.roadY + 70, hz - 60);
       o += K.glow(sx, sy, 420, '#fff0c4', 0.45) + `<circle cx="${sx}" cy="${sy}" r="30" fill="#fff6d8"/>`;
       // far clouds on the horizon
       for (let i = 0; i < 5; i++) { const cx = Z.L + r() * Z.W, cw = 60 + r() * 90; o += `<ellipse cx="${f1(cx)}" cy="${f1(hz - 14 - r() * 30)}" rx="${f1(cw)}" ry="${f1(cw * 0.16)}" fill="#ffffff" opacity=".55"/><ellipse cx="${f1(cx + cw * 0.2)}" cy="${f1(hz - 8 - r() * 20)}" rx="${f1(cw * 0.6)}" ry="${f1(cw * 0.12)}" fill="#ffe0b8" opacity=".6"/>`; }
@@ -79,6 +98,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += K.tile(`<path d="M0 10 q10 -8 20 0 t20 0" stroke="#ffffff" stroke-width="1.2" fill="none"/><path d="M10 30 q10 -8 20 0" stroke="#ffffff" stroke-width="1" fill="none"/>`, 40, 0.07);
       // sun glitter path on the water toward the sun
       for (let i = 0; i < 30; i++) { const t = r(), y = hz + 44 + t * 260; o += `<rect x="${f1(sx - 30 - t * 120 + r() * (60 + t * 120))}" y="${f1(y)}" width="${f1(8 + r() * 20)}" height="1.6" fill="#fff6d8" opacity="${(0.25 + r() * 0.5).toFixed(2)}">${i % 4 === 0 ? K.twinkle(0.1, 0.9, 1.6 + r() * 2, r() * 2) : ''}</rect>`; }
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: sandbar with overwater bungalows, out on the lagoon (behind the board's lower right)
       const sb = hz + Math.min(g.h * 0.5, 240);
       o += `<ellipse cx="${Z.R - Z.W * 0.12}" cy="${sb + 6}" rx="${Z.W * 0.22}" ry="10" fill="#f3e2b0"/>`;

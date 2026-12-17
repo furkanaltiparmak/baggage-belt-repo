@@ -44,6 +44,22 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.paris = {
     base: 0x1a2240,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The quay goes on: the Haussmann row continues to the left, and on the right a green bouquiniste stall with
+      // its lid open under a plane tree.
+      const top = Math.max(Z.gb + 40, G - 60);
+      if (B.has(-1)) o += `<g opacity=".85">${facade(K, Z.L - 10, top, F.L + 40 - Z.L, clamp(top - Z.gb + 220, 160, 420) * 0.7, R(23))}</g>`;
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 130), b = top;
+        o += `<rect x="${x - 40}" y="${b - 30}" width="80" height="30" fill="#2a5a3a"/><path d="M${x - 40} ${b - 30} L${x - 34} ${b - 62} H${x + 34} L${x + 40} ${b - 30}" fill="#3a6a4a"/>`;
+        for (let i = 0; i < 9; i++) o += `<rect x="${x - 34 + i * 7.6}" y="${b - 38}" width="5" height="8" fill="${['#c8a070', '#e8d8b8', '#8a4a3a'][i % 3]}"/>`;
+        o += `<path d="M${x + 70} ${b} c-4 -40 -2 -90 4 -140" stroke="#5a4a3a" stroke-width="7" fill="none"/>` + `<ellipse cx="${x + 70}" cy="${b - 160}" rx="60" ry="44" fill="#3a5a3a" opacity=".85"/><ellipse cx="${x + 54}" cy="${b - 176}" rx="34" ry="26" fill="#4a6a4a" opacity=".8"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(153);
       const hz = g.y + g.h * 0.45;
@@ -64,6 +80,8 @@ import { NT3_THEMES } from '../registry.ts';
       // NEAR: the quay: cobbles and a parapet
       const top = Math.max(Z.gb + 40, G - 60);
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="#3a3448"/><rect x="${Z.L}" y="${top - 6}" width="${Z.W}" height="8" fill="#8a8090"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: Haussmann façades rising beside the board, a café awning with tables and a street lamp
       const fh = clamp(top - Z.gb + (Z.gutL > 100 ? 340 : 60), 150, 520), fw = clamp(Z.W * 0.24, 100, 170);
       o += facade(K, Z.L - 10, top, fw, fh, R(3));

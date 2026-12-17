@@ -74,12 +74,34 @@ import { NT3_THEMES } from '../registry.ts';
   }
   T.snow = {
     base: 0x142338,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The valley goes on: on the moon side a pair of birches and a snowed-in split-rail fence leading to the
+      // cabin; on the far side the spruce wood thins out (two smaller spruces, then the open slope).
+      const top = Math.max(Z.gb + 30, G - 120), P = { dark: '#13263a', mid: '#1d3953', trunk: '#2a2330', snowShade: '#b4cbe4', rim: '#d9e9ff' };
+      if (B.has(-1)) { const o0 = o.length;
+        const x = B.at(-1, 90), fy = top + 54;
+        let f = '';
+        for (let px = x + 26; px < F.L + 30; px += 34) f += `<rect x="${f1(px)}" y="${fy - 22}" width="4" height="24" fill="#3a2f3a"/><rect x="${f1(px - 1)}" y="${fy - 25}" width="6" height="4" rx="2" fill="#f4f8ff"/>`;
+        o += `<path d="M${f1(x + 26)} ${fy - 16} H${f1(F.L + 34)} M${f1(x + 26)} ${fy - 7} H${f1(F.L + 34)}" stroke="#3a2f3a" stroke-width="2.4"/><path d="M${f1(x + 26)} ${fy - 17.5} H${f1(F.L + 34)}" stroke="#f4f8ff" stroke-width="1.4" opacity=".9"/>` + f;
+        o += birch(K, x, top + 62, 170, -8, 71) + birch(K, x - 38, top + 66, 120, 6, 72);
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 80);
+        o += snowPine(K, x, top + 50, 200, 84, P, 73, false) + snowPine(K, x + 70, top + 58, 132, 58, P, 74, false) + snowPine(K, x - 40, top + 62, 80, 36, P, 75, false);
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(31);
       const hz = g.y + g.h * 0.56; // the valley's horizon sits behind the board
       let o = K.bg([[0, '#0b1626'], [0.35, '#16294a'], [0.62, '#24426a'], [1, '#3b5f87']]);
       // MOON upper left, behind the board's top-left: cold light falling to the right
-      const mx = Z.L + Math.max(30, Math.min(Z.gutL * 0.5, 120)), my = g.y + g.h * 0.34;
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const mx = C.L + Math.max(30, Math.min(C.gutL * 0.5, 120)), my = g.y + g.h * 0.34;
       o += K.glow(mx, my, 420, '#cfe0ff', 0.22) + K.glow(mx, my, 110, '#ffffff', 0.35) + `<circle cx="${mx}" cy="${my}" r="30" fill="${K.radial([[0, '#ffffff'], [0.75, '#eef3fa'], [1, '#c9d6e8']], 0.4, 0.38, 0.62)}"/><circle cx="${mx - 9}" cy="${my - 6}" r="6" fill="#d4dfec" opacity=".7"/><circle cx="${mx + 8}" cy="${my + 9}" r="4" fill="#d4dfec" opacity=".6"/>`;
       for (let i = 0; i < 90; i++) { const x = Z.L + r() * Z.W, y = Z.T + r() * (hz - Z.T - 120); o += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(0.5 + r() * 1.2)}" fill="#fff" opacity="${(0.25 + r() * 0.55).toFixed(2)}">${i % 7 === 0 ? K.twinkle(0.2, 0.9, 3 + r() * 3, r() * 4) : ''}</circle>`; }
       // FAR mountains behind the board: faces toward the moon (left) are lit
@@ -109,6 +131,8 @@ import { NT3_THEMES } from '../registry.ts';
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top + 20} C${Z.L + Z.W * 0.2} ${top - 10} ${Z.L + Z.W * 0.45} ${top + 30} ${Z.L + Z.W * 0.62} ${top + 18} C${Z.L + Z.W * 0.8} ${top + 6} ${Z.R - 40} ${top + 26} ${Z.R + 20} ${top + 14} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#f6faff'], [0.5, '#e1ecf8'], [1, '#bcd1e8']])}"/>`;
       o += `<path d="M${Z.L + Z.W * 0.45} ${top + 34} C${Z.L + Z.W * 0.6} ${top + 26} ${Z.L + Z.W * 0.7} ${top + 44} ${Z.L + Z.W * 0.85} ${top + 52} L${Z.L + Z.W * 0.85} ${top + 70} C${Z.L + Z.W * 0.7} ${top + 60} ${Z.L + Z.W * 0.6} ${top + 50} ${Z.L + Z.W * 0.45} ${top + 34} Z" fill="#9bb5d4" opacity=".35"/>`;
 
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: a tall spruce climbing the right gutter, a smaller one, and a leaning birch in front
       const P = { dark: '#13263a', mid: '#1d3953', trunk: '#2a2330', snowShade: '#b4cbe4', rim: '#d9e9ff' };
       const hT = clamp(Z.room + 260, 300, 640);

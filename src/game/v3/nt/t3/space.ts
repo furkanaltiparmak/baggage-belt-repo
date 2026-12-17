@@ -14,6 +14,25 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.space = {
     base: 0x050814,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The station's window gets wider: on the left a long solar wing with its cells catching the sun, on the right a
+      // small capsule drifting past slowly.
+      const top = Math.max(Z.gb + 30, G - 40);
+      if (B.has(-1)) { const o0 = o.length;
+        const x0 = B.at(-1, 300), y = Math.max(Z.roadY + 90, g.y + g.h * 0.3), w = 240;
+        o += `<path d="M${x0} ${y + 18} h${w + 40}" stroke="#a8b0c0" stroke-width="4"/>`;
+        for (let i = 0; i < 6; i++) o += `<rect x="${x0 + i * w / 6}" y="${y}" width="${w / 6 - 4}" height="36" fill="${K.lin([[0, '#2a4a8a'], [1, '#14284a']])}" stroke="#6a8ac8" stroke-width="1"/><path d="M${x0 + i * w / 6} ${y + 2} l${w / 6 - 6} 0" stroke="#bcd8ff" stroke-width="1" opacity=".5"/>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 150), y = Math.max(Z.roadY + 140, g.y + g.h * 0.55);
+        o += `<g><path d="M${x - 16} ${y - 18} L${x + 16} ${y - 18} L${x + 24} ${y + 18} L${x - 24} ${y + 18} Z" fill="#d8dce6"/><path d="M${x + 16} ${y - 18} L${x + 24} ${y + 18}" stroke="#ffffff" stroke-width="2"/><circle cx="${x}" cy="${y - 2}" r="5" fill="#3a5a8a"/><rect x="${x - 26}" y="${y + 18}" width="52" height="8" fill="#8a909e"/>${K.drift(-20, 10, 60)}</g>`;
+        // (sky/water piece: stays at its own distance, not enlarged)
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(123);
       let o = K.bg([[0, '#02030a'], [0.6, '#060a1e'], [1, '#0a1230']]);
@@ -21,31 +40,34 @@ import { NT3_THEMES } from '../registry.ts';
       // a faint milky band diagonally behind
       o += `<path d="M${Z.L - 40} ${g.y + g.h * 0.2} L${Z.R + 40} ${g.y - 100} L${Z.R + 40} ${g.y + 40} L${Z.L - 40} ${g.y + g.h * 0.45} Z" fill="#8a7aff" opacity=".06"/>`;
       // ringed planet, upper left gutter (outside the board)
-      const px = Z.L + clamp(Z.gutL * 0.5, 34, 120), py = Math.max(Z.roadY + 110, g.y + 40), pr = clamp(Z.gutL * 0.32, 22, 52);
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const px = C.L + clamp(C.gutL * 0.5, 34, 120), py = Math.max(Z.roadY + 110, g.y + 40), pr = clamp(C.gutL * 0.32, 22, 52);
       o += `<g transform="rotate(-18 ${px} ${py})"><ellipse cx="${px}" cy="${py}" rx="${f1(pr * 2)}" ry="${f1(pr * 0.5)}" fill="none" stroke="#e8c89a" stroke-width="${f1(pr * 0.12)}" opacity=".7"/><circle cx="${px}" cy="${py}" r="${pr}" fill="${K.radial([[0, '#f2c88a'], [0.7, '#c8804a'], [1, '#6a3a2a']], 0.35, 0.35, 0.75)}"/><path d="M${f1(px - pr * 0.95)} ${f1(py - pr * 0.2)} Q${px} ${f1(py - pr * 0.05)} ${f1(px + pr * 0.95)} ${f1(py - pr * 0.25)}" stroke="#a8603a" stroke-width="${f1(pr * 0.12)}" fill="none" opacity=".6"/><path d="M${f1(px - pr * 2)} ${py} A${f1(pr * 2)} ${f1(pr * 0.5)} 0 0 0 ${f1(px + pr * 2)} ${py}" fill="none" stroke="#f2dcb0" stroke-width="${f1(pr * 0.12)}"/></g>`;
       // Earth's limb: a huge arc across the lower part, behind the board
-      const ey = Math.min(Z.gb - g.h * 0.2, G - 60), er = Z.W * 1.6, ecx = Z.cx + Z.W * 0.2;
+      const ey = Math.min(Z.gb - g.h * 0.2, G - 60), er = C.W * 1.6, ecx = C.cx + C.W * 0.2;
       o += K.glow(ecx, ey + er * 0.1, er * 0.5, '#3a9aff', 0.18);
       o += `<circle cx="${ecx}" cy="${f1(ey + er)}" r="${f1(er + 10)}" fill="#3aa0ff" opacity=".25"/><circle cx="${ecx}" cy="${f1(ey + er)}" r="${f1(er + 4)}" fill="#7ac8ff" opacity=".35"/>`;
       o += `<circle cx="${ecx}" cy="${f1(ey + er)}" r="${f1(er)}" fill="${K.lin([[0, '#1a5aa8'], [0.35, '#0e3a78'], [0.7, '#061a3a'], [1, '#020814']], 0, 0, 1, 0)}"/>`;
       // continents (day side, right) and city lights (night side, left)
       const cl = (x, y, w, h, c) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(w)}" ry="${f1(h)}" fill="${c}"/>`;
-      o += `<g opacity=".8">${cl(ecx + Z.W * 0.15, ey + 40, 80, 18, '#3a8a5a')}${cl(ecx + Z.W * 0.3, ey + 70, 60, 26, '#4a9a5a')}${cl(ecx + Z.W * 0.05, ey + 90, 40, 14, '#3a7a4a')}${cl(ecx + Z.W * 0.25, ey + 24, 50, 8, '#ffffff')}</g>`;
-      o += `<g opacity=".7">${cl(ecx + Z.W * 0.4, ey + 30, 100, 6, '#ffffff')}${cl(ecx + Z.W * 0.1, ey + 56, 70, 5, '#ffffff')}</g>`;
+      o += `<g opacity=".8">${cl(ecx + C.W * 0.15, ey + 40, 80, 18, '#3a8a5a')}${cl(ecx + C.W * 0.3, ey + 70, 60, 26, '#4a9a5a')}${cl(ecx + C.W * 0.05, ey + 90, 40, 14, '#3a7a4a')}${cl(ecx + Z.W * 0.25, ey + 24, 50, 8, '#ffffff')}</g>`;
+      o += `<g opacity=".7">${cl(ecx + C.W * 0.4, ey + 30, 100, 6, '#ffffff')}${cl(ecx + C.W * 0.1, ey + 56, 70, 5, '#ffffff')}</g>`;
       for (let i = 0; i < 70; i++) { const xx = Z.L + r() * Z.W * 0.55, yy = ey + 20 + r() * (BZ - ey); if (Math.hypot(xx - ecx, yy - ey - er) > er) continue; o += `<circle cx="${f1(xx)}" cy="${f1(yy)}" r="${f1(0.6 + r() * 0.8)}" fill="#ffd28a" opacity="${(0.4 + r() * 0.5).toFixed(2)}"/>`; }
       // satellite drifting across the upper area (between the dock and the board, outside both)
-      const sx = Z.L + Z.W * 0.3, sy = Math.min(g.y - 30, Z.roadY + 90);
+      const sx = C.L + C.W * 0.3, sy = Math.min(g.y - 30, Z.roadY + 90);
       o += `<g><g transform="translate(${sx} ${sy}) rotate(-12)"><rect x="-5" y="-6" width="10" height="12" fill="#d8dce6"/><rect x="-30" y="-4" width="22" height="8" fill="#2a4aa8" stroke="#8aa8ff" stroke-width=".6"/><rect x="8" y="-4" width="22" height="8" fill="#2a4aa8" stroke="#8aa8ff" stroke-width=".6"/><path d="M-30 0 h60 M-19 -4 v8 M19 -4 v8" stroke="#8aa8ff" stroke-width=".5"/><circle cx="0" cy="-9" r="3" fill="none" stroke="#d8dce6" stroke-width="1"/><circle cx="0" cy="8" r="1.4" fill="#ff4a4a">${K.twinkle(0.2, 1, 1.4, 0)}</circle></g>${K.drift(Z.W * 0.3, 0, 70, 0)}</g>`;
       // a rocket climbing far off, right gutter, with an exhaust trail
       const rx = Z.R - clamp(Z.gutR * 0.5, 20, 100), ry = g.y + g.h * 0.55;
       o += `<g><path d="M${rx} ${ry + 10} L${rx - 3} ${ry + 80}" stroke="#ffd28a" stroke-width="3" opacity=".25"/><path d="M${rx - 4} ${ry + 8} L${rx} ${ry - 12} L${rx + 4} ${ry + 8} Z" fill="#f2f4f8"/><path d="M${rx - 4} ${ry + 8} l-3 5 h3 Z M${rx + 4} ${ry + 8} l3 5 h-3 Z" fill="#e5533a"/><path d="M${rx - 2} ${ry + 10} L${rx} ${ry + 20} L${rx + 2} ${ry + 10} Z" fill="#ffb04a">${K.twinkle(0.6, 1, 0.3, 0)}</path>${K.drift(4, -60, 40, 0)}</g>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // window struts: left and right inner window frames with bolts, in the gutters (thin), and a sill at the bottom
       const top = Math.max(Z.gb + 30, G - 40);
       for (const [x, d] of [[Z.L, 1], [Z.R, -1]]) { const ww = clamp((d > 0 ? Z.gutL : Z.gutR) * 0.3, 8, 36); o += `<path d="M${x} ${Z.dockTop + 260} L${x + d * ww} ${Z.dockTop + 300} V${top - 30} L${x} ${top}" fill="#1a2030" stroke="#3a4658" stroke-width="1"/>`; for (let y = Z.dockTop + 330; y < top - 40; y += 80) o += `<circle cx="${x + d * ww * 0.5}" cy="${y}" r="1.8" fill="#5a6a80"/>`; }
       o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${BZ - top}" fill="${K.lin([[0, '#2a3244'], [1, '#141a26']])}"/><rect x="${Z.L}" y="${top}" width="${Z.W}" height="3" fill="#5a6a80"/>`;
       for (let x = Z.L + 30; x < Z.R - 20; x += 60) o += `<rect x="${x}" y="${top + 10}" width="30" height="4" rx="2" fill="#3aa0ff" opacity=".5">${K.twinkle(0.3, 0.9, 3 + (x % 3), (x % 7) * 0.3)}</rect>`;
       // window glass reflection: one faint diagonal streak
-      o += `<path d="M${Z.L + Z.W * 0.6} ${Z.dockTop + 260} L${Z.L + Z.W * 0.72} ${Z.dockTop + 260} L${Z.L + Z.W * 0.3} ${top} L${Z.L + Z.W * 0.18} ${top} Z" fill="#ffffff" opacity=".025"/>`;
+      o += `<path d="M${C.L + C.W * 0.6} ${Z.dockTop + 260} L${C.L + C.W * 0.72} ${Z.dockTop + 260} L${C.L + C.W * 0.3} ${top} L${C.L + C.W * 0.18} ${top} Z" fill="#ffffff" opacity=".025"/>`;
       return o;
     },
     boardFn(K, Z, s, C) {

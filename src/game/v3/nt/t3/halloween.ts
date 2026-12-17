@@ -23,6 +23,28 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.halloween = {
     base: 0x1a1028,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The hill goes on: a crooked scarecrow in a pumpkin patch on the left, and on the right a ruined chapel arch
+      // with one glowing window. The graveyard ground runs the full width.
+      const top = Math.max(Z.gb + 40, G - 60);
+      o += `<rect x="${Z.L}" y="${top}" width="${Z.W}" height="${Z.B + 10 - top}" fill="#120c1a"/>`;
+      if (B.has(-1)) { const o0 = o.length;
+        const x = B.at(-1, 120);
+        o += `<path d="M${x} ${top} v-92 M${x - 34} ${top - 70} L${x + 34} ${top - 64}" stroke="#2a1c24" stroke-width="5" stroke-linecap="round"/><path d="M${x - 16} ${top - 66} L${x + 16} ${top - 64} L${x + 12} ${top - 30} L${x - 12} ${top - 30} Z" fill="#3a2a3a"/><circle cx="${x}" cy="${top - 82}" r="11" fill="#c8a060"/><path d="M${x - 18} ${top - 88} L${x + 18} ${top - 90} L${x + 2} ${top - 112} Z" fill="#1a1020"/>`;
+        o += pumpkin(K, x - 50, top - 4, 1.1, true) + pumpkin(K, x + 46, top - 6, 0.9, false) + pumpkin(K, x + 90, top - 4, 1.2, true);
+        o = o.slice(0, o0) + B.big(-1, o.slice(o0));
+      }
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 130), h = 150;
+        o += `<path d="M${x - 50} ${top} V${top - h * 0.6} Q${x} ${top - h * 1.1} ${x + 50} ${top - h * 0.6} V${top} H${x + 30} V${top - h * 0.5} Q${x} ${top - h * 0.82} ${x - 30} ${top - h * 0.5} V${top} Z" fill="#2e2440" stroke="#8a7ab0" stroke-width="1.5" stroke-opacity=".5"/>`;
+        o += `<path d="M${x + 50} ${top - h * 0.6} l14 18 l-6 10 l8 22" stroke="#2e2440" stroke-width="7" fill="none"/>`;
+        o += `<path d="M${x - 8} ${top - h * 0.62} q8 -14 16 0 v16 h-16 Z" fill="#ffb84a" opacity=".85"/>` + K.glow(x, top - h * 0.55, 40, '#ffb84a', 0.3);
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(103);
       const hz = g.y + g.h * 0.5;
@@ -31,7 +53,8 @@ import { NT3_THEMES } from '../registry.ts';
       // the moon in the right gutter, big, with a bat crossing it
       // narrow gutter: the moon sits low over the hill below the board, behind the dead tree
       const narrow = Z.gutR < 100, topM = Math.max(Z.gb + 40, G - 60);
-      const mx = narrow ? Z.R - clamp(Z.W * 0.2, 90, 150) : Z.R - clamp(Z.gutR * 0.5, 30, 120), my = narrow ? Z.gb + clamp((topM - Z.gb) * 0.45, 50, 120) : Math.max(Z.roadY + 110, g.y + 50), mr = narrow ? clamp((topM - Z.gb) * 0.22, 30, 56) : clamp(Z.gutR * 0.4, 26, 70);
+      const C = Z.F || Z; // sun/moon sit where the focus scene puts them, also in the wide layer
+      const mx = narrow ? C.R - clamp(C.W * 0.2, 90, 150) : C.R - clamp(C.gutR * 0.5, 30, 120), my = narrow ? Z.gb + clamp((topM - Z.gb) * 0.45, 50, 120) : Math.max(Z.roadY + 110, g.y + 50), mr = narrow ? clamp((topM - Z.gb) * 0.22, 30, 56) : clamp(C.gutR * 0.4, 26, 70);
       const moon = K.glow(mx, my, mr * 6, '#ffe6b0', 0.3) + `<circle cx="${mx}" cy="${my}" r="${mr}" fill="${K.radial([[0, '#fff6d8'], [1, '#e8cc90']], 0.4, 0.4, 0.6)}"/><circle cx="${f1(mx - mr * 0.3)}" cy="${f1(my + mr * 0.2)}" r="${f1(mr * 0.18)}" fill="#d8bc80" opacity=".6"/><circle cx="${f1(mx + mr * 0.3)}" cy="${f1(my - mr * 0.3)}" r="${f1(mr * 0.12)}" fill="#d8bc80" opacity=".6"/>`;
       // FAR: rolling hills behind the board, a dead forest silhouette
       o += `<path d="M${Z.L - 20} ${hz} Q${Z.L + Z.W * 0.3} ${hz - 70} ${Z.L + Z.W * 0.6} ${hz - 20} T${Z.R + 20} ${hz - 40} V${BZ} H${Z.L - 20} Z" fill="#2a1a3a"/>`;
@@ -39,8 +62,10 @@ import { NT3_THEMES } from '../registry.ts';
       // the hill near the viewer, darker, under the board
       o += `<path d="M${Z.L - 20} ${hz + 60} Q${Z.L + Z.W * 0.4} ${hz + 10} ${Z.R + 20} ${hz + 80} V${BZ} H${Z.L - 20} Z" fill="#1a1028"/>`;
       // low fog drifting behind the board (two bands)
-      for (let i = 0; i < 2; i++) o += `<g opacity="${0.28 - i * 0.08}"><ellipse cx="${Z.cx}" cy="${hz + 40 + i * 140}" rx="${Z.W * 0.7}" ry="22" fill="#c8b8e0"/><ellipse cx="${Z.cx + Z.W * 0.4}" cy="${hz + 52 + i * 140}" rx="${Z.W * 0.4}" ry="16" fill="#c8b8e0"/>${K.drift(60 - i * 120, 0, 30 + i * 10, i * 5)}</g>`;
+      for (let i = 0; i < 2; i++) o += `<g opacity="${0.28 - i * 0.08}"><ellipse cx="${Z.cx}" cy="${hz + 40 + i * 140}" rx="${Z.W * 0.7}" ry="22" fill="${K.radial([[0, '#c8b8e0', 1], [0.6, '#c8b8e0', 0.6], [1, '#c8b8e0', 0]])}"/><ellipse cx="${Z.cx + Z.W * 0.4}" cy="${hz + 52 + i * 140}" rx="${Z.W * 0.4}" ry="16" fill="${K.radial([[0, '#c8b8e0', 1], [0.6, '#c8b8e0', 0.6], [1, '#c8b8e0', 0]])}"/>${K.drift(60 - i * 120, 0, 30 + i * 10, i * 5)}</g>`;
       o += moon; // drawn after the hills and fog so a low moon rises over them
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // LEFT: the mansion on the hilltop, rising from the ground line under the board
       const top = Math.max(Z.gb + 40, G - 60);
       const mh = clamp(top - Z.gb - 10, 120, 300), mw = clamp(Z.W * 0.3, 120, 220), hx = Z.L + 10;

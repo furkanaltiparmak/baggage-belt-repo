@@ -40,6 +40,21 @@ import { NT3_THEMES } from '../registry.ts';
 
   T.sakura = {
     base: 0x3a2a3a,
+    wide(K, Z, F) {
+      const B = NT3_LIB.bands(Z, F), g = Z.g, G = Z.ground;
+      let o = '';
+      // The bank goes on: a second, smaller cherry on the left, and on the right a little torii half in the pond
+      // (kept low, it never meets the red bridge).
+      const top = Math.max(Z.gb + 40, G - 70);
+      if (B.has(-1)) o += B.big(-1, cherry(K, B.at(-1, 130), top + 10, clamp(top - Z.gb + 220, 180, 380) * 0.7, 0.9, 14));
+      if (B.has(1)) { const o0 = o.length;
+        const x = B.at(1, 120), b = top - 4, w = 90, h = 80;
+        o += `<path d="M${x - w / 2 + 12} ${b} v-${h} M${x + w / 2 - 12} ${b} v-${h}" stroke="#d8402e" stroke-width="7"/><path d="M${x - w / 2 - 6} ${b - h} q${w / 2 + 6} -10 ${w + 12} 0" stroke="#2a1a1a" stroke-width="8" fill="none"/><path d="M${x - w / 2 + 2} ${b - h + 16} h${w - 4}" stroke="#d8402e" stroke-width="5"/>`;
+        o += `<path d="M${x - w / 2 + 12} ${b + 4} v${h * 0.4} M${x + w / 2 - 12} ${b + 4} v${h * 0.4}" stroke="#d8402e" stroke-width="7" opacity=".25"/>`;
+        o = o.slice(0, o0) + B.big(1, o.slice(o0));
+      }
+      return o;
+    },
     draw(K, Z) {
       const G = Z.ground, BZ = Z.B + 10, g = Z.g, r = R(63);
       const hz = g.y + g.h * 0.38;
@@ -49,7 +64,8 @@ import { NT3_THEMES } from '../registry.ts';
       // FAR: misty hills in layers, and a temple roof among trees (behind the board)
       o += `<path d="M${Z.L - 20} ${hz} Q${Z.L + Z.W * 0.25} ${hz - 130} ${Z.L + Z.W * 0.5} ${hz - 70} T${Z.R + 20} ${hz - 100} V${hz + 4} H${Z.L - 20} Z" fill="#b9c6dc" opacity=".8"/>`;
       o += `<path d="M${Z.L - 20} ${hz} Q${Z.L + Z.W * 0.35} ${hz - 60} ${Z.L + Z.W * 0.7} ${hz - 30} T${Z.R + 20} ${hz - 40} V${hz + 4} H${Z.L - 20} Z" fill="#a4b8cf"/>`;
-      const tx = Z.L + Z.W * 0.72;
+      const C = Z.F || Z; // the pagoda and the red bridge follow the focus scene
+      const tx = C.L + C.W * 0.72;
       o += `<rect x="${tx - 26}" y="${hz - 46}" width="52" height="20" fill="#7a6a7a"/><path d="M${tx - 40} ${hz - 44} Q${tx} ${hz - 64} ${tx + 40} ${hz - 44} L${tx + 30} ${hz - 54} Q${tx} ${hz - 70} ${tx - 30} ${hz - 54} Z" fill="#4a4a5e"/>`;
       for (let i = 0; i < 14; i++) o += `<circle cx="${f1(Z.L + r() * Z.W)}" cy="${f1(hz - 6 - r() * 20)}" r="${f1(10 + r() * 14)}" fill="${r() > 0.5 ? '#f3c4d4' : '#8aa48a'}" opacity=".7"/>`;
       // the river, pale and still, reflecting the sky and blossom (behind the board)
@@ -57,7 +73,7 @@ import { NT3_THEMES } from '../registry.ts';
       for (let i = 0; i < 24; i++) o += `<rect x="${f1(Z.L + r() * Z.W)}" y="${f1(hz + 10 + r() * (Z.gb - hz))}" width="${f1(20 + r() * 50)}" height="1.4" fill="#ffffff" opacity="${(0.2 + r() * 0.3).toFixed(2)}">${i % 5 === 0 ? K.twinkle(0.1, 0.6, 3 + r() * 2, r() * 3) : ''}</rect>`;
       // the red arched bridge over the river, behind the board, slightly right of centre
       o += '<g opacity=".3">'; // behind the cells: kept quiet so the bags read first
-      const bx = Z.L + Z.W * 0.42, bw = Z.W * 0.46, by = hz + (Z.gb - hz) * 0.42;
+      const bx = C.L + C.W * 0.42, bw = C.W * 0.46, by = hz + (Z.gb - hz) * 0.42;
       o += `<path d="M${bx} ${f1(by + 20)} Q${f1(bx + bw / 2)} ${f1(by - 50)} ${f1(bx + bw)} ${f1(by + 20)}" stroke="#c8402e" stroke-width="8" fill="none"/><path d="M${bx} ${f1(by + 4)} Q${f1(bx + bw / 2)} ${f1(by - 66)} ${f1(bx + bw)} ${f1(by + 4)}" stroke="#d9503a" stroke-width="3" fill="none"/>`;
       for (let k = 1; k < 10; k++) { const t = k / 10, px = bx + bw * t, py1 = (1 - t) * (1 - t) * (by + 4) + 2 * (1 - t) * t * (by - 66) + t * t * (by + 4), py2 = (1 - t) * (1 - t) * (by + 20) + 2 * (1 - t) * t * (by - 50) + t * t * (by + 20); o += `<path d="M${f1(px)} ${f1(py1)} V${f1(py2)}" stroke="#c8402e" stroke-width="2"/>`; }
       o += `<path d="M${bx} ${f1(by + 26)} Q${f1(bx + bw / 2)} ${f1(by + 90)} ${f1(bx + bw)} ${f1(by + 26)}" stroke="#c8402e" stroke-width="3" fill="none" opacity=".25"/>`; // reflection
@@ -66,6 +82,8 @@ import { NT3_THEMES } from '../registry.ts';
       const top = Math.max(Z.gb + 40, G - 70);
       o += `<path d="M${Z.L - 20} ${BZ} L${Z.L - 20} ${top} Q${Z.cx} ${top + 12} ${Z.R + 20} ${top - 6} L${Z.R + 20} ${BZ} Z" fill="${K.lin([[0, '#9cc48a'], [1, '#6a9a5e']])}"/>`;
       for (let i = 0; i < 30; i++) o += `<ellipse cx="${f1(Z.L + r() * Z.W)}" cy="${f1(top + 6 + r() * (BZ - top - 10))}" rx="2.4" ry="1.4" fill="#ffd0dc" opacity=".85"/>`;
+      if (Z.farOnly) return o; // wide screens: far layers only, drawn over the full width (see wide)
+      if (Z.nearOnly) o = ''; // wide screens: the focus pass keeps only the pieces; the far layers come from the full-width pass
       // RIGHT: the stone lantern and a picnic mat with a tea set
       const ls = clamp((top - Z.gb) / 110, 0.8, 1.5);
       o += toro(K, Z.R - 40 * ls, top + 6, ls);
