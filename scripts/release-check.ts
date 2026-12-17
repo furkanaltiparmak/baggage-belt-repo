@@ -38,7 +38,10 @@ function checkDist(kind: string | undefined) {
       return '';
     }
   };
-  const liveHost = host('.env.production', read('src/config.ts').match(/'(https:\/\/analytics-production[^']*)'/)?.[1] ?? '');
+  // The live fallback in src/config.ts (`BUILD_KIND === 'live' ? '…/e'`).
+  const liveHost = host('.env.production', read('src/config.ts').match(/BUILD_KIND === 'live' \? '(https:\/\/[^']+)'/)?.[1] ?? '');
+  // Railway's own addresses still answer; a build should use our domain (api.sixfinstudio.com, api-staging.…).
+  const OLD_HOSTS = /analytics-(production|staging)-[0-9a-f]+\.up\.railway\.app/;
   const testHost = host('.env.staging', '');
   const TEST_PUB = '3940256099942544';
   const found = (what: string | RegExp) => text.filter(([, t]) => (typeof what === 'string' ? t.includes(what) : what.test(t))).map(([f]) => f);
@@ -47,6 +50,7 @@ function checkDist(kind: string | undefined) {
   if (!liveHost || !testHost) issues.push('Panel adresleri okunamadı (.env.staging, src/config.ts)');
   if (kind === 'test') {
     if (liveHost) bad(`Canlı panel adresi (${liveHost})`, found(liveHost));
+    bad('Eski Railway adresi', found(OLD_HOSTS));
     for (const p of pubs) if (p !== TEST_PUB) issues.push(`Gerçek reklam kimliği (ca-app-pub-${p.slice(0, 4)}…)`);
     if (testHost && !found(testHost).length) issues.push(`Test paneli adresi (${testHost}) yapıda yok`);
     if (!pubs.has(TEST_PUB)) issues.push('Google test reklam birimleri yapıda yok');
@@ -56,7 +60,8 @@ function checkDist(kind: string | undefined) {
   } else {
     bad('Google test reklam kimliği', found(TEST_PUB));
     if (testHost) bad(`Test paneli adresi (${testHost})`, found(testHost));
-    bad('Test paneli (staging) izi', found(/analytics-staging/));
+    bad('Test paneli (staging) izi', found(/analytics-staging|api-staging\./));
+    bad('Eski Railway adresi', found(OLD_HOSTS));
     bad('TEST etiketi', found('test-build-badge'));
     bad('"· TEST" sürüm yazısı', found('· TEST'));
     if (liveHost && !found(liveHost).length) issues.push(`Canlı panel adresi (${liveHost}) yapıda yok`);
