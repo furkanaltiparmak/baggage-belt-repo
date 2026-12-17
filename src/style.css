@@ -1132,7 +1132,10 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 .rsec { margin-top: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; font-size: calc(14 * var(--p)); letter-spacing: .12em; color: var(--dim); text-transform: uppercase; }
 .rc .bar { display: block; height: calc(6 * var(--p)); border-radius: calc(3 * var(--p)); background: var(--panel-2); overflow: hidden; }
 .rc .bar i { display: block; height: 100%; border-radius: calc(3 * var(--p)); background: var(--sign); }
-.rc .new { position: absolute; top: calc(10 * var(--p)); right: calc(10 * var(--p)); font-style: normal; font-family: var(--cond); font-weight: 700; font-size: calc(12 * var(--p)); letter-spacing: .08em; text-transform: uppercase;
+/* Title and "New" badge share one row: the badge keeps its size, the title wraps beside it (FR "Série quotidienne", RU "Ежедневная серия"). */
+.rc .rh { display: flex; align-items: flex-start; gap: calc(6 * var(--p)); min-width: 0; }
+.rc .rh small { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+.rc .new { flex: none; margin: calc(-2 * var(--p)) calc(-4 * var(--p)) 0 0; line-height: 1.35; font-style: normal; font-family: var(--cond); font-weight: 700; font-size: calc(12 * var(--p)); letter-spacing: .08em; text-transform: uppercase;
   background: var(--red); color: #fff; border-radius: calc(4 * var(--p)); padding: calc(1 * var(--p)) calc(6 * var(--p)); }
 .rc.tot { display: block; padding: calc(14 * var(--p)) calc(16 * var(--p)); font-size: calc(16 * var(--p)); font-weight: 600; line-height: 1.5; }
 .rc.tot b { font-family: var(--cond); font-weight: 700; font-size: calc(26 * var(--p)); color: var(--sign); }

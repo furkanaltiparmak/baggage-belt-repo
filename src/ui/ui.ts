@@ -1933,8 +1933,8 @@ function showRecords() {
   const three = save.levelStars.filter((x) => x === 3).length;
   const sk = streakInfo();
   const card = (label: string, value: number | string, opts: { now?: number; best?: number; sub?: string; key?: string; wide?: boolean } = {}) => `
-    <div class="rc ${opts.wide ? 'wide' : ''}">${opts.key && fresh.has(opts.key) ? `<em class="new">${esc(t('recNew'))}</em>` : ''}
-      <small>${esc(label)}</small><b>${typeof value === 'number' ? num(value) : esc(value)}</b>
+    <div class="rc ${opts.wide ? 'wide' : ''}">
+      <span class="rh"><small>${esc(label)}</small>${opts.key && fresh.has(opts.key) ? `<em class="new">${esc(t('recNew'))}</em>` : ''}</span><b>${typeof value === 'number' ? num(value) : esc(value)}</b>
       ${opts.now !== undefined ? `<small>${esc(t('recNow', { n: opts.now }))}</small><span class="bar"><i style="width:${opts.best ? Math.round((Math.min(opts.now, opts.best) / opts.best) * 100) : 0}%"></i></span>` : ''}
       ${opts.sub ? `<small>${esc(opts.sub)}</small>` : ''}</div>`;
   const scr = $('#screen');
