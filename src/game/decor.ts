@@ -220,13 +220,10 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     roadDrifts(s, geo);
     for (const x of geo.hoods) img(s, 'dc-hoodcap', x, geo.beltEnd - geo.hoodH / 2 - 8, 1, 8);
     if (theme === 'snow') {
-      strip(s, 'dc-drift', gr.x + 8, gr.y + 6, gr.w - 16, 18, 1);
       strip(s, 'dc-icicles', geo.belt.x0 + geo.belt.w / 2 + 4, geo.beltTop + geo.belt.w / 2 + 2, geo.belt.x1 - geo.belt.x0 - geo.belt.w - 8, 26, 1, true);
       snowfall(s, geo, 180);
     } else {
-      // Pine garland on top of the garage, a star, gifts in the corners, blinking lights round the docks.
-      strip(s, 'dc-garland', gr.x + 4, gr.y + 14, gr.w - 8, 26, 1);
-      img(s, 'dc-star', gr.x + gr.w / 2, gr.y - 2, 1.1, 2);
+      // Gifts in the corners (no garland or frame on the garage), blinking lights round the docks.
       img(s, 'dc-gift', L + 30, gr.y + gr.h - 10, 1, 6);
       img(s, 'dc-gift2', W - 30, gr.y + gr.h - 16, 0.9, 6);
       const colors = [0xe5533c, 0xffd34d, 0x2fb37a, 0x3d8bf2];
@@ -252,10 +249,6 @@ export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
     for (let y = gr.y + 14; y < gr.y + gr.h - 8; y += 28) for (const x of [gr.x + 6, gr.x + gr.w - 6]) g.fillStyle(0xc8a165, 0.9).fillCircle(x, y, 3);
     bake(s, g);
   } else if (theme === 'neon') {
-    const glowG = s.add.graphics().setDepth(1);
-    for (const [w, a] of [[22, 0.06], [12, 0.14], [5, 0.5]] as const) glowG.lineStyle(w, 0x37e0ff, a).strokeRoundedRect(gr.x - 2, gr.y - 2, gr.w + 4, gr.h + 4, 26);
-    const glow = bake(s, glowG);
-    s.tweens.add({ targets: glow, alpha: 0.55, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     const pink = s.add.graphics().setDepth(1);
     pink.lineStyle(10, 0xff4fd8, 0.12).strokeRoundedRect(geo.hoods[0] - 40, geo.beltTop - 40, geo.hoods[1] - geo.hoods[0] + 80, geo.beltEnd - geo.beltTop + 60, 40);
     bake(s, pink);

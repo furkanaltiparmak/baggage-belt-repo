@@ -682,8 +682,7 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const pad = cs * GameScene.FRAME;
     const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
-    // The garage floor: flat, no shadow, no frame in any theme.
-    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0, y0, w, h, 30);
+    // No garage floor of its own: the bays sit straight on the ground (no plate, shadow or frame in any theme).
     // Parking bays: soft rounded tiles a shade lighter than the floor, no painted lines.
     const inset = 4;
     g.fillStyle(this.pal.cellEdge, 0.3);
