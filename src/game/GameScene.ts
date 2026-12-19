@@ -22,7 +22,7 @@ import { stillDecor } from './still.ts';
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 /** Tint of the glow under a cart that can go, and of a cart's body while it is blocked. */
 const OPEN_GLOW = 0xfff0b8;
-const BLOCKED_DIM = 0xd3d6de;
+const BLOCKED_DIM = 0xe4e6ec;
 
 export const W = 780;
 export const H = 1688;
@@ -355,7 +355,7 @@ export class GameScene extends Phaser.Scene {
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
     // (padding below them: the whole bottom safe area, at least 12 px; nothing tappable goes under it).
-    const barTop = this.view.H + below - Math.max(this.inset('bottom') / u, 24) - 112;
+    const barTop = this.view.H + below - Math.max(this.inset('bottom') / u, 24) - 40;
     return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(this.view.H - 140, barTop - 18), barTop };
   }
 
@@ -682,11 +682,8 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const pad = cs * GameScene.FRAME;
     const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
-    // A soft shadow round the garage, then its floor with a lighter top edge.
-    for (const [sp, a] of [[18, 0.06], [11, 0.08], [5, 0.12]]) g.fillStyle(0x000000, a).fillRoundedRect(x0 - sp, y0 - sp + 6, w + sp * 2, h + sp * 2, 30 + sp);
+    // The garage floor: flat, no shadow, no frame in any theme.
     g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0, y0, w, h, 30);
-    g.fillStyle(0xffffff, 0.035).fillRoundedRect(x0 + 6, y0 + 4, w - 12, pad + 6, 24);
-    if (this.pal.name !== 'apron') g.lineStyle(4, this.pal.accent, 0.9).strokeRoundedRect(x0 - 2, y0 - 2, w + 4, h + 4, 32);
     // Parking bays: soft rounded tiles a shade lighter than the floor, no painted lines.
     const inset = 4;
     g.fillStyle(this.pal.cellEdge, 0.3);

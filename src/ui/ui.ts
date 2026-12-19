@@ -103,6 +103,10 @@ const openShown = new Set<string>();
 let craneSrc: BoosterSrc = 'stock';
 type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
 let craneActive = false;
+/** The booster bubble is open: its two boosters are shown above it. */
+let boostOpen = false;
+/** A booster's button while the bubble is open, else the bubble itself (where tips and cards point). */
+const boosterEl = (id: string) => document.querySelector(boostOpen ? `#boosters [data-b="${id}"]` : '#boosters .bubble');
 /** The level being played is one of the weekly challenge's (k = 1…), not a level of the path. */
 let chalPlay: { ch: Challenge; k: number } | null = null;
 /** The level being played is the daily puzzle (1.2.0): its own rewards, never moves the path, stars or postcards. */
@@ -1164,7 +1168,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     const b = BOOSTERS.find((x) => x.id === id)!;
     tips.add(() => {
       if (id === 'dock') return sc.plusBox();
-      const el = document.querySelector(`#boosters [data-b="${id}"]`);
+      const el = boosterEl(id);
       return el ? boxOf(el) : null;
     }, b.name(), `${b.desc()} ${t('free1')}`, `booster-${id}`);
   }
@@ -1305,11 +1309,13 @@ function renderBoosters() {
   if (!current) return;
   // The extra dock is offered on the board itself (the + bay beside the docks), not in this bar.
   scene?.setDockOffer(save.boosters.dock + attempt.help.dock, save.unlocked.includes('dock') ? 0 : ECONOMY.unlock.dock);
-  bar.innerHTML = BOOSTERS.filter((b) => b.id !== 'dock').map((b) => {
+  let total = 0;
+  const items = BOOSTERS.filter((b) => b.id !== 'dock').map((b) => {
     const unlockAt = ECONOMY.unlock[b.id];
     const locked = !save.unlocked.includes(b.id);
     const gift = attempt.help[b.id];
     const n = save.boosters[b.id] + gift;
+    if (!locked) total += n;
     const tag = locked
       ? `<span class="tag lock">${icon.lock}${unlockAt}</span>`
       : n > 0
@@ -1317,9 +1323,22 @@ function renderBoosters() {
         : '';
     return `<button class="booster ${locked ? 'locked' : ''} ${gift ? 'gifted' : ''} ${b.id === 'crane' && craneActive ? 'active' : ''}" data-b="${b.id}" aria-label="${esc(`${b.name()} · ${locked ? `${t('level', { n: unlockAt })} 🔒` : n}`)}">${b.icon}<span class="bn" aria-hidden="true">${b.short()}</span><span aria-hidden="true">${tag}</span></button>`;
   }).join('');
+  // One bubble in the corner; tapping it fans the boosters out above it, tapping one uses it.
+  bar.classList.toggle('open', boostOpen || craneActive);
+  bar.innerHTML = `<div class="bfan">${items}</div><button class="bubble ${craneActive ? 'active' : ''}" aria-expanded="${boostOpen}" aria-label="${esc(BOOSTERS.filter((b) => b.id !== 'dock').map((b) => b.name()).join(' · '))}">${icon.boost}${total > 0 ? `<span class="tag n">${total}</span>` : ''}</button>`;
   bar.onclick = (e) => {
-    const id = ((e.target as HTMLElement).closest('[data-b]') as HTMLElement | null)?.dataset.b as BoosterId | undefined;
-    if (id) useBooster(id);
+    const target = e.target as HTMLElement;
+    if (target.closest('.bubble')) {
+      if (craneActive) return setCrane(false);
+      boostOpen = !boostOpen;
+      haptic.light();
+      return renderBoosters();
+    }
+    const id = (target.closest('[data-b]') as HTMLElement | null)?.dataset.b as BoosterId | undefined;
+    if (!id) return;
+    boostOpen = false;
+    useBooster(id);
+    renderBoosters();
   };
 }
 
@@ -1386,7 +1405,7 @@ function buyBooster(id: BoosterId) {
     card.style.setProperty('--pt', `${f.top - st.top + (plus.y + plus.h) * f.k + 14}px`);
     card.style.setProperty('--ax', `${f.left - st.left + (plus.x + plus.w / 2) * f.k - card.offsetLeft}px`);
   } else {
-    const btn = document.querySelector(`#boosters [data-b="${id}"]`);
+    const btn = boosterEl(id);
     if (btn) {
       const br = btn.getBoundingClientRect();
       // offsetLeft, not the bounding box: the card is still scaled down for its entrance here.

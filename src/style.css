@@ -330,10 +330,25 @@ html:lang(ja) .dep header, html:lang(zh) .dep header, html:lang(ja) .dep-row, ht
 .ghost { min-height: calc(40 * var(--p)); background: var(--ink); color: var(--text); padding: 0 calc(14 * var(--p)); border-radius: var(--r-s); font-weight: 700; }
 
 #boosters {
-  position: absolute; left: var(--gl); right: var(--gr); bottom: 0; z-index: 4;
-  padding: 0 calc(12 * var(--p)) max(var(--sab), calc(12 * var(--p)));
-  display: flex; gap: calc(8 * var(--p));
+  position: absolute; right: calc(var(--gr) + 16 * var(--p)); bottom: max(var(--sab), calc(16 * var(--p))); z-index: 4;
+  display: flex; flex-direction: column; align-items: flex-end; gap: calc(10 * var(--p)); pointer-events: none;
 }
+#boosters > * { pointer-events: auto; }
+#boosters .bubble {
+  position: relative; width: calc(62 * var(--p)); height: calc(62 * var(--p)); border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(180deg, #ffd84d, var(--sign)); color: var(--ink); font-size: 1.6em;
+  box-shadow: 0 calc(6 * var(--p)) calc(16 * var(--p)) rgba(0,0,0,.35), inset 0 calc(2 * var(--p)) 0 rgba(255,255,255,.45);
+  transition: transform .2s var(--spring);
+}
+#boosters .bubble:active { transform: scale(.9); }
+#boosters.open .bubble { transform: rotate(-12deg); }
+#boosters .bubble.active { background: var(--text); }
+#boosters .bubble .tag { position: absolute; top: calc(-4 * var(--p)); right: calc(-4 * var(--p)); min-width: 1.5em; height: 1.5em; padding: 0 calc(5 * var(--p)); border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .55em; background: var(--ink); color: var(--text); box-shadow: 0 0 0 calc(2 * var(--p)) var(--sign); }
+#boosters .bfan { display: flex; flex-direction: column; align-items: flex-end; gap: calc(8 * var(--p));
+  opacity: 0; transform: translateY(calc(16 * var(--p))) scale(.85); transform-origin: bottom right; pointer-events: none; transition: opacity .16s, transform .22s var(--spring); }
+#boosters.open .bfan { opacity: 1; transform: none; pointer-events: auto; }
+#boosters .bfan .booster { flex: none; height: calc(50 * var(--p)); border-radius: 999px; padding: 0 calc(16 * var(--p)); box-shadow: 0 calc(4 * var(--p)) calc(12 * var(--p)) rgba(0,0,0,.35); }
 .booster {
   position: relative; flex: 1; min-width: 0; height: calc(56 * var(--p)); border-radius: var(--r-m); background: var(--panel-2); color: var(--text); padding: 0 calc(8 * var(--p));
   display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--p)); font-weight: 700; font-size: 1em; transition: transform .15s var(--out);

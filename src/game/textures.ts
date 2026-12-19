@@ -138,7 +138,7 @@ export function makeTextures(scene: Phaser.Scene) {
     // Darker rim, thicker at the back, so the body looks raised.
     g.fillStyle(d, 1); rr(x, y, w, h, r);
     g.fillStyle(c, 1); rr(x + 1.2, y + 1, w - 2.4, h - 3, r - 1);
-    g.fillStyle(shade(c, 0.16), 1); rr(x + 2.6, y + 2, w - 5.2, h - 6.5, r - 2.4);
+    g.fillStyle(shade(c, 0.05), 1); rr(x + 2.6, y + 2, w - 5.2, h - 6.5, r - 2.4);
   };
   const cab = (x: number, y: number, w: number, c: number, d: number, sym: number | null, roofY: number, badgeY: number, badgeR: number) => {
     g.fillStyle(GLASS, 1); rr(x + 4.5, y + 3.2, w - 9, 8.6, 3.8);

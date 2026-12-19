@@ -10,6 +10,7 @@ export const icon = {
   gear: svg('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-1.9.6a6.8 6.8 0 0 1-.6 1.5l.9 1.8-1.7 1.7-1.8-.9a6.8 6.8 0 0 1-1.5.6l-.6 1.9h-2.4l-.6-1.9a6.8 6.8 0 0 1-1.5-.6l-1.8.9-1.7-1.7.9-1.8a6.8 6.8 0 0 1-.6-1.5l-1.9-.6v-2.4l1.9-.6c.1-.5.3-1 .6-1.5l-.9-1.8 1.7-1.7 1.8.9c.5-.3 1-.5 1.5-.6l.6-1.9h2.4l.6 1.9c.5.1 1 .3 1.5.6l1.8-.9 1.7 1.7-.9 1.8c.3.5.5 1 .6 1.5l1.9.6z" fill="currentColor"/>'),
   home: svg('<path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'),
+  boost: svg('<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>'),
   plus: svg('<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>'),
   play: svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
   ad: svg('<path fill-rule="evenodd" fill="currentColor" d="M6 5h12a3.5 3.5 0 0 1 3.5 3.5v7A3.5 3.5 0 0 1 18 19H6a3.5 3.5 0 0 1-3.5-3.5v-7A3.5 3.5 0 0 1 6 5zm4 4v6l5-3z"/>'),

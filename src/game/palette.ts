@@ -7,9 +7,9 @@
  *
  * No Phaser here: the HTML side (icons.ts, trailPreview.ts) reads the same colours.
  */
-export const COLORS = [0xdc2f45, 0x3592f6, 0xffdd45, 0x43bd4f, 0x9440e2, 0xff8616, 0xffa3d4, 0x26d0e0];
+export const COLORS = [0xe8213a, 0x1677ff, 0xffcc00, 0x14c24a, 0x8f36e8, 0xff7300, 0xff3fa4, 0x00c2d6];
 /** Darker edge of each colour. */
-export const DARK = [0x8f1a2b, 0x1b5bb0, 0xb38f0f, 0x237a2f, 0x5a2196, 0xb3540a, 0xc0628f, 0x13878f];
+export const DARK = [0x8b1322, 0x0d4799, 0x997a00, 0x0c742c, 0x55208b, 0x994500, 0x992562, 0x007480];
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0').toUpperCase()}`;
 export const BAG_HEX = COLORS.map(hex);
