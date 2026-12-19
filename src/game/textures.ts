@@ -56,7 +56,7 @@ export function symbol(g: Phaser.GameObjects.Graphics, i: number, x: number, y: 
 export const symFill = (i: number) => SYM_FILL[i % 8];
 
 /** Bag texture: 80 × 80. Drawn on the belt at BAG_SCALE (48 game units). */
-export const BAG_W = 80, BAG_H = 80, BAG_SCALE = 0.6;
+export const BAG_W = 80, BAG_H = 80, BAG_SCALE = 0.66;
 /** Vehicle textures are drawn at 2 px per unit of a 64 × 64 sketch (long: 64 × 128). */
 export const CART_W = 128, CART_H = 128;
 export const LONG_W = 128, LONG_H = 256;

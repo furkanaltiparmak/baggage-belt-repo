@@ -28,7 +28,7 @@ export const W = 780;
 export const H = 1688;
 
 /** Belt: width of the track and the corner radius of the horseshoe, in game units. */
-const BELT_W = 52;
+const BELT_W = 58;
 const BELT_R = 36;
 const BELT_X0 = 38;
 const BELT_X1 = 742;
@@ -351,7 +351,7 @@ export class GameScene extends Phaser.Scene {
     const dockTop = beltTop + BELT_W / 2 + 22;
     const beltEnd = dockTop + DOCK_H + 18;
     const roadY = beltEnd + HOOD_H / 2 + 22;
-    const garageTop = roadY + 20 + 24;
+    const garageTop = roadY + 20 + 38;
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
     // (padding below them: the whole bottom safe area, at least 12 px; nothing tappable goes under it).
