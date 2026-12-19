@@ -34,6 +34,8 @@ export const strings: Dict = {
   settings: "설정",
   sound: "소리",
   haptics: "진동",
+  colorBlind: "색각 보조 모드",
+  colorBlindDesc: "가방과 카트에 색깔별 기호도 표시합니다.",
   privacy: "개인정보 처리방침",
   privacyOptions: "개인정보 선택(광고)",
   support: "지원",

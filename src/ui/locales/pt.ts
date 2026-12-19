@@ -35,6 +35,8 @@ export const strings: Dict = {
   settings: "Ajustes",
   sound: "Som",
   haptics: "Vibração",
+  colorBlind: "Modo daltônico",
+  colorBlindDesc: "Malas e carrinhos também mostram um símbolo para cada cor.",
   privacy: "Política de privacidade",
   privacyOptions: "Opções de privacidade (anúncios)",
   support: "Suporte",

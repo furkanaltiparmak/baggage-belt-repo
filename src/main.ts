@@ -9,6 +9,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import Phaser from 'phaser';
 import { IS_ANDROID, IS_NATIVE } from './config.ts';
 import { GameScene, H, W, WarmScene } from './game/GameScene.ts';
+import { setSymbols } from './game/palette.ts';
 import { initAds, retryAdsConsent } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
@@ -39,6 +40,7 @@ function gameSize(): [number, number] {
 
 async function boot() {
   await loadSave();
+  setSymbols(save.colorBlind);
   setLang(save.lang);
   await initAnalytics();
   listenErrors();

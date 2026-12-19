@@ -3,7 +3,7 @@ import { isFinale } from '../core/cities.ts';
 import { KZ_PALETTES, type KzThemeId } from './kz/palettes.ts';
 
 /**
- * Colours of the play screen ("Night Apron"): asphalt surfaces, a dark belt and signage yellow.
+ * Colours of the play screen ("Night Apron"): warm deep-navy surfaces, a dark belt and signage yellow.
  * Every level looks the same so the eye learns where things are, whatever its difficulty.
  */
 export interface Palette {
@@ -28,19 +28,19 @@ export interface Palette {
 export { isFinale };
 
 const BASE: Palette = {
-  ground: 0x161b26,
-  beltEdge: 0x0e1219, belt: 0x2a3243, beltIn: 0x202737, slat: 0x323c50,
-  hood: 0x0e1219,
-  bay: 0xffc72c, bayLocked: 0x4a5468,
-  road: 0x10141c, roadLine: 0x4a5468,
-  garage: 0x1c2230, cell: 0x1f2633, cellEdge: 0x2e3748,
-  accent: 0x39445a,
+  ground: 0x181a2e,
+  beltEdge: 0x0e1020, belt: 0x2b3047, beltIn: 0x21263a, slat: 0x353c55,
+  hood: 0x0e1020,
+  bay: 0xffc72c, bayLocked: 0x4b5270,
+  road: 0x10121f, roadLine: 0x4b5270,
+  garage: 0x1e2134, cell: 0x212538, cellEdge: 0x343a52,
+  accent: 0x3a405c,
   name: 'apron',
 };
 
 /**
  * Apron themes players can pick in the shop (version 1.1). Only the surroundings change: carts,
- * bags and their colours and symbols look the same in every theme, so the game reads the same.
+ * bags and their colours look the same in every theme, so the game reads the same.
  */
 export type ThemeId = 'apron' | 'sunrise' | 'tropic' | 'snow' | 'retro' | 'neon' | 'xmas'
   // Second set (seasonal and evergreen): in the app from the next version, switched on from the panel.

@@ -8,8 +8,9 @@ import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir,
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import {
-  BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, type Seat,
+  BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, texturesStale, type Seat,
 } from './textures.ts';
+import { symbolsOn } from './palette.ts';
 import { bake, BakedLayer } from './bake.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
 import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
@@ -19,6 +20,9 @@ import { dockDecor, dockDecorDone } from './decor2.ts';
 import { stillDecor } from './still.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
+/** Tint of the glow under a cart that can go, and of a cart's body while it is blocked. */
+const OPEN_GLOW = 0xfff0b8;
+const BLOCKED_DIM = 0xd3d6de;
 
 export const W = 780;
 export const H = 1688;
@@ -259,7 +263,7 @@ export class GameScene extends Phaser.Scene {
     this.layoutGarage();
     preloadDecor(this, this.themeId, this.decorGeo());
     this.layH = this.view.H;
-    if (!this.textures.exists('bag-0')) makeTextures(this);
+    if (texturesStale(this)) makeTextures(this);
   }
 
   create() {
@@ -279,6 +283,7 @@ export class GameScene extends Phaser.Scene {
     this.danger = this.add.graphics().setDepth(2).setAlpha(0);
     this.drawGarage();
     for (const c of this.lvl.carts) this.makeCart(c.id);
+    this.updateOpenLook();
     n0 = this.children.list.length;
     decorAbove(this, this.themeId, this.decorGeo());
     stillDecor(this, below.concat(this.children.list.slice(n0)));
@@ -298,7 +303,7 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', () => (this.idleSince = this.time.now));
     // Level 1 has the coach; level 2 still gets a pointing hand on a good first move.
     if (this.teach && this.lvl.id === 2) this.time.delayedCall(700, () => this.showHand());
-    this.cameras.main.fadeIn(200, 22, 27, 38);
+    this.cameras.main.fadeIn(200, 24, 26, 46);
   }
 
 
@@ -480,7 +485,13 @@ export class GameScene extends Phaser.Scene {
   private drawBackground() {
     const g = this.add.graphics();
     const { L, R, H: vh } = this.view;
-    g.fillStyle(this.pal.ground, 1).fillRect(L, 0, R - L, vh);
+    // The ground in soft bands: a touch lighter at the top, deeper towards the bottom.
+    const BANDS = 24;
+    for (let i = 0; i < BANDS; i++) {
+      const t = i / (BANDS - 1);
+      g.fillStyle(shade(this.pal.ground, t < 0.35 ? 0.05 * (1 - t / 0.35) : -0.3 * ((t - 0.35) / 0.65)), 1);
+      g.fillRect(L, Math.floor((i * vh) / BANDS), R - L, Math.ceil(vh / BANDS) + 1);
+    }
     // Service road between the docks and the garage, with a dashed centre line (in step with the
     // stage's own dashes, which start at x = 6 every 68 units).
     const y = this.lay.roadY;
@@ -494,6 +505,7 @@ export class GameScene extends Phaser.Scene {
         if (!REDUCED_MOTION) this.tweens.add({ targets: st, alpha: 0.2, duration: 700, yoyo: true, repeat: -1, delay: i * 90 });
       }
     }
+    bake(this, g);
   }
 
 
@@ -634,13 +646,17 @@ export class GameScene extends Phaser.Scene {
         }
       } else {
         this.dockDecorObjs.push(...dockDecor(this, this.themeId, x, top, ww, h, d));
-        g.lineStyle(4, this.pal.bay, 1);
+        // The bay's floor: a faint wash of the bay colour, a little deeper at the back.
+        const br = 20;
+        g.fillStyle(this.pal.bay, 0.05).fillRoundedRect(x, top, ww, h, { tl: 0, tr: 0, bl: br, br });
+        g.fillStyle(this.pal.bay, 0.05).fillRoundedRect(x + 6, top + h * 0.45, ww - 12, h * 0.55 - 6, { tl: 10, tr: 10, bl: br - 6, br: br - 6 });
+        g.lineStyle(5, this.pal.bay, 1);
         g.beginPath();
         g.moveTo(x, top);
-        g.lineTo(x, top + h - 14);
-        g.arc(x + 14, top + h - 14, 14, Math.PI, Math.PI / 2, true);
-        g.lineTo(x + ww - 14, top + h);
-        g.arc(x + ww - 14, top + h - 14, 14, Math.PI / 2, 0, true);
+        g.lineTo(x, top + h - br);
+        g.arc(x + br, top + h - br, br, Math.PI, Math.PI / 2, true);
+        g.lineTo(x + ww - br, top + h);
+        g.arc(x + ww - br, top + h - br, br, Math.PI / 2, 0, true);
         g.lineTo(x + ww, top);
         g.strokePath();
       }
@@ -666,15 +682,18 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const pad = cs * GameScene.FRAME;
     const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
-    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0, y0, w, h, 24);
-    if (this.pal.name !== 'apron') g.lineStyle(4, this.pal.accent, 0.9).strokeRoundedRect(x0 - 2, y0 - 2, w + 4, h + 4, 26);
-    // Parking bays: a thin painted outline.
-    const inset = 2;
-    g.lineStyle(2, this.pal.cellEdge, 1);
+    // A soft shadow round the garage, then its floor with a lighter top edge.
+    for (const [sp, a] of [[18, 0.06], [11, 0.08], [5, 0.12]]) g.fillStyle(0x000000, a).fillRoundedRect(x0 - sp, y0 - sp + 6, w + sp * 2, h + sp * 2, 30 + sp);
+    g.fillStyle(this.pal.garage, 1).fillRoundedRect(x0, y0, w, h, 30);
+    g.fillStyle(0xffffff, 0.035).fillRoundedRect(x0 + 6, y0 + 4, w - 12, pad + 6, 24);
+    if (this.pal.name !== 'apron') g.lineStyle(4, this.pal.accent, 0.9).strokeRoundedRect(x0 - 2, y0 - 2, w + 4, h + 4, 32);
+    // Parking bays: soft rounded tiles a shade lighter than the floor, no painted lines.
+    const inset = 4;
+    g.fillStyle(this.pal.cellEdge, 0.3);
     for (let y = 0; y < rows; y++)
       for (let x = 0; x < cols; x++) {
         const p = this.cellPos(x, y);
-        g.strokeRoundedRect(p.x - cs / 2 + inset, p.y - cs / 2 + inset, cs - inset * 2, cs - inset * 2, cs * 0.12);
+        g.fillRoundedRect(p.x - cs / 2 + inset, p.y - cs / 2 + inset, cs - inset * 2, cs - inset * 2, cs * 0.24);
       }
     // Turntables under spinning carts: a disc with two curved arrows.
     for (const c of this.lvl.carts) {
@@ -694,7 +713,7 @@ export class GameScene extends Phaser.Scene {
   }
 
 
-  /** A coloured barrier: a striped bar with a light in its colour carrying the colour's symbol. */
+  /** A coloured barrier: a striped bar with a light in its colour (with the colour's symbol in colour-blind mode). */
   private makeBarrier(x: number, y: number, color: number, i: number) {
     const p = this.cellPos(x, y);
     const cs = this.cs;
@@ -706,8 +725,12 @@ export class GameScene extends Phaser.Scene {
     for (let k = 0; k < 4; k++) g.fillRect(-w / 2 + w * 0.12 + k * (w / 4), -h / 2 + cs * 0.12, w / 9, h);
     g.fillStyle(COLORS[color], 1).fillCircle(0, -cs * 0.12, cs * 0.22);
     g.lineStyle(4, 0x111318, 1).strokeCircle(0, -cs * 0.12, cs * 0.22);
-    g.fillStyle(symFill(color), 1);
-    symbol(g, color, 0, -cs * 0.12, cs * 0.11);
+    if (symbolsOn()) {
+      g.fillStyle(symFill(color), 1);
+      symbol(g, color, 0, -cs * 0.12, cs * 0.11);
+    } else {
+      g.fillStyle(0xffffff, 0.35).fillCircle(-cs * 0.06, -cs * 0.18, cs * 0.07);
+    }
     const o = this.add.container(p.x, p.y, [g]).setDepth(1.5);
     bake(this, g);
     o.setData('i', i);
@@ -771,9 +794,12 @@ export class GameScene extends Phaser.Scene {
     // Headlights shine the way the vehicle will drive (a trailer just follows its tug).
     const front = { mini: -42, cart: -54, van: -54, long: -118, trailer: 0 }[kind];
     const beam = this.add.image(0, front - 21, 'beam').setVisible(kind !== 'trailer');
+    // A soft glow under a cart that can drive out right now (updateOpenLook).
+    const haloS = { mini: [0.95, 1], cart: [1.1, 1.1], van: [1.14, 1.1], long: [1.1, 2.05], trailer: [1.1, 1.1] }[kind];
+    const halo = this.add.image(0, kind === 'long' ? 0 : -1, 'halo').setScale(haloS[0], haloS[1]).setTint(OPEN_GLOW).setVisible(false);
     // Filled seats: the bag's colour fills the slot it sat down in.
     const seats = this.seatsOf(id).map((s) => this.add.image(s.x, s.y, 'slot').setDisplaySize(s.w - 2, s.h - 2).setTint(COLORS[def.color]).setVisible(false));
-    const parts: Phaser.GameObjects.GameObject[] = [beam, body, ...seats];
+    const parts: Phaser.GameObjects.GameObject[] = [halo, beam, body, ...seats];
     // The "?" badge and the padlock are drawn only on carts that have them: each text is a canvas and
     // a texture of its own, and making two for every cart was the largest part of a level's opening.
     const q = this.add.container(0, kind === 'trailer' ? 0 : -36, hidden ? [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)] : []);
@@ -785,7 +811,7 @@ export class GameScene extends Phaser.Scene {
     lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
     const c = this.add.container(p.x, p.y, parts);
-    c.setData({ id, body, beam, seats, q, lockUi, lockText, filled: 0 });
+    c.setData({ id, body, beam, halo, seats, q, lockUi, lockText, filled: 0, open: null });
     c.setScale(this.cartScale(id));
     c.setRotation(headingOf(def.dir));
     q.setRotation(-headingOf(def.dir));
@@ -909,7 +935,7 @@ export class GameScene extends Phaser.Scene {
       if (bc) {
         const body = bc.getData('body') as Phaser.GameObjects.Image;
         body.setTint(0xff9a9a);
-        this.time.delayedCall(260, () => body.clearTint());
+        this.time.delayedCall(260, () => this.cartTint(blocker));
       }
       this.stats.blocked++;
       this.hooks.toast('blocked');
@@ -928,7 +954,18 @@ export class GameScene extends Phaser.Scene {
     // Squash the body image, not the container: the container's scale is animated on its way out.
     const body = this.carts.get(id)?.getData('body') as Phaser.GameObjects.Image | undefined;
     if (!body) return;
-    this.tweens.add({ targets: body, scaleX: 1.14, scaleY: 0.86, duration: 70, yoyo: true, ease: 'Quad.out', onComplete: () => body.setScale(1) });
+    this.tweens.killTweensOf(body);
+    body.setScale(1);
+    // Squash, stretch, settle: about a quarter of a second, while the cart is already on its way.
+    this.tweens.chain({
+      targets: body,
+      tweens: [
+        { scaleX: 1.16, scaleY: 0.84, duration: 60, ease: 'Quad.out' },
+        { scaleX: 0.93, scaleY: 1.09, duration: 80, ease: 'Sine.inOut' },
+        { scaleX: 1, scaleY: 1, duration: 120, ease: 'Back.out' },
+      ],
+      onComplete: () => body.setScale(1),
+    });
   }
 
   /** A small burst of coloured dots (decoration only). */
@@ -941,6 +978,18 @@ export class GameScene extends Phaser.Scene {
     }).setDepth(45);
     e.explode(n);
     this.time.delayedCall(700, () => e.destroy());
+  }
+
+  /** A short pop of confetti in a cart's colours when it leaves full (decoration only). */
+  private confettiPop(x: number, y: number, tints: number[], n = 12) {
+    if (REDUCED_MOTION) return;
+    const e = this.add.particles(x, y, 'confetti', {
+      speed: { min: 180, max: 400 }, angle: { min: 215, max: 325 }, lifespan: 760,
+      rotate: { start: 0, end: 540 }, scale: { start: 1, end: 0.6 }, alpha: { start: 1, end: 0 },
+      tint: tints, gravityY: 700, emitting: false,
+    }).setDepth(45);
+    e.explode(n);
+    this.time.delayedCall(900, () => e.destroy());
   }
 
   /** Nudge a cart (and its train partner) along its arrow, as a "can't go" cue. */
@@ -1016,6 +1065,10 @@ export class GameScene extends Phaser.Scene {
           const c = this.carts.get(e.cartId)!;
           this.tweens.killTweensOf(c);
           c.disableInteractive();
+          c.setData('open', null);
+          (c.getData('halo') as Phaser.GameObjects.Image).setVisible(false);
+          (c.getData('body') as Phaser.GameObjects.Image).clearTint();
+          (c.getData('beam') as Phaser.GameObjects.Image).setAlpha(1);
           (c.getData('lockUi') as Phaser.GameObjects.Container).setVisible(false);
           (c.getData('plate') as Phaser.GameObjects.GameObject | undefined)?.destroy();
           const def = this.lvl.carts[e.cartId];
@@ -1164,6 +1217,39 @@ export class GameScene extends Phaser.Scene {
 
   private afterPlay() {
     this.updateDanger();
+    this.updateOpenLook();
+  }
+
+  /**
+   * A cart that can drive out now glows softly and shows its full colour; carts still blocked (or
+   * locked) are a little dimmer, so the next move reads at a glance.
+   */
+  private updateOpenLook() {
+    for (const [id, c] of this.carts) {
+      if (!this.sim.inGarage[id]) continue;
+      const open = this.sim.isOpen(id);
+      if (c.getData('open') === open) continue;
+      c.setData('open', open);
+      const halo = c.getData('halo') as Phaser.GameObjects.Image;
+      this.tweens.killTweensOf(halo);
+      halo.setVisible(open);
+      if (open && !REDUCED_MOTION) {
+        halo.setAlpha(0);
+        this.tweens.add({ targets: halo, alpha: 1, duration: 260, ease: 'Quad.out' });
+      } else halo.setAlpha(1);
+      this.cartTint(id);
+    }
+  }
+
+  /** The body's resting tint: full colour when it can go (or has left the garage), dimmed while blocked; its headlights too. */
+  private cartTint(id: number) {
+    const c = this.carts.get(id);
+    if (!c) return;
+    const body = c.getData('body') as Phaser.GameObjects.Image;
+    const blocked = this.sim.inGarage[id] && c.getData('open') === false;
+    if (blocked) body.setTint(BLOCKED_DIM);
+    else body.clearTint();
+    (c.getData('beam') as Phaser.GameObjects.Image).setAlpha(blocked ? 0.45 : 1);
   }
 
   private exitPath(id: number, target: Phaser.Math.Vector2): Phaser.Math.Vector2[] {
@@ -1264,7 +1350,8 @@ export class GameScene extends Phaser.Scene {
         curve.p2.copy(target);
         const pt = curve.getPoint(state.t);
         b.setPosition(pt.x, pt.y);
-        b.setScale(BAG_SCALE * (1 - state.t * 0.55));
+        // A hop off the belt: it swells as it jumps, then shrinks into its seat.
+        b.setScale(BAG_SCALE * (1 - state.t * 0.55) * (1 + 0.28 * Math.sin(Math.min(1, state.t * 1.6) * Math.PI)));
       },
       onComplete: () => {
         b.destroy();
@@ -1273,8 +1360,8 @@ export class GameScene extends Phaser.Scene {
         const seats = c.getData('seats') as Phaser.GameObjects.Image[];
         const s = seats[seat];
         const sx = s.scaleX, sy = s.scaleY;
-        s.setVisible(true).setScale(sx * 1.4, sy * 1.4);
-        this.tweens.add({ targets: s, scaleX: sx, scaleY: sy, duration: 160, ease: 'Back.out' });
+        s.setVisible(true).setScale(sx * 1.55, sy * 1.55);
+        this.tweens.add({ targets: s, scaleX: sx, scaleY: sy, duration: 240, ease: 'Back.out(2.6)' });
         this.tweens.add({ targets: c, scaleY: c.scale * 0.92, duration: 70, yoyo: true });
         sfx.board(seat);
         if (seat === capOf(this.lvl.carts[cartId]) - 1) sfx.full();
@@ -1293,7 +1380,8 @@ export class GameScene extends Phaser.Scene {
     // Full: a little hop, then it backs out of the dock onto the service road, turns towards the
     // nearer side and drives off the map. Slower than a fly-away, so the eye can follow it.
     const color = COLORS[this.lvl.carts[cartId].color];
-    this.sparkle(c.x, c.y, [color, shade(color, 0.5), 0xffffff], 16);
+    this.sparkle(c.x, c.y, [color, shade(color, 0.5), 0xffffff], 10);
+    this.confettiPop(c.x, c.y - 10, [color, shade(color, 0.45), 0xffffff, 0xffc72c]);
     const q = c.getData('q') as Phaser.GameObjects.Container;
     const beam = c.getData('beam') as Phaser.GameObjects.Image;
     const road = this.lay.roadY;
@@ -1832,7 +1920,7 @@ export class WarmScene extends Phaser.Scene {
   }
 
   create() {
-    if (!this.textures.exists('bag-0')) makeTextures(this);
+    if (texturesStale(this)) makeTextures(this);
     makeDecorTextures(this);
     this.scene.stop();
   }

@@ -33,6 +33,8 @@ export const strings = {
   settings: 'Ayarlar',
   sound: 'Ses',
   haptics: 'Titreşim',
+  colorBlind: 'Renk körü modu',
+  colorBlindDesc: 'Valizlerde ve arabalarda renklerin sembolleri de görünür.',
   privacy: 'Gizlilik politikası',
   privacyOptions: 'Gizlilik tercihleri (reklam)',
   support: 'Destek',

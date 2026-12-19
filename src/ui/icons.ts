@@ -1,3 +1,4 @@
+import { BAG_DARK_HEX, BAG_HEX, symbolsOn } from '../game/palette.ts';
 // Inline SVG icons (no icon font, no network).
 const svg = (body: string, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;
 
@@ -46,8 +47,8 @@ export function chestIcon(tier: keyof typeof CHEST_COL, lid = false) {
 }
 export const CHEST_COLORS = CHEST_COL;
 
-export const BAG_COLORS = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
-export const BAG_DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
+export const BAG_COLORS = BAG_HEX;
+export const BAG_DARK = BAG_DARK_HEX;
 const BAG_SYMFILL = ['#fff', '#fff', '#111318', '#fff', '#fff', '#111318', '#111318', '#111318'];
 /** Symbol of each bag colour (same order as the game's COLORS): circle, square, triangle, plus, diamond, hexagon, heart, star. */
 const BAG_SYMS = [
@@ -55,8 +56,12 @@ const BAG_SYMS = [
   'M12 3l9 9-9 9-9-9z', 'M12 3.5l7.6 4.4v8.2L12 20.5l-7.6-4.4V7.9z', 'M12 20.5s-8.5-5.2-8.5-11A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.5c0 5.8-8.5 11-8.5 11z',
   'M12 3.2l2.7 5.7 6.2.8-4.6 4.3 1.2 6.2L12 17.1l-5.5 3.1 1.2-6.2-4.6-4.3 6.2-.8z',
 ];
-/** A small suitcase in bag colour `i`, with its symbol (decoration: callers give the text). */
+/**
+ * A small suitcase in bag colour `i`, like the game's (game/textures.ts): soft shadow, a darker
+ * bottom edge, a light top and two straps; its symbol only in colour-blind mode. Decoration only.
+ */
 export function bagIcon(i: number) {
   const k = i % 8;
-  return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="15" y="5" width="10" height="10" rx="2.5" fill="none" stroke="${BAG_DARK[k]}" stroke-width="2.6"/><rect x="5.5" y="10" width="29" height="25.5" rx="6" fill="${BAG_COLORS[k]}" stroke="${BAG_DARK[k]}" stroke-width="1.6"/><g transform="translate(11.6 14.4) scale(.7)"><path d="${BAG_SYMS[k]}" fill="${BAG_SYMFILL[k]}"/></g></svg>`;
+  const sym = symbolsOn() ? `<g transform="translate(11.6 14.2) scale(.7)"><path d="${BAG_SYMS[k]}" fill="${BAG_SYMFILL[k]}"/></g>` : '';
+  return `<svg viewBox="0 0 40 40" aria-hidden="true"><ellipse cx="20" cy="36.6" rx="15" ry="2.6" fill="#000" opacity=".28"/><rect x="15" y="5" width="10" height="10" rx="3.5" fill="none" stroke="${BAG_DARK[k]}" stroke-width="2.6"/><rect x="5.5" y="10" width="29" height="25.5" rx="7" fill="${BAG_DARK[k]}"/><rect x="6.6" y="10.9" width="26.8" height="22.4" rx="6.2" fill="${BAG_COLORS[k]}"/><rect x="9" y="12.4" width="22" height="3.4" rx="1.7" fill="#fff" opacity=".32"/>${sym ? '' : `<rect x="12.6" y="13" width="2.3" height="19" rx="1.1" fill="${BAG_DARK[k]}" opacity=".45"/><rect x="25.1" y="13" width="2.3" height="19" rx="1.1" fill="${BAG_DARK[k]}" opacity=".45"/>`}${sym}</svg>`;
 }

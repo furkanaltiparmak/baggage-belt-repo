@@ -1,8 +1,9 @@
 /* =====================================================================
    Baggage Belt design system: "Night Apron" (Gece Apronu)
-   An airport apron after dark: asphalt surfaces, signage yellow for the
-   one thing to do next, cream for paper (postcards, boarding passes) and
-   eight bag colours that always come with a symbol.
+   An airport apron after dark: warm deep-navy surfaces, signage yellow for
+   the one thing to do next, cream for paper (postcards, boarding passes)
+   and eight bag colours told apart by colour alone (colour-blind mode in
+   the settings adds a symbol to each). Soft corners, springy buttons.
    Type: Barlow for reading, Barlow Condensed for signage.
    The stage is the whole screen. --sw is the width of the design's
    780 × 1688 frame that fits it (the game board's stage is that frame,
@@ -24,11 +25,11 @@
   --u: calc(var(--sw) / 780);
   --p: calc(var(--u) * 2);
 
-  --asphalt: #161B26;
-  --asphalt-2: #10141C;
-  --panel: #1F2633;
-  --panel-2: #283142;
-  --line: #39445A;
+  --asphalt: #181A2E;
+  --asphalt-2: #10121F;
+  --panel: #1F2236;
+  --panel-2: #292D45;
+  --line: #3A405C;
   --line-2: #4A5468;
   --text: #F4F1E8;
   --muted: #A9B2C3;
@@ -44,12 +45,14 @@
   --green: #2FB37A;
   --blue: #3D8BF2;
 
-  --r-s: calc(6 * var(--p));
-  --r-m: calc(10 * var(--p));
-  --r-l: calc(14 * var(--p));
+  --r-s: calc(8 * var(--p));
+  --r-m: calc(14 * var(--p));
+  --r-l: calc(18 * var(--p));
 
   --out: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.3, 1.5, .5, 1);
+  /* Release of a pressed button: springs back a little past its place. */
+  --boing: cubic-bezier(.34, 2.1, .5, 1);
 
   --font: 'Barlow', system-ui, -apple-system, 'Hiragino Sans', 'Apple SD Gothic Neo', 'PingFang SC', sans-serif;
   --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'Hiragino Sans', 'Apple SD Gothic Neo', 'PingFang SC', sans-serif;
@@ -142,7 +145,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .link.danger { color: #FF9C8A; }
 
 /* ---------- full screens ---------- */
-#screen { position: absolute; inset: 0 var(--gr) 0 var(--gl); z-index: 10; overflow: hidden; background: var(--asphalt); }
+#screen { position: absolute; inset: 0 var(--gr) 0 var(--gl); z-index: 10; overflow: hidden; background: var(--asphalt) linear-gradient(180deg, #1C1F36 0%, var(--asphalt) 40%, #121424 100%); }
 .tabbar {
   position: absolute; left: calc(12 * var(--p)); right: calc(12 * var(--p)); bottom: max(var(--sab), calc(14 * var(--p))); z-index: 6;
   height: calc(64 * var(--p)); padding: 0 calc(4 * var(--p)); display: flex; background: var(--panel); border-radius: calc(16 * var(--p));
@@ -163,8 +166,8 @@ svg { width: 1em; height: 1em; flex: none; }
 }
 .brand { font-family: var(--cond); font-weight: 700; font-size: 2em; letter-spacing: .04em; line-height: 1; padding-left: calc(4 * var(--p)); }
 .brand span { color: var(--sign); }
-.dep { flex: 1 1 auto; min-height: 0; overflow: hidden; background: #0B0E14; border: calc(2 * var(--p)) solid var(--panel-2); border-radius: var(--r-l); display: flex; flex-direction: column; }
-.dep header { display: flex; align-items: center; justify-content: space-between; padding: calc(12 * var(--p)) calc(14 * var(--p)); background: var(--ink); border-bottom: calc(2 * var(--p)) solid var(--panel-2);
+.dep { flex: 1 1 auto; min-height: 0; overflow: hidden; background: #0D0F1D linear-gradient(180deg, #11142A, #0B0D19); border: calc(2 * var(--p)) solid var(--panel-2); border-radius: var(--r-l); display: flex; flex-direction: column; }
+.dep header { display: flex; align-items: center; justify-content: space-between; padding: calc(12 * var(--p)) calc(14 * var(--p)); background: #0B0C17; border-bottom: calc(2 * var(--p)) solid var(--panel-2);
   font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
 .dep header span:first-child { display: flex; align-items: center; gap: calc(8 * var(--p)); color: var(--sign); font-size: 1.6em; letter-spacing: .08em; }
 .dep header span:last-child { color: var(--muted); font-size: 1.05em; letter-spacing: .06em; }
@@ -1163,3 +1166,21 @@ body[class*="theme-"] #boosters .booster { overflow: visible; }
 
 /* fitText(): text still too wide at its smallest size wraps instead of ending in "…" */
 .fit2 { white-space: normal !important; text-overflow: clip !important; overflow-wrap: normal !important; word-break: keep-all !important; hyphens: none !important; line-height: 1.05; }
+
+/* ---------- springy press ----------
+   Buttons go in quickly when pressed and spring back a little past their place when let go
+   (last in the file so it wins over each button's own transition; "reduce motion" above still
+   cuts every transition short). */
+.btn, .cta { transition: transform .42s var(--boing), box-shadow .2s var(--out); }
+.btn:active:not(:disabled) { transform: translateY(calc(3 * var(--p))) scale(.98); }
+.pill, .round, .tab, .booster, .lv, .citycard, .alb, .sitem, .cosm, .chalcard { transition: transform .4s var(--boing); }
+.tab:active { transform: scale(.94); }
+:is(.btn, .cta, .pill, .round, .tab, .booster, .lv, .citycard, .alb, .sitem, .cosm, .chalcard):active { transition-duration: .07s; }
+
+/* ---------- soft volume ----------
+   Cards sit on a soft shadow; the yellow buttons get a light top, like the game's carts and bags. */
+.dep, .citycard, .cta, .mcard { box-shadow: 0 calc(10 * var(--p)) calc(26 * var(--p)) rgba(3, 4, 14, .32); }
+.cta { box-shadow: 0 calc(5 * var(--p)) 0 var(--sign-d), 0 calc(12 * var(--p)) calc(24 * var(--p)) rgba(3, 4, 14, .38); }
+.cta:active { box-shadow: 0 calc(1 * var(--p)) 0 var(--sign-d), 0 calc(4 * var(--p)) calc(10 * var(--p)) rgba(3, 4, 14, .3); }
+.cta, .btn.green { background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 55%); }
+.btn.red { background-image: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%); }

@@ -54,6 +54,7 @@ import shopHalloween from './shop/halloween.jpg';
 import shopAurora from './shop/aurora.jpg';
 import shopSpace from './shop/space.jpg';
 import { bagIcon, chestIcon, icon } from './icons.ts';
+import { setSymbols } from '../game/palette.ts';
 import {
   asReward, chestClaimed, claimTicket, declineRescue, doubleChest, levelEnded, recordsOpen, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
   puzzleStart, puzzleToday, puzzleWin, recordsSeen, recordToShow, rescueOffered, rescueStreak, rewardOf, settleStreak, streakInfo,
@@ -1112,6 +1113,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   game.scene.stop('game');
   const theme = (tried('theme') as ThemeId | null) ?? themeInUse();
   setBodyTheme(theme);
+  setSymbols(save.colorBlind);
   game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: (tried('trail') as TrailId | null) ?? trailInUse(), tap: (tried('tap') as TapId | null) ?? tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
@@ -2966,6 +2968,7 @@ function showSettings() {
     <label class="row"><span>${t('sound')}</span><input type="checkbox" data-k="sound" ${save.sound ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('music')}</span><input type="checkbox" data-k="music" ${save.music ? 'checked' : ''}><i class="switch"></i></label>
     <label class="row"><span>${t('haptics')}</span><input type="checkbox" data-k="haptics" ${save.haptics ? 'checked' : ''}><i class="switch"></i></label>
+    <label class="row"><span>${t('colorBlind')}<small class="rowsub">${t('colorBlindDesc')}</small></span><input type="checkbox" data-k="colorBlind" ${save.colorBlind ? 'checked' : ''}><i class="switch"></i></label>
     ${notifySupported() && notifyRules() ? `<label class="row"><span>${t('notifications')}</span><input type="checkbox" data-notify ${save.notify === 'on' ? 'checked' : ''}><i class="switch"></i></label>` : ''}
     <label class="row"><span>${t('language')}</span><select data-lang>
       <option value="auto" ${save.lang === 'auto' ? 'selected' : ''}>${t('langAuto')}</option>
@@ -2997,11 +3000,13 @@ function showSettings() {
       });
       return;
     }
-    const k = inp.dataset.k as 'sound' | 'music' | 'haptics' | 'analytics';
+    const k = inp.dataset.k as 'sound' | 'music' | 'haptics' | 'analytics' | 'colorBlind';
     if (k) {
       save[k] = inp.checked;
       commit();
       if (k === 'sound' || k === 'music') refreshAudio();
+      // The game's textures are drawn again with (or without) symbols when the next level opens.
+      if (k === 'colorBlind') setSymbols(inp.checked);
       // Turning statistics off stops sending (and drops what was not sent yet); the player ID stays,
       // so turning them on again carries on as the same player (user's choice, 2026-12-12). Only a
       // progress reset makes a new ID.

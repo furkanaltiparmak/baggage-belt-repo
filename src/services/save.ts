@@ -18,6 +18,8 @@ export interface SaveData {
   stars: number;
   built: number;
   haptics: boolean;
+  /** Colour-blind mode: bags and carts carry their colour's symbol too (off: colour alone). */
+  colorBlind: boolean;
   /** Daily streak (1.2.0, core/streak.ts): days in a row with a win, the longest, the last day won. */
   streak: Streak;
   /** Day number (core/streak.ts dayNum) the daily ticket was last taken (-1: never). */
@@ -121,6 +123,7 @@ function fresh(): SaveData {
     stars: 0,
     built: 0,
     haptics: true,
+    colorBlind: false,
     streak: freshStreak(),
     dailyTaken: -1,
     dp: freshDp(),

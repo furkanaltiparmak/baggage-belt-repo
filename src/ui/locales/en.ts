@@ -34,6 +34,8 @@ export const strings: Dict = {
   settings: 'Settings',
   sound: 'Sound',
   haptics: 'Haptics',
+  colorBlind: 'Colour-blind mode',
+  colorBlindDesc: 'Bags and carts also show a symbol for each colour.',
   privacy: 'Privacy policy',
   privacyOptions: 'Privacy choices (ads)',
   support: 'Support',

@@ -1,4 +1,5 @@
 import type { TrailId } from '../game/decor.ts';
+import { BAG_DARK_HEX, BAG_HEX } from '../game/palette.ts';
 import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrailPreview, KzWinPreview } from './kz/preview.ts';
 
 /**
@@ -17,8 +18,8 @@ import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrail
  * only one moves at a time.
  */
 
-const BAG = ['#E5533C', '#3D8BF2', '#F4C430', '#2FB37A', '#9B6BF0', '#FF8A1F', '#F27CB4', '#2CC5D6'];
-const DARK = ['#9E2F1E', '#1F55AB', '#A9820F', '#1C7A52', '#6339AE', '#B35A0C', '#B4457C', '#16838F'];
+const BAG = BAG_HEX;
+const DARK = BAG_DARK_HEX;
 /** Cart colour per trail, so the cards do not all look the same. */
 const CART: Record<TrailId, number> = { none: 3, confetti: 0, stars: 2, contrail: 1, fireworks: 4, hearts: 6, sakura: 4, leaves: 5, snow: 1, bubbles: 7, rainbow: 2, flaps: 0, tags: 6, runway: 1 };
 const REDUCED = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;

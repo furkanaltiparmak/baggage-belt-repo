@@ -35,6 +35,8 @@ export const strings: Dict = {
   settings: "Настройки",
   sound: "Звук",
   haptics: "Вибрация",
+  colorBlind: "Режим для дальтоников",
+  colorBlindDesc: "На чемоданах и тележках также показан символ каждого цвета.",
   privacy: "Политика конфиденциальности",
   privacyOptions: "Настройки приватности (реклама)",
   support: "Поддержка",

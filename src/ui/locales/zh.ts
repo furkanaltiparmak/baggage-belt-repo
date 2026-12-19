@@ -35,6 +35,8 @@ export const strings: Dict = {
   settings: "设置",
   sound: "音效",
   haptics: "振动",
+  colorBlind: "色盲模式",
+  colorBlindDesc: "行李和行李车上也会显示每种颜色的符号。",
   privacy: "隐私政策",
   privacyOptions: "隐私选项（广告）",
   support: "支持",

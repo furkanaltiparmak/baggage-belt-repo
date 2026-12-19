@@ -34,6 +34,8 @@ export const strings: Dict = {
   settings: "設定",
   sound: "サウンド",
   haptics: "振動",
+  colorBlind: "色覚サポートモード",
+  colorBlindDesc: "荷物とカートに色ごとの記号も表示します。",
   privacy: "プライバシーポリシー",
   privacyOptions: "プライバシー設定（広告）",
   support: "サポート",

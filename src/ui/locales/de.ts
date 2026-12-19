@@ -34,6 +34,8 @@ export const strings: Dict = {
   settings: "Einstellungen",
   sound: "Ton",
   haptics: "Vibration",
+  colorBlind: "Farbenblind-Modus",
+  colorBlindDesc: "Koffer und Wagen zeigen zu jeder Farbe auch ein Symbol.",
   privacy: "Datenschutzerklärung",
   privacyOptions: "Datenschutz (Werbung)",
   support: "Support",
