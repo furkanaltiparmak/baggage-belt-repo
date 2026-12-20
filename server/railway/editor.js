@@ -20,7 +20,7 @@ import { notifyForGame } from './notifypage.js';
 import { shopForGame } from './shoppage.js';
 import { challengeForGame, challengeLevel } from './challengepage.js';
 import { saveMeta } from './botspage.js';
-import { cityJob, legacyNames, loadPlan, placeOf, planCodes, planSnapshot, planUnpublished, rebuildRange, releaseCodes, targetOf } from './citiespage.js';
+import { bagRewardForGame, cityJob, legacyNames, loadPlan, placeOf, planCodes, planSnapshot, planUnpublished, rebuildRange, releaseCodes, targetOf } from './citiespage.js';
 import { BOTS, botById } from './core/bots.ts';
 import { dailyForGame, dailyPacked } from './dailypage.js';
 
@@ -149,12 +149,14 @@ export async function levelsJson(db, url, res, req) {
   const shop = await shopForGame(db);
   const challenge = await challengeForGame(db);
   const help = await helpForGame(db);
+  // Bag reward (Tug & Tag, 1.3.0): coins for a completed bag; older apps ignore it.
+  const bagReward = await bagRewardForGame(db);
   // Streak, daily puzzle and records (1.2): settings and the puzzles of the window, in both answers.
   const { streak, daily, records } = await dailyForGame(db, url);
   // City codes ride along too (a few bytes): devices that already hold the release get them without a new one.
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records }), 60);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, streak, daily, records }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, streak, daily, records, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, streak, daily, records, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */
@@ -270,8 +272,8 @@ function infoBlock(i) {
 export async function editor(db, url) {
   const n = Number(url.searchParams.get('lv'));
   const msg = url.searchParams.get('msg') ?? '';
-  // Levels are found from the Şehirler page (filters, then a city's level table).
-  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Şehirler</a> sayfasından açılıyor: şehri bul, bölüm tablosunda numaraya tıkla.</p>`, flashOf(url));
+  // Levels are found from the Duraklar page (filters, then a city's level table).
+  if (!n || n < 1 || n > MAX_LEVEL) return page('/groups', 'Bölüm', `<h1>Bölüm</h1><p class="muted">Bölümler artık <a href="/groups">Duraklar</a> sayfasından açılıyor: durağı bul, bölüm tablosunda numaraya tıkla.</p>`, flashOf(url));
 
   const a = await active(db);
   const draftRow = (await db.query('SELECT * FROM level_drafts WHERE lv = $1', [n])).rows[0];
@@ -305,10 +307,10 @@ export async function editor(db, url) {
   const locked = n <= a.open && !(rbr && n >= rbr[0] && n <= rbr[1]);
   const em = locked ? `<label style="flex:1 1 100%">Acil düzeltme sebebi (en az ${EMERGENCY_MIN} harf)<input name="emergency" minlength="${EMERGENCY_MIN}" maxlength="200" required placeholder="ör. bölüm açılınca oyun donuyor"></label>` : '';
   // Way back to the city, and the levels on either side.
-  const back = place ? `<p style="margin:0 0 6px"><a href="/groups?c=${place.city.idx}">← ${esc(place.city.name)}</a></p>` : '<p style="margin:0 0 6px"><a href="/groups">← Şehirler</a></p>';
+  const back = place ? `<p style="margin:0 0 6px"><a href="/groups?c=${place.city.idx}">← ${esc(place.city.name)}</a></p>` : '<p style="margin:0 0 6px"><a href="/groups">← Duraklar</a></p>';
   const nav = `<span class="row">${n > 1 ? `<a class="btn" href="/editor?lv=${n - 1}" aria-label="Önceki bölüm">‹ ${n - 1}</a>` : ''}${n < MAX_LEVEL ? `<a class="btn" href="/editor?lv=${n + 1}" aria-label="Sonraki bölüm">${n + 1} ›</a>` : ''}</span>`;
   const badges = [
-    n <= a.open ? badge('green', 'oyunda', 'Oyunculara açık') : badge('', 'kapalı', 'Şehir sayfasından açılır'),
+    n <= a.open ? badge('green', 'oyunda', 'Oyunculara açık') : badge('', 'kapalı', 'Durak sayfasından açılır'),
     livePacked ? badge('info', `yayın v${a.v}`, 'Oyundaki hali panelden yayınlandı') : none ? badge('red', 'yayınlanmadı') : badge('', 'uygulamadaki hali'),
     draftRow ? badge('yellow', 'taslak var') : '',
     locked ? badge('', 'kilitli', 'Oyunculara açık; değiştirilemez') : '',
@@ -317,7 +319,7 @@ export async function editor(db, url) {
   const draftCol = draft ? col('Taslak', draft, `<p class="row" style="margin:0 0 10px">${discardBtn('Taslağı sil')} <a class="btn" href="/releases">Yayınlara git</a></p>`, draft.bots, draft.bot)
     : draftRow ? `<div class="panel"><h2 style="margin-top:0">Taslak</h2><p>Bu bölüm bir sonraki yayında <b>uygulamadaki haline döner</b>.</p>${discardBtn('Taslağı sil')}</div>`
     : `<div class="panel">${empty({ title: 'Taslak yok', why: 'Aşağıdan yeni düzen üretebilir ya da küçük ayar yapabilirsin. Taslak, Yayınlar sayfasından yayınlanana kadar oyunculara gitmez.' })}</div>`;
-  const liveCol = none ? `<div class="panel"><h2 style="margin-top:0">Oyundaki hali</h2>${empty({ title: 'Henüz yayınlanmadı', why: `Oyuncular için bir düzeni yok. ${draft ? 'Yandaki taslağı Yayınlar\'dan yayınla.' : 'Aşağıdan "Yeni düzen üret" ile ya da Şehirler sayfasından üret.'}` })}</div>` : col('Oyundaki hali', live, '', meta?.bots, meta?.bot);
+  const liveCol = none ? `<div class="panel"><h2 style="margin-top:0">Oyundaki hali</h2>${empty({ title: 'Henüz yayınlanmadı', why: `Oyuncular için bir düzeni yok. ${draft ? 'Yandaki taslağı Yayınlar\'dan yayınla.' : 'Aşağıdan "Yeni düzen üret" ile ya da Duraklar sayfasından üret.'}` })}</div>` : col('Oyundaki hali', live, '', meta?.bots, meta?.bot);
   const tabsDef = [
     ['gen', 'Yeni düzen üret', `<p class="lead" style="padding:0 0 12px">Bölüm baştan yeniden üretilir ve taslağa konur. Oyundaki hali, taslak yayınlanana kadar değişmez.</p>
       <form method="post" action="/editor/generate" class="row" style="flex-direction:column;align-items:stretch;gap:14px">
@@ -399,9 +401,9 @@ export async function openLevels(db, open, note = '') {
   if (pending) return { ok: false, msg: `${pending}. bölümün yayınlanmamış taslağı var. Önce "Yayınlar"dan yayınla, sonra aç; yoksa oyuncular eski hâlini alır.` };
   // Past the app's own 100, every level must be made and published from the panel, inside the city plan.
   const planEnd = (await loadPlan(db)).at(-1).end;
-  if (open > planEnd) return { ok: false, msg: `Şehir planı ${planEnd}. bölümde bitiyor. Önce Şehirler sayfasında "+ Yeni şehir".` };
+  if (open > planEnd) return { ok: false, msg: `Durak planı ${planEnd}. bölümde bitiyor. Önce Duraklar sayfasında "+ Yeni durak".` };
   for (let n = Math.max(a.open, BUNDLED) + 1; n <= open; n++) {
-    if (!a.levels[String(n)]) return { ok: false, msg: `${n}. bölüm henüz yayınlanmadı. Önce şehri üretip "Yayınlar"dan yayınla, sonra aç.` };
+    if (!a.levels[String(n)]) return { ok: false, msg: `${n}. bölüm henüz yayınlanmadı. Önce durağı üretip "Yayınlar"dan yayınla, sonra aç.` };
   }
   const client = await db.connect();
   try {
@@ -431,7 +433,7 @@ export async function action(db, path, form) {
   }
   const noteOf = (fallback) => (emergencyReason(form) ? `ACİL: ${emergencyReason(form)}` : form.get('note') || fallback);
   if (path === '/editor/generate' && n) {
-    if (cityJob()?.running) return back(n, 'Şehirler sayfasında bir üretim sürüyor; bitince tekrar dene.');
+    if (cityJob()?.running) return back(n, 'Duraklar sayfasında bir üretim sürüyor; bitince tekrar dene.');
     const tier = TIERS.some(([v]) => v === form.get('tier')) ? form.get('tier') : undefined;
     const mech = form.getAll('mech').filter((m) => MECHS.some(([v]) => v === m));
     const plan = await loadPlan(db);
@@ -480,7 +482,7 @@ export async function action(db, path, form) {
       const n = Number(l?.lv);
       if (!Number.isInteger(n) || n <= BUNDLED || n > MAX_LEVEL) { bad.push(`${l?.lv}: numara geçersiz`); continue; }
       if (n <= a.open) { bad.push(`${n}: oyunculara açık`); continue; }
-      if (n > planEnd) { bad.push(`${n}: şehir planının dışında`); continue; }
+      if (n > planEnd) { bad.push(`${n}: durak planının dışında`); continue; }
       if (busy.lo !== null && n >= busy.lo && n <= busy.hi) { bad.push(`${n}: panelde üretiliyor`); continue; }
       try { unpack(n, l.packed); } catch { bad.push(`${n}: bölüm verisi bozuk`); continue; }
       if (!overwrite && (existing.has(n) || a.levels[String(n)])) { skipped.push(n); continue; }
@@ -504,7 +506,7 @@ export async function action(db, path, form) {
     const blocked = (await db.query("SELECT lv FROM level_drafts WHERE lv <= $1 AND COALESCE(note, '') NOT LIKE 'ACİL: %' ORDER BY lv", [open])).rows.map((r) => r.lv).filter((lv) => !isRebuild(lv));
     if (blocked.length) return `/releases?msg=${encodeURIComponent(`Yayınlanmadı: ${blocked.join(', ')}. bölüm oyunculara açık ve taslağı acil düzeltme değil. Bu taslakları sil ya da bölüm sayfasından acil düzeltme olarak yeniden yap.`)}`;
     const levels = { ...(await active(db)).levels };
-    // City plan (Şehirler page): names for the 1.0 app by group of 20, the whole plan for 1.1.
+    // City plan (Duraklar page): names for the 1.0 app by group of 20, the whole plan for 1.1.
     const plan = await loadPlan(db);
     const names = { ...(await active(db)).names, ...legacyNames(plan) };
     for (const d of nameDrafts) names[String(d.g)] = d.names;
@@ -625,8 +627,8 @@ export async function releases(db, url) {
   const draftRows = drafts.rows.map((d) => ({ ...d, wr: d.info?.wr, band: d.info?.band, tier: d.info?.tier }));
   const ready = draftRows.length - rebuildCount;
   const editedLevels = Object.keys(a.levels).map(Number).sort((x, y) => x - y);
-  const publish = draftRows.length || nameDrafts.rows.length ? `<form method="post" action="/releases/publish" class="panel setcard" data-confirm="${ready} bölüm${nameDrafts.rows.length ? ` ve ${nameDrafts.rows.length} şehir adı` : ''} yayınlanacak. Oyuncular bir sonraki açılışta indirir." data-confirm-ok="Yayınla" data-confirm-tone="calm" data-confirm-title="Yayınla">
-      <div class="card-h"><h2>Yayına hazır: ${ready} taslak${nameDrafts.rows.length ? `, ${nameDrafts.rows.length} şehir adı` : ''}</h2></div>
+  const publish = draftRows.length || nameDrafts.rows.length ? `<form method="post" action="/releases/publish" class="panel setcard" data-confirm="${ready} bölüm${nameDrafts.rows.length ? ` ve ${nameDrafts.rows.length} durak adı` : ''} yayınlanacak. Oyuncular bir sonraki açılışta indirir." data-confirm-ok="Yayınla" data-confirm-tone="calm" data-confirm-title="Yayınla">
+      <div class="card-h"><h2>Yayına hazır: ${ready} taslak${nameDrafts.rows.length ? `, ${nameDrafts.rows.length} durak adı` : ''}</h2></div>
       <div class="row" style="padding:0 20px 16px;align-items:flex-end"><label style="flex:1">Yayın notu<input name="note" placeholder="ör. 52. bölüm kolaylaştı"></label><button class="primary">Yayınla</button></div>
       ${rebuildCount ? `<div style="padding:0 20px 16px"><label class="tick"><input type="checkbox" name="rebuild" value="1">Yeniden yapılandırma taslaklarını da yayınla</label><p class="muted small" style="margin:4px 0 0">${rebuildCount} bölüm (${rb[0]}–${rb[1]}). Bu bölümler oyuncularda açık; işaretlersen oyuncular yeni hallerini alır.</p></div>` : ''}
     </form>` : '';
@@ -638,8 +640,8 @@ export async function releases(db, url) {
       ['tier', 'Zorluk', (v) => esc(TIER_TR[v] ?? v ?? '–')], ['wr', 'Hakem sonucu', (v, r) => (v === undefined || v === null ? '–' : `${fmt.pct(v)} <span class="muted small">(hedef ${r.band?.[0]}–${r.band?.[1]})</span>`)],
       ['note', 'Not', (v, r) => (isRebuild(r.lv) ? `${badge('yellow', 'yeniden yapılandırma')} ${esc(v ?? '')}` : r.lv <= a.open ? (String(v ?? '').startsWith('ACİL: ') ? `${badge('red', 'acil düzeltme')} ${esc(String(v).slice(6))}` : badge('red', 'açık bölüm: yayınlanamaz')) : esc(v ?? '–'))], ['created', 'Zaman', (v) => esc(fmt.dateTime(Number(v) * 1000))],
       ['lv', 'Sil', (v) => `<form method="post" action="/editor/discard" class="inline"><input type="hidden" name="lv" value="${v}"><input type="hidden" name="to" value="releases"><button class="iconb red" aria-label="Bölüm ${v} taslağını sil" data-confirm="Bölüm ${v} taslağı silinsin mi? Oyundaki hali değişmez; taslak geri gelmez." data-confirm-ok="Taslağı sil" data-confirm-tone="calm">✕</button></form>`],
-    ], { empty: empty({ title: 'Taslak yok', why: 'Bölüm sayfasından ya da Şehirler\'den üretilen bölümler burada birikir.' }) })}
-    ${nameDrafts.rows.length ? `<h2>Şehir adı taslakları <span class="muted small">${nameDrafts.rows.length}</span></h2><p>${nameDrafts.rows.map((r) => `<a class="tag yellow" href="/groups?g=${r.g + 1}">${esc(r.g + 1)}. şehir: ${esc(r.names.split('|')[0])}</a>`).join(' ')}</p>` : ''}
+    ], { empty: empty({ title: 'Taslak yok', why: 'Bölüm sayfasından ya da Duraklar\'den üretilen bölümler burada birikir.' }) })}
+    ${nameDrafts.rows.length ? `<h2>Durak adı taslakları <span class="muted small">${nameDrafts.rows.length}</span></h2><p>${nameDrafts.rows.map((r) => `<a class="tag yellow" href="/groups?g=${r.g + 1}">${esc(r.g + 1)}. durak: ${esc(r.names.split('|')[0])}</a>`).join(' ')}</p>` : ''}
     <h2>Yayın geçmişi</h2><p class="muted small">Şu an oyunda: ${a.v ? `v${a.v}, ${a.open}. bölüme kadar açık, ${editedLevels.length} düzenlenmiş bölüm` : `hiçbir yayın: uygulamadaki bölümler, ilk ${OPEN_DEFAULT} bölüm açık`}.</p>
     ${table(rels.rows, [
       ['version', 'Sürüm', (v) => `v${v}`], ['created', 'Zaman', (v) => esc(fmt.dateTime(Number(v) * 1000))], ['open', 'Açık bölüm', (v) => esc(v ?? OPEN_DEFAULT)], ['cards', 'Açık kartpostal', (v) => esc(v ?? CARDS_DEFAULT)], ['n', 'Düzenlenmiş bölüm'], ['note', 'Not', (v) => esc(v || '–')],
@@ -652,7 +654,7 @@ export async function releases(db, url) {
     <form method="post" action="/releases/import" class="row" data-import><input type="file" accept=".json,application/json" required><textarea name="file" hidden></textarea>
       <label class="tick"><input type="checkbox" name="overwrite" value="1">Var olan taslakların ve kapalı yayındaki bölümlerin üzerine yaz</label>
       <button class="primary" disabled>Yükle</button><span class="muted small" data-info>Dosya seç.</span></form>
-    <p class="muted small" style="margin:8px 0 0">Açık bölümler, şehir planının dışındaki ve panelde o an üretilen bölümler reddedilir; bir sorun varsa hiçbiri yüklenmez. Yüklenenler taslak olur, yayınlayana kadar oyunculara gitmez.</p></details>
+    <p class="muted small" style="margin:8px 0 0">Açık bölümler, durak planının dışındaki ve panelde o an üretilen bölümler reddedilir; bir sorun varsa hiçbiri yüklenmez. Yüklenenler taslak olur, yayınlayana kadar oyunculara gitmez.</p></details>
     <script>(function(){var f=document.querySelector('[data-import]');if(!f)return;var inp=f.querySelector('input[type=file]'),ta=f.querySelector('textarea'),btn=f.querySelector('button'),info=f.querySelector('[data-info]');
       inp.addEventListener('change',function(){var file=inp.files[0];btn.disabled=true;if(!file)return;var r=new FileReader();r.onload=function(){try{var j=JSON.parse(r.result),n=(j.levels||[]).length;if(!n)throw 0;var lv=j.levels.map(function(l){return l.lv});ta.value=r.result;info.textContent=n+' bölüm ('+Math.min.apply(null,lv)+'–'+Math.max.apply(null,lv)+')';btn.disabled=false}catch(e){info.textContent='Bu dosya okunamadı.'}};r.readAsText(file)});
       f.addEventListener('submit',function(){btn.disabled=true;info.textContent='Yükleniyor…'});})();</script>`;
@@ -732,9 +734,11 @@ export async function postcards(db, url) {
   }).join('');
   const pages = Array.from({ length: Math.ceil(CARD_TOTAL / PAGE) }, (_, i) => `<a class="btn ${i === p ? 'primary' : ''}" href="/cards?p=${i}">${i * PAGE + 1}–${Math.min(CARD_TOTAL, (i + 1) * PAGE)}</a>`).join(' ');
   const stats = await postcardStats(db, url);
+  // Bags (Tug & Tag, 1.3.0): the "bag" event {city, coins} comes once per finished bag.
+  const bags = (await db.query("SELECT COUNT(*) AS n, COUNT(DISTINCT pid) AS p, COALESCE(SUM((data->>'coins')::int), 0) AS coins FROM events WHERE name = 'bag'")).rows[0];
   const body = `<style>.pcard .upto{margin-top:8px}@media (hover:hover){.pcard .upto{opacity:0;transition:opacity .15s}.pcard:hover .upto,.pcard:focus-within .upto{opacity:1}}</style>
     ${header('Kartpostallar', `${CARD_TOTAL} kartpostalın hepsi uygulamanın içinde hazır. Oyuncular yalnızca açık olanları yıldızla tamamlayabilir; sonraki kart oyunda "Yeni kartpostallar yakında" olarak görünür. Bölümlerden bağımsızdır.`)}
-    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok (uygulamadaki)']])}</div>
+    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok (uygulamadaki)'], ['Tamamlanan çanta (1.3.0)', `${fmt.num(Number(bags.n))} · ${fmt.num(Number(bags.p))} oyuncu · ${fmt.num(Number(bags.coins))} jeton`]])}</div>
     <form method="post" action="/cards/open" class="panel setcard" data-confirm="Kartpostallar {v}. karta kadar açılacak. Açılan kartpostal geri kapatılamaz; oyuncular bir sonraki açılışta görür." data-confirm-if="cards" data-confirm-word="AÇ" data-confirm-ok="Kartpostalları aç" data-confirm-title="Kartpostal aç">
       <div class="card-h"><h2>Kartpostal aç</h2></div>
       <div class="row" style="padding:0 20px 18px;align-items:flex-end"><label>Kaçıncı kartpostala kadar açılsın?${numField({ name: 'cards', value: a.cards, unit: 'kart', min: a.cards + 1, max: CARD_TOTAL })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Avrupa kartları açıldı"></label><button class="primary">Aç…</button></div>

@@ -1,6 +1,6 @@
 // The panel's wording decisions, kept in one place (docs/design/panel-yenileme.md, part 6; the user
 // confirmed the design's proposals on 17.12.2026: Acemi / Dikkatli / Usta, the help pack on the Ads
-// page, "oyunda / hazır", the "Para" menu group, the phone bar Bugün · Oyuncular · Şehirler · Bulmaca · Menü). Only screen labels live here: form values, stored
+// page, "oyunda / hazır", the "Para" menu group, the phone bar Bugün · Oyuncular · Duraklar · Bulmaca · Menü). Only screen labels live here: form values, stored
 // settings and what the game receives never depend on these words.
 
 /** Referee bots: the id is what forms send and what is stored (b0 / b3 / h10); only the label changes. */
@@ -40,7 +40,7 @@ export const NAV_GROUPS = [
     ['/privacy', 'Veri silme', 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'],
   ]],
   ['Bölümler', [
-    ['/groups', 'Şehirler', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
+    ['/groups', 'Duraklar', 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6'],
     ['/releases', 'Yayınlar', 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7'],
     ['/levels', 'Bölüm sağlığı', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
     ['/difficulty', 'Zorluk haritası', 'M3 17l5-6 4 4 4-7 5 9M3 21h18'],
@@ -71,7 +71,7 @@ export const NAV_GROUPS = [
 ];
 
 /** The phone's bottom bar (2.5): four pages, then "Menü". [href, short label]. */
-export const PHONE_TABS = [['/overview', 'Bugün'], ['/players', 'Oyuncular'], ['/groups', 'Şehirler'], ['/daily', 'Bulmaca']];
+export const PHONE_TABS = [['/overview', 'Bugün'], ['/players', 'Oyuncular'], ['/groups', 'Duraklar'], ['/daily', 'Bulmaca']];
 
 /** Product names for the panel (store products, src/config.ts PRODUCTS); the code stays in the row's detail. */
 export const PRODUCT_NAMES = {

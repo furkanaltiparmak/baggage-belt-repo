@@ -72,7 +72,7 @@ const SCORE_HELP = `<details class="panel small" style="margin:10px 0"><summary>
   <b>Deneme:</b> 1. ×1, 2. ×${SCORE.tries[2]}, 3. ×${SCORE.tries[3]}, 4. ×${SCORE.tries[4]}, 5+ ×${SCORE.tries[5]}.
   <b>Yardım</b> (kazandığı denemede): joker başına −%${SCORE.joker * 100}, devam başına −%${SCORE.cont * 100}, yardım paketi −%${SCORE.pack * 100}, en az ×${SCORE.helpFloor}.
   <b>Temiz geçiş</b> (ilk deneme, yardımsız): ×${SCORE.clean}.</p>
-  <p><b>Zor şehirler:</b> Şehirler sayfasında "Bagaj Puanı çarpan kadar artsın" seçilen şehirlerde bölüm puanı o şehrin zorluk çarpanıyla çarpılır (×1.2 şehirde çok zor bölüm 600 yerine 720).</p></details>`;
+  <p><b>Zor duraklar:</b> Duraklar sayfasında "Bagaj Puanı çarpan kadar artsın" seçilen duraklarda bölüm puanı o durağın zorluk çarpanıyla çarpılır (×1.2 durakta çok zor bölüm 600 yerine 720).</p></details>`;
 
 export async function players(db, url) {
   const sp = url.searchParams;
@@ -146,14 +146,14 @@ export async function players(db, url) {
   const sel = (name, choices, cur, any = 'Hepsi') => `<select name="${name}" onchange="this.form.submit()"><option value="">${any}</option>${choices
     .map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const cities = Array.from({ length: Math.max(1, Math.ceil((Number(o.top) || 20) / LEVELS_PER_CITY)) },
-    (_, i) => [i, `Şehir ${i + 1} (${i * LEVELS_PER_CITY + 1}–${(i + 1) * LEVELS_PER_CITY})`]);
+    (_, i) => [i, `Durak ${i + 1} (${i * LEVELS_PER_CITY + 1}–${(i + 1) * LEVELS_PER_CITY})`]);
   const numIn = (name, ph) => `<input name="${name}" value="${esc(f[name] ?? '')}" placeholder="${ph}" inputmode="numeric" size="5">`;
   const active = Object.keys(state).filter((k) => !['sort', 'dir'].includes(k)).length;
   const moreActive = ['q', 'first', 'lvmin', 'lvmax', 'daysmin', 'winsmin', 'ads', 'v', 'lang'].filter((k) => state[k] !== undefined).length;
   const filters = `<form method="get" class="fbar pfilter">
     <input type="hidden" name="sort" value="${sort}"><input type="hidden" name="dir" value="${dir}">${os ? `<input type="hidden" name="os" value="${os}">` : ''}
     <label>Son görülme${sel('seen', Object.entries(SEEN).map(([k, [l]]) => [k, l]), f.seen)}</label>
-    <label>Şehir (en ileri bölüm)${sel('city', cities, f.city ?? '')}</label>
+    <label>Durak (en ileri bölüm)${sel('city', cities, f.city ?? '')}</label>
     <label>Satın alma${sel('buy', [['yes', 'Aldı'], ['no', 'Almadı']], f.buy)}</label>
     <span class="fb"><span class="fl">Platform</span>${osSwitch(url)}</span>
     ${active ? `<a class="btn sm" href="/players?sort=${sort}&dir=${dir}">Süzgeçleri temizle</a>` : ''}

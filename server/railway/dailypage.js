@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS daily_puzzles (
   day TEXT PRIMARY KEY,          -- calendar day, YYYY-MM-DD (players' local day)
   tier TEXT NOT NULL,            -- easy | normal | hard | super
   bot TEXT NOT NULL,             -- judge: b0 | b3 | h10
-  mult REAL NOT NULL,            -- difficulty multiplier, as on the Şehirler page
+  mult REAL NOT NULL,            -- difficulty multiplier, as on the Duraklar page
   n INTEGER NOT NULL,            -- level number it is made (and unpacked) as
   packed JSONB,                  -- the puzzle players get (null: not made yet)
   info JSONB,                    -- generation result: n, wr, band, inBand, bots, counts, salt
@@ -502,7 +502,7 @@ export async function dailyPage(db, url) {
         ${settingRow({ label: 'Yeni bulmaca saati', help: 'Oyuncunun kendi yerel saati.', def: 'Varsayılan 00:00', control: `<select name="at">${hourOptions(dl.at)}</select>`, changed: dl.at !== DAILY_DEFAULTS.at, dimWhen: 'dailyOn=0' })}`)}
       ${setCard('Otomatik üretim', `
         ${settingRow({ label: 'Durum', help: `Açıksa liste bitince boş günler bu ayarla üretilir, ama yalnızca ${AHEAD} gün kala (önden doldurmaz). Kapalıysa hiçbir gün kendiliğinden üretilmez.`, def: 'Varsayılan Açık', control: toggle('a_on', dl.auto.on), changed: !dl.auto.on })}
-        ${settingRow({ label: 'Zorluk ve hakem', help: 'Şehirler sayfasındaki gibi: hakem bot bu aralıkta kazanana kadar yeni düzen denenir.', wide: true, dimWhen: 'a_on=0', control: `<div class="nctl">${pickers('a_', dl.auto)}</div>` })}
+        ${settingRow({ label: 'Zorluk ve hakem', help: 'Duraklar sayfasındaki gibi: hakem bot bu aralıkta kazanana kadar yeni düzen denenir.', wide: true, dimWhen: 'a_on=0', control: `<div class="nctl">${pickers('a_', dl.auto)}</div>` })}
         ${settingRow({ label: 'Bölüm numarası', help: 'Bulmaca bu bölüm gibi üretilir: o bölüme kadar gelen bütün mekanikler olabilir.', def: defLine(DAILY_DEFAULTS.auto.n, ...LIM.n), control: numField({ name: 'a_n', value: dl.auto.n, unit: 'bölüm', min: LIM.n[0], max: LIM.n[1] }), changed: dl.auto.n !== DAILY_DEFAULTS.auto.n, dimWhen: 'a_on=0' })}`)}
       ${saveBar({ extra: resetButton(defaults) })}
     </form>

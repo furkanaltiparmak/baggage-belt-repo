@@ -144,7 +144,7 @@ export async function difficultyPage(db, url) {
     const diff = avg !== null && prevAvg !== null ? r1(avg - prevAvg) : null;
     if (avg !== null) prevAvg = avg;
     const diffHtml = diff === null ? '<span class="muted">–</span>' : `<b class="${Math.abs(diff) >= STEP_WARN ? 'bad' : ''}">${diff > 0 ? '+' : ''}${diff}</b> <span class="muted small">${diff > 0.4 ? 'daha zor' : diff < -0.4 ? 'daha kolay' : 'benzer'}</span>`;
-    return `<tr><td data-label="Şehir"><a href="/groups?c=${c.idx}"><b>${esc(c.name)}</b></a><div class="muted small">${c.start}–${c.end}</div></td><td data-label="Durum">${state}</td><td data-label="10'luk gruplar">${chips}</td><td data-label="Ortalama basamak">${avg === null ? '–' : `<b>${r1(avg)}</b> <span class="muted small">${stepName(Math.round(avg))}</span>`}</td><td data-label="Önceki şehre göre">${diffHtml}</td></tr>`;
+    return `<tr><td data-label="Durak"><a href="/groups?c=${c.idx}"><b>${esc(c.name)}</b></a><div class="muted small">${c.start}–${c.end}</div></td><td data-label="Durum">${state}</td><td data-label="10'luk gruplar">${chips}</td><td data-label="Ortalama basamak">${avg === null ? '–' : `<b>${r1(avg)}</b> <span class="muted small">${stepName(Math.round(avg))}</span>`}</td><td data-label="Önceki durağa göre">${diffHtml}</td></tr>`;
   }).join('');
 
   // ---- scale reference
@@ -161,14 +161,14 @@ export async function difficultyPage(db, url) {
     text: w.q.hi <= a.open ? 'Bu bölümler oyunda, değişmez.' : `Basamak ${w.p.step} → ${w.q.step}.`,
     href: w.q.hi <= a.open ? '' : `/groups?c=${w.q.c.idx}`, link: 'Ayarla',
   }));
-  const body = `${header('Zorluk haritası', `Her 10 bölümün ne kadar zor olduğu. Çubuk ne kadar yüksekse o kadar zor. Şehirler arası dalga istenir; art arda iki grup arasında ${STEP_WARN} basamak ya da daha büyük fark uyarılır.`)}
+  const body = `${header('Zorluk haritası', `Her 10 bölümün ne kadar zor olduğu. Çubuk ne kadar yüksekse o kadar zor. Duraklar arası dalga istenir; art arda iki grup arasında ${STEP_WARN} basamak ya da daha büyük fark uyarılır.`)}
     ${warnItems.length ? attention(warnItems, 'Sert geçişler') : ''}
     ${scale ? '' : '<p class="flash">Ölçek dosyası (difficulty-scale.json) yok: üretilmemiş grupların zorluğu tahmin edilemiyor.</p>'}
     <div class="panel">${chart}<p class="dlegend"><span><i class="lg m"></i>Ölçüldü (bölümlerin kendi bot sonuçları)</span><span><i class="lg e"></i>Tahmini (plan ayarından)</span><span><b class="dwarn">!</b> Sert geçiş</span><span class="muted">Soldaki sayılar basamak (1 Çok rahat … 10 Tepe)</span></p></div>
     <div class="cards">${[['10\'luk grup', groups.length], ['Ölçülen', `${measuredN} / ${groups.length}`], ['Sert geçiş', warns.length]].map(([l, v]) => `<div class="card"><span>${l}</span><b>${esc(v)}</b></div>`).join('')}</div>
-    <h2>Şehirler</h2>
+    <h2>Duraklar</h2>
     <style>.dmini{display:flex;align-items:flex-end;gap:3px;height:34px;min-width:60px}.dmini i{display:block;width:10px;background:var(--yellow);border-radius:3px 3px 1px 1px;min-height:3px}.dmini i.est{background:rgba(255,199,44,.35)}.dmini i.warn{background:var(--red)}</style>
-    <div class="scroll cardable"><table><thead><tr><th>Şehir</th><th>Durum</th><th>10'luk gruplar</th><th>Ortalama basamak</th><th>Önceki şehre göre</th></tr></thead><tbody>${cityRows}</tbody></table></div>
+    <div class="scroll cardable"><table><thead><tr><th>Durak</th><th>Durum</th><th>10'luk gruplar</th><th>Ortalama basamak</th><th>Önceki durağa göre</th></tr></thead><tbody>${cityRows}</tbody></table></div>
     ${more('Gelişmiş: basamak cetveli', `<p class="muted small">Her hakem bot ve çarpanın basamağı (küçük sayı: ölçekteki zorluk). Zorluk = 100 − üç botun ortalama kazanma oranı. ${scale ? `Bu bilgisayarda ölçüldü (${esc(scale.made)}, bölüm ${esc(scale.levels)}); üstüne gelince botların kazanma oranları görünür. Soluk hücreler panelde sunulmuyor: aynı zorluğu daha basit bir bot zaten veriyor.` : ''}</p>
     <div class="scroll cardable"><table class="dscale"><thead><tr><th>Hakem</th>${PRESETS.map((m) => `<th>×${m}</th>`).join('')}</tr></thead><tbody>${scaleRows}</tbody></table></div>
     <p class="muted small">Basamaklar: ${STEPS.map(([hi, n], i) => `${i + 1} ${n}${hi < Infinity ? ` (<${hi})` : ''}`).join(' · ')}.</p>`)}

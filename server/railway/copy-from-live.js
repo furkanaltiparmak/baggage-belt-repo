@@ -63,7 +63,7 @@ for (const i of [...new Set(above.map((n) => Math.floor((n - 1) / 100)))]) {
     levels[String(n)] = p;
   }
 }
-if (!Array.isArray(live.cities) || live.cities.length !== plan.plan.length) stop(`Şehir sayısı tutmuyor: levels.json ${live.cities?.length}, plan.json ${plan.plan.length}.`);
+if (!Array.isArray(live.cities) || live.cities.length !== plan.plan.length) stop(`Durak sayısı tutmuyor: levels.json ${live.cities?.length}, plan.json ${plan.plan.length}.`);
 
 // Settings as the panel stores them, from what the game gets.
 const notifyPart = (p) => (p ? { on: true, ...p } : { on: false });
@@ -106,8 +106,8 @@ say(`Bölüm sürümü: canlı v${live.v}, açık ${live.open}, kartpostal ${liv
 say(`  test şimdi: ${cur ? `v${cur.version}, açık ${cur.open}, kartpostal ${cur.cards}, ${Object.keys(cur.levels).length} bölüm${same(cur.levels, levels) && cur.open === live.open && cur.cards === live.cards && same(cur.cities, live.cities) ? ' (aynı)' : ''}` : 'yayında sürüm yok'}`);
 say(`  → yeni etkin sürüm eklenir (eskiler geçmişte kalır)`);
 if (closed.length) say(`  ! Canlıda yayınlanmış ama kapalı ${closed.length} bölüm (${closed[0]}–${closed.at(-1)}) herkese açık uçlarda yok: kopyalanmaz.`);
-say(`Şehir planı: ${plan.plan.length} şehir (${plan.plan.map((c) => `${c.code} ${c.len}`).join(', ')})`);
-say(`  test şimdi: ${curPlan.length} şehir${curPlan.length > plan.plan.length ? `; fazla ${curPlan.length - plan.plan.length} şehir silinir` : ''}. "Bagaj Puanı" ayarı testteki gibi kalır.`);
+say(`Durak planı: ${plan.plan.length} durak (${plan.plan.map((c) => `${c.code} ${c.len}`).join(', ')})`);
+say(`  test şimdi: ${curPlan.length} durak${curPlan.length > plan.plan.length ? `; fazla ${curPlan.length - plan.plan.length} durak silinir` : ''}. "Bagaj Puanı" ayarı testteki gibi kalır.`);
 for (const [k, v] of Object.entries(settings)) {
   if (v === undefined) { say(`Ayar ${k}: canlıda yok, dokunulmaz`); continue; }
   say(`Ayar ${k}: ${v === null ? (curSet.has(k) ? 'canlıda yok → testteki silinir' : 'ikisinde de yok') : same(curSet.get(k), v) ? 'aynı' : curSet.has(k) ? 'değişir' : 'eklenir'}`);

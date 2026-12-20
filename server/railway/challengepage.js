@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS challenges (
   ends BIGINT NOT NULL,
   len INTEGER NOT NULL,        -- levels in the pack
   bot TEXT NOT NULL,
-  mult JSONB NOT NULL,         -- per tier, as on the Şehirler page
+  mult JSONB NOT NULL,         -- per tier, as on the Duraklar page
   bonus INTEGER NOT NULL,      -- coins for finishing the pack
   created BIGINT NOT NULL
 );
@@ -105,9 +105,9 @@ function form(c) {
       <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(t[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details>` })}
     ${settingRow({ label: 'Tarih', help: 'İstanbul saati. Varsayılan: önümüzdeki Pazartesi 00:00\'dan bir hafta.', wide: true, control: `<div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div>` })}
     ${settingRow({ label: 'Bölüm sayısı', def: 'Varsayılan 10 · 1–30 arası', control: numField({ name: 'len', value: c?.len ?? 10, unit: 'bölüm', min: 1, max: 30, disabled: locked }) })}
-    ${settingRow({ label: 'Zorluk', help: 'Hakem bot ve zorluk ayarı, şehirlerdeki gibi. Paket başlayınca bölümler kilitlenir.', wide: true, control: `<div class="nctl"><label>Hakem bot${botSel}</label><label>Zorluk ayarı${multSel}</label></div>` })}
+    ${settingRow({ label: 'Zorluk', help: 'Hakem bot ve zorluk ayarı, duraklardaki gibi. Paket başlayınca bölümler kilitlenir.', wide: true, control: `<div class="nctl"><label>Hakem bot${botSel}</label><label>Zorluk ayarı${multSel}</label></div>` })}
     ${settingRow({ label: 'Ödül', help: 'Paketi bitirene ek ödül. Her bölüm ayrıca normal ödülünü verir; jokersiz ve reklamsız geçilen bölüm 2 katını.', def: 'Varsayılan 500 · 0–100.000 arası', control: numField({ name: 'bonus', value: c?.bonus ?? 500, unit: 'jeton', min: 0, max: 100000 }) })}
-    ${settingRow({ label: 'Açılış bölümü', help: 'Ana yolda bu bölüme gelmiş oyuncular görür (21: ilk şehri bitirenler; 1: herkes). Paket oyundayken de değiştirilebilir; oyunlara en geç 1 dakikada ulaşır.', def: 'Varsayılan 21 · 1–10.000 arası', control: numField({ name: 'from', value: c?.from_level ?? 21, unit: 'bölüm', min: 1, max: 10000 }) })}
+    ${settingRow({ label: 'Açılış bölümü', help: 'Ana yolda bu bölüme gelmiş oyuncular görür (21: ilk durağı bitirenler; 1: herkes). Paket oyundayken de değiştirilebilir; oyunlara en geç 1 dakikada ulaşır.', def: 'Varsayılan 21 · 1–10.000 arası', control: numField({ name: 'from', value: c?.from_level ?? 21, unit: 'bölüm', min: 1, max: 10000 }) })}
     <div class="setfoot"><span class="muted small">${locked ? 'Paket başladı: bölümler ve ayarları kilitli; başlık, bitiş, ödül ve açılış bölümü değişebilir.' : 'Kaydedince eksik bölümler arka planda üretilir.'}</span><button class="primary">Kaydet${locked ? '' : ' ve üret'}</button></div>`,
     { badge: c ? '<a class="btn" href="/challenge?new=1#yeni">+ Yeni paket</a>' : '' })}
   </form>`;
