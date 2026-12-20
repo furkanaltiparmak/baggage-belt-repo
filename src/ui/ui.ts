@@ -241,6 +241,22 @@ export function initUi(g: Phaser.Game) {
   });
   showHome();
   void checkGifts();
+  // A window that changes size (iPad windows, Android desktop mode, a foldable): the menus re-flow by
+  // themselves (CSS, ui/scale.ts); the Levels road brings the next level back into view, the home
+  // screen fits its titles again. A level keeps its layout and the camera shows all of it (GameScene.fitView).
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      const scr = $('#screen');
+      if (scr.hidden || scene) return;
+      if (scr.className === 'levels') scr.querySelector(`[data-lv="${save.level}"]`)?.scrollIntoView({ block: 'center' });
+      if (scr.className === 'home') {
+        fitText(scr, '.stopline h1', { min: 0.55, wrap: false });
+        fitText(scr, '.hrow b', { min: 0.75, wrap: false });
+      }
+    }, 150);
+  });
 }
 
 function coinsPill() {
@@ -418,7 +434,7 @@ function homeCardHtml(stop: number, pop = -1) {
     : can ? `<button class="pcbuy can" data-go="piece">${esc(t('openWith', { n: num(cost) })).replace('★', icon.star)}</button>`
       : `<span class="pcbuy">${num(cost)} ${icon.star}</span>`;
   const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
-  return `<button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}
+  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}</div></div>
     <div class="hpcfoot ${b.cardDone ? 'done' : ''}"><b>${esc(b.cardDone ? t('postcardDone') : t('postcardLbl'))}</b><span class="segs">${segs}</span><em>${b.pieces}/${PIECES_PER_CITY}</em></div>`;
 }
 

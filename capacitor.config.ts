@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.sixfin.bagajbandi',
-  appName: 'Baggage Belt',
+  appName: 'Tug & Tag',
   webDir: 'dist',
   backgroundColor: '#161B26',
   ios: {
