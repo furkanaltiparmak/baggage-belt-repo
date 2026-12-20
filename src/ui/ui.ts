@@ -733,7 +733,7 @@ function showNotice(n: NonNullable<ReturnType<typeof currentNotice>>) {
  * its stop's colour once earned, a dashed outline with the stop's code before), the postcard under it,
  * never overlapping. A closed bag (past the next stop) has no name and no picture.
  */
-function bagHtml(stop: number, size: 'shelf' | 'big' | 'hero' = 'shelf', opts: { pop?: number; dropTag?: boolean } = {}) {
+function bagHtml(stop: number, size: 'shelf' | 'big' | 'bhero' = 'shelf', opts: { pop?: number; dropTag?: boolean } = {}) {
   const b = bagState(stop, save);
   if (!b.open) return `<div class="bag ${size} closed" aria-hidden="true"><i class="bag-handle"></i><div class="bag-body"><span class="bag-q">?</span></div></div>`;
   const stars = Array.from({ length: b.len }, (_, i) => bestStars(b.first + i)).reduce((a, x) => a + x, 0);
@@ -886,7 +886,7 @@ function bagDone(stop: number) {
   track('bag', { city: stop, coins: c });
   const m = modal(`<div class="cfall" aria-hidden="true"></div>
     <div class="hero bagm"><small class="bm-lbl">${esc(t('bagDoneTitle'))}</small><div class="ribbon gold">${esc(cityName(stop).toLocaleUpperCase(LANG))}</div>
-      ${bagHtml(stop, 'hero')}
+      ${bagHtml(stop, 'bhero')}
       <div class="bm-coins">${icon.coin}<b data-count>+${num(c)}</b></div></div>
     <div class="panel bare">
       <button class="btn green" data-a="ok">${esc(t('claim'))}</button>
@@ -1612,7 +1612,7 @@ async function onWin() {
       <small class="bd-lbl">${esc(cityName(prevCity).toLocaleUpperCase(LANG))} · ${esc(t('level', { n: lvl.id }).toLocaleUpperCase(LANG))}</small>
       <div class="ribbon gold">${esc(t('finaleWin'))}</div>
       <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
-      ${bagHtml(prevCity, 'hero', { dropTag: true })}
+      ${bagHtml(prevCity, 'bhero', { dropTag: true })}
       <p>${esc(t('labelStuck', { city: cityName(prevCity) }))}</p>
     </div>
     <div class="panel">

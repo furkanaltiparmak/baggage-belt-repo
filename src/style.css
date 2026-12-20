@@ -1116,7 +1116,7 @@ svg { width: 1em; height: 1em; flex: none; }
 /* ---------- bag (one component everywhere) ---------- */
 .bag { position: relative; --bw: calc(150 * var(--p)); width: var(--bw); margin: 0 auto; padding-top: calc(var(--bw) * .1); }
 .bag.big { --bw: calc(220 * var(--p)); }
-.bag.hero { --bw: calc(200 * var(--p)); }
+.bag.bhero { --bw: calc(200 * var(--p)); }
 .bag-handle { position: absolute; left: 50%; top: 0; width: 34%; height: calc(var(--bw) * .14); transform: translateX(-50%); border: calc(var(--bw) * .035) solid #3A4064; border-bottom: 0; border-radius: calc(var(--bw) * .06) calc(var(--bw) * .06) 0 0; }
 .bag-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--bw) * .06); padding: calc(var(--bw) * .08) calc(var(--bw) * .09) calc(var(--bw) * .1); border-radius: calc(var(--bw) * .1);
   background: linear-gradient(180deg, #2A2F50, #22264A); box-shadow: inset 0 0 0 calc(var(--bw) * .012) #3A4064, inset 0 calc(-var(--bw) * .03) 0 rgba(0,0,0,.2), 0 calc(8 * var(--p)) calc(16 * var(--p)) rgba(0,0,0,.35); }
@@ -1258,7 +1258,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .short #screen.home .home-body { gap: calc(8 * var(--p)); top: calc(var(--top) + 56 * var(--p)); }
 .short .hpcfoot { margin-top: calc(6 * var(--p)); }
 .short .bag.big { --bw: calc(150 * var(--p)); }
-.short .hero.bigdep .bag, .short .hero.bagm .bag { --bw: calc(150 * var(--p)); }
+.short .bag.bhero { --bw: calc(150 * var(--p)); }
 /* Tablets: the logo and the stop on one line, the levels road a little wider. */
 .wide .hhead { flex-direction: row; align-items: flex-end; justify-content: space-between; width: 100%; }
 .wide .mcard.sheet { max-width: calc(560 * var(--p)); margin: 0 auto; }
