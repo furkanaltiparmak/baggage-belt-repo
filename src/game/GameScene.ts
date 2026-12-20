@@ -333,13 +333,23 @@ export class GameScene extends Phaser.Scene {
     return v;
   }
 
+  /** A CSS length (it may use --p, --top, --sab) in css px, measured on the stage. */
+  private cssPx(expr: string) {
+    const probe = document.createElement('div');
+    probe.style.cssText = `position:absolute;visibility:hidden;height:${expr}`;
+    (document.getElementById('stage') ?? document.body).appendChild(probe);
+    const v = probe.offsetHeight;
+    probe.remove();
+    return v;
+  }
+
   /** Places the belt, docks, road and garage for this screen (see Layout). */
   private layout(): Layout {
     const canvas = this.game.canvas.getBoundingClientRect();
     const u = canvas.height / this.view.H || 0.5;
-    // Bottom of the HUD flight panel: keep in step with .topbar in style.css
-    // (top: max(safe area, 16 px) + 6 px, 44 px tall; one design px = 2 game units).
-    const hudBottom = Math.max(this.inset('top') / u, 32) + 12 + 88;
+    // Bottom of the HUD flight panel: keep in step with .topbar in style.css (top: --top + 6 design px,
+    // 44 tall). 1.3.0: measured in css px, since a design px is width / 390 (phone) or / 600 (tablet).
+    const hudBottom = this.cssPx('calc(var(--top) + 50 * var(--p))') / u + 12;
     const beltTop = hudBottom + 14 + BELT_W / 2;
     const dockTop = beltTop + BELT_W / 2 + 22;
     const beltEnd = dockTop + DOCK_H + 18;
@@ -348,7 +358,7 @@ export class GameScene extends Phaser.Scene {
     // Top of the booster buttons: keep in step with #boosters / .booster in style.css.
     const below = Math.max(0, (window.innerHeight - canvas.bottom) / u);
     // (padding below them: the whole bottom safe area, at least 12 px; nothing tappable goes under it).
-    const barTop = this.view.H + below - Math.max(this.inset('bottom') / u, 24) - 40;
+    const barTop = this.view.H + below - this.cssPx('max(var(--sab), calc(12 * var(--p)))') / u - 40;
     return { beltTop, beltEnd, dockTop, dockY: dockTop + DOCK_H / 2 - 12, roadY, garageTop, garageBottom: Math.min(this.view.H - 140, barTop - 18), barTop };
   }
 

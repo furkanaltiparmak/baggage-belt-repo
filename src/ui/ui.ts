@@ -1869,7 +1869,7 @@ function showDpShare(p: Puzzle, stars: number, tries: number) {
   const m = modal(`
     <div class="hero sharehero">
       <div class="scard">
-        <div class="sbrand">BAGGAGE <span>BELT</span></div>
+        <div class="sbrand">TUG <span>&amp; TAG</span></div>
         <div class="stitle">${esc(t('dpShareHead', { d: dm }))}</div>
         <div class="sstars">${[0, 1, 2].map((i) => (i < stars ? icon.star : icon.starEmpty)).join('')}</div>
         <div class="sgrid">${rows.map((r) => `<div>${r.map((k) => `<i style="--c:${SQ[k].c};--d:${SQ[k].d}"></i>`).join('')}</div>`).join('')}</div>
@@ -1924,7 +1924,7 @@ async function shareImage(dm: string, stars: number, rows: Sq[][], line: string)
   g.textBaseline = 'alphabetic';
   const cond = (px: number) => `700 ${px}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
   g.font = cond(44);
-  const a = 'BAGGAGE ', b = 'BELT';
+  const a = 'TUG ', b = '& TAG';
   const wa = g.measureText(a).width, wb = g.measureText(b).width;
   g.textAlign = 'left';
   g.fillStyle = '#F4F1E8';
@@ -1964,7 +1964,7 @@ async function shareImage(dm: string, stars: number, rows: Sq[][], line: string)
   g.fillStyle = '#A9B2C3';
   g.fillText(line, W / 2, 280 + rows.length * (sq + gap) + 44, W - 2 * pad - 20);
   const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
-  return blob ? new File([blob], `baggage-belt-${dm.replace(/\D/g, '')}.png`, { type: 'image/png' }) : null;
+  return blob ? new File([blob], `tug-and-tag-${dm.replace(/\D/g, '')}.png`, { type: 'image/png' }) : null;
 }
 
 // ---------------------------------------------------------------- records (1.2.0)

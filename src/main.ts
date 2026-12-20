@@ -12,6 +12,7 @@ import { GameScene, H, W, WarmScene } from './game/GameScene.ts';
 import { setSymbols } from './game/palette.ts';
 import { wantLooks } from './game/textures.ts';
 import { outfitOf } from './core/cosmetics.ts';
+import { watchScale } from './ui/scale.ts';
 import { initAds, retryAdsConsent } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
@@ -41,6 +42,7 @@ function gameSize(): [number, number] {
 }
 
 async function boot() {
+  watchScale();
   await loadSave();
   setSymbols(save.colorBlind);
   wantLooks(outfitOf(save, (id) => save.owned.includes(id)));

@@ -58,7 +58,7 @@ export function drawStamp(c: CanvasRenderingContext2D, w: number, h: number) {
   c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 52, 0, Math.PI * 2); c.stroke();
   c.beginPath(); c.arc(cx, cy, 33, 0, Math.PI * 2); c.stroke();
   c.font = `700 15px ${KZ_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  const txt = 'BAGGAGE BELT ★ BİNİŞ ★ ';
+  const txt = 'TUG & TAG ★ BİNİŞ ★ ';
   for (let i = 0; i < txt.length; i++) {
     const a = -Math.PI / 2 + (i / txt.length) * Math.PI * 2;
     c.save(); c.translate(cx + Math.cos(a) * 42.5, cy + Math.sin(a) * 42.5); c.rotate(a + Math.PI / 2); c.fillText(txt[i], 0, 0); c.restore();
