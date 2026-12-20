@@ -107,9 +107,9 @@ def info_plist():
     d['CFBundleLocalizations'] = LANGS
     d['UIRequiredDeviceCapabilities'] = ['arm64']
     d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
-    # Portrait only on iPhone and iPad. The app is iPhone-only today (TARGETED_DEVICE_FAMILY = 1); the ~ipad key
-    # keeps iPad portrait too if iPad becomes a target. UIRequiresFullScreen is deprecated from iPadOS 26 (TN3192):
-    # with the iOS 27 SDK the system resizes the scene anyway, so the game centres its portrait layout in any size.
+    # Portrait only on iPhone and iPad. A portrait-only iPad app needs UIRequiresFullScreen, otherwise App Store
+    # validation asks for all four orientations. The key is deprecated from iPadOS 26 (TN3192): with the iOS 27 SDK
+    # the system resizes the scene anyway, so the game centres its portrait layout in any window size.
     d['UISupportedInterfaceOrientations~ipad'] = ['UIInterfaceOrientationPortrait']
     d['UIRequiresFullScreen'] = True
     d['UIStatusBarStyle'] = 'UIStatusBarStyleDarkContent'
@@ -131,7 +131,8 @@ def resources():
 
 def pbxproj():
     s = PBX.read_text()
-    s = s.replace('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = 1;')
+    # iPhone and iPad (native iPad support from 1.3.0, Tug & Tag).
+    s = s.replace('TARGETED_DEVICE_FAMILY = 1;', 'TARGETED_DEVICE_FAMILY = "1,2";')
     if 'DEVELOPMENT_TEAM' not in s:
         s = s.replace('CODE_SIGN_STYLE = Automatic;', f'CODE_SIGN_STYLE = Automatic;\n\t\t\t\tDEVELOPMENT_TEAM = {TEAM_ID};')
     s = re.sub(r'MARKETING_VERSION = [^;]+;', f'MARKETING_VERSION = {MARKETING_VERSION};', s)
