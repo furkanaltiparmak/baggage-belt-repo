@@ -61,7 +61,7 @@ export function postcardSvg(city: number, built: number, opts: { pop?: number; t
   return `<svg class="postcard" viewBox="0 0 320 200" role="img" aria-label="${escXml(label)}">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${card.sky[0]}"/><stop offset="1" stop-color="${card.sky[1]}"/></linearGradient>
     <clipPath id="${id}c"><rect width="320" height="200"/></clipPath></defs>
-    <g clip-path="url(#${id}c)"><rect width="320" height="200" fill="url(#${id})"/>
+    <g clip-path="url(#${id}c)"><rect class="pcsky ${built > 0 ? '' : 'ghost'}" width="320" height="200" fill="url(#${id})"/>
     ${card.pieces.map((p, i) => `<g class="pcp ${state(i)}">${p}</g>`).join('')}${title}</g>
   </svg>`;
 }
