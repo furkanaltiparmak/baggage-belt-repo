@@ -68,7 +68,7 @@ export class KzTrail {
       if (this.i === 0 && this.dist < 30) return;
       if (this.dist < 46 && this.i > 0) return;
       this.dist = 0;
-      if (!this.name) this.name = [...this.dest().toLocaleUpperCase(document.documentElement.lang || undefined)].join('') || 'BAGGAGE';
+      if (!this.name) this.name = [...this.dest().toLocaleUpperCase(document.documentElement.lang || undefined)].join('') || 'TUG & TAG';
       const chars = [...this.name];
       const ch = chars[this.i % chars.length];
       this.i++;

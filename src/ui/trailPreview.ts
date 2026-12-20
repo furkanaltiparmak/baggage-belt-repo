@@ -1,4 +1,4 @@
-import type { TrailId } from '../game/decor.ts';
+import type { TrailId } from '../game/effects.ts';
 import { BAG_DARK_HEX, BAG_HEX } from '../game/palette.ts';
 import { drawKzTap, KZ_PREVIEW_TAPS, KZ_PREVIEW_TRAILS, KZ_PREVIEW_WINS, KzTrailPreview, KzWinPreview } from './kz/preview.ts';
 

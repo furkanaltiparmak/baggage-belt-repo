@@ -22,6 +22,8 @@ export type EventName =
   | 'booster'
   | 'ad_reward'
   | 'build'
+  // 1.3.0: a finished bag paid its coins (city, coins). The panel's event list (server.js NAMES) needs it too.
+  | 'bag'
   | 'help_pack'
   | 'tutorial'
   | 'screen'

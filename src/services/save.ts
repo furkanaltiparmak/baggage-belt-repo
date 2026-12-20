@@ -3,6 +3,7 @@ import { ECONOMY } from '../config.ts';
 import type { Lang } from '../ui/i18n.ts';
 import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
 import { freshAttr, type AttrState } from '../core/revenue.ts';
+import { dropThemes } from '../core/cosmetics.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -16,7 +17,14 @@ export interface SaveData {
   sound: boolean;
   music: boolean;
   stars: number;
+  /** Postcard pieces built in all (before 1.3.0 the cards were built one after another; kept for statistics). */
   built: number;
+  /**
+   * 1.3.0 bags: postcard pieces built per stop (index = stop, 0–5). Each open stop's card is built on its
+   * own with stars. `bagsPaid`: stops whose finished bag (label and card) has paid its coins.
+   */
+  cards: number[];
+  bagsPaid: number[];
   haptics: boolean;
   /** Colour-blind mode: bags and carts carry their colour's symbol too (off: colour alone). */
   colorBlind: boolean;
@@ -68,9 +76,16 @@ export interface SaveData {
   /** Version 1.1: announcements already shown (ids), and the newest version whose "update" card was dismissed. */
   seenNotices: number[];
   updateSeen: string;
-  /** Themes and trails owned (`theme:snow`, `trail:stars`; free ones are always owned) and the ones in use. */
+  /**
+   * Shop items owned: effects (`trail:stars`, `tap:stamp`, `win:boarding`; free ones are always owned) and,
+   * since 1.3.0, looks (`car-old`, `bag-dots`, `belt-neon`, `set-toy`: core/cosmetics.ts). Apron themes
+   * (`theme:snow`) were dropped in 1.3.0 (loadSave).
+   */
   owned: string[];
-  theme: string;
+  /** Looks worn (1.3.0): '' is the standard vehicle, bag or belt. */
+  car: string;
+  bag: string;
+  belt: string;
   trail: string;
   /** Tap effect on carts and the celebration when a level is won (shop "Effects"; next version). */
   tap: string;
@@ -82,11 +97,10 @@ export interface SaveData {
   /** Panel gifts already taken on this device (ids; services/gifts.ts), so none is given twice. */
   giftsTaken: number[];
   /**
-   * 1.2.0 cosmetics discovery (core/discover.ts): new items seen in the shop (id -> day first seen,
-   * for the "NEW" label's days), the theme gift already given, items already tried (once each, ever), day of the last buy hint.
+   * Cosmetics discovery (core/discover.ts): new items seen in the shop (id -> day first seen, for the
+   * "NEW" label's days), items already tried (once each, ever), day of the last buy hint.
    */
   seenNew: Record<string, number>;
-  giftDone: boolean;
   tried: string[];
   hintLast: number;
   /** The daily puzzle (id) whose home row already glowed once (ui.ts glowPuzzleRow). */
@@ -122,6 +136,8 @@ function fresh(): SaveData {
     music: true,
     stars: 0,
     built: 0,
+    cards: [],
+    bagsPaid: [],
     haptics: true,
     colorBlind: false,
     streak: freshStreak(),
@@ -151,7 +167,9 @@ function fresh(): SaveData {
     seenNotices: [],
     updateSeen: '',
     owned: [],
-    theme: 'apron',
+    car: '',
+    bag: '',
+    belt: '',
     trail: 'none',
     tap: 'none',
     win: 'confetti',
@@ -159,7 +177,6 @@ function fresh(): SaveData {
     notify: 'ask',
     giftsTaken: [],
     seenNew: {},
-    giftDone: false,
     tried: [],
     hintLast: -1,
     dpGlow: 0,
@@ -209,6 +226,18 @@ export async function loadSave() {
       save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
       if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
       if (!Array.isArray(save.tried)) save.tried = [];
+      if (!Array.isArray(save.owned)) save.owned = [];
+      // 1.3.0: apron themes are gone (owned, seen, tried, in use; the theme gift's flag too).
+      dropThemes(save as unknown as Parameters<typeof dropThemes>[0]);
+      for (const k of ['car', 'bag', 'belt'] as const) if (typeof save[k] !== 'string') save[k] = '';
+      // 1.3.0: postcards per stop. A save from before has `built` pieces in a row: whole cards, then the
+      // one in progress. Cards already finished paid their coins then, so their bags count as paid.
+      if (!Array.isArray(old.cards)) {
+        const b = Math.max(0, Math.floor(Number(save.built) || 0));
+        save.cards = Array.from({ length: Math.ceil(b / 5) }, (_, c) => Math.min(5, b - c * 5));
+        save.bagsPaid = save.cards.flatMap((n, c) => (n >= 5 ? [c] : []));
+      }
+      if (!Array.isArray(save.bagsPaid)) save.bagsPaid = [];
     }
   } catch {
     save = fresh();

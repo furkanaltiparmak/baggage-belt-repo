@@ -13,48 +13,31 @@ import { CARD_TOTAL, CITY_REWARD, cityLabel, costOf, PIECES, PIECES_PER_CITY, pi
 import {
   addCoins, bestStars, recordWin, spendCoins, unlockFor,
 } from '../services/economy.ts';
-import { isFinale } from '../game/themes.ts';
 import { haptic } from '../services/haptics.ts';
 import { adFreeOffered, buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
 import { plusCardHtml, plusCelebrationHtml, rescueCardHtml, type Pack } from './offers/offers.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { cjkPhrases } from './cjk.ts';
 import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
-import { cityFirst, cityLen, cityOf } from '../core/cities.ts';
+import { cityCode, cityFirst, cityLen, cityOf, isFinale } from '../core/cities.ts';
+import { bagState, canBuild, currentStop, pieceCost, tagColor, unpaidBags } from '../core/bags.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
 import { maybeAskReview } from '../services/review.ts';
-import { adRules, cardsLimit, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
-import { currentChallenge, currentNotice, discover, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
+import { adRules, cardsLimit, cityCodeFor, cityNameFor, levelVersion, onLevelsChange, onLiveChange, openLimit } from '../services/remoteLevels.ts';
+import { bagReward, currentChallenge, currentNotice, discover, FREE_ITEMS, helpRun, notifyRules, shopState, timeLeft, updateState, type Challenge, type ShopItem } from '../services/panel.ts';
 import { askPermission, notifySupported, reschedule, turnOff } from '../services/notify.ts';
 import { checkGifts, onGifts, pendingGifts, takeGifts, type Gift, type GiftTotals } from '../services/gifts.ts';
 import { unpack } from '../core/pack.ts';
 import { coinsFor } from '../services/economy.ts';
-import { THEMES, type ThemeId } from '../game/themes.ts';
-import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/decor.ts';
-import shopApron from './shop/apron.jpg';
-import { KZ_SHOP_ART } from './kz/art.ts';
+import { TAPS, TRAILS, WINS, type TapId, type TrailId, type WinId } from '../game/effects.ts';
 import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
-import { canTryOnce, featuredId, giftTheme, hintTheme, markTried } from '../core/discover.ts';
-import { clipHtml, holdClips, replayClips, startClips, stopClips } from './kz/video.ts';
-import shopSunrise from './shop/sunrise.jpg';
-import shopTropic from './shop/tropic.jpg';
-import shopSnow from './shop/snow.jpg';
-import shopXmas from './shop/xmas.jpg';
-import shopRetro from './shop/retro.jpg';
-import shopNeon from './shop/neon.jpg';
-import shopLunar from './shop/lunar.jpg';
-import shopValentine from './shop/valentine.jpg';
-import shopRamadan from './shop/ramadan.jpg';
-import shopSakura from './shop/sakura.jpg';
-import shopSpring from './shop/spring.jpg';
-import shopBeach from './shop/beach.jpg';
-import shopAutumn from './shop/autumn.jpg';
-import shopHalloween from './shop/halloween.jpg';
-import shopAurora from './shop/aurora.jpg';
-import shopSpace from './shop/space.jpg';
+import { canTryOnce, featuredId, hintLook, isLookKind, markTried } from '../core/discover.ts';
+import { grantLook, isSet, lookKind, outfitOf, ownsLook, SET_PARTS, type Outfit, type Slot } from '../core/cosmetics.ts';
+import { lookArt, drawLookArt } from './lookArt.ts';
 import { bagIcon, chestIcon, icon } from './icons.ts';
-import { setSymbols } from '../game/palette.ts';
+import { BAG_HEX as BAG_COLORS, setSymbols } from '../game/palette.ts';
+import { wantLooks } from '../game/textures.ts';
 import {
   asReward, chestClaimed, claimTicket, declineRescue, doubleChest, levelEnded, recordsOpen, nextPuzzleAt, puzzleDay, puzzleFail, puzzleProgress, puzzleReward,
   puzzleStart, puzzleToday, puzzleWin, recordsSeen, recordToShow, rescueOffered, rescueStreak, rewardOf, settleStreak, streakInfo,
@@ -111,11 +94,11 @@ const boosterEl = (id: string) => document.querySelector(boostOpen ? `#boosters 
 let chalPlay: { ch: Challenge; k: number } | null = null;
 /** The level being played is the daily puzzle (1.2.0): its own rewards, never moves the path, stars or postcards. */
 let dpPlay: Puzzle | null = null;
-/** An item tried for one attempt from the shop ("Try it in a level"): a theme, or (panel `tryIt.effects`) a trail, tap effect or win celebration. */
+/** An item tried for one attempt from the shop ("Try it in a level"): a look, or (panel `tryIt.effects`) a trail, tap effect or win celebration. */
 let tryItem: string | null = null;
 /** The item tried in the attempt that just ended: its "Trial over" sheet comes next. */
 let trialDone: string | null = null;
-/** The key of the item of this kind being tried ("theme" → "lunar"), or null. */
+/** The key of the effect of this kind being tried ("trail" → "stars"), or null. */
 const tried = (kind: string) => (tryItem?.startsWith(`${kind}:`) ? tryItem.slice(kind.length + 1) : null);
 /** A try ends with its attempt: the next level or the home screen shows the "Trial over" sheet. */
 function endTry() {
@@ -125,13 +108,21 @@ function endTry() {
 /** Level number for statistics: challenge and puzzle levels report 0, so they never mix with the path's levels. */
 const statLv = () => (chalPlay || dpPlay ? 0 : current?.id ?? 0);
 
-const THEME_IDS = Object.keys(THEMES) as ThemeId[];
 const TRAIL_IDS: TrailId[] = TRAILS;
-const owns = (id: string) => FREE_ITEMS.includes(id) || save.owned.includes(id);
-/** Theme and trail in use (only ones the player owns; anything else falls back to the free ones). */
-function themeInUse(): ThemeId {
-  const id = save.theme as ThemeId;
-  return THEME_IDS.includes(id) && owns(`theme:${id}`) ? id : 'apron';
+/** Owned: free items, bought ones, and a set whose three parts are all owned. */
+const owns = (id: string) => FREE_ITEMS.includes(id) || ownsLook(save.owned, id);
+/** The looks worn (owned ones only; anything else is the standard look). */
+const outfit = (): Outfit => outfitOf(save, owns);
+/** The looks for a level: those worn, with a look being tried put on over them (a set: all three). */
+function outfitFor(trying: string | null): Outfit {
+  const o = outfit();
+  if (!trying) return o;
+  if (isSet(trying)) {
+    const [car, bag, belt] = SET_PARTS[trying];
+    return { car, bag, belt };
+  }
+  const k = lookKind(trying);
+  return k && k !== 'set' ? { ...o, [k]: trying } : o;
 }
 function trailInUse(): TrailId {
   const id = save.trail as TrailId;
@@ -146,22 +137,29 @@ function winInUse(): WinId {
   const id = save.win as WinId;
   return WINS.includes(id) && owns(`win:${id}`) ? id : 'confetti';
 }
-/** The item of this kind in use now ("theme:snow" → is snow the theme in use?). */
+/** Is this item in use now? A set is, while all three of its parts are worn. */
 const inUse = (id: string) => {
+  const look = lookKind(id);
+  if (look) {
+    const o = outfit();
+    if (isSet(id)) return SET_PARTS[id].every((p) => o[lookKind(p) as Slot] === p);
+    return o[look as Slot] === id;
+  }
   const [kind, k] = id.split(':');
-  return kind === 'theme' ? themeInUse() === k : kind === 'trail' ? trailInUse() === k : kind === 'tap' ? tapInUse() === k : winInUse() === k;
+  return kind === 'trail' ? trailInUse() === k : kind === 'tap' ? tapInUse() === k : winInUse() === k;
 };
-/** Puts an owned item to use. */
+/** Puts an owned item to use (a set puts on all three parts; each can be changed on its own later). */
 const setInUse = (id: string) => {
+  const look = lookKind(id);
+  if (look) {
+    for (const p of isSet(id) ? SET_PARTS[id] : [id]) save[lookKind(p) as Slot] = p;
+    wantLooks(outfit());
+    return;
+  }
   const [kind, k] = id.split(':');
-  if (kind === 'theme') save.theme = k;
-  else if (kind === 'trail') save.trail = k;
+  if (kind === 'trail') save.trail = k;
   else if (kind === 'tap') save.tap = k;
   else if (kind === 'win') save.win = k;
-};
-const setBodyTheme = (id: ThemeId | null) => {
-  document.body.className = document.body.className.replace(/\btheme-\w+/g, '').trim();
-  if (id && id !== 'apron') document.body.classList.add(`theme-${id}`);
 };
 
 const BOOSTERS: { id: BoosterId; icon: string; name: () => string; short: () => string; desc: () => string }[] = [
@@ -219,7 +217,7 @@ export function initUi(g: Phaser.Game) {
     const cls = $('#screen').className;
     if (cls === 'home') showHome();
     else if (cls === 'levels') showLevels();
-    else if (cls === 'cards') showCards();
+    else if (cls.startsWith('bags')) showBags();
   });
   onGrant((def, goods) => {
     if (def.kind !== 'noadsplus') return toast(t('thanks'), 'ok');
@@ -243,6 +241,22 @@ export function initUi(g: Phaser.Game) {
   });
   showHome();
   void checkGifts();
+  // A window that changes size (iPad windows, Android desktop mode, a foldable): the menus re-flow by
+  // themselves (CSS, ui/scale.ts); the Levels road brings the next level back into view, the home
+  // screen fits its titles again. A level keeps its layout and the camera shows all of it (GameScene.fitView).
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      const scr = $('#screen');
+      if (scr.hidden || scene) return;
+      if (scr.className === 'levels') scr.querySelector(`[data-lv="${save.level}"]`)?.scrollIntoView({ block: 'center' });
+      if (scr.className === 'home') {
+        fitText(scr, '.stopline h1', { min: 0.55, wrap: false });
+        fitText(scr, '.hrow b', { min: 0.75, wrap: false });
+      }
+    }, 150);
+  });
 }
 
 function coinsPill() {
@@ -277,19 +291,25 @@ function bindPills(root: HTMLElement) {
 
 type Tab = 'play' | 'cards' | 'levels' | 'shop';
 
-/** Bottom navigation shared by the home, postcards and level screens. */
+/** A dot on the Bags tab: a piece of an open bag's card can be built with the stars in hand. */
+const bagsDot = () => {
+  const cur = currentStop(save);
+  for (let c = Math.max(0, cur - 3); c <= cur + 1; c++) if (canBuild(c, save, cardsLimit())) return true;
+  return unpaidBags(save).length > 0;
+};
+
+/** Bottom navigation shared by the home, bags and level screens. */
 function tabbar(active: Tab) {
-  const can = save.stars >= costOf(save.built);
   const tab = (id: Tab, ic: string, label: string, dot = false) =>
     `<button class="tab ${active === id ? 'on' : ''}" data-tab="${id}" ${active === id ? 'aria-current="page"' : ''}>${ic}<span>${esc(label)}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
-  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.card, t('tabCards'), can && active !== 'cards')}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'), active !== 'shop' && shopDot())}</nav>`;
+  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.bagTab, t('tabCards'), active !== 'cards' && bagsDot())}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'), active !== 'shop' && shopDot())}</nav>`;
 }
 
 function onTab(e: Event): boolean {
   const id = ((e.target as HTMLElement).closest('[data-tab]') as HTMLElement | null)?.dataset.tab as Tab | undefined;
   if (!id) return false;
   if (id === 'play') showHome();
-  if (id === 'cards') showCards();
+  if (id === 'cards') showBags();
   if (id === 'levels') showLevels();
   // The bottom menu opens the shop on its Showcase when the panel turns it on; the coin "+" and
   // "not enough coins" paths keep going to the Coins tab.
@@ -310,13 +330,13 @@ function leaveGame() {
   game.loop.sleep();
   $('#game').style.visibility = 'hidden';
   closeModal();
+  liftBoard(0);
   coach.reset();
   // Tips and other board overlays belong to the level: drop them, or they stay on the menus.
   tips.reset();
   Guide.clear();
   $('#hud').hidden = true;
   $('#boosters').hidden = true;
-  setBodyTheme(null);
   chalPlay = null;
   dpPlay = null;
   endTry();
@@ -325,9 +345,16 @@ function leaveGame() {
 const destOf = (n: number) => DESTINATIONS[(n * 3) % DESTINATIONS.length];
 const gateOf = (n: number) => `${'ABCD'[n % 4]}${String(((n * 7) % 24) + 1).padStart(2, '0')}`;
 
+/** A stop's three-letter code ("PAR"): the panel's, else the app's own. */
+const stopCode = (c: number) => cityCodeFor(c) ?? cityCode(c, cityNameFor(c, 'en'));
+
+/** The Tug & Tag logo: bold "TUG" and "& TAG" in a yellow luggage tag. */
+const LOGO = `<div class="logo" aria-hidden="true"><b>TUG</b><span class="ltag"><i></i>&amp; TAG</span></div>`;
+
 /**
- * Home: a departures board. The level to play is the flight now boarding; the next ones wait
- * below it, with hard levels marked, so the player sees what is coming.
+ * Home (1.3.0): the stop the player is at (code, name, how far along) and its postcard; the next
+ * piece glows when the stars cover it ("4 ★ ile aç", a tap builds it). Under it the daily puzzle and
+ * the weekly challenge as thin rows, then "Play".
  */
 export function showHome() {
   leaveGame();
@@ -338,37 +365,30 @@ export function showHome() {
   }
   trackScreen('home');
   const lvl = save.level;
-  const city = cityOf(lvl);
+  const stop = currentStop(save);
+  const bag = bagState(stop, save);
   const scr = $('#screen');
   scr.hidden = false;
   scr.className = 'home';
-  const row = (n: number, i: number) => {
-    const tier = tierOf(n);
-    const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' || tier === 'super' ? `<em class="tg ${tier}">${esc(t(tier))}</em>` : '';
-    return `<div class="dep-row ${i === 0 ? 'now' : ''}"><span class="no">${n}</span><span class="to"><span>${esc(destOf(n))}</span>${tag}</span><span class="gate">${gateOf(n)}</span><span class="st">${esc(n > openLimit() ? t('stSoon') : i === 0 ? t('stBoarding') : t('stQueued'))}</span></div>`;
-  };
   // A streak that can no longer be saved ends here (cheap: a few numbers), so the gift button shows 0.
   settleStreak();
   const daily = ticketAvailable();
   // The gift button's streak number (none while the panel has the streak switched off).
   const sk = { n: streakShown() ? streakInfo().n : 0 };
-  const total = save.levelStars.reduce((a, b) => a + b, 0);
+  const dots = Array.from({ length: Math.min(bag.len, 40) }, (_, i) => `<i class="${i < Math.round((bag.done * Math.min(bag.len, 40)) / bag.len) ? 'on' : ''}"></i>`).join('');
   scr.innerHTML = `
     <div class="topbar">${recordsOpen()
-      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${total}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
-      : `<button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${total}</b></button>`}<div data-slot="coins"></div>
+      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${save.stars}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
+      : `<button class="pill" data-go="cards" aria-label="${esc(t('bags'))}">${icon.star}<b>${save.stars}</b></button>`}<div data-slot="coins"></div>
       <span class="sp"></span><button class="round gift12 ${daily ? 'bob' : ''} ${sk.n ? 'n' : ''}" data-go="daily" aria-label="${esc(sk.n ? t('streakA11y', { n: sk.n }) : t('daily'))}">${icon.gift}${sk.n ? `<b>${sk.n}</b>` : ''}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
     <div class="home-body">
-      <div class="brand" aria-hidden="true">BAGGAGE <span>BELT</span></div>
-      <section class="dep" aria-label="${esc(t('departures'))}">
-        <header><span>${icon.plane}${esc(t('departures'))}</span><span>${esc(cityName(city))}</span></header>
-        <div class="dep-row head" aria-hidden="true"><span>${esc(t('colFlight'))}</span><span>${esc(t('colDest'))}</span><span>${esc(t('colGate'))}</span><span class="st">${esc(t('colStatus'))}</span></div>
-        ${puzzleRowHtml()}
-        ${Array.from({ length: 9 }, (_, i) => row(lvl + i, i)).join('')}
-      </section>
-      ${chalCardHtml()}${cityCardHtml()}
+      <div class="hhead">${LOGO}
+        <div class="stopline"><small>${esc(stopCode(stop))} · ${esc(t('stopN', { n: stop + 1 }))}</small><h1>${esc(cityName(stop).toLocaleUpperCase(LANG))}</h1>
+          <div class="stopbar" role="img" aria-label="${bag.done}/${bag.len}"><span class="sdots">${dots}</span><b>${bag.done}/${bag.len}</b></div></div></div>
+      <div class="hcard">${homeCardHtml(stop)}</div>
+      <div class="hrows">${puzzleRowHtml()}${chalRowHtml()}</div>
       ${canPlay(lvl)
-    ? `<button class="cta" data-go="play"><span><b>${esc(t('boardNow'))}</b><small>${esc(t('level', { n: lvl }))} · ${esc(destOf(lvl))}</small></span>${icon.arrow}</button>`
+    ? `<button class="cta" data-go="play"><span><b>${esc(t('play'))}</b><small>${esc(t('level', { n: lvl }))} · ${esc(destOf(lvl))}</small></span>${icon.arrow}</button>`
     : `<div class="cta soon" role="status"><span><b>${esc(t('comingSoon'))}</b><small>${esc(t('comingSoonSub'))}</small></span></div>`}
     </div>
     ${tabbar('play')}`;
@@ -377,14 +397,9 @@ export function showHome() {
   // Have the next level's file on the device before the player taps (later files come from the server).
   if (canPlay(lvl)) prefetchLevel(lvl);
   requestAnimationFrame(() => {
-    // The postcard and challenge titles first (two lines when long), then the board fills what is left.
-    fitText(scr, '.cc-text b', { min: 0.8 });
-    fitText(scr, DP_ROW_TITLE);
-    fitText(scr, '.dep-row.dp .st.go > span');
+    fitText(scr, '.stopline h1', { min: 0.55, wrap: false });
+    fitText(scr, '.hrow b', { min: 0.75, wrap: false });
     glowPuzzleRow(scr);
-    fitDepRows(scr);
-    fitText(scr, '.dep-row .st', { wrap: false, min: 0.6 });
-    fitBoard(scr);
   });
   scr.onclick = (e) => {
     if (onTab(e)) return;
@@ -392,7 +407,8 @@ export function showHome() {
     if (go === 'play') startLevel(save.level);
     if (go === 'settings') showSettings();
     if (go === 'daily') showDaily();
-    if (go === 'cards') showCards();
+    if (go === 'cards') showBag(stop);
+    if (go === 'piece') buildPiece(stop, 'home');
     if (go === 'levels') showLevels();
     if (go === 'chal') showChallenge();
     if (go === 'records') showRecords();
@@ -403,17 +419,22 @@ export function showHome() {
   puzzleClock();
 }
 
-/** The board shows as many flights as fit: no half-cut row at the bottom. */
-function fitBoard(scr: HTMLElement) {
-  const dep = scr.querySelector('.dep');
-  if (!dep) return;
-  const rows = dep.querySelectorAll<HTMLElement>('.dep-row:not(.head)');
-  rows.forEach((r) => (r.hidden = false));
-  const bottom = dep.getBoundingClientRect().bottom - 2;
-  // From the first row that does not fit, all are hidden: rows are not all the same height (a tag
-  // under its city), and a shorter one after it must not move up into the gap out of order.
-  const first = [...rows].findIndex((r) => r.getBoundingClientRect().bottom > bottom);
-  if (first >= 0) rows.forEach((r, i) => i >= first && (r.hidden = true));
+/**
+ * The home screen's postcard: the stop's card with its built pieces in colour, the rest faint but the
+ * picture readable; the next piece glows with "N ★ ile aç" when the stars cover it (a tap builds it),
+ * else only "N ★". Under it "Kartpostal" and the pieces.
+ */
+function homeCardHtml(stop: number, pop = -1) {
+  const b = bagState(stop, save);
+  const published = stop < cardsLimit();
+  const cost = pieceCost(stop, b.pieces);
+  const can = canBuild(stop, save, cardsLimit());
+  const btn = b.cardDone || !published ? ''
+    : can ? `<button class="pcbuy can" data-go="piece">${esc(t('openWith', { n: num(cost) })).replace('★', icon.star)}</button>`
+      : `<span class="pcbuy">${num(cost)} ${icon.star}</span>`;
+  const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
+  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}
+    <div class="hpcfoot ${b.cardDone ? 'done' : ''}"><b>${esc(b.cardDone ? t('postcardDone') : t('postcardLbl'))}</b><span class="segs">${segs}</span><em>${b.pieces}/${PIECES_PER_CITY}</em></div></div></div>`;
 }
 
 // ---------------------------------------------------------------- daily puzzle row (1.2.0)
@@ -425,16 +446,13 @@ function fitBoard(scr: HTMLElement) {
 function refreshPuzzleRow() {
   const scr = $('#screen');
   if (scr.hidden || scr.className !== 'home') return;
-  const head = scr.querySelector('.dep .dep-row.head');
-  if (!head) return;
+  const rows = scr.querySelector('.hrows');
+  if (!rows) return;
   const html = puzzleRowHtml();
-  const old = scr.querySelector('.dep .dep-row.dp');
+  const old = rows.querySelector('.hrow.dp');
   if (old && old.outerHTML === html) return;
   old?.remove();
-  if (html) head.insertAdjacentHTML('afterend', html);
-  fitBoard(scr);
-  fitText(scr, DP_ROW_TITLE);
-  fitText(scr, '.dep-row.dp .st.go > span');
+  if (html) rows.insertAdjacentHTML('afterbegin', html);
   glowPuzzleRow(scr);
   puzzleClock();
 }
@@ -442,7 +460,7 @@ function refreshPuzzleRow() {
 /** A puzzle ready to play glows once, the first time the home screen shows it (one short CSS pulse, never again that day). */
 function glowPuzzleRow(scr: HTMLElement) {
   const p = puzzleToday();
-  const row = scr.querySelector<HTMLElement>('.dep-row.dp:not(.done)');
+  const row = scr.querySelector<HTMLElement>('.hrow.dp:not(.done)');
   if (!p || !row || save.dpGlow === p.id) return;
   const glow = () => {
     if (!row.isConnected) return;
@@ -478,73 +496,24 @@ function untilNext() {
  * "ready", or (solved) a tick, its stars and the time to tomorrow's. No animation: the clock changes
  * once a minute.
  */
-/**
- * A departures row whose city and tag ("ОЧЕНЬ СЛОЖНО", "БОЛЬШОЙ ВЫЛЕТ") do not fit side by side:
- * the tag gets a little smaller; if that is not enough it moves under the city at its own size
- * (the row grows a little), and a city still too wide alone gets smaller, down to 55 %. Never cut,
- * never "…". Once when the home screen is drawn, before fitBoard counts the rows that fit.
- */
-function fitDepRows(scr: HTMLElement) {
-  const run = () => {
-    // Measured with every row shown (fitBoard hides those that do not fit afterwards).
-    scr.querySelectorAll<HTMLElement>('.dep-row').forEach((r) => (r.hidden = false));
-    for (const to of scr.querySelectorAll<HTMLElement>('.dep-row:not(.dp) .to')) {
-      const city = to.querySelector<HTMLElement>(':scope > span');
-      const tag = to.querySelector<HTMLElement>(':scope > .tg');
-      for (const el of [city, tag]) if (el) el.style.fontSize = '';
-      to.classList.remove('stack');
-      const over = () => to.scrollWidth > to.clientWidth + 0.5 || [city, tag].some((el) => el && (el.scrollWidth > el.clientWidth + 0.5 || inkOver(el)));
-      const shrink = (el: HTMLElement, min: number) => {
-        const full = parseFloat(getComputedStyle(el).fontSize);
-        let size = full;
-        while (over() && size > full * min) {
-          size = Math.max(full * min, size - 0.5);
-          el.style.fontSize = `${size}px`;
-        }
-      };
-      if (!over()) continue;
-      if (tag) {
-        // Side by side first, so every language shows as many rows: the tag a little smaller, then
-        // the city too, then both a little more. Only past that does the tag go under the city.
-        shrink(tag, 0.8);
-        if (city && over()) shrink(city, 0.85);
-        if (over()) shrink(tag, 0.7);
-        if (city && over()) shrink(city, 0.75);
-        if (over()) {
-          for (const el of [city, tag]) if (el) el.style.fontSize = '';
-          to.classList.add('stack');
-        }
-      }
-      if (city && over()) shrink(city, 0.55);
-      if (tag && over()) shrink(tag, 0.7);
-    }
-  };
-  run();
-  void document.fonts?.ready.then(() => {
-    if (!scr.isConnected) return;
-    run();
-    fitBoard(scr);
-  });
-}
-
-const DP_ROW_TITLE = '.dep-row.dp .to > span:first-child';
+/** The daily puzzle's thin row on the home screen: "Ready", or (solved) its stars and the time to tomorrow's. */
 function puzzleRowHtml() {
   const p = puzzleToday();
   if (!p) return '';
   const pr = save.dp.id === p.id ? save.dp : null;
-  const label = `<span class="to"><span>${esc(t('dpTitle'))}</span>${pr?.stars ? `<i class="dst">${[0, 1, 2].map((i) => (i < pr.stars ? icon.star : icon.starEmpty)).join('')}</i>` : ''}</span>`;
-  if (!pr?.stars) return `<button class="dep-row dp" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpReady')}`)}"><span class="no">${icon.cal}</span>${label}<span class="st go">${icon.play}<span>${esc(t('play'))}</span></span></button>`;
+  const stars = pr?.stars ? `<i class="dst">${[0, 1, 2].map((i) => (i < pr.stars ? icon.star : icon.starEmpty)).join('')}</i>` : '';
+  if (!pr?.stars) return `<button class="hrow dp" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpReady')}`)}"><span class="hi">${icon.cal}</span><b>${esc(t('dpShort'))}</b><span class="hs ready">${esc(t('dpReady'))}</span>${icon.next}</button>`;
   const u = untilNext();
-  return `<button class="dep-row dp done" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpTomorrow')} ${pad2(u.h)}:${pad2(u.m)}`)}"><span class="no">${icon.okc}</span>${label}<span class="cd" aria-hidden="true"><small>${esc(t('dpTomorrow'))}</small><span class="fl">${flaps(`${pad2(u.h)}:${pad2(u.m)}`)}</span></span></button>`;
+  return `<button class="hrow dp done" data-go="dp" aria-label="${esc(`${t('dpTitle')} · ${t('dpTomorrow')} ${pad2(u.h)}:${pad2(u.m)}`)}"><span class="hi">${icon.okc}</span><b>${esc(t('dpShort'))}</b>${stars}<span class="hs cd">${esc(t('dpTomorrow'))} <span class="fl">${pad2(u.h)}:${pad2(u.m)}</span></span>${icon.next}</button>`;
 }
 
 let clockTimer = 0;
 /** Keeps the solved row's clock right: wakes once a minute, only while the home screen shows it. */
 function puzzleClock(due = nextPuzzleAt()) {
   clearTimeout(clockTimer);
-  if (!document.querySelector('#screen.home .dep-row.dp')) return;
+  if (!document.querySelector('#screen.home .hrow.dp')) return;
   clockTimer = window.setTimeout(() => {
-    const row = document.querySelector('#screen.home .dep-row.dp');
+    const row = document.querySelector('#screen.home .hrow.dp');
     if (!row || $('#screen').hidden) return;
     // A new puzzle is out: the home screen shows it (now, or when the pop-up on top closes).
     if (Date.now() >= due) {
@@ -554,7 +523,7 @@ function puzzleClock(due = nextPuzzleAt()) {
     const fl = row.querySelector('.fl');
     if (fl) {
       const u = untilNext();
-      fl.innerHTML = flaps(`${pad2(u.h)}:${pad2(u.m)}`);
+      fl.textContent = `${pad2(u.h)}:${pad2(u.m)}`;
     }
     puzzleClock(due);
   }, 60_000 - (Date.now() % 60_000) + 50);
@@ -566,7 +535,7 @@ function puzzleClock(due = nextPuzzleAt()) {
  * count): an endless CSS animation would keep the phone drawing the menu every frame. A round is
  * skipped while a pop-up is open or the app is away; the timer ends when a level starts.
  */
-const CUES = '.round.bob svg, .dep-row.now .st, .pcp.next';
+const CUES = '.round.bob svg, .pcbuy.can, .pcp.next';
 const CUE_EVERY = 20_000;
 let cueTimer = 0;
 function replayCues() {
@@ -612,18 +581,15 @@ function chalProgress(ch: Challenge) {
 const chalDone = (ch: Challenge) => ch.levels.filter((_, i) => (save.chal?.id === ch.id ? save.chal.stars[i] ?? 0 : 0) > 0).length;
 
 /**
- * Home card of the weekly challenge, while one is running, for players who reached the pack's
- * opening level on the road (set per pack in the panel; 21 = the first city done).
+ * The weekly challenge's thin row on the home screen, while one is running, for players who reached
+ * the pack's opening level on the road (set per pack in the panel; 21 = the first stop done).
  */
-function chalCardHtml() {
+function chalRowHtml() {
   const ch = currentChallenge();
   if (!ch || save.level < ch.from) return '';
   const done = chalDone(ch);
   const all = done === ch.levels.length;
-  return `<button class="chalcard ${all ? 'all' : ''}" data-go="chal">
-    <span class="ch-ic">${icon.star}</span>
-    <span class="cc-text"><b>${esc(ch.title || t('chal'))}</b><small>${esc(t('chalSub', { n: ch.levels.length, left: leftText(ch.ends) }))}</small></span>
-    <em>${all ? icon.check : ''}${done}/${ch.levels.length}</em></button>`;
+  return `<button class="hrow chal ${all ? 'all' : ''}" data-go="chal"><span class="hi">${icon.flag}</span><b>${esc(ch.title || t('chal'))}</b><span class="hs">${all ? icon.check : ''}${esc(t('chalRow', { a: done, b: ch.levels.length, left: leftText(ch.ends) }))}</span>${icon.next}</button>`;
 }
 
 /**
@@ -631,10 +597,18 @@ function chalCardHtml() {
  * (blocks the game), a suggested one (once per version), then the announcement (once per id).
  */
 const popupsShown = new Set<string>();
+/** 1.3.0: at most one pop-up of its own per app session on the home screen (a required update always shows). */
+let homePopupDone = false;
 function homePopups() {
   if (scene || $('#screen').className !== 'home' || $('#modal').childElementCount) return;
   const u = updateState();
   if (u.kind === 'force') return showUpdate(true, u.latest, u.url);
+  if (homePopupDone) return;
+  const before = $('#modal').childElementCount;
+  homePopupsPick(u);
+  if ($('#modal').childElementCount > before) homePopupDone = true;
+}
+function homePopupsPick(u: ReturnType<typeof updateState>) {
   if (u.kind === 'suggest' && save.updateSeen !== u.latest && !popupsShown.has(`u${u.latest}`)) {
     popupsShown.add(`u${u.latest}`);
     return showUpdate(false, u.latest, u.url);
@@ -767,151 +741,199 @@ function showNotice(n: NonNullable<ReturnType<typeof currentNotice>>) {
   });
 }
 
-/** Home shortcut to the postcard in progress. */
-function cityCardHtml() {
-  const b = save.built;
-  const city = Math.floor(b / PIECES_PER_CITY);
-  const inCity = b % PIECES_PER_CITY;
-  const cost = costOf(b);
-  const soon = city >= cardsLimit();
-  const can = !soon && save.stars >= cost;
-  const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < inCity ? 'on' : ''}"></i>`).join('');
-  return `<button class="citycard" data-go="cards">
-    <span class="cc-art">${postcardSvg(city, inCity, { title: false })}</span>
-    <span class="cc-text"><b>${esc(t('postcardOf', { city: cityLabel(city) }))}</b><span class="segs" aria-label="${esc(t('pieces', { n: inCity, m: PIECES_PER_CITY }))}">${segs}</span></span>
-    <em class="${can ? 'ready' : ''}">${soon ? esc(t('stSoon')) : `${icon.star}${can ? `${esc(t('build'))} · ${cost}` : `${save.stars}/${cost}`}`}</em>
-  </button>`;
-}
-
-// ---------------------------------------------------------------- postcards
+// ---------------------------------------------------------------- bags (1.3.0)
 
 /**
- * Postcards tab: the card being put together at the top (stars buy its pieces one by one), then
- * an album of every finished city. A finished card opens big and flips to its back.
+ * One bag, the same everywhere (shelf, detail, piece, big departure, finished): the label on top (in
+ * its stop's colour once earned, a dashed outline with the stop's code before), the postcard under it,
+ * never overlapping. A closed bag (past the next stop) has no name and no picture.
  */
-function showCards(pop = -1) {
+function bagHtml(stop: number, size: 'shelf' | 'big' | 'bhero' = 'shelf', opts: { pop?: number; dropTag?: boolean } = {}) {
+  const b = bagState(stop, save);
+  if (!b.open) return `<div class="bag ${size} closed" aria-hidden="true"><i class="bag-handle"></i><div class="bag-body"><span class="bag-q">?</span></div></div>`;
+  const stars = Array.from({ length: b.len }, (_, i) => bestStars(b.first + i)).reduce((a, x) => a + x, 0);
+  const name = cityName(stop).toLocaleUpperCase(LANG);
+  const tag = b.label || opts.dropTag
+    ? `<div class="bag-tag on ${opts.dropTag ? 'drop' : ''}" style="--tc:${tagColor(stop)}"><i class="eye"></i><b>${esc(stopCode(stop))}</b><small>${esc(name)}</small><em>${esc(t('level', { n: `${b.first}–${b.last}` }))} · ${icon.star}${stars}</em></div>`
+    : `<div class="bag-tag ghost"><i class="eye"></i><b>${esc(stopCode(stop))}</b><small>${b.done}/${b.len}</small></div>`;
+  return `<div class="bag ${size} ${b.complete ? 'complete' : ''}"><i class="bag-handle"></i><div class="bag-body"><i class="bag-strap l"></i><i class="bag-strap r"></i>${tag}
+    <div class="bag-card"><span class="pcframe">${postcardSvg(stop, b.pieces, { title: b.cardDone, pop: opts.pop ?? -1 })}</span></div></div></div>`;
+}
+
+/**
+ * Bags tab (in place of Postcards): a shelf of every stop's bag. Passed, current and next stops are
+ * open; a few closed ones follow, nameless.
+ */
+function showBags() {
   leaveGame();
-  trackScreen('cards');
-  const b = save.built;
-  const cur = Math.floor(b / PIECES_PER_CITY);
-  const inCity = b % PIECES_PER_CITY;
-  const cost = costOf(b);
-  // Later postcards ship in the app but open when published from the panel.
-  const soon = cur >= cardsLimit();
-  const can = !soon && save.stars >= cost;
+  trackScreen('bags');
+  const cur = currentStop(save);
   const scr = $('#screen');
   scr.hidden = false;
-  scr.className = 'cards';
-  const album = Array.from({ length: cur }, (_, c) => cur - 1 - c).map((c) => `
-    <button class="alb" data-card="${c}" aria-label="${esc(t('postcardOf', { city: cityLabel(c) }))}">
-      <span class="pcframe">${postcardSvg(c, PIECES_PER_CITY, { title: false })}<i class="pstamp">${icon.ltag}</i></span><b>${esc(cityLabel(c))}</b></button>`).join('');
+  scr.className = 'bags';
+  const cards = Array.from({ length: cur + 2 + 4 }, (_, c) => {
+    const b = bagState(c, save);
+    if (!b.open) return `<div class="bagcard closed">${bagHtml(c)}<b>???</b><small>${esc(t('bagClosed'))}</small></div>`;
+    const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
+    const status = b.complete ? `<small class="ok">${icon.check}${esc(t('bagDoneShort'))}</small>`
+      : b.pieces === 0 && !b.label && c > cur - 1 && c !== cur ? `<small>${esc(t('bagCardOpen'))}</small>`
+        : `<small class="segrow"><span class="segs">${segs}</span>${b.pieces}/${PIECES_PER_CITY}</small>`;
+    return `<button class="bagcard ${b.complete ? 'done' : ''} ${canBuild(c, save, cardsLimit()) ? 'can' : ''}" data-bag="${c}">${bagHtml(c)}<b>${esc(cityName(c))}</b>${status}</button>`;
+  }).join('');
   scr.innerHTML = `
-    <div class="topbar"><h1 class="scr-title">${esc(t('postcards'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${save.stars}</b></span></div>
-    <div class="cards-scroll">
-      <section class="build" aria-live="polite">
-        <div class="pcframe big">${postcardSvg(cur, inCity, { pop })}<span class="pc-name">${esc(cityLabel(cur))}</span></div>
-        <div class="buildrow"><div><small>${esc(t('nextPiece'))} · ${inCity + 1}/${PIECES_PER_CITY}</small><b>${esc(pieceName(PIECES[inCity]))}</b></div>
-          <span class="segs big">${Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < inCity ? 'on' : ''}"></i>`).join('')}</span></div>
-        <button class="btn green" data-a="build" ${can ? '' : 'disabled'}>${soon ? esc(t('cardsSoon')) : can ? `${esc(t('build'))} · ${icon.star}${cost}` : esc(t('needStars', { n: cost - save.stars }))}</button>
-        <p class="hint">${esc(t('starsHint'))}</p>
-      </section>
-      <h2 class="sec"><span>${esc(t('stamps'))}</span><span>${cur} / ${CARD_TOTAL}</span></h2>
-      ${cur ? `<div class="album">${album}</div>` : `<p class="hint">${esc(t('cardsHint'))}</p>`}
-    </div>
+    <div class="topbar"><h1 class="scr-title">${esc(t('bags'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${save.stars}</b></span><div data-slot="coins"></div></div>
+    <div class="bags-scroll"><p class="bagshint">${esc(t('bagsHint'))}</p><div class="bagshelf">${cards}</div></div>
     ${tabbar('cards')}`;
+  renderTopBars();
+  bindPills(scr);
   scr.onclick = (e) => {
     if (onTab(e)) return;
-    const el = e.target as HTMLElement;
-    if (el.closest('[data-a="build"]')) return buildPiece();
-    const c = el.closest('[data-card]') as HTMLElement | null;
-    if (c) showCard(Number(c.dataset.card));
+    const c = (e.target as HTMLElement).closest('[data-bag]') as HTMLElement | null;
+    if (c) showBag(Number(c.dataset.bag));
   };
   replayCues();
+  // A bag finished elsewhere and not paid yet (a label earned on the way) is handed over here.
+  const due = unpaidBags(save)[0];
+  if (due !== undefined) setTimeout(() => bagDone(due), 300);
 }
 
-function buildPiece() {
-  const b = save.built;
-  const cost = costOf(b);
-  if (save.stars < cost || Math.floor(b / PIECES_PER_CITY) >= cardsLimit()) return;
+/**
+ * One bag, big (the layout of 1.2's postcard screen): the bag, the next piece and its yellow button,
+ * then the label's progress and the bag's reward. A card finished before its label says when the bag
+ * finishes ("PARİS'İ BİTİRİNCE TAMAMLANIR").
+ */
+function showBag(stop: number, pop = -1) {
+  const b = bagState(stop, save);
+  if (!b.open) return;
+  leaveGame();
+  trackScreen('bag');
+  if (b.complete && !b.paid) setTimeout(() => bagDone(stop), 400);
+  const scr = $('#screen');
+  scr.hidden = false;
+  scr.className = 'bags bagdetail';
+  const published = stop < cardsLimit();
+  const cost = pieceCost(stop, b.pieces);
+  const can = canBuild(stop, save, cardsLimit());
+  const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
+  const canShare = typeof navigator.share === 'function';
+  const city = cityName(stop);
+  const action = b.complete
+    ? `<div class="bd-head"><div><small>${esc(t('postcardLbl'))}</small><b class="ok">${esc(t('bagDoneShort'))}</b></div><span class="segs big">${segs}</span></div>
+       ${canShare ? `<button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button>` : ''}`
+    : b.cardDone
+      ? `<div class="bd-head"><div><small>${esc(t('postcardLbl'))}</small><b class="ok">${esc(t('cardDoneTitle'))}</b></div><span class="segs big">${segs}</span></div>
+         <div class="btn ghostwait" role="status">${esc(t('bagWaiting', { city }).toLocaleUpperCase(LANG))}</div>
+         <p class="hint">${esc(t('bagWaitSub', { city, a: b.done, b: b.len }))}</p>`
+      : `<div class="bd-head"><div><small>${esc(t('nextPiece'))} · ${b.pieces + 1}/${PIECES_PER_CITY}</small><b>${esc(pieceName(PIECES[b.pieces]).toLocaleUpperCase(LANG))}</b></div><span class="segs big">${segs}</span></div>
+         <button class="btn green" data-a="build" ${can ? '' : 'disabled'}>${!published ? esc(t('cardsSoon')) : can ? `${esc(t('openPiece'))} · ${icon.star}${cost}` : esc(t('needStars', { n: cost - save.stars }))}</button>
+         <p class="hint">${esc(t('starsHint'))}.</p>`;
+  scr.innerHTML = `
+    <div class="topbar"><button class="round" data-a="back" aria-label="${esc(t('bags'))}">${icon.back}</button><h1 class="scr-title">${esc(city.toLocaleUpperCase(LANG))}</h1><span class="pill stars">${icon.star}<b>${save.stars}</b></span><span class="sp"></span><div data-slot="coins"></div></div>
+    <div class="bags-scroll">
+      <div class="bd-stage">${bagHtml(stop, 'big', { pop })}</div>
+      <section class="bd-info" aria-live="polite">${action}
+        <div class="bd-rows"><div><span>${esc(t('bagLabel'))}</span><b>${b.label ? icon.check : esc(t('bagLabelLv', { a: b.done, b: b.len }))}</b></div>
+        <div><span>${esc(t('bagRewardLbl'))}</span><b class="coin">${icon.coin}+${num(bagReward())}</b></div></div>
+      </section>
+    </div>
+    ${tabbar('cards')}`;
+  renderTopBars();
+  bindPills(scr);
+  requestAnimationFrame(() => fitText(scr, '.scr-title', { min: 0.6, wrap: false }));
+  scr.onclick = async (e) => {
+    if (onTab(e)) return;
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-a="back"]')) return showBags();
+    if (el.closest('[data-a="build"]')) return buildPiece(stop, 'bag');
+    const sh = el.closest('[data-a="share"]') as HTMLButtonElement | null;
+    if (sh) {
+      sh.disabled = true;
+      await shareCard(stop);
+      sh.disabled = false;
+    }
+  };
+}
+
+/** Builds the next piece of a stop's card with stars; the piece pops on the card (home or bag screen). */
+function buildPiece(stop: number, from: 'home' | 'bag') {
+  if (!canBuild(stop, save, cardsLimit())) return;
+  const b = bagState(stop, save);
+  const cost = pieceCost(stop, b.pieces);
   save.stars -= cost;
+  while (save.cards.length <= stop) save.cards.push(0);
+  save.cards[stop] = b.pieces + 1;
   save.built++;
-  const city = Math.floor(b / PIECES_PER_CITY);
-  const finished = save.built % PIECES_PER_CITY === 0;
+  const finished = save.cards[stop] >= PIECES_PER_CITY;
   if (finished) {
-    while (save.cardDates.length <= city) save.cardDates.push('');
-    save.cardDates[city] = new Date().toISOString().slice(0, 10);
+    while (save.cardDates.length <= stop) save.cardDates.push('');
+    save.cardDates[stop] = new Date().toISOString().slice(0, 10);
   }
   commit();
-  track('build', { step: save.built, cost, lv: save.level, city, piece: (save.built - 1) % PIECES_PER_CITY, done: finished });
+  track('build', { step: save.built, cost, lv: save.level, city: stop, piece: b.pieces, done: finished });
   sfx.build();
   haptic.success();
-  if (!finished) return showCards(save.built % PIECES_PER_CITY - 1);
-  // The last piece lands on the card in place, then the finished card is handed over.
-  const frame = $('.build .pcframe');
-  frame.innerHTML = postcardSvg(city, PIECES_PER_CITY, { pop: PIECES_PER_CITY - 1 }) + `<span class="pc-name">${esc(cityLabel(city))}</span>`;
-  $('.build [data-a="build"]').setAttribute('disabled', '');
-  setTimeout(() => {
-    addCoins(CITY_REWARD);
-    const date = new Date().toLocaleDateString(LANG === 'zh' ? 'zh-CN' : LANG);
-    const canShare = typeof navigator.share === 'function';
-    // The finished card, a postmark stamped on it, then into the album.
-    const m = modal(`
-      <div class="hero">
-        <span class="lbl">${esc(t('cardNo', { n: city + 1, m: CARD_TOTAL }))}</span>
-        <div class="card">${postcardSvg(city, PIECES_PER_CITY)}
-          <span class="pmark" aria-hidden="true"><b>${esc(t('stampDone'))}</b><span>${esc(date)}</span><small>${esc(cityLabel(city))}</small></span></div>
-        <h3>${esc(t('airportDone', { city: cityLabel(city) }))}</h3>
-        <p>${esc(t('airportDoneSub', { n: CITY_REWARD }))}</p>
-      </div>
-      <div class="panel bare">
-        <button class="btn green" data-a="ok">${esc(t('toAlbum'))}</button>
-        ${canShare ? `<button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button>` : ''}
-      </div>`, false, () => showCards(), 'moment', { cls: 'pcm' });
-    sfx.star(2);
-    setTimeout(() => haptic.medium(), 1000);
-    m.on('ok', () => m.close());
-    m.on('share', async (btn) => {
-      btn.disabled = true;
-      await shareCard(city);
-      btn.disabled = false;
-    });
-  }, 900);
+  if (from === 'home') {
+    const box = document.querySelector('#screen.home .hcard');
+    if (box) box.innerHTML = homeCardHtml(stop, b.pieces);
+    // The top bar's stars are the ones to spend: show what is left.
+    document.querySelectorAll('#screen.home .topbar .pill:first-child b').forEach((el) => (el.textContent = String(save.stars)));
+  } else showBag(stop, b.pieces);
+  // "−7 ★" rises from the card.
+  const card = document.querySelector('#screen .pcframe');
+  if (card) {
+    const f = document.createElement('span');
+    f.className = 'starfly';
+    f.innerHTML = `−${cost} ${icon.star}`;
+    card.appendChild(f);
+    setTimeout(() => f.remove(), 1100);
+  }
+  if (bagState(stop, save).complete && !save.bagsPaid.includes(stop)) setTimeout(() => bagDone(stop), 900);
 }
 
-/** One finished postcard, big: tap to flip between the picture and the back. */
-function showCard(c: number) {
-  const date = save.cardDates[c] ? new Date(save.cardDates[c]).toLocaleDateString(LANG === 'zh' ? 'zh-CN' : LANG) : '—';
-  const next = cityLabel(c + 1);
-  const canShare = typeof navigator.share === 'function';
-  const m = modal(`
-    <h2>${esc(cityLabel(c))}</h2>
-    <button class="flip" data-a="flip" aria-label="${esc(t('flipHint'))}">
-      <span class="face front"><span class="pcframe">${postcardSvg(c, PIECES_PER_CITY)}</span></span>
-      <span class="face back"><span class="pcback">
-        <span class="msg"><small>${esc(t('greetings', { city: cityLabel(c) }))}</small><i>${esc(next ? t('cardMsg', { next }) : t('cardMsgLast'))}</i></span>
-        <span class="meta"><span class="pstamp big">${icon.ltag}</span><span>№ ${c + 1} / ${CARD_TOTAL}</span><span>${esc(t('pieces', { n: PIECES_PER_CITY, m: PIECES_PER_CITY }))}</span><span>${esc(date)}</span></span>
-      </span></span>
-    </button>
-    <div class="seg" role="group"><button data-a="front" class="on">${esc(t('cardFront'))}</button><button data-a="back">${esc(t('cardBack'))}</button></div>
-    ${canShare ? `<button class="btn light" data-a="share">${icon.share}${esc(t('share'))}</button>` : ''}
-    <small>${esc(t('flipHint'))}</small>`, true);
-  const flip = m.el.querySelector('.flip') as HTMLElement;
-  const set = (back: boolean) => {
-    flip.classList.toggle('back', back);
-    m.el.querySelector('[data-a=front]')!.classList.toggle('on', !back);
-    m.el.querySelector('[data-a=back]')!.classList.toggle('on', back);
-  };
-  m.on('flip', () => set(!flip.classList.contains('back')));
-  m.on('front', () => set(false));
-  m.on('back', () => set(true));
-  m.on('share', async (btn) => {
+/**
+ * A bag finished (label and card): full screen, like a finished card in 1.2. Only coins (panel
+ * `bagReward`); an ad doubles them. Paid once per bag.
+ */
+function bagDone(stop: number) {
+  if (save.bagsPaid.includes(stop) || !bagState(stop, save).complete || $('#modal').childElementCount) return;
+  const c = bagReward();
+  save.bagsPaid = [...save.bagsPaid, stop];
+  addCoins(c);
+  commit();
+  track('bag', { city: stop, coins: c });
+  const m = modal(`<div class="cfall" aria-hidden="true"></div>
+    <div class="hero bagm"><small class="bm-lbl">${esc(t('bagDoneTitle'))}</small><div class="ribbon gold">${esc(cityName(stop).toLocaleUpperCase(LANG))}</div>
+      ${bagHtml(stop, 'bhero')}
+      <div class="bm-coins">${icon.coin}<b data-count>+${num(c)}</b></div></div>
+    <div class="panel bare">
+      <button class="btn green" data-a="ok">${esc(t('claim'))}</button>
+      ${c && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${esc(t('doubleShort'))}</button>` : ''}
+    </div>`, false, () => {
+    const scr = $('#screen');
+    if (scr.className.startsWith('bags')) scr.className.includes('bagdetail') ? showBag(stop) : showBags();
+  }, 'moment', { cls: 'bagdonem' });
+  celebrate(m.el.querySelector('.cfall') as HTMLElement);
+  sfx.star(2);
+  haptic.success();
+  m.on('ok', () => m.close());
+  m.on('double', async (btn) => {
     btn.disabled = true;
-    await shareCard(c);
-    btn.disabled = false;
+    const ok = await showRewarded('double', save.level);
+    track('ad_reward', { place: 'bag', ok, lv: save.level });
+    if (!ok) {
+      btn.disabled = false;
+      return toast(t('adUnavailable'));
+    }
+    addCoins(c);
+    $('[data-count]', m.el).textContent = `+${num(c * 2)}`;
+    sfx.coin();
+    btn.remove();
+    save.lastAdAt = Date.now();
+    commit();
   });
 }
 
-/** Shares the postcard as a picture where the device allows it, else as text. */
+/** Shares a finished bag's postcard as a picture where the device allows it, else as text. */
 async function shareCard(c: number) {
   const text = t('shareText', { city: cityLabel(c) });
   try {
@@ -927,7 +949,7 @@ async function shareCard(c: number) {
     g.fillRect(0, 0, 1000, 640);
     g.drawImage(img, 20, 20, 960, 600);
     const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
-    const file = blob ? new File([blob], `baggage-belt-${c + 1}.png`, { type: 'image/png' }) : null;
+    const file = blob ? new File([blob], `tug-and-tag-${c + 1}.png`, { type: 'image/png' }) : null;
     if (file && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], text });
     else await navigator.share({ text });
     track('share', { city: c });
@@ -936,60 +958,128 @@ async function shareCard(c: number) {
   }
 }
 
-// ---------------------------------------------------------------- level map
+// ---------------------------------------------------------------- levels (1.3.0, V2)
+
+/** Stops opened or closed on the Levels screen this session (by default only the current one is open). */
+const stopOpen = new Map<number, boolean>();
+
+/** A smooth path through the points (Catmull-Rom as cubic Béziers), for the road between the levels. */
+function roadPath(pts: { x: number; y: number }[]) {
+  if (pts.length < 2) return '';
+  let d = `M${pts[0].x} ${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+    d += `C${p1.x + (p2.x - p0.x) / 6} ${p1.y + (p2.y - p0.y) / 6} ${p2.x - (p3.x - p1.x) / 6} ${p2.y - (p3.y - p1.y) / 6} ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
 
 /**
- * Every level by city. Level 1 is open from the start; winning a level opens the next one, and a
- * finished level shows its best stars. Replays are allowed at any time.
+ * Levels (V2): one road. Each stop is a rounded panel (code, name, levels passed, stars, its label once
+ * earned); under an open one its levels sit on a winding road with their stars, the big departure at
+ * the end. The current stop opens by itself, passed ones are closed; the next stop shows locked and
+ * nothing past it. A level opens its sheet.
  */
 function showLevels(focus = save.level) {
   leaveGame();
   trackScreen('levels');
   const top = save.level;
-  const cities = cityOf(top) + 2;
-  const cell = (n: number) => {
-    const locked = n > top || !canPlay(n);
-    const st = bestStars(n);
-    const tier = tierOf(n);
-    const cls = ['lv', locked ? 'locked' : st ? 'done' : '', n === top ? 'current' : '', isFinale(n) ? 'finale' : tier === 'hard' || tier === 'super' ? tier : ''].join(' ');
-    const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
-    return `<button class="${cls}" data-lv="${n}" aria-disabled="${locked}" aria-label="${esc(t('level', { n }))}">
-      ${locked ? `<span class="lk">${icon.lock}</span>` : ''}<b>${n}</b><span class="lvst">${locked ? '' : stars}</span></button>`;
+  const cur = cityOf(top);
+  const W0 = 358;
+  const section = (c: number) => {
+    const b = bagState(c, save);
+    const got = Array.from({ length: b.len }, (_, i) => bestStars(b.first + i)).reduce((a, x) => a + x, 0);
+    const code = stopCode(c);
+    if (c > cur) {
+      return `<section class="lvstop locked"><button class="sthead" data-stop="${c}" aria-disabled="true"><span class="st-l"><small>${esc(code)} · ${esc(t('stopNext').toLocaleUpperCase(LANG))}</small><b>${esc(cityName(c).toLocaleUpperCase(LANG))}</b><span class="st-sub">${esc(t('stopUnlock', { city: cityName(cur) }))}</span></span><span class="st-ic">${icon.lock}</span></button></section>
+        <p class="lvhint">${esc(t('laterStops', { city: cityName(c) }))}</p>`;
+    }
+    const open = stopOpen.get(c) ?? c === cur;
+    const head = `<button class="sthead ${b.label ? 'done' : ''}" data-stop="${c}" aria-expanded="${open}"><span class="st-l"><small>${b.label ? `${icon.check}${esc(code)} · ${esc(t('stopDone').toLocaleUpperCase(LANG))}` : `${esc(code)} · ${b.first}–${b.last}`}</small><b>${esc(cityName(c).toLocaleUpperCase(LANG))}</b><span class="st-sub">${b.done}/${b.len} <span class="stg">${icon.star}${got}${b.label ? `/${b.len * 3}` : ''}</span></span></span>
+      ${b.label ? `<span class="minitag" style="--tc:${tagColor(c)}"><b>${esc(code)}</b></span>` : ''}<span class="st-ic chev">${icon.next}</span></button>`;
+    if (!open) return `<section class="lvstop closed">${head}</section>`;
+    // The road: nodes 84 px apart down a gentle wave; the big departure a little further.
+    const nums = Array.from({ length: b.len }, (_, i) => b.first + i);
+    const pts = nums.map((n, i) => ({ x: Math.round(W0 / 2 + Math.sin(i * 0.85) * 92), y: 50 + i * 84 + (n === b.last ? 30 : 0) }));
+    const h = pts[pts.length - 1].y + 120;
+    const doneTo = pts[Math.min(pts.length - 1, Math.max(0, top - b.first))];
+    const passed = pts.filter((_, i) => b.first + i <= top);
+    const nodes = nums.map((n, i) => {
+      const p = pts[i];
+      const locked = n > top || !canPlay(n);
+      const st = bestStars(n);
+      const tier = tierOf(n);
+      const fin = n === b.last;
+      const cls = ['node', fin ? 'big' : '', locked ? 'locked' : n === top ? 'current' : 'done'].join(' ');
+      const stars = locked || n === top ? '' : `<span class="nst">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}">${icon.star}</i>`).join('')}</span>`;
+      const tag = fin ? `<span class="ntag fin"><b>${esc(t('finaleLevel').toLocaleUpperCase(LANG))}</b><small>${esc(t('finaleOf', { city: cityName(c) }))}</small></span>`
+        : n === top ? `<span class="ntag now">${esc(t('nodeNext').toLocaleUpperCase(LANG))}</span>`
+          : tier === 'hard' || tier === 'super' ? `<span class="ntag ${tier}">${esc(t(tier).toLocaleUpperCase(LANG))}</span>` : '';
+      return `<button class="${cls}" data-lv="${n}" style="left:${(p.x / W0) * 100}%;top:${p.y}px" aria-label="${esc(t('level', { n }))}"><b>${n}</b>${stars}${tag}</button>`;
+    }).join('');
+    const road = roadPath(pts);
+    const done = roadPath(passed.length > 1 ? passed : [pts[0], doneTo]);
+    return `<section class="lvstop open">${head}
+      <div class="road" style="height:${h}px"><svg viewBox="0 0 ${W0} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${road}" class="rd"/><path d="${road}" class="rdl"/>${passed.length > 1 ? `<path d="${done}" class="rdd"/>` : ''}</svg>${nodes}</div></section>`;
   };
-  const sections = Array.from({ length: cities }, (_, c) => {
-    const first = cityFirst(c);
-    const nums = Array.from({ length: cityLen(c) }, (_, i) => first + i);
-    const got = nums.reduce((a, n) => a + bestStars(n), 0);
-    const open = first <= top;
-    return `<section class="lvcity ${open ? '' : 'closed'}">
-      <header><b>${esc(cityName(c))}</b><span>${icon.star}${got}/${nums.length * 3}</span></header>
-      <div class="lvgrid">${nums.map(cell).join('')}</div></section>`;
-  }).join('');
-  const total = save.levelStars.reduce((a, b) => a + b, 0);
+  const cities = Array.from({ length: cur + 2 }, (_, c) => section(c)).join('');
   const scr = $('#screen');
   scr.hidden = false;
   scr.className = 'levels';
   scr.innerHTML = `
-    <div class="topbar"><h1 class="scr-title">${esc(t('levels'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${total}</b></span><div data-slot="coins"></div></div>
-    <div class="lvscroll">${sections}<p class="lvhint">${t('levelsHint')}</p></div>
+    <div class="topbar"><h1 class="scr-title">${esc(t('levels'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${save.stars}</b></span><div data-slot="coins"></div></div>
+    <div class="lvscroll">${cities}</div>
     ${tabbar('levels')}`;
   renderTopBars();
   bindPills(scr);
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const el = e.target as HTMLElement;
+    const hd = el.closest('[data-stop]') as HTMLElement | null;
+    if (hd) {
+      const c = Number(hd.dataset.stop);
+      if (c > cur) {
+        haptic.light();
+        hd.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 240 });
+        return;
+      }
+      stopOpen.set(c, !(stopOpen.get(c) ?? c === cur));
+      const y = hd.getBoundingClientRect().top;
+      showLevels(-1);
+      // Keep the tapped panel where it was on screen.
+      const again = document.querySelector<HTMLElement>(`#screen [data-stop="${c}"]`);
+      const sc = document.querySelector<HTMLElement>('#screen .lvscroll');
+      if (again && sc) sc.scrollTop += again.getBoundingClientRect().top - y;
+      return;
+    }
     const b = el.closest('[data-lv]') as HTMLElement | null;
     if (!b) return;
     const n = Number(b.dataset.lv);
     if (!canPlay(n)) {
       haptic.light();
-      b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+      b.animate([{ translate: '0' }, { translate: '-5px' }, { translate: '5px' }, { translate: '0' }], { duration: 220 });
       return toast(n > openLimit() ? t('comingSoon') : t('levelLocked', { n: n - 1 }));
     }
-    startLevel(n);
+    levelSheet(n);
   };
+  if (focus < 0) return;
   const target = scr.querySelector(`[data-lv="${Math.min(focus, top)}"]`);
   requestAnimationFrame(() => target?.scrollIntoView({ block: 'center' }));
+}
+
+/** A level's sheet (from the Levels screen): its number, where it flies, its best stars, the 3-star tip and Play. */
+function levelSheet(n: number) {
+  const st = bestStars(n);
+  const tier = tierOf(n);
+  const tag = isFinale(n) ? `<em class="tg gold">${esc(t('finaleLevel'))}</em>` : tier === 'hard' || tier === 'super' ? `<em class="tg ${tier}">${esc(t(tier))}</em>` : '';
+  const m = modal(`<h2>${esc(t('level', { n }))}</h2>
+    <p class="ls-dest">${esc(destOf(n))} · <span class="lsst">${[0, 1, 2].map((k) => (k < st ? icon.star : icon.starEmpty)).join('')}</span>${tag}</p>
+    <p class="ls-tip">${esc(t('starsTip'))}${st ? ` ${esc(t('replayNoReward'))}.` : ''}</p>
+    <button class="btn green" data-a="play">${icon.play}${esc(t('play'))}</button>`, true, undefined, 'sheet', { cls: 'lvsheet' });
+  m.on('play', () => {
+    m.close();
+    startLevel(n);
+  });
 }
 
 // ---------------------------------------------------------------- level
@@ -1100,7 +1190,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
       if (current?.id !== n || !introHere.has(feature)) return;
       if (openShown.has(kind)) return;
       openShown.add(kind);
-      const T = { barrier: ['openBarrier', 'openBarrierDesc'], lock: ['openLock', 'openLockDesc'], reveal: ['openReveal', 'openRevealDesc'], fog: ['openFog', 'openFogDesc'], gate: ['openGate', 'openGateDesc'], spin: ['openSpin', 'openSpinDesc'] } as const;
+      const T = { barrier: ['openBarrier', 'openBarrierDesc'], lock: ['openLock', 'openLockDesc'], reveal: ['openReveal', 'openRevealDesc'], fog: ['openCover', 'openCoverDesc'], gate: ['openGate', 'openGateDesc'], spin: ['openSpin', 'openSpinDesc'] } as const;
       tips.now(() => box, t(T[kind][0]), t(T[kind][1]), `open-${kind}`, cartId);
     },
     onTutorial: (what, cartId) => {
@@ -1115,10 +1205,9 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
   boardPaused = false;
   game.loop.wake();
   game.scene.stop('game');
-  const theme = (tried('theme') as ThemeId | null) ?? themeInUse();
-  setBodyTheme(theme);
   setSymbols(save.colorBlind);
-  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), theme, trail: (tried('trail') as TrailId | null) ?? trailInUse(), tap: (tried('tap') as TapId | null) ?? tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
+  const look = outfitFor(tryItem && lookKind(tryItem) ? tryItem : null);
+  game.scene.start('game', { level, hooks, city: chal || dp ? 0 : cityOf(n), look, trail: (tried('trail') as TrailId | null) ?? trailInUse(), tap: (tried('tap') as TapId | null) ?? tapInUse(), ...(chal || dp ? { finale: false, teach: false } : {}) });
   scene = game.scene.getScene('game') as GameScene;
   if (import.meta.env.DEV) (window as unknown as { __scene: GameScene }).__scene = scene;
   // The scene object is reused from level to level and its own events outlive a restart: drop the
@@ -1144,7 +1233,7 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     ['arrows', 'cart', 'tutorialArrow', 'tutorial1'], ['mini', 'mini', 'newMini', 'newMiniDesc'], ['van', 'van', 'newVan', 'newVanDesc'],
     ['diag', 'diag', 'newDiag', 'newDiagDesc'], ['hidden', 'hidden', 'newHidden', 'newHiddenDesc'], ['barrier', 'barrier', 'newBarrier', 'newBarrierDesc'],
     ['long', 'long', 'newLong', 'newLongDesc'], ['train', 'train', 'newTrain', 'newTrainDesc'], ['lock', 'lock', 'newLock', 'newLockDesc'],
-    ['spin', 'spin', 'newSpin', 'newSpinDesc'], ['fog', 'fog', 'newFog', 'newFogDesc'], ['gate', 'gate', 'newGate', 'newGateDesc'],
+    ['spin', 'spin', 'newSpin', 'newSpinDesc'], ['fog', 'fog', 'newCover', 'newCoverDesc'], ['gate', 'gate', 'newGate', 'newGateDesc'],
   ];
   for (const [f, kind, title, desc] of TIPS) {
     // Level 1 has its own coach, which already teaches the headlights.
@@ -1180,11 +1269,6 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
     trialDone = null;
     queue.unshift(() => showTrialOver(done));
   }
-  if (newLook && !chal && !dp && newLook === `theme:${theme}`) {
-    const id = newLook;
-    queue.push(async () => banner(t('newLook', { name: itemName(id) })));
-  }
-  newLook = null;
   if (tryItem) {
     const id = tryItem;
     queue.push(async () => (discover().tryIt ? banner(itemName(id), t('tryBadge')) : banner(t('trying', { name: itemName(id) }))));
@@ -1474,74 +1558,17 @@ function recordRowHtml(hits: RecordHit[]) {
   return `<div class="newrec"><span class="rb">${icon.trophy}</span><span class="rt"><b>${esc(t('newRecord'))}</b><span>${esc(line)}</span></span><span class="rv"><s>${h.from}</s>${icon.arrow}<b>${h.to}</b></span></div>`;
 }
 
-/** The theme the win screen suggests buying (panel `buyHint`), or null. */
+/** The look the win screen suggests buying (panel `buyHint`), or null. */
 function buyHintFor(level: number): string | null {
   const rules = discover();
   if (!rules.hint) return null;
   const items = shopState().items.map((i) => ({ ...i, price: i.sale ?? i.price }));
-  return hintTheme(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items, owns), items, owns });
+  return hintLook(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items, owns), items, owns });
 }
 
 function hintRowHtml(id: string) {
   const it = shopState().items.find((i) => i.id === id)!;
-  const k = id.split(':')[1] as ThemeId;
-  return `<button class="kzhint" data-a="hint"><img src="${THEME_ART[k]}" alt=""><span><b>${esc(t('hintCan', { name: itemName(id) }))}</b><small>${esc(t('hintLine', { p: num(it.sale ?? it.price), c: num(save.coins) }))}</small></span>${icon.next}</button>`;
-}
-
-/** The theme to give after a win of `level` (panel `introGift`), or null. */
-function giftFor(level: number): string | null {
-  const rule = discover().gift;
-  if (!rule || save.giftDone || level < rule.level || tryItem) return null;
-  return giftTheme(rule, owns);
-}
-
-/** A theme just given: the next level opens with a one-line "New look" label. */
-let newLook: string | null = null;
-
-/**
- * The theme gift (panel `introGift`), full screen like a win: the theme's clip (or its picture) in a gold
- * frame, "Use it now", "Not now" and a way to the shop's new themes. It is the player's either way.
- */
-function showThemeGift(id: string): Promise<void> {
-  save.owned = owns(id) ? save.owned : [...save.owned, id];
-  save.giftDone = true;
-  commit();
-  track('cosm', { id, act: 'gift' });
-  const k = id.split(':')[1] as ThemeId;
-  const more = shopState().items.filter((i) => i.kind === 'theme' && i.on && i.isNew && !owns(i.id)).length;
-  // A theme with a clip shows its belt strip; one without shows its whole picture (all the screen, not a strip of it).
-  const clip = clipHtml(id);
-  const art = clip || `<img class="kzclip still" src="${THEME_ART[k]}" alt="">`;
-  return new Promise((done) => {
-    const m = modal(`<div class="cfall" aria-hidden="true"></div>
-      <div class="hero kzgift"><small class="kzg-for">${esc(t('giftFor'))}</small><div class="ribbon gold">${esc(t('giftRibbon'))}</div>
-        <div class="kzg-art ${clip ? '' : 'still'}">${art}<i class="kzsweep" aria-hidden="true"></i></div><p>${esc(t('giftYours', { name: themeName(k) }))}</p></div>
-      <div class="panel">
-        <button class="btn green" data-a="use">${esc(t('useNow'))}</button>
-        <button class="btn light" data-a="later">${esc(t('notNow'))}</button>
-        ${more ? `<button class="link" data-a="shop">${esc(t('moreNew', { n: more }))} ›</button>` : ''}
-      </div>`, false, () => {
-      stopClips(m.el);
-      done();
-    }, 'moment', { cls: 'kzgiftm' });
-    celebrate(m.el.querySelector('.cfall') as HTMLElement);
-    startClips(m.el);
-    sfx.star(2);
-    haptic.success();
-    m.on('use', () => {
-      setInUse(id);
-      newLook = id;
-      commit();
-      track('cosm', { id, act: 'use', from: 'gift' });
-      m.close();
-    });
-    m.on('later', () => m.close());
-    m.on('shop', () => {
-      m.close();
-      showHome();
-      showShop(discover().showcase ? 'showcase' : 'themes');
-    });
-  });
+  return `<button class="kzhint" data-a="hint">${lookArt(id, 'hint')}<span><b>${esc(t('hintCan', { name: itemName(id) }))}</b><small>${esc(t('hintLine', { p: num(it.sale ?? it.price), c: num(save.coins) }))}</small></span>${icon.next}</button>`;
 }
 
 async function onWin() {
@@ -1579,7 +1606,7 @@ async function onWin() {
   const ready = won.first && lvl.id === 3
     ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('readyTitle'))}</b><small>${esc(t('readyDesc'))}</small></div></div>`
     : '';
-  // "You can get the X theme": only when no record and no tutorial line takes the extra row.
+  // "You can get the X look": only when no record and no tutorial line takes the extra row.
   const recRow = recordRowHtml(hits);
   const hint = recRow || ready || tryItem ? null : buyHintFor(lvl.id);
   const hintRow = hint ? hintRowHtml(hint) : '';
@@ -1592,7 +1619,23 @@ async function onWin() {
     reward ? `<div class="tile">${icon.coin}<b data-count>+0</b></div>` : '',
     won.gained ? `<div class="tile">${icon.star}+${won.gained}</div>` : '',
   ].join('');
-  const m = modal(`
+  // A stop's big departure passed for the first time: the win screen's layout, with the stop's label
+  // swinging down onto its bag (1.3.0). Any other win: the usual win screen (shop celebrations play there).
+  const big = won.first && isFinale(lvl.id);
+  const m = big ? modal(`
+    <div class="cfall" aria-hidden="true"></div>
+    <div class="hero bigdep">
+      <small class="bd-lbl">${esc(cityName(prevCity).toLocaleUpperCase(LANG))} · ${esc(t('level', { n: lvl.id }).toLocaleUpperCase(LANG))}</small>
+      <div class="ribbon gold">${esc(t('finaleWin'))}</div>
+      <div class="starrow">${[0, 1, 2].map((i) => `<span class="st" data-i="${i}">${icon.starEmpty}</span>`).join('')}</div>
+      ${bagHtml(prevCity, 'bhero', { dropTag: true })}
+      <p>${esc(t('labelStuck', { city: cityName(prevCity) }))}</p>
+    </div>
+    <div class="panel">
+      <div class="tiles">${reward ? `<div class="tile gold">${icon.coin}<b data-count>+0</b><em>${esc(t('twice'))}</em></div>` : ''}${won.gained ? `<div class="tile">${icon.star}+${won.gained}</div>` : ''}</div>
+      <button class="btn green" data-a="next">${t('next')}</button>
+      <button class="link" data-a="tobag">${esc(t('toBag'))}</button>
+    </div>`, false, undefined, 'moment', { cls: 'bigdepm' }) : modal(`
     <div class="cfall" aria-hidden="true"></div>
     <div class="hero">
       <div class="ribbon gold">${t('win')}</div>
@@ -1634,19 +1677,22 @@ async function onWin() {
   }, 1200 + stars * 280);
   m.on('hint', () => {
     track('cosm', { id: hint!, act: 'hinttap' });
-    showShop('themes', hint!);
+    showShop('look', hint!);
+  });
+  m.on('tobag', async () => {
+    m.close();
+    await maybeInterstitial(lvl.id);
+    showBag(prevCity);
   });
   const goNext = async () => {
     m.close();
     await maybeInterstitial(lvl.id);
-    // The theme gift, once: after this level's first win (or a later one, when a city board takes this one).
-    const gift = !newCity ? giftFor(lvl.id) : null;
-    if (gift) await showThemeGift(gift);
     // A replay goes back to the level map, where the new stars show.
     if (!won.first) showLevels(lvl.id);
     else if (newCity) {
       showHome();
-      void cityBoard(cityOf(nextN));
+      // The new stop's board, then (label and card both done) the finished bag.
+      void cityBoard(cityOf(nextN)).then(() => bagState(prevCity, save).complete && bagDone(prevCity));
     } else if (lvl.id % 10 === 0 || !canPlay(nextN)) showHome();
     else startLevel(nextN);
   };
@@ -1715,7 +1761,7 @@ function showPuzzle() {
   const name = p.title?.[LANG] ?? p.title?.en;
   const m = modal(`<h2>${esc(t('dpTitle'))}</h2>${name ? `<p class="dpname">${esc(name)}</p>` : ''}
     <div class="bpass">
-      <div class="bp-top"><span>${icon.cal}${esc(head)}</span><span>${esc(t('dpGate', { n: d.getDate() }))}</span></div>
+      <div class="bp-top"><span>${icon.cal}${esc(head)}</span></div>
       <div class="bp-body">
         <div class="bp-row">${field(t('dpDiff'), t(TIER_KEY[lv.tier]), hardish ? 'hot' : '')}${field(t('dpBags'), num(lv.queue.length))}${field(t('dpFor'), t('dpSame'))}</div>
         <div class="bp-row two">${field(t('dpReward'), t('dpRewardN', { n: num(puzzleReward()) }))}${field(t('dpClean'), t('dpCleanX', { k: mult }))}</div>
@@ -1839,7 +1885,7 @@ function showDpShare(p: Puzzle, stars: number, tries: number) {
   const m = modal(`
     <div class="hero sharehero">
       <div class="scard">
-        <div class="sbrand">BAGGAGE <span>BELT</span></div>
+        <div class="sbrand">TUG <span>&amp; TAG</span></div>
         <div class="stitle">${esc(t('dpShareHead', { d: dm }))}</div>
         <div class="sstars">${[0, 1, 2].map((i) => (i < stars ? icon.star : icon.starEmpty)).join('')}</div>
         <div class="sgrid">${rows.map((r) => `<div>${r.map((k) => `<i style="--c:${SQ[k].c};--d:${SQ[k].d}"></i>`).join('')}</div>`).join('')}</div>
@@ -1894,7 +1940,7 @@ async function shareImage(dm: string, stars: number, rows: Sq[][], line: string)
   g.textBaseline = 'alphabetic';
   const cond = (px: number) => `700 ${px}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
   g.font = cond(44);
-  const a = 'BAGGAGE ', b = 'BELT';
+  const a = 'TUG ', b = '& TAG';
   const wa = g.measureText(a).width, wb = g.measureText(b).width;
   g.textAlign = 'left';
   g.fillStyle = '#F4F1E8';
@@ -1934,7 +1980,7 @@ async function shareImage(dm: string, stars: number, rows: Sq[][], line: string)
   g.fillStyle = '#A9B2C3';
   g.fillText(line, W / 2, 280 + rows.length * (sq + gap) + 44, W - 2 * pad - 20);
   const blob = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
-  return blob ? new File([blob], `baggage-belt-${dm.replace(/\D/g, '')}.png`, { type: 'image/png' }) : null;
+  return blob ? new File([blob], `tug-and-tag-${dm.replace(/\D/g, '')}.png`, { type: 'image/png' }) : null;
 }
 
 // ---------------------------------------------------------------- records (1.2.0)
@@ -2441,10 +2487,12 @@ function showFail() {
   coach.reset();
   const g = new Guide('fail');
   const sc = scene;
+  let spot: Box | null = null;
   if (kind === 'crane') {
     const id = sim.craneTarget();
     const box = id >= 0 ? sc.cartBox(id) : null;
     const bl = id >= 0 ? sc.blockerBox(id) : null;
+    spot = box && bl ? { x: Math.min(box.x, bl.x), y: Math.min(box.y, bl.y), w: 1, h: Math.max(box.y + box.h, bl.y + bl.h) - Math.min(box.y, bl.y) } : box;
     if (box) {
       const path = bl ? dottedPath(box.x + box.w / 2, box.y + box.h / 2, bl.x + bl.w / 2, bl.y + bl.h / 2, '#E5533C') : '';
       g.dim([grow(box, 6), ...(bl ? [grow(bl, 6)] : [])], undefined, 0.66, path);
@@ -2453,10 +2501,12 @@ function showFail() {
     } else g.dim([]);
   } else if (kind === 'dock' || docksFull) {
     const b = sc.docksBox();
+    spot = b;
     g.dim([b], undefined, 0.66);
     g.ring(b, 'red');
   } else if (kind === 'sort') {
     const b = sc.beltBox();
+    spot = b;
     g.dim([b], undefined, 0.66);
   } else g.dim([], undefined, 0.66);
   const title = kind === 'crane' ? t('failJam') : docksFull ? t('fail') : t('failNoMove');
@@ -2482,7 +2532,13 @@ function showFail() {
     ${kind ? '' : `<button class="btn green" data-a="retry">${esc(t('retry'))}</button>`}
     </div>
     ${rescueBig ? '' : rescueCard}
-    <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => Guide.clear('fail'), kind === 'crane' || !kind ? 'top' : 'bottom');
+    <div class="failfoot">${kind ? `<button class="link" data-a="retry">${esc(t('retryShort'))}</button>` : ''}<button class="link" data-a="levels">${esc(chalPlay ? t('chal') : t('levels'))}</button></div>`, false, () => {
+    Guide.clear('fail');
+    liftBoard(0);
+  }, 'sheet', { cls: 'failsheet', x: false });
+  // 1.3.0: every lost state is a bottom sheet without a close button. The trouble spot stays in sight:
+  // when the sheet would cover it, the board slides up.
+  requestAnimationFrame(() => liftBoard(spot ? spotBottom(spot) - (window.innerHeight - (m.el.firstElementChild as HTMLElement).offsetHeight) + 14 : 0));
   // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
   replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
   const resume = (how: 'ad' | 'coins' | 'iap') => {
@@ -2553,6 +2609,17 @@ function showFail() {
   });
 }
 
+/** Bottom of a board box on screen, in css px. */
+function spotBottom(b: Box) {
+  const f = boardFrame();
+  return f.top + (b.y + b.h) * f.k;
+}
+
+/** Slides the board (and its marks) up by px css pixels, 0 puts it back (a fail sheet over the trouble spot). */
+function liftBoard(px: number) {
+  document.body.style.setProperty('--lift', `${-Math.max(0, Math.round(px))}px`);
+}
+
 /** What "Restore purchases" says: nothing when the player cancelled the App Store sign-in. */
 function restoreToast(r: RestoreResult) {
   if (r === 'ok') toast(t('restored'), 'ok');
@@ -2612,7 +2679,10 @@ function confirmQuit() {
 
 // ---------------------------------------------------------------- shop / settings / daily
 
-type ShopTab = 'showcase' | 'coins' | 'themes' | 'trails';
+type ShopTab = 'showcase' | 'coins' | 'look' | 'trails';
+/** The Look tab's chips. */
+type LookChip = 'set' | 'car' | 'bag' | 'belt';
+let lookChip: LookChip = 'set';
 
 /** New items (panel `items[id].new`) the player has not looked at yet, of the given kinds. */
 const unseenItems = (kinds?: string[]) => unseen(discover(), shopState().items, save.seenNew, owns, kinds);
@@ -2620,24 +2690,24 @@ const unseenItems = (kinds?: string[]) => unseen(discover(), shopState().items, 
 const shopDot = () => unseenItems().length > 0;
 /** Effects tab kinds. */
 const FX_KINDS = ['trail', 'tap', 'win'];
+/** Look tab kinds. */
+const LOOK_KINDS = ['car', 'bag', 'belt', 'set'];
 
-const THEME_ART: Record<ThemeId, string> = { apron: shopApron, sunrise: shopSunrise, tropic: shopTropic, snow: shopSnow, xmas: shopXmas, retro: shopRetro, neon: shopNeon, lunar: shopLunar, valentine: shopValentine, ramadan: shopRamadan, sakura: shopSakura, spring: shopSpring, beach: shopBeach, autumn: shopAutumn, halloween: shopHalloween, aurora: shopAurora, space: shopSpace, ...KZ_SHOP_ART };
-/** Locale key of each item's name: "theme:lunar" → thLunar, "trail:snow" → trSnow, "tap:ripple" → tpRipple, "win:balloons" → wnBalloons. */
-const NAME_PREFIX: Record<string, string> = { theme: 'th', trail: 'tr', tap: 'tp', win: 'wn' };
+/** Locale key of each item's name: "trail:snow" → trSnow, "tap:ripple" → tpRipple, "win:balloons" → wnBalloons, "car-old" → carOld. */
+const NAME_PREFIX: Record<string, string> = { trail: 'tr', tap: 'tp', win: 'wn' };
 const nameKey = (id: string) => {
+  if (lookKind(id)) return id.replace(/-(\w)/g, (_, ch: string) => ch.toUpperCase()) as 'carOld';
   const [kind, k] = id.split(':');
-  return (NAME_PREFIX[kind] + k[0].toUpperCase() + k.slice(1)) as 'thApron';
+  return (NAME_PREFIX[kind] + k[0].toUpperCase() + k.slice(1)) as 'trNone';
 };
-const themeName = (id: ThemeId) => t(nameKey(`theme:${id}`));
 const itemName = (id: string) => t(nameKey(id));
-/** The description under an item's big view. */
-const DESC = { theme: 'themeDesc', trail: 'trailDesc', tap: 'tapDesc', win: 'winDesc' } as unknown as Record<string, 'themeDesc'>;
-/** An item's picture: a screenshot for themes, a live preview for effects. */
-const itemArt = (id: string, lazy = true) => {
-  const [kind, k] = id.split(':');
-  if (kind === 'theme') return `<img src="${THEME_ART[k as ThemeId]}" alt=""${lazy ? ' loading="lazy"' : ''}>`;
-  return fxCanvas(id);
-};
+/** The kind of a shop item: a look's (car, bag, belt, set) or an effect's (trail, tap, win). */
+const kindOfItem = (id: string) => lookKind(id) ?? id.split(':')[0];
+/** The line under an item's big view: each look has its own, effects one per kind. */
+const DESC = { trail: 'trailDesc', tap: 'tapDesc', win: 'winDesc' } as unknown as Record<string, 'trailDesc'>;
+const descOf = (id: string) => (lookKind(id) ? t(`${nameKey(id)}Desc` as 'carOldDesc') : t(DESC[kindOfItem(id)]));
+/** An item's picture: the game's own drawing for a look, a live preview for effects. */
+const itemArt = (id: string, big = false) => (lookKind(id) ? lookArt(id, big ? 'big' : 'card') : fxCanvas(id));
 
 /** Discount badge: "-%50" in Turkish, "-50%" elsewhere. */
 const offText = (it: ShopItem) => {
@@ -2646,13 +2716,14 @@ const offText = (it: ShopItem) => {
 };
 
 /**
- * Shop: coin packs and "no ads" (App Store purchases), then themes and departure trails bought with
- * coins. Prices, what is for sale and campaigns (a discount, or free to claim) come from the panel;
+ * Shop: coin packs and "no ads" (store purchases), then looks (vehicles, bags, belts, sets) and effects
+ * bought with coins. Prices, what is for sale and campaigns (a discount, or free to claim) come from the panel;
  * a claimed or bought item is the player's for good.
  */
 function showShop(tab: ShopTab = 'coins', open?: string) {
   const rules = discover();
-  if (tab === 'showcase' && !rules.showcase) tab = 'themes';
+  if (tab === 'showcase' && !rules.showcase) tab = 'look';
+  if (open && lookKind(open)) lookChip = lookKind(open)!;
   const ready = storeReady();
   track('shop', { act: 'open', lv: save.level, ready, game: !!scene, tab });
   const noads = PRODUCTS.find((p) => p.kind === 'noads')!;
@@ -2662,11 +2733,8 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
   let stopSeen = () => {};
   const m = modal(`
     <div class="sheethead"><h2>${t('shop')}</h2><span class="have">${icon.coin}<b data-have>${num(save.coins)}</b></span></div>
-    <div class="shoptabs${rules.showcase ? ' k4' : ''}" role="tablist">${rules.showcase ? tabBtn('showcase', t('shopShowcase')) : ''}${tabBtn('coins', t('shopCoins'))}${tabBtn('themes', t('shopThemes'))}${tabBtn('trails', t('shopTrails'))}</div>
-    <div class="shopbody mscroll"></div>`, true, () => {
-    stopSeen();
-    stopClips(m.el);
-  }, 'sheet', { cls: 'shop' });
+    <div class="shoptabs${rules.showcase ? ' k4' : ''}" role="tablist">${rules.showcase ? tabBtn('showcase', t('shopShowcase')) : ''}${tabBtn('coins', t('shopCoins'))}${tabBtn('look', t('shopLook'))}${tabBtn('trails', t('shopTrails'))}</div>
+    <div class="shopbody mscroll"></div>`, true, () => stopSeen(), 'sheet', { cls: 'shop' });
   const body = $('.shopbody', m.el);
   let cur: ShopTab = tab;
   // The No-Ads Pack first while it is for sale; the plain "Remove ads" under it is then "Remove ads only".
@@ -2685,19 +2753,17 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     </div>
     <button class="link" data-a="restore">${t('restore')}</button>`;
   const cardHtml = (it: ShopItem) => {
-    const k = it.id.split(':')[1];
     const mine = owns(it.id);
     const using = inUse(it.id);
     const cost = it.sale ?? it.price;
     const art = itemArt(it.id);
-    void k;
     const badge = mine ? '' : it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : '';
     const btn = using ? `<span class="cs-btn on">${esc(t('inUse'))}</span>`
       : mine ? `<span class="cs-btn use">${esc(t('use'))}</span>`
         : cost === 0 ? `<span class="cs-btn free">${esc(t('claimFree'))}</span>`
           : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}${icon.coin}${num(cost)}</span>`;
     const fresh = isNewCard(rules, it, save.seenNew, owns, today) ? `<span class="cs-badge new">${esc(t('newBadge'))}</span>` : '';
-    return `<button class="cosm ${using ? 'using' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}${fresh}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
+    return `<button class="cosm ${using ? 'using' : ''} ${lookKind(it.id) ? 'look' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}${fresh}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
   };
   const priceBtn = (it: ShopItem) => {
     const cost = it.sale ?? it.price;
@@ -2709,12 +2775,12 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     items: shopState().items, rules, owns, inUse, card: cardHtml, name: itemName, priceBtn,
     coinRows: (plus ? plusCardHtml(plus) : '') + packs.slice(0, 2).map(packRow).join(''),
     canTry: (id) => canTryItem(id, rules) !== 'no',
-    art: (id) => itemArt(id),
-    tx: { featured: t('featured'), newThemes: t('newThemes'), newEffects: t('newEffects'), allThemes: t('allThemes'), seeAll: t('seeAll'), coins: t('shopCoins'), allPacks: t('allPacks'), tryShort: t('tryShort') },
+    art: (id) => itemArt(id, true),
+    tx: { featured: t('featured'), newLooks: t('newLooks'), newEffects: t('newEffects'), allLooks: t('allLooks'), seeAll: t('seeAll'), coins: t('shopCoins'), allPacks: t('allPacks'), tryShort: t('tryShort') },
   });
-  /** Dots on the Themes and Effects tabs while they hold new items not seen yet. */
+  /** Dots on the Look and Effects tabs while they hold new items not seen yet. */
   const tabDots = () => {
-    const want: Record<string, boolean> = { themes: unseenItems(['theme']).length > 0, trails: unseenItems(FX_KINDS).length > 0 };
+    const want: Record<string, boolean> = { look: unseenItems(LOOK_KINDS).length > 0, trails: unseenItems(FX_KINDS).length > 0 };
     m.el.querySelectorAll<HTMLElement>('.stab[data-tab-s]').forEach((b) => {
       const on = !!want[b.dataset.tabS!];
       const dot = b.querySelector('.dot');
@@ -2722,12 +2788,23 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
       if (!on && dot) dot.remove();
     });
   };
-  const cosmHtml = (tabKind: 'theme' | 'trail') => {
+  const cosmHtml = (tabKind: 'look' | 'trail') => {
     const st = shopState();
     const shown = (kind: string) => st.items.filter((i) => i.kind === kind && (i.on || owns(i.id)));
+    // The Look tab: one kind at a time (Sets, Vehicle, Bag, Belt chips); the standard look of each slot
+    // first, so the player can go back to it.
+    if (tabKind === 'look') {
+      const chip = (k: LookChip, label: string) => `<button class="lchip ${lookChip === k ? 'on' : ''}" data-chip="${k}">${esc(label)}</button>`;
+      const list = shown(lookChip);
+      const std = lookChip !== 'set' ? `<button class="cosm look std ${outfit()[lookChip] === '' ? 'using' : ''}" data-std="${lookChip}" aria-label="${esc(t('lookStd'))}"><span class="cs-art">${lookArt(`std-${lookChip}`)}</span><b>${esc(t('lookStd'))}</b><span class="cs-btn ${outfit()[lookChip] === '' ? 'on' : 'use'}">${esc(t(outfit()[lookChip] === '' ? 'inUse' : 'use'))}</span></button>` : '';
+      const saleHereL = st.sale && list.some((i) => i.sale !== null && !owns(i.id));
+      return `<div class="lchips" role="group">${chip('set', t('chipSets'))}${chip('car', t('chipCar'))}${chip('bag', t('chipBag'))}${chip('belt', t('chipBelt'))}</div>
+        ${saleHereL ? `<div class="salebar"><b>${esc(st.sale!.banner || t('saleTitle'))}</b><span>${esc(leftText(st.sale!.ends))}</span></div>` : ''}
+        <div class="cosmgrid">${std}${list.map(cardHtml).join('')}</div>`;
+    }
     // The Effects tab: trails, then tap effects and win celebrations, each section only once
     // something in it is for sale (a section with only its free standard item stays hidden).
-    const kinds = tabKind === 'theme' ? ['theme'] : ['trail', 'tap', 'win'].filter((k) => k === 'trail' || shown(k).some((i) => !FREE_ITEMS.includes(i.id)));
+    const kinds = ['trail', 'tap', 'win'].filter((k) => k === 'trail' || shown(k).some((i) => !FREE_ITEMS.includes(i.id)));
     const all = kinds.flatMap(shown);
     const saleHere = st.sale && all.some((i) => i.sale !== null && !owns(i.id));
     const SEC = { trail: 'secTrails', tap: 'secTap', win: 'secWin' } as unknown as Record<string, 'secTrails'>;
@@ -2740,16 +2817,10 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
       b.classList.toggle('on', b.dataset.tabS === next);
       b.setAttribute('aria-selected', String(b.dataset.tabS === next));
     });
-    stopClips(body);
-    body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'themes' ? 'theme' : 'trail');
+    body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'look' ? 'look' : 'trail');
     // In the Showcase the effect previews play 4 s each (one at a time) when they come into view, then hold
     // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
     startTrailPreviews(body, next === 'showcase' ? 4000 : 0);
-    // The Showcase's featured theme clip plays twice (about 12 s), then holds its poster: a tap on the
-    // card, or coming back to the Showcase, plays it again.
-    startClips(body, next === 'showcase' ? 2 : 0);
-    const featCard = body.querySelector('.kzfeat');
-    featCard?.addEventListener('click', () => replayClips(featCard));
     tabDots();
     const have = m.el.querySelector('[data-have]');
     if (have) have.textContent = num(save.coins);
@@ -2805,6 +2876,21 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     const el = e.target as HTMLElement;
     const tb = el.closest('[data-tab-s]') as HTMLElement | null;
     if (tb) return render(tb.dataset.tabS as ShopTab);
+    const ch = el.closest('[data-chip]') as HTMLElement | null;
+    if (ch) {
+      lookChip = ch.dataset.chip as LookChip;
+      return render('look');
+    }
+    const sd = el.closest('[data-std]') as HTMLElement | null;
+    if (sd) {
+      // Back to the standard vehicle, bag or belt.
+      save[sd.dataset.std as Slot] = '';
+      wantLooks(outfit());
+      commit();
+      track('cosm', { id: `std-${sd.dataset.std}`, act: 'use' });
+      haptic.light();
+      return render('look');
+    }
     const tr = el.closest('[data-try]') as HTMLElement | null;
     if (tr) return startTry(tr.dataset.try!, () => m.close());
     const card = el.closest('[data-item]') as HTMLElement | null;
@@ -2813,7 +2899,8 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
       if (owns(id)) {
         use(id);
         haptic.light();
-        return refreshCards();
+        // Wearing a set (or one of its parts) changes other cards and the standard card too.
+        return lookKind(id) ? render(cur) : refreshCards();
       }
       return showItem(id, refreshCards, (to) => render(to), m.close);
     }
@@ -2861,14 +2948,13 @@ function showPlusCelebration() {
 
 /**
  * Whether "Try in a level" is offered for an item: 'yes', 'used' (`tryIt` on and this item was tried
- * already: once each, ever) or 'no'. With `tryIt` off themes can be tried as before 1.2.0; with it on
+ * already: once each, ever) or 'no'. With `tryIt` off looks can be tried any time; with it on
  * effects can be tried too when `tryIt.effects` is on. Only from the menus, never mid-level.
  */
 function canTryItem(id: string, rules = discover()): 'yes' | 'used' | 'no' {
   if (scene || owns(id) || !canPlay(save.level)) return 'no';
-  const kind = id.split(':')[0];
   const r = rules.tryIt;
-  if (kind !== 'theme' && !(r && r.effects)) return 'no';
+  if (!lookKind(id) && !(r && r.effects)) return 'no';
   if (!r) return 'yes';
   return canTryOnce(r, save.tried, id) ? 'yes' : 'used';
 }
@@ -2884,30 +2970,37 @@ function startTry(id: string, closeShop: () => void) {
   startLevel(save.level, { tryItem: id });
 }
 
-/** A theme or effect not owned yet: a big look, its price, buy (or claim when free) and a try in one level. */
+/**
+ * A look or effect not owned yet: a big picture (a look: a small piece of the play screen; colour dots
+ * turn its vehicle), its line, its price, buy (or claim when free) and a try in one level.
+ */
 function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, closeShop: () => void) {
   const it = shopState().items.find((i) => i.id === id);
   if (!it) return;
-  const kind = id.split(':')[0];
+  const kind = kindOfItem(id);
   const cost = it.sale ?? it.price;
   const sale = shopState().sale;
   const short = save.coins < cost;
   const tryState = canTryItem(id);
-  // The shop's featured clip waits under this sheet.
-  const under = document.querySelector<HTMLElement>('.shop') ?? document.body;
-  holdClips(under, true);
-  const once = !!discover().tryIt;
+  const dots = kind === 'car' || kind === 'set'
+    ? `<div class="cdots" role="group">${[0, 1, 2, 3, 4, 5, 6, 7].map((c) => `<button class="cdot ${c === 1 ? 'on' : ''}" data-color="${c}" style="--c:${BAG_COLORS[c]}" aria-label="${c + 1}"></button>`).join('')}</div>` : '';
   const m = modal(`
-    <div class="cd-art ${kind}">${itemArt(id, false)}</div>
+    <div class="cd-art ${kind}">${itemArt(id, true)}</div>${dots}
     <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
-    <p>${esc(t(DESC[kind]))}</p>
+    <p>${esc(descOf(id))}</p>
     ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
     ${short && cost > 0
       ? `<button class="btn green" data-a="coins">${esc(t('buyShort', { n: num(cost - save.coins) }))}</button>`
       : `<button class="btn green" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>`}
-    ${tryState === 'yes' ? `<button class="btn light kztry" data-a="try">${esc(t(once ? 'tryOnceBtn' : 'tryIt'))}</button>` : ''}
-    ${tryState === 'used' ? `<button class="btn light kztried" disabled>${esc(t('tried'))}</button>` : ''}`, true, () => holdClips(under, false), 'sheet', { cls: 'cosmdetail' });
+    ${tryState === 'yes' ? `<button class="btn light kztry" data-a="try">${esc(t('tryIt'))}</button>` : ''}
+    ${tryState === 'used' ? `<button class="btn light kztried" disabled>${esc(t('tried'))}</button>` : ''}`, true, undefined, 'sheet', { cls: 'cosmdetail' });
+  // Colour dots: the picture's middle vehicle takes that colour.
+  m.el.querySelectorAll<HTMLButtonElement>('[data-color]').forEach((b) => b.addEventListener('click', () => {
+    const img = m.el.querySelector<HTMLImageElement>('.cd-art img');
+    if (img) drawLookArt(img, id, Number(b.dataset.color));
+    m.el.querySelectorAll('.cdot').forEach((d) => d.classList.toggle('on', d === b));
+  }));
   fitText(m.el, '.btn');
   startTrailPreviews(m.el);
   m.on('get', () => {
@@ -2916,7 +3009,7 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
       m.close();
       return toTab('coins');
     }
-    save.owned = [...save.owned, id];
+    save.owned = grantLook(save.owned, id);
     setInUse(id);
     commit();
     track('cosm', { id, act: cost === 0 ? 'claim' : 'buy', price: cost, sale: it.sale !== null ? 1 : 0 });
@@ -2944,25 +3037,29 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
 function showTrialOver(id: string): Promise<void> {
   const it = shopState().items.find((i) => i.id === id);
   if (!it || owns(id)) return Promise.resolve();
-  const kind = id.split(':')[0];
+  const kind = kindOfItem(id);
   const cost = it.sale ?? it.price;
   const short = Math.max(0, cost - save.coins);
-  const keep = kind === 'theme' ? `theme:${themeInUse()}` : kind === 'trail' ? `trail:${trailInUse()}` : kind === 'tap' ? `tap:${tapInUse()}` : `win:${winInUse()}`;
+  // What the player keeps using instead: the look worn in that slot (or the standard one), or the effect in use.
+  const worn = kind === 'set' ? '' : kind === 'car' || kind === 'bag' || kind === 'belt' ? outfit()[kind] : '';
+  const keepName = lookKind(id)
+    ? (worn ? itemName(worn) : t('lookStd'))
+    : itemName(kind === 'trail' ? `trail:${trailInUse()}` : kind === 'tap' ? `tap:${tapInUse()}` : `win:${winInUse()}`);
   track('cosm', { id, act: 'trialover' });
   return new Promise((done) => {
     const m = modal(`
-      <div class="cd-art ${kind}">${itemArt(id, false)}</div>
+      <div class="cd-art ${kind}">${itemArt(id, true)}</div>
       <span class="kzover">${esc(t('trialOver'))}</span>
       <h2>${esc(t('likeIt'))}</h2>
       <div class="kzname"><b>${esc(itemName(id))}</b><span class="have">${icon.coin}<b>${num(save.coins)}</b></span></div>
       ${short > 0
         ? `<p class="kzshort">${esc(t('coinsShort', { n: num(short) }))}</p><button class="btn green" data-a="coins">${esc(t('getCoins'))}</button>`
         : `<button class="btn green" data-a="get">${esc(cost === 0 ? t('claimFree') : t('buyFor', { p: num(cost) }))}</button>`}
-      <button class="btn light" data-a="keep">${esc(t('keepUsing', { name: itemName(keep) }))}</button>`, true, done, 'sheet', { cls: 'cosmdetail kztrial' });
+      <button class="btn light" data-a="keep">${esc(t('keepUsing', { name: keepName }))}</button>`, true, done, 'sheet', { cls: 'cosmdetail kztrial' });
     startTrailPreviews(m.el);
     m.on('get', () => {
       if (!owns(id) && (cost === 0 || spendCoins(cost))) {
-        save.owned = [...save.owned, id];
+        save.owned = grantLook(save.owned, id);
         setInUse(id);
         commit();
         track('cosm', { id, act: cost === 0 ? 'claim' : 'buy', price: cost, sale: it.sale !== null ? 1 : 0, from: 'trial' });
@@ -3390,6 +3487,7 @@ function closeModal() {
   $('#modal').innerHTML = '';
   // Closing every dialog at once skips their onClose: drop the fail card's marks on the board too.
   Guide.clear('fail');
+  liftBoard(0);
   document.body.classList.remove('modal-open');
 }
 

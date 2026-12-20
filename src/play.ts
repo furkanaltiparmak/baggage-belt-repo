@@ -8,8 +8,8 @@ import Phaser from 'phaser';
 import { unpack, type Packed } from './core/pack.ts';
 import type { LevelDef } from './core/types.ts';
 import { GameScene, H, W, type SceneHooks } from './game/GameScene.ts';
-import type { ThemeId } from './game/themes.ts';
-import type { TrailId } from './game/decor.ts';
+import type { TrailId } from './game/effects.ts';
+import { isBag, isBelt, isCar, type Outfit } from './core/cosmetics.ts';
 import { unlockAudio } from './services/audio.ts';
 import { setLang } from './ui/i18n.ts';
 import { icon } from './ui/icons.ts';
@@ -18,7 +18,9 @@ const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const qs = new URLSearchParams(location.search);
 const n = Number(qs.get('lv'));
 const src = qs.get('src') ?? 'live';
-const theme = (qs.get('theme') ?? 'apron') as ThemeId;
+// 1.3.0: looks instead of themes (?car=car-old&bag=bag-dots&belt=belt-neon).
+const q = (k: string) => qs.get(k) ?? '';
+const look: Outfit = { car: isCar(q('car')) ? q('car') as Outfit['car'] : '', bag: isBag(q('bag')) ? q('bag') as Outfit['bag'] : '', belt: isBelt(q('belt')) ? q('belt') as Outfit['belt'] : '' };
 const trail = (qs.get('trail') ?? 'none') as TrailId;
 const SRC_TR: Record<string, string> = { draft: 'TASLAK', live: 'OYUNDAKİ', pack: 'PAKET' };
 const TIER_TR: Record<string, string> = { easy: 'Kolay', normal: 'Normal', hard: 'Zor', super: 'Çok zor' };
@@ -124,8 +126,7 @@ function start() {
     onCombo: () => {},
   };
   game.scene.stop('game');
-  game.scene.start('game', { level: structuredClone(level), hooks, city: Math.floor((n - 1) / 20), theme, trail });
-  document.body.className = `theme-${theme}`;
+  game.scene.start('game', { level: structuredClone(level), hooks, city: Math.floor((n - 1) / 20), look, trail });
   scene = game.scene.getScene('game') as GameScene;
   // ?slow=0.2 (design screenshots): carts and their trails in slow motion.
   scene.slow = Math.min(1, Math.max(0.05, Number(qs.get('slow')) || 1));

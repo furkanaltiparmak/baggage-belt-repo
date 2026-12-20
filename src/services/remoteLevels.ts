@@ -134,6 +134,8 @@ export interface Live {
   update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown;
   /** 1.2.0 (docs/SERI-BULMACA.md): ticket, chest and rescue numbers; daily puzzle settings (its days go to dpDays.ts); records. */
   streak?: unknown; records?: unknown; daily?: unknown;
+  /** 1.3.0: coins for a finished bag (services/panel.ts bagReward). */
+  bagReward?: unknown;
 }
 const LIVE_KEY = 'bagaj-bandi-live';
 let live: Live = {};
@@ -142,7 +144,7 @@ let liveChanged: (() => void) | null = null;
 async function useLive(data: Record<string, unknown>) {
   const next: Live = {
     update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help,
-    streak: data.streak, records: data.records, daily: data.daily && typeof data.daily === 'object' ? { ...(data.daily as object), days: undefined } : data.daily,
+    streak: data.streak, records: data.records, bagReward: data.bagReward, daily: data.daily && typeof data.daily === 'object' ? { ...(data.daily as object), days: undefined } : data.daily,
   };
   // The daily puzzles go to their own store (levels only for new or changed days, docs/SERI-BULMACA.md).
   await mergeDays(data.daily);
