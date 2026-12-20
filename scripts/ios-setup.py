@@ -66,17 +66,17 @@ REMOVED_ADAPTERS = [  # (slot, repository)
 
 # Home-screen name and the App Tracking Transparency text, per language (same set as src/ui/locales).
 STRINGS = {
-    'en': ('Baggage Belt', 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.'),
-    'tr': ('Baggage Belt', 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.'),
-    'de': ('Baggage Belt', 'So können wir dir passendere Werbung zeigen. Das Spiel funktioniert genauso, wenn du es nicht erlaubst.'),
-    'fr': ('Baggage Belt', "Cela nous permet de t'afficher des publicités plus pertinentes. Le jeu fonctionne de la même façon si tu refuses."),
-    'es': ('Baggage Belt', 'Esto nos permite mostrarte anuncios más relevantes. El juego funciona igual si no lo permites.'),
-    'pt-BR': ('Baggage Belt', 'Isso nos permite mostrar anúncios mais relevantes. O jogo funciona do mesmo jeito se você não permitir.'),
-    'it': ('Baggage Belt', 'Ci permette di mostrarti pubblicità più pertinenti. Il gioco funziona allo stesso modo se non lo consenti.'),
-    'ru': ('Baggage Belt', 'Это позволяет показывать более подходящую рекламу. Если не разрешить, игра будет работать так же.'),
-    'ja': ('Baggage Belt', 'より関連性の高い広告を表示するために使用します。許可しなくてもゲームは同じように遊べます。'),
-    'ko': ('Baggage Belt', '더 관련성 높은 광고를 보여 드리는 데 사용돼요. 허용하지 않아도 게임은 똑같이 작동해요.'),
-    'zh-Hans': ('Baggage Belt', '这能让我们为你展示更相关的广告。不允许也不影响游戏。'),
+    'en': ('Tug & Tag', 'This lets us show you more relevant ads. The game works exactly the same if you choose not to allow it.'),
+    'tr': ('Tug & Tag', 'Bu izin, sana daha ilgili reklamlar göstermemizi sağlar. İzin vermesen de oyun aynı şekilde çalışır.'),
+    'de': ('Tug & Tag', 'So können wir dir passendere Werbung zeigen. Das Spiel funktioniert genauso, wenn du es nicht erlaubst.'),
+    'fr': ('Tug & Tag', "Cela nous permet de t'afficher des publicités plus pertinentes. Le jeu fonctionne de la même façon si tu refuses."),
+    'es': ('Tug & Tag', 'Esto nos permite mostrarte anuncios más relevantes. El juego funciona igual si no lo permites.'),
+    'pt-BR': ('Tug & Tag', 'Isso nos permite mostrar anúncios mais relevantes. O jogo funciona do mesmo jeito se você não permitir.'),
+    'it': ('Tug & Tag', 'Ci permette di mostrarti pubblicità più pertinenti. Il gioco funziona allo stesso modo se non lo consenti.'),
+    'ru': ('Tug & Tag', 'Это позволяет показывать более подходящую рекламу. Если не разрешить, игра будет работать так же.'),
+    'ja': ('Tug & Tag', 'より関連性の高い広告を表示するために使用します。許可しなくてもゲームは同じように遊べます。'),
+    'ko': ('Tug & Tag', '더 관련성 높은 광고를 보여 드리는 데 사용돼요. 허용하지 않아도 게임은 똑같이 작동해요.'),
+    'zh-Hans': ('Tug & Tag', '这能让我们为你展示更相关的广告。不允许也不影响游戏。'),
 }
 LANGS = list(STRINGS)
 
@@ -107,7 +107,10 @@ def info_plist():
     d['CFBundleLocalizations'] = LANGS
     d['UIRequiredDeviceCapabilities'] = ['arm64']
     d['UISupportedInterfaceOrientations'] = ['UIInterfaceOrientationPortrait']
-    d.pop('UISupportedInterfaceOrientations~ipad', None)
+    # Portrait only on iPhone and iPad. A portrait-only iPad app needs UIRequiresFullScreen, otherwise App Store
+    # validation asks for all four orientations. The key is deprecated from iPadOS 26 (TN3192): with the iOS 27 SDK
+    # the system resizes the scene anyway, so the game centres its portrait layout in any window size.
+    d['UISupportedInterfaceOrientations~ipad'] = ['UIInterfaceOrientationPortrait']
     d['UIRequiresFullScreen'] = True
     d['UIStatusBarStyle'] = 'UIStatusBarStyleDarkContent'
     d['ITSAppUsesNonExemptEncryption'] = False
@@ -128,7 +131,8 @@ def resources():
 
 def pbxproj():
     s = PBX.read_text()
-    s = s.replace('TARGETED_DEVICE_FAMILY = "1,2";', 'TARGETED_DEVICE_FAMILY = 1;')
+    # iPhone and iPad (native iPad support from 1.3.0, Tug & Tag).
+    s = s.replace('TARGETED_DEVICE_FAMILY = 1;', 'TARGETED_DEVICE_FAMILY = "1,2";')
     if 'DEVELOPMENT_TEAM' not in s:
         s = s.replace('CODE_SIGN_STYLE = Automatic;', f'CODE_SIGN_STYLE = Automatic;\n\t\t\t\tDEVELOPMENT_TEAM = {TEAM_ID};')
     s = re.sub(r'MARKETING_VERSION = [^;]+;', f'MARKETING_VERSION = {MARKETING_VERSION};', s)
