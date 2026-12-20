@@ -734,9 +734,11 @@ export async function postcards(db, url) {
   }).join('');
   const pages = Array.from({ length: Math.ceil(CARD_TOTAL / PAGE) }, (_, i) => `<a class="btn ${i === p ? 'primary' : ''}" href="/cards?p=${i}">${i * PAGE + 1}–${Math.min(CARD_TOTAL, (i + 1) * PAGE)}</a>`).join(' ');
   const stats = await postcardStats(db, url);
+  // Bags (Tug & Tag, 1.3.0): the "bag" event {city, coins} comes once per finished bag.
+  const bags = (await db.query("SELECT COUNT(*) AS n, COUNT(DISTINCT pid) AS p, COALESCE(SUM((data->>'coins')::int), 0) AS coins FROM events WHERE name = 'bag'")).rows[0];
   const body = `<style>.pcard .upto{margin-top:8px}@media (hover:hover){.pcard .upto{opacity:0;transition:opacity .15s}.pcard:hover .upto,.pcard:focus-within .upto{opacity:1}}</style>
     ${header('Kartpostallar', `${CARD_TOTAL} kartpostalın hepsi uygulamanın içinde hazır. Oyuncular yalnızca açık olanları yıldızla tamamlayabilir; sonraki kart oyunda "Yeni kartpostallar yakında" olarak görünür. Bölümlerden bağımsızdır.`)}
-    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok (uygulamadaki)']])}</div>
+    <div class="cards">${cardsHtml([['Açık kartpostal', `${a.cards} / ${CARD_TOTAL}`], ['Bölüm yayını', a.v ? `v${a.v}` : 'yok (uygulamadaki)'], ['Tamamlanan çanta (1.3.0)', `${fmt.num(Number(bags.n))} · ${fmt.num(Number(bags.p))} oyuncu · ${fmt.num(Number(bags.coins))} jeton`]])}</div>
     <form method="post" action="/cards/open" class="panel setcard" data-confirm="Kartpostallar {v}. karta kadar açılacak. Açılan kartpostal geri kapatılamaz; oyuncular bir sonraki açılışta görür." data-confirm-if="cards" data-confirm-word="AÇ" data-confirm-ok="Kartpostalları aç" data-confirm-title="Kartpostal aç">
       <div class="card-h"><h2>Kartpostal aç</h2></div>
       <div class="row" style="padding:0 20px 18px;align-items:flex-end"><label>Kaçıncı kartpostala kadar açılsın?${numField({ name: 'cards', value: a.cards, unit: 'kart', min: a.cards + 1, max: CARD_TOTAL })}</label><label style="flex:1">Not<input name="note" placeholder="ör. Avrupa kartları açıldı"></label><button class="primary">Aç…</button></div>

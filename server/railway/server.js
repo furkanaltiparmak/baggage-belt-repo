@@ -32,7 +32,7 @@ import { flashKind, loginPage } from './ui.js';
 import { cleanEvent, errorsPage, pruneSummaries, REVENUE_SCHEMA, revenuePage, summarize } from './revenue.js';
 import pg from 'pg';
 
-const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal', 'gift', 'streak', 'dp', 'record', 'attr', 'ad_rev', 'err']);
+const NAMES = new Set(['app_open', 'level_start', 'level_end', 'level_fail', 'booster', 'ad_reward', 'build', 'help_pack', 'tutorial', 'screen', 'tip', 'shop', 'session', 'share', 'review_ask', 'notice', 'notify', 'cosm', 'chal', 'gift', 'streak', 'dp', 'record', 'attr', 'ad_rev', 'err', 'bag']);
 const MAX_BODY = 64 * 1024;
 const MAX_EVENTS = 50;
 const KEEP_SECONDS = 730 * 86400;

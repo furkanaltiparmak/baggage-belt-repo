@@ -51,10 +51,10 @@ export const LENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 /**
  * Bag reward (Tug & Tag, 1.3.0): coins for completing a stop's bag (its tag and its postcard). Stored in
  * app_settings 'bag' as {reward}; sent in /levels.json as `bagReward`. Older apps ignore it.
- * Default 150: what a finished postcard gave before.
+ * The game also reads `shop.bagReward`; the panel sends only the top-level field.
  */
-export const BAG_REWARD_DEFAULT = 150;
-export const BAG_REWARD_LIMITS = [0, 10000];
+export const BAG_REWARD_DEFAULT = 300; // the game's own default (src/services/panel.ts BAG_REWARD_DEFAULT)
+export const BAG_REWARD_LIMITS = [0, 100000]; // the range the game accepts
 async function bagSetting(db) {
   const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'bag'")).rows[0];
   const v = r?.value?.reward;
@@ -697,7 +697,7 @@ export async function citiesAction(db, path, form) {
   }
   if (path === '/cities/bag') {
     const v = String(form.get('bagReward') ?? '').trim();
-    const n = /^\d{1,5}$/.test(v) ? Number(v) : NaN;
+    const n = /^\d{1,6}$/.test(v) ? Number(v) : NaN;
     if (!(n >= BAG_REWARD_LIMITS[0] && n <= BAG_REWARD_LIMITS[1])) return settingsBack(`Kaydedilmedi: çanta ödülü ${BAG_REWARD_LIMITS[0]}–${BAG_REWARD_LIMITS[1]} jeton arası tam sayı olmalı.`, 'bagReward');
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('bag', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ reward: n }), now()]);
     return settingsBack(`Çanta ödülü ${n} jeton olarak kaydedildi. Oyuncular bir sonraki açılışta alır.`);
