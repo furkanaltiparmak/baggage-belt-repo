@@ -198,10 +198,6 @@ svg { width: 1em; height: 1em; flex: none; }
 
 /* ---------- postcards ---------- */
 .postcard { display: block; width: 100%; height: auto; font-size: inherit; }
-.postcard .pcp.ghost { opacity: .22; }
-.postcard .pcp.ghost *, .postcard .pcp.next * { fill: none !important; stroke: #fff; stroke-width: .8; stroke-dasharray: 2.5 2.5; }
-.postcard .pcp.next * { stroke: var(--sign); stroke-width: 1.1; }
-.postcard .pcp.next { animation: pcNext 1.4s ease-in-out 3; }
 @keyframes pcNext { 50% { opacity: .45; } }
 .postcard .pcp.pop { animation: pcPop .7s var(--out) both; transform-origin: 50% 70%; transform-box: fill-box; }
 @keyframes pcPop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 100% { opacity: 1; transform: none; } }
@@ -1057,11 +1053,14 @@ svg { width: 1em; height: 1em; flex: none; }
    1.3.0 · Tug & Tag: logo, home, levels V2, bags, big departure, Look tab
    ===================================================================== */
 /* Locked postcard pieces: the picture still reads, faint and darker, with thin lines between pieces. */
-.postcard .pcp.ghost, .postcard .pcp.next { opacity: .62; filter: grayscale(.5) brightness(.78); }
-.postcard .pcp.ghost *, .postcard .pcp.next * { stroke: rgba(255, 255, 255, .35); stroke-width: .5; stroke-dasharray: none; fill: revert-layer; }
-.postcard .pcp.next { animation: none; }
-.glow .postcard .pcp.next { opacity: .7; filter: grayscale(.2) brightness(.9) drop-shadow(0 0 4px rgba(255, 199, 44, .9)); animation: pcNextGlow 1.6s ease-in-out 3; }
-@keyframes pcNextGlow { 50% { opacity: .5; } }
+/* Locked pieces (1.3.0 rule, the same on home, shelf, bag detail and piece opening): the whole picture
+   reads from the start; a piece not opened yet is only a little faded and darker, with a thin light
+   edge between pieces. An opened piece is in full colour. */
+.postcard .pcp.ghost, .postcard .pcp.next { filter: saturate(.55) brightness(.8); opacity: .92; }
+.postcard .pcp.ghost > *, .postcard .pcp.next > * { stroke: rgba(255, 255, 255, .28); stroke-width: .35; }
+/* The next piece glows softly while the stars cover it. */
+.glow .postcard .pcp.next { filter: saturate(.8) brightness(.95) drop-shadow(0 0 3px rgba(255, 199, 44, .95)); animation: pcNextGlow 1.6s ease-in-out 3; }
+@keyframes pcNextGlow { 50% { filter: saturate(.6) brightness(.85) drop-shadow(0 0 1px rgba(255, 199, 44, .4)); } }
 
 /* Logo: bold TUG and a yellow luggage tag with "& TAG". */
 .logo { display: flex; align-items: center; gap: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; line-height: 1; }
@@ -1083,8 +1082,8 @@ svg { width: 1em; height: 1em; flex: none; }
 .hcard { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; margin-top: calc(6 * var(--p)); }
 /* The card fits the height left (short phones, a landscape or small window): it takes what the column
    gives and never pushes "Play" off the screen. */
-.hpcwrap { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; align-items: flex-start; container-type: size; }
-.hpcbox { position: relative; width: min(100cqw, calc((100cqh - 20 * var(--p)) * 1.6 + 20 * var(--p))); max-width: 100%; }
+.hpcwrap { flex: 1 1 auto; min-height: 0; display: flex; justify-content: center; align-items: center; container-type: size; }
+.hpcbox { position: relative; width: min(100cqw, calc((100cqh - 56 * var(--p)) * 1.6 + 20 * var(--p))); max-width: 100%; }
 @supports not (container-type: size) { .hpcbox { width: 100%; } }
 .hpc { display: block; width: 100%; }
 .hrows { margin-top: 0; }
@@ -1096,7 +1095,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .pcbuy.can { background: var(--sign); color: var(--ink); box-shadow: 0 0 0 calc(6 * var(--p)) rgba(255, 199, 44, .25), 0 calc(4 * var(--p)) 0 var(--sign-d); animation: pcBuy 1.6s ease-in-out 3; }
 .pcbuy.can svg { color: var(--ink); }
 @keyframes pcBuy { 50% { box-shadow: 0 0 0 calc(12 * var(--p)) rgba(255, 199, 44, .1), 0 calc(4 * var(--p)) 0 var(--sign-d); } }
-.hpcfoot { flex: none; display: flex; align-items: center; gap: calc(10 * var(--p)); margin-top: calc(12 * var(--p)); }
+.hpcfoot { flex: none; display: flex; align-items: center; gap: calc(10 * var(--p)); margin-top: calc(12 * var(--p)); height: calc(24 * var(--p)); }
 .hpcfoot b { flex: 1; font-family: var(--cond); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-size: 1.05em; }
 .hpcfoot.done b { color: #43D693; }
 .hpcfoot em { font-style: normal; font-family: var(--cond); font-weight: 700; color: var(--muted-2); }
@@ -1123,17 +1122,17 @@ svg { width: 1em; height: 1em; flex: none; }
 .bag.big { --bw: calc(220 * var(--p)); }
 .bag.bhero { --bw: calc(200 * var(--p)); }
 .bag-handle { position: absolute; left: 50%; top: 0; width: 34%; height: calc(var(--bw) * .14); transform: translateX(-50%); border: calc(var(--bw) * .035) solid #3A4064; border-bottom: 0; border-radius: calc(var(--bw) * .06) calc(var(--bw) * .06) 0 0; }
-.bag-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--bw) * .06); padding: calc(var(--bw) * .08) calc(var(--bw) * .09) calc(var(--bw) * .1); border-radius: calc(var(--bw) * .1);
+.bag-body { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--bw) * .07); padding: calc(var(--bw) * .08) calc(var(--bw) * .09) calc(var(--bw) * .1); border-radius: calc(var(--bw) * .1);
   background: linear-gradient(180deg, #2A2F50, #22264A); box-shadow: inset 0 0 0 calc(var(--bw) * .012) #3A4064, inset 0 calc(-var(--bw) * .03) 0 rgba(0,0,0,.2), 0 calc(8 * var(--p)) calc(16 * var(--p)) rgba(0,0,0,.35); }
 .bag-body::before { content: ''; position: absolute; inset: calc(var(--bw) * .035); border: 1px dashed rgba(255, 255, 255, .12); border-radius: calc(var(--bw) * .075); pointer-events: none; }
 .bag-strap { position: absolute; top: 0; bottom: 0; width: calc(var(--bw) * .055); background: rgba(14, 16, 32, .45); }
 .bag-strap.l { left: 26%; } .bag-strap.r { right: 26%; }
-.bag-tag { position: relative; z-index: 1; width: 86%; aspect-ratio: 2.2 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+.bag-tag { position: relative; z-index: 1; width: 86%; min-height: calc(var(--bw) * .34); padding: calc(var(--bw) * .035) calc(var(--bw) * .05) calc(var(--bw) * .035) calc(var(--bw) * .1); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1;
   clip-path: polygon(10% 0, 100% 0, 100% 100%, 10% 100%, 0 50%); border-radius: calc(var(--bw) * .02); font-family: Georgia, 'Times New Roman', serif; }
 .bag-tag .eye { position: absolute; left: 6%; top: 50%; width: calc(var(--bw) * .045); height: calc(var(--bw) * .045); margin-top: calc(var(--bw) * -.0225); border-radius: 50%; background: rgba(0, 0, 0, .35); box-shadow: 0 0 0 calc(var(--bw) * .01) rgba(255,255,255,.5); }
-.bag-tag b { font-size: calc(var(--bw) * .19); font-weight: 700; letter-spacing: .02em; }
-.bag-tag small { margin: calc(var(--bw) * .01) 0 0; font-size: calc(var(--bw) * .05); max-width: 80%; overflow: hidden; white-space: nowrap; font-weight: 700; letter-spacing: .12em; color: inherit; }
-.bag-tag em { font-style: normal; display: inline-flex; align-items: center; gap: .3em; margin-top: calc(var(--bw) * .025); font-family: var(--cond); font-size: calc(var(--bw) * .05); letter-spacing: .08em; opacity: .9; }
+.bag-tag b { font-size: calc(var(--bw) * .16); font-weight: 700; letter-spacing: .02em; }
+.bag-tag small { margin: calc(var(--bw) * .008) 0 0; font-size: calc(var(--bw) * .046); max-width: 100%; white-space: nowrap; letter-spacing: .04em !important; font-weight: 700; letter-spacing: .12em; color: inherit; }
+.bag-tag em { font-style: normal; display: inline-flex; align-items: center; gap: .3em; margin-top: calc(var(--bw) * .018); font-family: var(--cond); font-size: calc(var(--bw) * .046); white-space: nowrap; letter-spacing: .08em; opacity: .9; }
 .bag-tag em svg { font-size: 1.1em; }
 .bag-tag.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 88%, #fff), var(--tc)); color: #fff; box-shadow: inset 0 calc(-var(--bw) * .02) 0 rgba(0,0,0,.15); }
 .bag-tag.ghost { background: rgba(255, 255, 255, .03); color: rgba(255, 255, 255, .22); outline: 1px dashed rgba(255, 255, 255, .2); outline-offset: calc(-var(--bw) * .02); clip-path: none; border-radius: calc(var(--bw) * .04); }
@@ -1153,11 +1152,11 @@ svg { width: 1em; height: 1em; flex: none; }
 .bagcard { display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--p)); padding: calc(12 * var(--p)) calc(8 * var(--p)) calc(14 * var(--p)); border-radius: var(--r-l); background: var(--panel); }
 .bagcard .bag { --bw: calc(132 * var(--p)); max-width: 92%; }
 .bagcard b { margin-top: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; font-size: 1.3em; letter-spacing: .04em; text-transform: uppercase; }
-.bagcard small { display: inline-flex; align-items: center; gap: calc(6 * var(--p)); margin: 0; color: var(--muted-2); font-weight: 700; font-size: .85em; }
-.bagcard small.ok { color: #43D693; }
+.bagcard > small { display: inline-flex; align-items: center; gap: calc(6 * var(--p)); margin: 0; color: var(--muted-2); font-weight: 700; font-size: .85em; }
+.bagcard > small.ok { color: #43D693; }
 .bagcard .segs i { width: calc(12 * var(--p)); }
 .bagcard.closed b { color: var(--dim); }
-.bagcard.closed small { color: var(--dim); }
+.bagcard.closed > small { color: var(--dim); }
 .bagcard.can { box-shadow: inset 0 0 0 calc(2 * var(--p)) rgba(255, 199, 44, .55); }
 .bagcard:not(.closed):active { transform: scale(.97); }
 .bagdetail .topbar .scr-title { flex: 0 1 auto; }

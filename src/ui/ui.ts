@@ -375,12 +375,11 @@ export function showHome() {
   const daily = ticketAvailable();
   // The gift button's streak number (none while the panel has the streak switched off).
   const sk = { n: streakShown() ? streakInfo().n : 0 };
-  const total = save.levelStars.reduce((a, b) => a + b, 0);
   const dots = Array.from({ length: Math.min(bag.len, 40) }, (_, i) => `<i class="${i < Math.round((bag.done * Math.min(bag.len, 40)) / bag.len) ? 'on' : ''}"></i>`).join('');
   scr.innerHTML = `
     <div class="topbar">${recordsOpen()
-      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${total}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
-      : `<button class="pill" data-go="levels" aria-label="${esc(t('levels'))}">${icon.star}<b>${total}</b></button>`}<div data-slot="coins"></div>
+      ? `<button class="pill recbtn" data-go="records" aria-label="${esc(t('records'))}">${icon.star}<b>${save.stars}</b><i class="sep" aria-hidden="true"></i><span class="tro">${icon.trophy}</span>${save.recNew.length ? '<i class="dot"></i>' : ''}</button>`
+      : `<button class="pill" data-go="cards" aria-label="${esc(t('bags'))}">${icon.star}<b>${save.stars}</b></button>`}<div data-slot="coins"></div>
       <span class="sp"></span><button class="round gift12 ${daily ? 'bob' : ''} ${sk.n ? 'n' : ''}" data-go="daily" aria-label="${esc(sk.n ? t('streakA11y', { n: sk.n }) : t('daily'))}">${icon.gift}${sk.n ? `<b>${sk.n}</b>` : ''}${daily ? '<i class="dot"></i>' : ''}</button><button class="round" data-go="settings" aria-label="${esc(t('settings'))}">${icon.gear}</button></div>
     <div class="home-body">
       <div class="hhead">${LOGO}
@@ -434,8 +433,8 @@ function homeCardHtml(stop: number, pop = -1) {
     : can ? `<button class="pcbuy can" data-go="piece">${esc(t('openWith', { n: num(cost) })).replace('★', icon.star)}</button>`
       : `<span class="pcbuy">${num(cost)} ${icon.star}</span>`;
   const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
-  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}</div></div>
-    <div class="hpcfoot ${b.cardDone ? 'done' : ''}"><b>${esc(b.cardDone ? t('postcardDone') : t('postcardLbl'))}</b><span class="segs">${segs}</span><em>${b.pieces}/${PIECES_PER_CITY}</em></div>`;
+  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}
+    <div class="hpcfoot ${b.cardDone ? 'done' : ''}"><b>${esc(b.cardDone ? t('postcardDone') : t('postcardLbl'))}</b><span class="segs">${segs}</span><em>${b.pieces}/${PIECES_PER_CITY}</em></div></div></div>`;
 }
 
 // ---------------------------------------------------------------- daily puzzle row (1.2.0)
@@ -876,6 +875,8 @@ function buildPiece(stop: number, from: 'home' | 'bag') {
   if (from === 'home') {
     const box = document.querySelector('#screen.home .hcard');
     if (box) box.innerHTML = homeCardHtml(stop, b.pieces);
+    // The top bar's stars are the ones to spend: show what is left.
+    document.querySelectorAll('#screen.home .topbar .pill:first-child b').forEach((el) => (el.textContent = String(save.stars)));
   } else showBag(stop, b.pieces);
   // "−7 ★" rises from the card.
   const card = document.querySelector('#screen .pcframe');
@@ -984,7 +985,6 @@ function showLevels(focus = save.level) {
   trackScreen('levels');
   const top = save.level;
   const cur = cityOf(top);
-  const total = save.levelStars.reduce((a, b) => a + b, 0);
   const W0 = 358;
   const section = (c: number) => {
     const b = bagState(c, save);
@@ -1027,7 +1027,7 @@ function showLevels(focus = save.level) {
   scr.hidden = false;
   scr.className = 'levels';
   scr.innerHTML = `
-    <div class="topbar"><h1 class="scr-title">${esc(t('levels'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${total}</b></span><div data-slot="coins"></div></div>
+    <div class="topbar"><h1 class="scr-title">${esc(t('levels'))}</h1><span class="sp"></span><span class="pill stars">${icon.star}<b>${save.stars}</b></span><div data-slot="coins"></div></div>
     <div class="lvscroll">${cities}</div>
     ${tabbar('levels')}`;
   renderTopBars();
