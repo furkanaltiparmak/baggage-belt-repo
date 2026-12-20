@@ -8,16 +8,17 @@ import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir,
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import {
-  BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, texturesStale, type Seat,
+  BAG_SCALE, CART_H, CART_W, COLORS, FONT, SEATS, SEATS_LONG, SEATS_MINI, SEATS_TRAILER, SEATS_VAN, makeTextures, shade, symbol, symFill, texturesStale, wantedLooks, type Seat,
 } from './textures.ts';
 import { symbolsOn } from './palette.ts';
 import { bake, BakedLayer } from './bake.ts';
 import { DESTINATIONS, t } from '../ui/i18n.ts';
-import { isFinale, themeFor, type Palette, type ThemeId } from './themes.ts';
-import { decorAbove, decorBelow, makeDecorTextures, makeTrail, preloadDecor, tapEffect, type DecorGeo, type TapId, type TrailId } from './decor.ts';
+import { isFinale } from '../core/cities.ts';
+import { BOARD, type Palette } from './board.ts';
+import { beltLook, makeBeltTextures, STANDARD_BELT, type BeltLook } from './beltLooks.ts';
+import type { Outfit } from '../core/cosmetics.ts';
+import { makeDecorTextures, makeTrail, tapEffect, type TapId, type TrailId } from './effects.ts';
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
-import { dockDecor, dockDecorDone } from './decor2.ts';
-import { stillDecor } from './still.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
 /** Tint of the glow under a cart that can go, and of a cart's body while it is blocked. */
@@ -103,7 +104,7 @@ interface Mover {
   segPos: number;
   speed: number;
   done: () => void;
-  /** Departure trail bought in the shop (decor.ts). */
+  /** Departure trail bought in the shop (effects.ts). */
   trail?: ReturnType<typeof makeTrail>;
 }
 
@@ -115,8 +116,10 @@ export class GameScene extends Phaser.Scene {
   lvl!: LevelDef;
   hooks!: SceneHooks;
   city = 0;
-  /** Apron theme and departure trail picked in the shop. */
-  themeId: ThemeId = 'apron';
+  /** Looks worn (core/cosmetics.ts): vehicle, bag, belt; '' = standard. */
+  look: Outfit = { car: '', bag: '', belt: '' };
+  private belt: BeltLook = STANDARD_BELT;
+  /** Departure trail and tap effect picked in the shop. */
   trailId: TrailId = 'none';
   tapId: TapId = 'none';
   /** This level is a city's big departure (gold lights, gold accent). */
@@ -125,7 +128,7 @@ export class GameScene extends Phaser.Scene {
   teach = true;
   /** Slow motion for design screenshots of moving carts (1 = normal; the game never changes it). */
   slow = 1;
-  /** This level's colours (themes.ts). */
+  /** The board colours (board.ts; a belt cosmetic recolours the belt). */
   pal!: Palette;
   private lay!: Layout;
 
@@ -150,7 +153,6 @@ export class GameScene extends Phaser.Scene {
   /** The dock bays as a picture, drawn again from dockLayer whenever the bays change (see bake.ts). */
   private dockBake!: BakedLayer;
   private dockLabels: Phaser.GameObjects.GameObject[] = [];
-  private dockDecorObjs: Phaser.GameObjects.GameObject[] = [];
   private dockCart: (number | null)[] = [];
   private dockFreeAt: number[] = [];
   private dockReadyAt: number[] = [];
@@ -195,8 +197,7 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(data: { level: LevelDef; hooks: SceneHooks; city: number; theme?: ThemeId; trail?: TrailId; tap?: TapId; finale?: boolean; teach?: boolean }) {
-    this.themeId = data.theme ?? 'apron';
+  init(data: { level: LevelDef; hooks: SceneHooks; city: number; look?: Outfit; trail?: TrailId; tap?: TapId; finale?: boolean; teach?: boolean }) {
     this.trailId = data.trail ?? 'none';
     this.tapId = data.tap ?? 'none';
     this.lvl = data.level;
@@ -205,7 +206,9 @@ export class GameScene extends Phaser.Scene {
     // A challenge level is never a city's big departure, whatever its number (ui.ts passes finale: false).
     this.finale = data.finale ?? isFinale(this.lvl.id);
     this.teach = data.teach ?? true;
-    this.pal = themeFor(this.lvl.id, this.lvl.tier, this.city, data.theme, this.finale);
+    this.look = data.look ?? { car: '', bag: '', belt: '' };
+    this.belt = beltLook(this.look.belt);
+    this.pal = { ...BOARD, ...this.belt.pal };
     this.sim = new Sim(this.lvl);
     // Send a tapped cart to a dock that is empty on screen right now, not one whose last cart is
     // still boarding or driving off (the rules already count that dock as free).
@@ -258,24 +261,17 @@ export class GameScene extends Phaser.Scene {
     this.fitView();
     this.scale.on(Phaser.Scale.Events.RESIZE, this.fitView, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.fitView, this));
-    // The layout is known before the level's art loads: some theme art is drawn to fit it (kz/themes.ts).
-    this.lay = this.layout();
-    this.layoutGarage();
-    preloadDecor(this, this.themeId, this.decorGeo());
     this.layH = this.view.H;
-    if (texturesStale(this)) makeTextures(this);
+    if (texturesStale(this, this.look)) makeTextures(this, this.look);
   }
 
   create() {
     this.lay = this.layout();
     this.layoutGarage();
     makeDecorTextures(this);
+    makeBeltTextures(this);
     makeKzFx(this, this.trailId, this.tapId);
     this.drawBackground();
-    // The theme's decor stops with "reduce motion" and in Low Power Mode (still.ts).
-    let n0 = this.children.list.length;
-    decorBelow(this, this.themeId, this.decorGeo());
-    const below = this.children.list.slice(n0);
     this.drawBelt();
     this.dockLayer = this.add.graphics();
     this.dockBake = new BakedLayer(this, this.dockLayer);
@@ -284,9 +280,6 @@ export class GameScene extends Phaser.Scene {
     this.drawGarage();
     for (const c of this.lvl.carts) this.makeCart(c.id);
     this.updateOpenLook();
-    n0 = this.children.list.length;
-    decorAbove(this, this.themeId, this.decorGeo());
-    stillDecor(this, below.concat(this.children.list.slice(n0)));
     for (let s = 0; s < this.sim.belt.length; s++) {
       const it = this.sim.belt[s];
       if (it) this.makeBag(it.uid, it.color, s);
@@ -418,16 +411,6 @@ export class GameScene extends Phaser.Scene {
   /** Frame around the garage grid, in cells. */
   private static readonly FRAME = 0.12;
 
-  /** Screen geometry for theme decorations (decor.ts). */
-  private decorGeo(): DecorGeo {
-    const { cols, rows } = this.lvl;
-    const pad = this.cs * GameScene.FRAME;
-    return {
-      L: this.view.L, W: this.view.R, H: this.view.H, barTop: this.lay.barTop, roadY: this.lay.roadY, beltTop: this.lay.beltTop, beltEnd: this.lay.beltEnd, dockTop: this.lay.dockTop, hoods: [BELT_X0, BELT_X1], hoodW: HOOD_W, hoodH: HOOD_H,
-      belt: { x0: BELT_X0, x1: BELT_X1, w: BELT_W, r: BELT_R },
-      garage: { x: this.gx0 - pad, y: this.gy0 - pad, w: cols * this.cs + pad * 2, h: rows * this.cs + pad * 2 },
-    };
-  }
 
   private layoutGarage() {
     const { cols, rows } = this.lvl;
@@ -510,16 +493,17 @@ export class GameScene extends Phaser.Scene {
 
 
   /** The horseshoe path, for stroking. */
-  private beltPath(g: Phaser.GameObjects.Graphics) {
+  private beltPath(g: Phaser.GameObjects.Graphics, off = 0) {
     const { beltTop: yt, beltEnd: ye } = this.lay;
-    const r = BELT_R;
+    // off: a line that far outside (negative: inside) the belt's centre line.
+    const x0 = BELT_X0 - off, x1 = BELT_X1 + off, top = yt - off, r = BELT_R + off;
     g.beginPath();
-    g.moveTo(BELT_X0, ye);
-    g.lineTo(BELT_X0, yt + r);
-    g.arc(BELT_X0 + r, yt + r, r, Math.PI, Math.PI * 1.5, false);
-    g.lineTo(BELT_X1 - r, yt);
-    g.arc(BELT_X1 - r, yt + r, r, -Math.PI / 2, 0, false);
-    g.lineTo(BELT_X1, ye);
+    g.moveTo(x0, ye);
+    g.lineTo(x0, top + r);
+    g.arc(x0 + r, top + r, r, Math.PI, Math.PI * 1.5, false);
+    g.lineTo(x1 - r, top);
+    g.arc(x1 - r, top + r, r, -Math.PI / 2, 0, false);
+    g.lineTo(x1, ye);
     g.strokePath();
   }
 
@@ -536,13 +520,38 @@ export class GameScene extends Phaser.Scene {
     this.beltPath(g);
     g.lineStyle(BELT_W - 16, this.pal.beltIn, 1);
     this.beltPath(g);
+    if (this.belt.bay.glow) {
+      // Neon: a soft white-lilac light along the belt's outer edge.
+      g.lineStyle(BELT_W + 20, this.pal.beltEdge, 0.08);
+      this.beltPath(g);
+      g.lineStyle(BELT_W + 12, this.pal.beltEdge, 0.12);
+      this.beltPath(g);
+      g.lineStyle(BELT_W + 8, this.pal.beltEdge, 1);
+      this.beltPath(g);
+      g.lineStyle(BELT_W, this.pal.belt, 1);
+      this.beltPath(g);
+      g.lineStyle(BELT_W - 16, this.pal.beltIn, 1);
+      this.beltPath(g);
+    }
     bake(this, g);
-    this.slats = Array.from({ length: Math.round(this.beltLen / 30) }, () => this.add.image(0, 0, 'slat').setTint(this.pal.slat));
+    const L = this.belt;
+    this.slats = Array.from({ length: Math.round(this.beltLen / L.slatGap) }, () => this.add.image(0, 0, L.slat).setTint(L.slatTint));
+    if (L.rails) {
+      // Rail: two thin steel rails over the ties (drawn once, above the moving ties).
+      const rails = this.add.graphics().setDepth(1);
+      for (const off of [-13, 13]) {
+        rails.lineStyle(5, 0x8e96a3, 1);
+        this.beltPath(rails, off);
+        rails.lineStyle(1.6, 0xdfe4ec, 1);
+        this.beltPath(rails, off - 1);
+      }
+      bake(this, rails);
+    }
     const hoods = this.add.graphics().setDepth(7);
     for (const x of [BELT_X0, BELT_X1]) {
       const y = this.lay.beltEnd;
       hoods.fillStyle(this.pal.hood, 1).fillRoundedRect(x - HOOD_W / 2, y - HOOD_H / 2, HOOD_W, HOOD_H, 8);
-      hoods.fillStyle(0xffc72c, 1);
+      hoods.fillStyle(this.belt.hoodStripe, 1);
       for (let k = 0; k < 5; k++) hoods.fillRect(x - HOOD_W / 2 + 8 + k * 12, y + HOOD_H / 2 - 12, 7, 5);
     }
     bake(this, hoods);
@@ -606,18 +615,13 @@ export class GameScene extends Phaser.Scene {
       o.destroy();
     });
     this.dockLabels = [];
-    // Theme pieces in the bays' background (a lantern, a heart…), under the carts that park there.
-    this.dockDecorObjs.forEach((o) => {
-      this.tweens.killTweensOf(o);
-      o.destroy();
-    });
-    this.dockDecorObjs = [];
     const n = this.visibleDocks();
     const w = this.dockW();
     const top = this.lay.dockTop;
     // Hazard stripe along the top of the bays.
     const x0 = 390 - (n * w) / 2 + 5, x1 = 390 + (n * w) / 2 - 5;
-    for (let x = x0, i = 0; x < x1; x += 20, i++) g.fillStyle(i % 2 ? 0x111318 : 0xffc72c, 1).fillRect(x, top - 8, Math.min(20, x1 - x), 8);
+    const bay = this.belt.bay;
+    for (let x = x0, i = 0; x < x1; x += 20, i++) g.fillStyle(bay.stripe[i % 2], 1).fillRect(x, top - 8, Math.min(20, x1 - x), 8);
     for (let d = 0; d < n; d++) {
       const p = this.dockPos(d);
       const locked = d >= this.sim.dockCount;
@@ -645,23 +649,45 @@ export class GameScene extends Phaser.Scene {
           this.dockLabels.push(bt);
         }
       } else {
-        this.dockDecorObjs.push(...dockDecor(this, this.themeId, x, top, ww, h, d));
         // The bay's floor: a faint wash of the bay colour, a little deeper at the back.
         const br = 20;
         g.fillStyle(this.pal.bay, 0.05).fillRoundedRect(x, top, ww, h, { tl: 0, tr: 0, bl: br, br });
         g.fillStyle(this.pal.bay, 0.05).fillRoundedRect(x + 6, top + h * 0.45, ww - 12, h * 0.55 - 6, { tl: 10, tr: 10, bl: br - 6, br: br - 6 });
-        g.lineStyle(5, this.pal.bay, 1);
-        g.beginPath();
-        g.moveTo(x, top);
-        g.lineTo(x, top + h - br);
-        g.arc(x + br, top + h - br, br, Math.PI, Math.PI / 2, true);
-        g.lineTo(x + ww - br, top + h);
-        g.arc(x + ww - br, top + h - br, br, Math.PI / 2, 0, true);
-        g.lineTo(x + ww, top);
-        g.strokePath();
+        const frame = () => {
+          g.beginPath();
+          g.moveTo(x, top);
+          g.lineTo(x, top + h - br);
+          g.arc(x + br, top + h - br, br, Math.PI, Math.PI / 2, true);
+          g.lineTo(x + ww - br, top + h);
+          g.arc(x + ww - br, top + h - br, br, Math.PI / 2, 0, true);
+          g.lineTo(x + ww, top);
+          g.strokePath();
+        };
+        if (bay.glow) {
+          g.lineStyle(14, bay.color, 0.1);
+          frame();
+        }
+        g.lineStyle(5, bay.color, 1);
+        frame();
+        if (bay.dash) {
+          // Dashed: short gaps cut into the frame in the floor's colour (hazard tape on rubber, planks on wood).
+          g.lineStyle(6, bay.color === 0xffc72c ? 0x111318 : this.pal.ground, 1);
+          for (let yy = top + 10; yy < top + h - br - 6; yy += 22) g.lineBetween(x, yy, x, yy + 7).lineBetween(x + ww, yy, x + ww, yy + 7);
+          for (let xx = x + br + 4; xx < x + ww - br - 6; xx += 22) g.lineBetween(xx, top + h, xx + 7, top + h);
+        }
+        if (bay.rivets) {
+          g.fillStyle(0x8c95a3, 1);
+          for (let yy = top + 14; yy < top + h - br; yy += 26) g.fillCircle(x, yy, 3.2).fillCircle(x + ww, yy, 3.2);
+        }
+        if (bay.bumpers) {
+          // Buffers where the frame starts, like the end of a track.
+          g.fillStyle(0x111318, 1).fillRoundedRect(x - 7, top - 2, 14, 12, 3).fillRoundedRect(x + ww - 7, top - 2, 14, 12, 3);
+          g.fillStyle(0xe5533c, 1).fillRoundedRect(x - 5, top, 10, 5, 2).fillRoundedRect(x + ww - 5, top, 10, 5, 2);
+        }
       }
       const offerLabel = locked && d === this.sim.dockCount;
-      const label = this.add.text(p.x, top + h - 18, offerLabel ? t('dockShort') : `R${d + 1}`, { fontFamily: FONT, fontSize: offerLabel ? '19px' : '24px', color: offerLabel ? '#FFC72C' : locked ? '#6B778E' : '#FFC72C', fontStyle: '700' }).setOrigin(0.5);
+      const bayHex = `#${bay.color.toString(16).padStart(6, '0')}`;
+      const label = this.add.text(p.x, top + h - 18, offerLabel ? t('dockShort') : `R${d + 1}`, { fontFamily: FONT, fontSize: offerLabel ? '19px' : '24px', color: offerLabel ? '#FFC72C' : locked ? '#6B778E' : bayHex, fontStyle: '700' }).setOrigin(0.5);
       this.dockLabels.push(label);
       if (animate && d === this.sim.dockCount - 1) {
         const fx = this.add.circle(p.x, p.y, 20, 0xffc72c, 0.9).setDepth(8);
@@ -669,9 +695,6 @@ export class GameScene extends Phaser.Scene {
         this.sparkle(p.x, p.y, [0xffc72c, 0xffffff], 14);
       }
     }
-    // The ornaments on the docks: shared glow, then they stop with the rest (reduce motion, Low Power Mode).
-    dockDecorDone(this, this.dockDecorObjs);
-    stillDecor(this, this.dockDecorObjs);
     this.dockBake.refresh();
   }
 
@@ -682,7 +705,7 @@ export class GameScene extends Phaser.Scene {
     const cs = this.cs;
     const pad = cs * GameScene.FRAME;
     const x0 = this.gx0 - pad, y0 = this.gy0 - pad, w = cols * cs + pad * 2, h = rows * cs + pad * 2;
-    // No garage floor of its own: the bays sit straight on the ground (no plate, shadow or frame in any theme).
+    // No garage floor of its own: the bays sit straight on the ground (no plate, shadow or frame).
     // Parking bays: soft rounded tiles a shade lighter than the floor, no painted lines.
     const inset = 4;
     g.fillStyle(this.pal.cellEdge, 0.3);
@@ -798,16 +821,24 @@ export class GameScene extends Phaser.Scene {
     const parts: Phaser.GameObjects.GameObject[] = [halo, beam, body, ...seats];
     // The "?" badge and the padlock are drawn only on carts that have them: each text is a canvas and
     // a texture of its own, and making two for every cart was the largest part of a level's opening.
-    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, hidden ? [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)] : []);
-    q.setVisible(hidden);
+    const covered = !!def.fog && hidden;
+    const q = this.add.container(0, kind === 'trailer' ? 0 : -36, hidden && !covered ? [this.add.image(0, 0, 'qmark-bg').setScale(1.1), this.add.text(0, 1, '?', { fontFamily: FONT, fontSize: '32px', color: '#F4F1E8', fontStyle: '700' }).setOrigin(0.5)] : []);
+    q.setVisible(hidden && !covered);
     parts.push(q);
+    // Covered vehicle (1.3.0, in place of the fog): a tarp over it hides its colour, its headlights and
+    // its way until its way out is clear. Its own texture per kind, the same in every vehicle look.
+    const tarp = covered ? this.add.image(0, 0, `cover-${kind}`) : null;
+    if (tarp) {
+      parts.push(tarp);
+      beam.setVisible(false);
+    }
     const lockText = def.lock > 0 ? this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5) : null;
     const lockUi = this.add.container(0, 0, lockText ? [this.add.image(0, 0, 'padlock').setScale(1.2), lockText] : []);
     lockUi.setVisible(def.lock > 0);
     lockUi.setRotation(-headingOf(def.dir));
     parts.push(lockUi);
     const c = this.add.container(p.x, p.y, parts);
-    c.setData({ id, body, beam, halo, seats, q, lockUi, lockText, filled: 0, open: null });
+    c.setData({ id, body, beam, halo, seats, q, lockUi, lockText, filled: 0, open: null, tarp });
     c.setScale(this.cartScale(id));
     c.setRotation(headingOf(def.dir));
     q.setRotation(-headingOf(def.dir));
@@ -815,13 +846,6 @@ export class GameScene extends Phaser.Scene {
     c.setInteractive({ useHandCursor: true });
     c.on('pointerdown', (ptr: Phaser.Input.Pointer) => this.onCanvas(ptr) && this.tapCart(id));
     this.carts.set(id, c);
-    if (def.fog && hidden) {
-      // Fog: a cloud hides the cart, its arrow and its colour until its way out is clear.
-      const cloud = this.add.image(p.x, p.y, 'fog').setDepth(3).setScale((this.cs * 1.15) / 108);
-      this.tweens.add({ targets: cloud, x: p.x + 3, duration: 1400 + (id % 4) * 200, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      c.setData('fog', cloud);
-      beam.setVisible(false);
-    }
     if (def.role === 1) {
       // Train plate: a hazard-striped base under tug + trailer, with a tow bar between them.
       const tr = this.lvl.carts[def.link];
@@ -1317,15 +1341,39 @@ export class GameScene extends Phaser.Scene {
     }
     (c.getData('body') as Phaser.GameObjects.Image).setTexture(`${this.kindOf(id)}-${def.color}`);
     (c.getData('q') as Phaser.GameObjects.Container).setVisible(false);
-    const cloud = c.getData('fog') as Phaser.GameObjects.Image | undefined;
-    if (cloud) {
-      (c.getData('beam') as Phaser.GameObjects.Image).setVisible(this.kindOf(id) !== 'trailer');
-      c.setData('fog', null);
-      this.tweens.killTweensOf(cloud);
-      this.tweens.add({ targets: cloud, scale: cloud.scale * 1.6, alpha: 0, duration: 360, ease: 'Quad.out', onComplete: () => cloud.destroy() });
+    const tarp = c.getData('tarp') as Phaser.GameObjects.Image | null;
+    if (tarp) {
+      c.setData('tarp', null);
+      this.blowTarp(c, tarp);
+      (c.getData('beam') as Phaser.GameObjects.Image).setVisible(this.kindOf(id) !== 'trailer' && this.dockCart.indexOf(id) < 0);
     }
     const s = c.scale;
     this.tweens.add({ targets: c, scale: s * 1.18, duration: 120, yoyo: true, ease: 'Quad.out' });
+  }
+
+  /**
+   * The tarp comes off: its ropes snap (a quick tug, 0–120 ms), it flies off to the top right turning
+   * over (120–420 ms) and fades while the vehicle shows. With "reduce motion" it only fades.
+   */
+  private blowTarp(c: Phaser.GameObjects.Container, tarp: Phaser.GameObjects.Image) {
+    // Out of the vehicle into the world, where it stood, so it can fly on its own.
+    const m = tarp.getWorldTransformMatrix();
+    const fly = this.add.image(m.tx, m.ty, tarp.texture.key).setRotation(c.rotation).setScale(c.scaleX, c.scaleY).setDepth(30);
+    c.remove(tarp, true);
+    if (REDUCED_MOTION) {
+      this.tweens.add({ targets: fly, alpha: 0, duration: 260, onComplete: () => fly.destroy() });
+      return;
+    }
+    const s = fly.scaleX;
+    this.tweens.chain({
+      targets: fly,
+      tweens: [
+        { scaleX: s * 1.06, scaleY: s * 0.95, duration: 60, ease: 'Quad.out', yoyo: true },
+        { x: fly.x + 150, y: fly.y - 240, rotation: fly.rotation + 2.6, scaleX: s * 0.75, scaleY: s * 0.75, duration: 300, ease: 'Quad.in' },
+        { alpha: 0, duration: 160 },
+      ],
+      onComplete: () => fly.destroy(),
+    });
   }
 
   private flyBagToCart(uid: number, cartId: number, seat: number) {
@@ -1719,7 +1767,7 @@ export class GameScene extends Phaser.Scene {
   setDockOffer(count: number, lockedAt: number) {
     if (count === this.dockOffer.count && lockedAt === this.dockOffer.lockedAt) return;
     this.dockOffer = { count, lockedAt };
-    // While a level is still loading (a theme's pictures not cached yet) the layer is the last level's,
+    // While a level is still loading (its scene not created yet) the layer is the last level's,
     // already destroyed: create() draws the docks with this offer then.
     if (this.dockLayer && this.sys.settings.status === Phaser.Scenes.RUNNING) this.drawDocks(false);
   }
@@ -1916,8 +1964,9 @@ export class WarmScene extends Phaser.Scene {
   }
 
   create() {
-    if (texturesStale(this)) makeTextures(this);
+    if (texturesStale(this, wantedLooks())) makeTextures(this, wantedLooks());
     makeDecorTextures(this);
+    makeBeltTextures(this);
     this.scene.stop();
   }
 }

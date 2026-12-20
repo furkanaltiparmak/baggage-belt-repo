@@ -37,6 +37,8 @@ export const icon = {
   clock: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g>'),
   trophy: svg('<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M9 18h6"/></g>'),
   again: svg('<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></g>'),
+  bagTab: svg('<path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="6" width="17" height="15" rx="3.5" fill="currentColor"/><path d="M8.5 6v15M15.5 6v15" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/>'),
+  flag: svg('<path d="M5 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 4h12l-2.5 4L17 12H5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'),
   okc: svg('<circle cx="12" cy="12" r="11" fill="#2FB37A"/><path d="M7 12.5l3.2 3L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'),
 };
 

@@ -4,6 +4,7 @@ import type { NotifyRules } from '../core/notifyPlan.ts';
 import { LANG, t } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
 import { parseDiscover, type DiscoverRules } from '../core/discover.ts';
+import { LOOK_PRICES, LOOKS, lookKind, type LookKind } from '../core/cosmetics.ts';
 
 
 /**
@@ -105,45 +106,35 @@ export function notifyRules(): NotifyRules | null {
   return daily || missed || (obj(n.streak) && streak) ? { daily, missed, streak } : null;
 }
 
-// ---------------------------------------------------------------- shop (themes and trails)
+// ---------------------------------------------------------------- shop (looks and effects)
 
-export type CosmKind = 'theme' | 'trail' | 'tap' | 'win';
+export type CosmKind = LookKind | 'trail' | 'tap' | 'win';
 /**
- * Built-in prices (same as the panel's defaults), used until the server has answered once.
- * `off`: on sale only once the panel switches it on (the seasonal set shipped ahead of time).
+ * Built-in prices (same as the panel's defaults), used until the server has answered once and
+ * whenever it cannot be reached. `off`: on sale only once the panel switches it on. 1.3.0: the apron
+ * themes left the catalog; the looks (core/cosmetics.ts: vehicles, bags, belts and sets) came in, on sale
+ * from the start, the 1.3.0 set marked new.
  */
 export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean; new?: boolean }[] = [
-  { id: 'theme:apron', kind: 'theme', price: 0 }, { id: 'theme:sunrise', kind: 'theme', price: 1500 },
-  { id: 'theme:tropic', kind: 'theme', price: 2000 }, { id: 'theme:snow', kind: 'theme', price: 2000 },
-  { id: 'theme:xmas', kind: 'theme', price: 2500 }, { id: 'theme:retro', kind: 'theme', price: 2500 },
-  { id: 'theme:neon', kind: 'theme', price: 3000 },
+  ...LOOKS.map((id) => ({ id, kind: lookKind(id)!, price: LOOK_PRICES[id], new: true })),
   { id: 'trail:none', kind: 'trail', price: 0 }, { id: 'trail:confetti', kind: 'trail', price: 800 },
   { id: 'trail:stars', kind: 'trail', price: 1000 }, { id: 'trail:contrail', kind: 'trail', price: 1200 },
   { id: 'trail:fireworks', kind: 'trail', price: 1500 },
   // Second set: in the app ahead of time, off until the panel switches each one on.
-  { id: 'theme:lunar', kind: 'theme', price: 2500, off: true }, { id: 'theme:valentine', kind: 'theme', price: 2000, off: true },
-  { id: 'theme:ramadan', kind: 'theme', price: 2500, off: true }, { id: 'theme:sakura', kind: 'theme', price: 2000, off: true },
-  { id: 'theme:spring', kind: 'theme', price: 2000, off: true }, { id: 'theme:beach', kind: 'theme', price: 2000, off: true },
-  { id: 'theme:autumn', kind: 'theme', price: 2000, off: true }, { id: 'theme:halloween', kind: 'theme', price: 2500, off: true },
-  { id: 'theme:aurora', kind: 'theme', price: 3000, off: true }, { id: 'theme:space', kind: 'theme', price: 3000, off: true },
   { id: 'trail:hearts', kind: 'trail', price: 1000, off: true }, { id: 'trail:sakura', kind: 'trail', price: 1000, off: true },
   { id: 'trail:leaves', kind: 'trail', price: 1000, off: true }, { id: 'trail:snow', kind: 'trail', price: 1200, off: true },
   { id: 'trail:bubbles', kind: 'trail', price: 1200, off: true }, { id: 'trail:rainbow', kind: 'trail', price: 1500, off: true },
   { id: 'tap:none', kind: 'tap', price: 0 }, { id: 'tap:sparkle', kind: 'tap', price: 800, off: true }, { id: 'tap:ripple', kind: 'tap', price: 800, off: true },
   { id: 'win:confetti', kind: 'win', price: 0 }, { id: 'win:balloons', kind: 'win', price: 1500, off: true }, { id: 'win:lanterns', kind: 'win', price: 1500, off: true },
-  // 1.2.0 set (docs/design/kozmetik-seti.md): off until the panel switches each one on; `new` marks
-  // the newest set (showcase, "NEW" labels; the panel can override it per item).
-  { id: 'theme:vip', kind: 'theme', price: 2000, off: true, new: true }, { id: 'theme:istanbul', kind: 'theme', price: 2500, off: true, new: true },
-  { id: 'theme:cappadocia', kind: 'theme', price: 2500, off: true, new: true }, { id: 'theme:paris', kind: 'theme', price: 2500, off: true, new: true },
-  { id: 'theme:amsterdam', kind: 'theme', price: 2000, off: true, new: true },
-  { id: 'trail:flaps', kind: 'trail', price: 1500, off: true, new: true }, { id: 'trail:tags', kind: 'trail', price: 1200, off: true, new: true },
-  { id: 'trail:runway', kind: 'trail', price: 1500, off: true, new: true },
-  { id: 'tap:stamp', kind: 'tap', price: 800, off: true, new: true }, { id: 'tap:focus', kind: 'tap', price: 600, off: true, new: true },
-  { id: 'win:fireworks', kind: 'win', price: 2000, off: true, new: true }, { id: 'win:boarding', kind: 'win', price: 1800, off: true, new: true },
-  { id: 'win:tags', kind: 'win', price: 1500, off: true, new: true },
+  // 1.2.0 effects (docs/design/kozmetik-seti.md): off until the panel switches each one on.
+  { id: 'trail:flaps', kind: 'trail', price: 1500, off: true }, { id: 'trail:tags', kind: 'trail', price: 1200, off: true },
+  { id: 'trail:runway', kind: 'trail', price: 1500, off: true },
+  { id: 'tap:stamp', kind: 'tap', price: 800, off: true }, { id: 'tap:focus', kind: 'tap', price: 600, off: true },
+  { id: 'win:fireworks', kind: 'win', price: 2000, off: true }, { id: 'win:boarding', kind: 'win', price: 1800, off: true },
+  { id: 'win:tags', kind: 'win', price: 1500, off: true },
 ];
 /** Owned by everyone, always. */
-export const FREE_ITEMS = ['theme:apron', 'trail:none', 'tap:none', 'win:confetti'];
+export const FREE_ITEMS = ['trail:none', 'tap:none', 'win:confetti'];
 
 export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null; isNew: boolean }
 export interface ShopState { items: ShopItem[]; sale: { id: number; ends: number; banner: string } | null }
@@ -169,6 +160,16 @@ export function shopState(): ShopState {
 export function discover(): DiscoverRules {
   const s = liveSettings().shop as { discover?: unknown } | undefined;
   return parseDiscover(s?.discover, CATALOG.map((c) => c.id));
+}
+
+/** Coins for a finished bag (label and postcard both done) when the panel does not say. */
+export const BAG_REWARD_DEFAULT = 300;
+
+/** Coins a finished bag gives (1.3.0, panel `bagReward`, top level or under `shop`): 0 to 100 000, else the default. */
+export function bagReward(): number {
+  const l = liveSettings();
+  const v = l.bagReward ?? (l.shop as { bagReward?: unknown } | undefined)?.bagReward;
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100_000 ? (v as number) : BAG_REWARD_DEFAULT;
 }
 
 // ---------------------------------------------------------------- weekly challenge

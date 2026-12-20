@@ -79,7 +79,21 @@ export function beforeCity(s: string, lang: Lang): string {
   else if (lang === 'es') s = s.replace(/\bde \u0001El /g, 'del ');
   else if (lang === 'it') s = s.replace(/\bdi \u0001Il /g, 'del ').replace(/\bda \u0001Il /g, 'dal ');
   else if (lang === 'pt') s = s.replace(/\bde \u0001(?=(Rio|Cairo)\b)/g, 'do \u0001').replace(/\bde \u0001(?=Cidade )/g, 'da \u0001');
+  else if (lang === 'tr') s = s.replace(/\u0001([^\u0001']+)'(in|i)\b/g, (_, name: string, sfx: string) => `${name}'${trSuffix(name, sfx === 'in' ? 'gen' : 'acc')}`);
   return s.replace(/\u0001/g, '');
+}
+
+/**
+ * Turkish case ending after a name, by vowel harmony: accusative "Paris'i", "İstanbul'u", "Tokyo'yu";
+ * genitive "Paris'in", "Roma'nın". The strings write {city}'i or {city}'in; this picks the right one.
+ */
+export function trSuffix(name: string, kind: 'acc' | 'gen'): string {
+  const low = name.toLocaleLowerCase('tr');
+  const vowels = [...low].filter((ch) => 'aıoueiöü'.includes(ch));
+  const last = vowels.at(-1) ?? 'e';
+  const v = 'aı'.includes(last) ? 'ı' : 'ei'.includes(last) ? 'i' : 'ou'.includes(last) ? 'u' : 'ü';
+  const endsVowel = 'aıoueiöü'.includes(low.at(-1) ?? '');
+  return kind === 'acc' ? (endsVowel ? 'y' : '') + v : (endsVowel ? 'n' : '') + v + 'n';
 }
 
 /** Numbers with the language's digit grouping (1.000 / 1,000 / 1 000). */

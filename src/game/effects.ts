@@ -1,15 +1,7 @@
-// Shop cosmetics drawn by the game scene (version 1.1): apron theme decorations and the trail a
-// cart leaves while it drives from the garage to its dock and off the map. Nothing here touches the rules or covers
-// what the player reads: decorations sit on the ground, the road, the belt covers and the garage
-// frame; falling snow is faint and lets every tap through.
+// Shop effects drawn by the game scene: the trail a cart leaves while it drives from the garage to
+// its dock and off the map, and the effect when a cart is tapped. Nothing here touches the rules or
+// covers what the player reads. (Apron themes and their decorations were removed in 1.3.0.)
 import Phaser from 'phaser';
-import { bake } from './bake.ts';
-import { blinkLights } from './blink.ts';
-import type { ThemeId } from './themes.ts';
-import { ART_FOR, DECOR_ART } from './decorArt.ts';
-import { ART_FOR2, DECOR_ART2 } from './decorArt2.ts';
-import { decorAbove2, decorBelow2, isNewTheme } from './decor2.ts';
-import { isKzTheme, kzAbove, kzBelow, kzPreload } from './kz/themes.ts';
 import { isKzTrail, KZ_TAPS, KZ_TRAILS, KzTrail, type KzTapId, type KzTrailId } from './kz/fx.ts';
 
 export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks'
@@ -19,43 +11,9 @@ export type TrailId = 'none' | 'confetti' | 'stars' | 'contrail' | 'fireworks'
   | KzTrailId;
 export const TRAILS: TrailId[] = ['none', 'confetti', 'stars', 'contrail', 'fireworks', 'hearts', 'sakura', 'leaves', 'snow', 'bubbles', 'rainbow', ...KZ_TRAILS];
 
-/** Where things are on screen, from the scene's layout. */
-export interface DecorGeo {
-  /**
-   * The screen's left and right edges and its height, in game units. The board's stage runs from
-   * x 0 to 780 (centre 390); a wider screen shows more ground on both sides (L below 0, W above 780).
-   */
-  L: number;
-  W: number;
-  H: number;
-  /** Top of the booster buttons. */
-  barTop: number;
-  roadY: number;
-  beltTop: number;
-  beltEnd: number;
-  dockTop: number;
-  hoods: number[];
-  hoodW: number;
-  hoodH: number;
-  belt: { x0: number; x1: number; w: number; r: number };
-  /** The garage with its frame. */
-  garage: { x: number; y: number; w: number; h: number };
-}
-
 const BAG = [0xe5533c, 0x3d8bf2, 0xf4c430, 0x2fb37a, 0x9b6bf0, 0xff8a1f, 0xf27cb4, 0x2cc5d6];
 
-/** Queues the theme's artwork (decorArt.ts); call from the scene's preload. */
-export function preloadDecor(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
-  if (isKzTheme(theme)) return kzPreload(s, theme, geo);
-  const keys = [...(ART_FOR[theme] ?? []), ...(ART_FOR2[theme] ?? []), ...(theme === 'beach' ? ['dc-waves'] : [])];
-  for (const key of keys) {
-    if (s.textures.exists(key)) continue;
-    const a = DECOR_ART[key] ?? DECOR_ART2[key];
-    s.load.svg(key, a.url, { width: a.w * 2, height: a.h * 2 });
-  }
-}
-
-/** Small textures the decorations and trails use (made once per game). */
+/** Small textures the trails and tap effects use (made once per game). */
 export function makeDecorTextures(s: Phaser.Scene) {
   if (s.textures.exists('fx-dot')) return;
   const g = s.make.graphics({ x: 0, y: 0 }, false);
@@ -93,171 +51,6 @@ export function makeDecorTextures(s: Phaser.Scene) {
   g.clear().lineStyle(2, 0xffffff, 0.95).strokeCircle(12, 12, 10).fillStyle(0xffffff, 0.18).fillCircle(12, 12, 9).fillStyle(0xffffff, 0.85).fillCircle(8, 8, 2.5);
   g.generateTexture('fx-bubble', 24, 24);
   g.destroy();
-}
-
-const rnd = (seed: number) => {
-  let x = seed;
-  return () => ((x = (x * 16807) % 2147483647) / 2147483647);
-};
-
-/** A horizontal strip of a tiling texture (art is drawn at 2× for sharpness). */
-function strip(s: Phaser.Scene, key: string, x: number, y: number, w: number, h: number, depth: number, flipY = false) {
-  const t = s.add.tileSprite(x, y, w, h, key).setOrigin(0, flipY ? 0 : 1).setDepth(depth);
-  t.setTileScale(h / (DECOR_ART[key].h * 2));
-  if (flipY) t.setFlipY(true);
-  return t;
-}
-const img = (s: Phaser.Scene, key: string, x: number, y: number, scale: number, depth: number) =>
-  s.add.image(x, y, key).setScale(scale / 2).setDepth(depth);
-
-/** Snow banks along both edges of the road. */
-function roadDrifts(s: Phaser.Scene, geo: DecorGeo) {
-  strip(s, 'dc-drift', geo.L, geo.roadY - 14, geo.W - geo.L, 30, 0.6);
-  strip(s, 'dc-drift', geo.L, geo.roadY + 14, geo.W - geo.L, 26, 0.6, true);
-}
-
-/** Falling snowflakes: slow, faint, and never in the way of a tap. */
-function snowfall(s: Phaser.Scene, geo: DecorGeo, every: number) {
-  s.add.particles(0, 0, 'dc-flake', {
-    x: { min: geo.L - 20, max: geo.W + 20 }, y: -20, lifespan: 16000, speedY: { min: 34, max: 70 }, speedX: { min: -18, max: 18 },
-    scale: { min: 0.12, max: 0.32 }, alpha: { min: 0.45, max: 0.85 }, rotate: { min: 0, max: 360 }, frequency: every, quantity: 1, advance: 14000,
-  }).setDepth(40);
-}
-
-/** Points along the inner edge of the belt's horseshoe, every `step` units. */
-function beltInner(geo: DecorGeo, step: number) {
-  const { x0, x1, w, r } = geo.belt;
-  const off = w / 2 + 7;
-  const xl = x0 + off, xr = x1 - off, yt = geo.beltTop + off, ye = geo.beltEnd - 26, rr = Math.max(8, r - off + 20);
-  const pts: [number, number][] = [];
-  for (let y = ye; y > yt + rr; y -= step) pts.push([xl, y]);
-  for (let x = xl + rr; x < xr - rr; x += step) pts.push([x, yt]);
-  for (let y = yt + rr; y < ye; y += step) pts.push([xr, y]);
-  return pts;
-}
-
-/** Decorations under the belt, garage and carts. Call right after the background. */
-export function decorBelow(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
-  if (isKzTheme(theme)) return kzBelow(s, theme, geo);
-  if (isNewTheme(theme)) return decorBelow2(s, theme, geo);
-  const g = s.add.graphics();
-  const r = rnd(7);
-  const { L, W, H, roadY } = geo;
-  /** First x at or left of L on a row of things every `step` units that has one at `x0`. */
-  const from = (x0: number, step: number) => x0 - Math.max(0, Math.ceil((x0 - L) / step)) * step;
-  if (theme === 'snow' || theme === 'xmas') {
-    if (theme === 'xmas') {
-      // Candy-cane road: white dashes between the red ones.
-      for (let x = from(40, 68); x < W; x += 68) g.fillStyle(0xf4f1e8, 1).fillRect(x, roadY - 3, 28, 6);
-    }
-  } else if (theme === 'sunrise') {
-    // Light rays from a low sun at the right end of the road, a skyline at the bottom, drifting clouds.
-    const sx = W - 18, sy = roadY + 6;
-    for (let i = 0; i < 9; i++) {
-      const a = Math.PI + 0.25 + i * 0.3;
-      g.fillStyle(0xffb35c, 0.07).fillTriangle(sx, sy, sx + Math.cos(a - 0.07) * 900, sy + Math.sin(a - 0.07) * 900, sx + Math.cos(a + 0.07) * 900, sy + Math.sin(a + 0.07) * 900);
-    }
-    for (let i = 20; i > 0; i--) g.fillStyle(0xffb35c, 0.03).fillCircle(sx, sy, 40 + i * 9);
-    g.fillStyle(0xffd27a, 1).fillCircle(sx, sy, 40);
-    img(s, 'dc-skyline', 390, H - 75, 1, 0).setAlpha(0.95);
-    // Wider screen: the skyline goes on mirrored (its ends meet).
-    if (L < 0) for (const x of [390 - 780, 390 + 780]) img(s, 'dc-skyline', x, H - 75, 1, 0).setAlpha(0.95).setFlipX(true);
-    for (let i = 0; i < 3; i++) {
-      const c = img(s, 'dc-cloud', 60 + i * 300, H - 190 - (i % 2) * 40, 0.9 + (i % 2) * 0.3, 0);
-      s.tweens.add({ targets: c, x: c.x + 140, duration: 26000 + i * 4000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    }
-  } else if (theme === 'tropic') {
-    // Sand along the road, sea waves at the bottom, flowers on the verge.
-    for (const [y, dir] of [[roadY - 20, -1], [roadY + 20, 1]] as const) {
-      g.fillStyle(0xd9c08a, 0.55);
-      g.beginPath();
-      g.moveTo(L, y);
-      for (let x = from(0, 20); x <= W; x += 20) g.lineTo(x, y + dir * (8 + Math.sin(x / 37) * 4));
-      g.lineTo(W, y);
-      g.closePath();
-      g.fillPath();
-    }
-    // Palm fronds behind the garage, peeking out round its corners and swaying.
-    const spots: [number, number, number, number][] = [
-      [L - 10, geo.garage.y + geo.garage.h + 46, -0.5, 1.15], [W + 10, geo.garage.y + geo.garage.h + 46, Math.PI + 0.5, 1.15],
-      [L - 14, geo.roadY + 40, 0.15, 0.95], [W + 14, geo.roadY + 40, Math.PI - 0.15, 0.95],
-    ];
-    spots.forEach(([x, y, a, sc], k) => {
-      const f = s.add.container(x, y).setRotation(a);
-      for (let j = -1; j <= 1; j++) f.add(s.add.image(0, 0, j ? 'dc-frond2' : 'dc-frond').setOrigin(0, 0.5).setScale((sc - Math.abs(j) * 0.12) / 2).setRotation(j * 0.42));
-      s.tweens.add({ targets: f, rotation: a + 0.07, duration: 2400 + k * 300, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-    });
-    const w = strip(s, 'dc-waves', L, H - 120, W - L, 60, 0);
-    s.tweens.add({ targets: w, tilePositionX: 160 * 2, duration: 9000, repeat: -1 });
-    for (let x = L + 26; x < W; x += 70 + r() * 30) {
-      img(s, r() > 0.5 ? 'dc-hibiscus' : 'dc-hibiscus2', x, roadY - 36, 0.6, 0);
-      img(s, r() > 0.5 ? 'dc-hibiscus' : 'dc-hibiscus2', x + 30, roadY + 36, 0.55, 0);
-    }
-  } else if (theme === 'retro') {
-    const cx = geo.garage.x + geo.garage.w / 2, cy = geo.garage.y + geo.garage.h / 2;
-    for (let i = 0; i < 24; i += 2) {
-      const a1 = (i / 24) * Math.PI * 2, a2 = ((i + 1) / 24) * Math.PI * 2;
-      g.fillStyle(0xe07a2f, 0.1).fillTriangle(cx, cy, cx + Math.cos(a1) * 1400, cy + Math.sin(a1) * 1400, cx + Math.cos(a2) * 1400, cy + Math.sin(a2) * 1400);
-    }
-    for (const y of [roadY - 26, roadY + 20]) for (let x = from(0, 24), k = 0; x < W; x += 12, k++) g.fillStyle(k % 2 ? 0x1c150d : 0xff9f1c, 1).fillRect(x, y, 12, 6);
-  } else if (theme === 'neon') {
-    g.lineStyle(1, 0x37e0ff, 0.12);
-    for (let x = from(0, 52); x <= W; x += 52) g.lineBetween(x, 0, x, H);
-    for (let y = 0; y <= H; y += 52) g.lineBetween(L, y, W, y);
-    for (const [w, a] of [[16, 0.08], [8, 0.18]] as const) g.lineStyle(w, 0x37e0ff, a).lineBetween(L, roadY - 20, W, roadY - 20).lineBetween(L, roadY + 20, W, roadY + 20);
-  }
-  bake(s, g);
-}
-
-/** Decorations above the garage: belt-cover caps, frame trims, lights, weather. Call after the carts. */
-export function decorAbove(s: Phaser.Scene, theme: ThemeId, geo: DecorGeo) {
-  if (isKzTheme(theme)) return kzAbove(s, theme, geo);
-  if (isNewTheme(theme)) return decorAbove2(s, theme, geo);
-  const { L, W } = geo;
-  const r = rnd(11);
-  const gr = geo.garage;
-  if (theme === 'snow' || theme === 'xmas') {
-    roadDrifts(s, geo);
-    for (const x of geo.hoods) img(s, 'dc-hoodcap', x, geo.beltEnd - geo.hoodH / 2 - 8, 1, 8);
-    if (theme === 'snow') {
-      strip(s, 'dc-icicles', geo.belt.x0 + geo.belt.w / 2 + 4, geo.beltTop + geo.belt.w / 2 + 2, geo.belt.x1 - geo.belt.x0 - geo.belt.w - 8, 26, 1, true);
-      snowfall(s, geo, 180);
-    } else {
-      // Gifts in the corners (no garland or frame on the garage), blinking lights round the docks.
-      img(s, 'dc-gift', L + 30, gr.y + gr.h - 10, 1, 6);
-      img(s, 'dc-gift2', W - 30, gr.y + gr.h - 16, 0.9, 6);
-      const colors = [0xe5533c, 0xffd34d, 0x2fb37a, 0x3d8bf2];
-      blinkLights(s, 'dc-bulb', beltInner(geo, 34).map(([x, y], k) => ({ x, y, tint: colors[k % 4] })), { scale: 0.4, depth: 7, from: 1, to: 0.35, dur: 650 });
-      snowfall(s, geo, 420);
-    }
-  } else if (theme === 'sunrise') {
-    for (let i = 0; i < 3; i++) {
-      const bg = s.add.graphics().setDepth(30);
-      bg.lineStyle(3, 0x24131f, 0.8).beginPath();
-      bg.moveTo(-10, 0).lineTo(0, 6).lineTo(10, 0).strokePath();
-      bg.setPosition(L - 40 - i * 34, geo.roadY - 70 + i * 14);
-      const b = bake(s, bg);
-      s.tweens.add({ targets: b, x: W + 60, duration: 16000, delay: i * 600, repeat: -1, repeatDelay: 7000 });
-      s.tweens.add({ targets: b, scaleY: 0.5, duration: 260, yoyo: true, repeat: -1 });
-    }
-  } else if (theme === 'tropic') {
-    img(s, 'dc-hibiscus', L + 26, gr.y + gr.h + 8, 0.8, 7);
-    img(s, 'dc-hibiscus2', W - 26, gr.y + gr.h + 4, 0.75, 7);
-  } else if (theme === 'retro') {
-    const g = s.add.graphics().setDepth(1);
-    for (let x = gr.x + 14; x < gr.x + gr.w - 8; x += 28) for (const y of [gr.y + 6, gr.y + gr.h - 6]) g.fillStyle(0xc8a165, 0.9).fillCircle(x, y, 3);
-    for (let y = gr.y + 14; y < gr.y + gr.h - 8; y += 28) for (const x of [gr.x + 6, gr.x + gr.w - 6]) g.fillStyle(0xc8a165, 0.9).fillCircle(x, y, 3);
-    bake(s, g);
-  } else if (theme === 'neon') {
-    const pink = s.add.graphics().setDepth(1);
-    pink.lineStyle(10, 0xff4fd8, 0.12).strokeRoundedRect(geo.hoods[0] - 40, geo.beltTop - 40, geo.hoods[1] - geo.hoods[0] + 80, geo.beltEnd - geo.beltTop + 60, 40);
-    bake(s, pink);
-    // A neon sign under the garage that flickers now and then.
-    const sign = s.add.text(390, gr.y + gr.h + 46, 'DEPARTURES', { fontFamily: '"Barlow Condensed", sans-serif', fontSize: '44px', fontStyle: '700', color: '#ffd6f6' })
-      .setOrigin(0.5).setDepth(1).setStroke('#ff4fd8', 4).setShadow(0, 0, '#ff4fd8', 18, true, true);
-    s.tweens.add({ targets: sign, alpha: 0.35, duration: 90, yoyo: true, repeat: 2, repeatDelay: 60, loop: -1, loopDelay: 4200 });
-  }
-  void r;
 }
 
 /** Effect when a cart is tapped, and the celebration when a level is won (shop "Effects"). */

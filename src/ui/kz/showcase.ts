@@ -2,8 +2,7 @@
 // (5). Only markup and small helpers: the shop sheet itself (ui.ts showShop) wires the buttons.
 import './shop.css';
 import type { ShopItem } from '../../services/panel.ts';
-import { featuredId, newLabel, unseenNew, type DiscoverRules } from '../../core/discover.ts';
-import { clipHtml } from './video.ts';
+import { featuredId, isLookKind, newLabel, unseenNew, type DiscoverRules } from '../../core/discover.ts';
 
 export interface ShowcaseCtx {
   items: ShopItem[];
@@ -18,29 +17,29 @@ export interface ShowcaseCtx {
   /** Price button of the featured card (the shop's own look). */
   priceBtn: (it: ShopItem) => string;
   canTry: (id: string) => boolean;
-  /** The item's still picture (a theme without a clip). */
+  /** The item's big picture (a look: a small piece of the play screen). */
   art: (id: string) => string;
-  tx: { featured: string; newThemes: string; newEffects: string; allThemes: string; seeAll: string; coins: string; allPacks: string; tryShort: string };
+  tx: { featured: string; newLooks: string; newEffects: string; allLooks: string; seeAll: string; coins: string; allPacks: string; tryShort: string };
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Featured card → new themes → new effects → all themes → two coin packs. */
+/** Featured card → new looks → new effects → all looks → two coin packs. (1.3.0: looks where themes were; no clips.) */
 export function showcaseHtml(c: ShowcaseCtx): string {
   const on = c.items.filter((i) => i.on || c.owns(i.id));
   const fid = featuredId(c.rules.showcase, c.items, c.owns);
   const f = fid ? c.items.find((i) => i.id === fid) : undefined;
   const feat = f ? `<div class="kzfeat" data-item="${f.id}" role="group" aria-label="${esc(c.name(f.id))}">
-      <div class="kzf-art">${clipHtml(f.id, c.rules.showcase?.video !== false) || c.art(f.id)}<span class="kzf-tag">${esc(c.tx.featured)}</span></div>
+      <div class="kzf-art">${c.art(f.id)}<span class="kzf-tag">${esc(c.tx.featured)}</span></div>
       <div class="kzf-foot"><b>${esc(c.name(f.id))}</b><span class="kzf-btns">${c.canTry(f.id) && !c.owns(f.id) ? `<button class="kzf-try" data-try="${f.id}">${esc(c.tx.tryShort)}</button>` : ''}${c.priceBtn(f)}</span></div>
     </div>` : '';
   const row = (title: string, list: ShopItem[], more = '') => list.length
     ? `<div class="kzsec"><h3 class="cs-sec">${esc(title)}</h3>${more}</div><div class="kzrow">${list.map(c.card).join('')}</div>` : '';
   const newOnes = on.filter((i) => i.isNew && i.id !== fid);
   return `${feat}
-    ${row(c.tx.newThemes, newOnes.filter((i) => i.kind === 'theme'))}
-    ${row(c.tx.newEffects, newOnes.filter((i) => i.kind !== 'theme'))}
-    ${row(c.tx.allThemes, on.filter((i) => i.kind === 'theme' && !i.isNew && i.id !== fid), `<button class="kzmore" data-tab-s="themes">${esc(c.tx.seeAll)} ›</button>`)}
+    ${row(c.tx.newLooks, newOnes.filter((i) => isLookKind(i.kind) && !c.owns(i.id)).slice(0, 8), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} ›</button>`)}
+    ${row(c.tx.newEffects, newOnes.filter((i) => !isLookKind(i.kind)))}
+    ${row(c.tx.allLooks, on.filter((i) => isLookKind(i.kind) && !i.isNew && i.id !== fid), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} ›</button>`)}
     <div class="kzsec"><h3 class="cs-sec">${esc(c.tx.coins)}</h3></div>
     <div class="shoplist">${c.coinRows}</div>
     <button class="link kzpacks" data-tab-s="coins">${esc(c.tx.allPacks)} ›</button>`;
