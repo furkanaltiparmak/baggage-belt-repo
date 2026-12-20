@@ -1,4 +1,4 @@
-// Baggage Belt server, on Railway with PostgreSQL: anonymous gameplay statistics and the admin panel.
+// Tug & Tag (formerly Baggage Belt) server, on Railway with PostgreSQL: anonymous gameplay statistics and the admin panel.
 //
 //   POST /e            events from the game: {"events": [...]} (see src/services/analytics.ts)
 //   GET  /levels.json  levels published from the panel; the game downloads them at launch
@@ -314,7 +314,7 @@ const port = Number(process.env.PORT ?? 8080);
 server.listen(port, () => console.log(`listening on ${port}`));
 // Levels left in the generation queue by a restart (a deploy) carry on by themselves.
 void runQueue(db);
-// Automatic opening of the next city (Şehirler page setting; does nothing while it is off).
+// Automatic opening of the next city (Duraklar page setting; does nothing while it is off).
 const autoTick = () => autoOpen(db).catch((e) => console.error('auto open failed:', e?.message ?? e));
 setTimeout(autoTick, 30_000).unref();
 setInterval(autoTick, 5 * 60 * 1000).unref();

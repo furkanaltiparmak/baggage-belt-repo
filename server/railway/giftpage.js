@@ -95,7 +95,7 @@ export async function giftPage(db, url) {
         ${num('crane', 'Vinç', GIFT_LIMITS.booster, 'adet')}
         ${num('sorter', 'Ayırıcı', GIFT_LIMITS.booster, 'adet')}
         ${num('dock', 'Rampa', GIFT_LIMITS.booster, 'adet')}
-        ${settingRow({ label: 'Oyuncuya not', help: `İsteğe bağlı, en çok ${GIFT_LIMITS.note} karakter. Oyuncunun dilinde yaz; oyunda "Baggage Belt ekibi" imzasıyla görünür.`, wide: true, control: `<textarea name="note" maxlength="${GIFT_LIMITS.note}" rows="3" style="width:min(380px,100%);resize:vertical" aria-label="Oyuncuya not"></textarea>` })}
+        ${settingRow({ label: 'Oyuncuya not', help: `İsteğe bağlı, en çok ${GIFT_LIMITS.note} karakter. Oyuncunun dilinde yaz; oyunda "Tug & Tag ekibi" imzasıyla görünür (1.2.0 ve öncesinde "Baggage Belt ekibi").`, wide: true, control: `<textarea name="note" maxlength="${GIFT_LIMITS.note}" rows="3" style="width:min(380px,100%);resize:vertical" aria-label="Oyuncuya not"></textarea>` })}
         ${settingRow({ label: 'Kendine not', help: 'Yalnızca panelde görünür (örneğin "destek maili, 12 Ara").', control: `<input name="label" maxlength="${GIFT_LIMITS.label}" aria-label="Kendine not" style="width:min(380px,100%)">` })}
         <div class="setfoot"><span class="muted small">Oyuncu bir sonraki açılışta görür. En az bir ödül seçilmeli.</span><button class="primary">Gönder</button></div>`, { badge: '<span class="muted small">Her hediye bir kez alınır</span>' })}
       </form>

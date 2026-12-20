@@ -45,7 +45,7 @@ export async function autoOpenOn(db) {
 }
 
 /**
- * Automatic opening (Şehirler page setting): when the furthest player has at most one open city
+ * Automatic opening (Duraklar page setting): when the furthest player has at most one open city
  * left after theirs and the next city is published but closed, open it and note it for Uyarılar.
  * Runs every few minutes from server.js; does nothing while the setting is off.
  */
@@ -56,7 +56,7 @@ export async function autoOpen(db) {
   if (!rw || rw.after.length > 1 || !rw.ready) return null;
   const c = rw.ready;
   const lo = a.open + 1;
-  const reason = `en ileri oyuncu ${rw.lv}. bölümde (${rw.city.name}), önünde ${rw.after.length ? '1 açık şehir' : 'açık şehir'} ${rw.after.length ? 'kalmıştı' : 'yoktu'}.`;
+  const reason = `en ileri oyuncu ${rw.lv}. bölümde (${rw.city.name}), önünde ${rw.after.length ? '1 açık durak' : 'açık durak'} ${rw.after.length ? 'kalmıştı' : 'yoktu'}.`;
   const r = await openLevels(db, c.end, `Otomatik açıldı: ${c.name}`);
   if (!r.ok) return null;
   await db.query('INSERT INTO auto_open_log (ts, city, lo, hi, version, reason) VALUES ($1, $2, $3, $4, $5, $6)', [now(), c.name, lo, c.end, r.v, reason]);
@@ -79,20 +79,20 @@ export async function alerts(db) {
   // ---- cities: automatic openings of the last days, then the furthest player's runway
   const auto = (await db.query('SELECT * FROM auto_open_log WHERE ts > $1 ORDER BY ts DESC', [t - 3 * 86400])).rows;
   for (const r of auto) {
-    items.push({ level: 'done', title: 'Şehir otomatik açıldı', text: `${r.city} (${r.lo}–${r.hi}) ${when(Number(r.ts))} oyunculara açıldı (yayın v${r.version}). Sebep: ${r.reason}`, href: '/groups', link: 'Şehirler' });
+    items.push({ level: 'done', title: 'Durak otomatik açıldı', text: `${r.city} (${r.lo}–${r.hi}) ${when(Number(r.ts))} oyunculara açıldı (yayın v${r.version}). Sebep: ${r.reason}`, href: '/groups', link: 'Duraklar' });
   }
   const rw = await runway(db, a, plan);
   if (rw && rw.after.length <= 1) {
     const { lv, city: c, after, near, ready } = rw;
     const on = await autoOpenOn(db);
-    const left = after.length ? `Ondan sonra yalnızca 1 açık şehir var: ${after[0].name} (${after[0].start}–${Math.min(after[0].end, a.open)} açık). Önünde ${a.open - lv} bölüm kaldı.` : `Bulunduğu şehirden sonra açık şehir yok; ${a.open}. bölümde oyun bitiyor (önünde ${a.open - lv} bölüm).`;
-    const next = ready ? (on ? `${ready.name} hazır; otomatik açma açık, birkaç dakika içinde açılacak.` : `${ready.name} hazır, yalnızca açılmayı bekliyor (otomatik açma kapalı).`) : 'Yeni şehir üretip yayınlama ve açma zamanı.';
+    const left = after.length ? `Ondan sonra yalnızca 1 açık durak var: ${after[0].name} (${after[0].start}–${Math.min(after[0].end, a.open)} açık). Önünde ${a.open - lv} bölüm kaldı.` : `Bulunduğu duraktan sonra açık durak yok; ${a.open}. bölümde oyun bitiyor (önünde ${a.open - lv} bölüm).`;
+    const next = ready ? (on ? `${ready.name} hazır; otomatik açma açık, birkaç dakika içinde açılacak.` : `${ready.name} hazır, yalnızca açılmayı bekliyor (otomatik açma kapalı).`) : 'Yeni durak üretip yayınlama ve açma zamanı.';
     items.push({
       level: after.length ? 'yellow' : 'red',
-      title: after.length ? 'Oyuncular son açık şehre yaklaşıyor' : 'Bir oyuncu son açık şehirde',
+      title: after.length ? 'Oyuncular son açık durağa yaklaşıyor' : 'Bir oyuncu son açık durakta',
       text: `En ileri oyuncu ${lv}. bölümde (${c.name}). ${left}${near > 1 ? ` ${plural(near, 'oyuncu')} bu durumda.` : ''} ${next}`,
       href: ready ? `/groups?c=${ready.idx}` : '/groups',
-      link: ready ? `${ready.name} şehrine git` : 'Şehirler',
+      link: ready ? `${ready.name} durağına git` : 'Duraklar',
     });
   }
 
@@ -117,14 +117,14 @@ export async function alerts(db) {
   // ---- generation and drafts
   if (q && q.pending && !q.running) {
     const c = cityOf(q.lo);
-    items.push({ level: 'yellow', title: 'Bölüm üretimi yarıda kaldı', text: `${q.label}: ${q.done} / ${q.total} bölüm${q.error ? ` (${q.error})` : ''}. Kaldığı yerden devam ettir ya da vazgeç.`, href: c ? `/groups?c=${c.idx}` : '/groups', link: 'Şehre git' });
+    items.push({ level: 'yellow', title: 'Bölüm üretimi yarıda kaldı', text: `${q.label}: ${q.done} / ${q.total} bölüm${q.error ? ` (${q.error})` : ''}. Kaldığı yerden devam ettir ya da vazgeç.`, href: c ? `/groups?c=${c.idx}` : '/groups', link: 'Durağa git' });
   }
   const drafts = Number((await db.query('SELECT COUNT(*) AS n FROM level_drafts')).rows[0].n);
   if (drafts && !(q && q.running)) {
-    items.push({ level: 'info', title: 'Yayınlanmayı bekleyen taslaklar', text: `${plural(drafts, 'bölüm')} taslakta. Yayınlanmadıkça oyunculara gitmez ve şehir açılamaz.`, href: '/releases', link: 'Yayınlar' });
+    items.push({ level: 'info', title: 'Yayınlanmayı bekleyen taslaklar', text: `${plural(drafts, 'bölüm')} taslakta. Yayınlanmadıkça oyunculara gitmez ve durak açılamaz.`, href: '/releases', link: 'Yayınlar' });
   }
   if (planUnpublished(a, plan)) {
-    items.push({ level: 'info', title: 'Şehir planında yayınlanmamış değişiklik', text: 'Bir şehrin adı, uzunluğu ya da uçuş kodu değişti; yayınlanınca oyuna gider.', href: '/releases', link: 'Yayınlar' });
+    items.push({ level: 'info', title: 'Durak planında yayınlanmamış değişiklik', text: 'Bir durağın adı, uzunluğu ya da uçuş kodu değişti; yayınlanınca oyuna gider.', href: '/releases', link: 'Yayınlar' });
   }
 
   // ---- challenge

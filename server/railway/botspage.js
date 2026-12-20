@@ -82,7 +82,7 @@ export async function botsPage(db) {
       ${real.rows.map((r) => `<tr><td><a href="/editor?lv=${r.lv}">${r.lv}</a></td><td>${r.bot ? esc(botName(r.bot)) : '–'}</td><td><b>%${esc(r.real)}</b></td>${BOTS.map((b) => `<td>${r.bots?.[b.id] === undefined ? '–' : `%${esc(r.bots[b.id])}`}</td>`).join('')}<td>${esc(r.tries)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
-  const body = `${header('Botlar', 'Bölüm zorluğunu ölçen test oyuncuları. Şehir ve bölüm üretirken hangisinin hakem olacağını seçersin; motor o botun rampa ve bant sınırlarının dışına çıkmaz.')}
+  const body = `${header('Botlar', 'Bölüm zorluğunu ölçen test oyuncuları. Durak ve bölüm üretirken hangisinin hakem olacağını seçersin; motor o botun rampa ve bant sınırlarının dışına çıkmaz.')}
     <div class="bots-grid">${cards}</div>
     <p class="muted small" style="margin-top:10px">Referans tablolarında koyu satırlar botun sınırları içindeki ayarlar; yeşil oranlar o bölüm türünün ×1 hedef aralığında. Rampa ve bant azaldıkça bölüm zorlaşır.</p>
     <h2>Gerçek oyuncularla karşılaştırma</h2>${realHtml}

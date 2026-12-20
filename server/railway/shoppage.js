@@ -1,4 +1,5 @@
-// Cosmetics shop ("Mağaza"): apron themes and driving trails the game sells for coins (1.1 on).
+// Cosmetics shop ("Mağaza"): looks (vehicle, suitcase, belt, sets; 1.3.0) and effects the game sells for coins.
+// Apron themes were sold from 1.1 to 1.2.0 and are gone in Tug & Tag (see LEGACY_THEMES).
 // Here: which items are on sale and their prices, and campaigns (a date range with lower prices
 // or free items and a banner). Sent with /levels.json as {shop: {items, sale}}; the game reports
 // "cosm" events ({id, act: "buy" | "claim" | "use", price}). A free item claimed during a campaign
@@ -6,30 +7,39 @@
 import { LANG_TR, LANGS } from './editor.js';
 import { badge, empty, esc, flashOf, header, helpBox, numField, page, saveBar, setCard, settingRow, since, tabOf, tabs, toggle } from './ui.js';
 
+// Tug & Tag (1.3.0): themes are gone from the game, so they left the catalog (LEGACY_THEMES, below,
+// keeps them only for older apps). Effects stay. New cosmetics: vehicle skins, suitcase patterns,
+// belt styles and sets of three; the game uses the same ids. `off` keeps an item out of the shop
+// until it is switched on here, as with the 1.2.0 set; `new` drives the game's NEW dot and tag.
 export const CATALOG = [
-  { id: 'theme:apron', kind: 'Tema', name: 'Gece Apronu', base: 0, fixed: true },
-  { id: 'theme:sunrise', kind: 'Tema', name: 'Gün Doğumu', base: 1500 },
-  { id: 'theme:tropic', kind: 'Tema', name: 'Tropik', base: 2000 },
-  { id: 'theme:snow', kind: 'Tema', name: 'Karlı Apron', base: 2000 },
-  { id: 'theme:xmas', kind: 'Tema', name: 'Yeni Yıl', base: 2500 },
-  { id: 'theme:retro', kind: 'Tema', name: 'Retro', base: 2500 },
-  { id: 'theme:neon', kind: 'Tema', name: 'Neon Şehir', base: 3000 },
+  { id: 'set-retro', kind: 'Set', name: 'Retro', base: 2800, parts: ['car-old', 'bag-leather', 'belt-wood'], new: true, v: '1.3' },
+  { id: 'set-cargo', kind: 'Set', name: 'Kargo', base: 3500, parts: ['car-cargo', 'bag-metal', 'belt-roller'], new: true, v: '1.3' },
+  { id: 'set-toy', kind: 'Set', name: 'Oyuncak', base: 2500, parts: ['car-toy', 'bag-dots', 'belt-rubber'], new: true, v: '1.3' },
+  { id: 'set-night', kind: 'Set', name: 'Gece yarışı', base: 4000, parts: ['car-race', 'bag-sticker', 'belt-neon'], new: true, v: '1.3' },
+  { id: 'car-old', kind: 'Araç', name: 'Eski model', base: 1500, new: true, v: '1.3' },
+  { id: 'car-toy', kind: 'Araç', name: 'Oyuncak araba', base: 1500, new: true, v: '1.3' },
+  { id: 'car-van', kind: 'Araç', name: 'Retro minibüs', base: 2000, new: true, v: '1.3' },
+  { id: 'car-vip', kind: 'Araç', name: 'Altın VIP', base: 3000, new: true, v: '1.3' },
+  { id: 'car-cargo', kind: 'Araç', name: 'Kargo kamyoneti', base: 2000, new: true, v: '1.3' },
+  { id: 'car-race', kind: 'Araç', name: 'Yarış arabası', base: 2500, new: true, v: '1.3' },
+  { id: 'car-offroad', kind: 'Araç', name: 'Arazi aracı', base: 2500, new: true, v: '1.3' },
+  { id: 'bag-leather', kind: 'Valiz', name: 'Deri', base: 1000, new: true, v: '1.3' },
+  { id: 'bag-plaid', kind: 'Valiz', name: 'Ekose', base: 800, new: true, v: '1.3' },
+  { id: 'bag-sticker', kind: 'Valiz', name: 'Çıkartmalı', base: 1000, new: true, v: '1.3' },
+  { id: 'bag-metal', kind: 'Valiz', name: 'Metal', base: 1200, new: true, v: '1.3' },
+  { id: 'bag-straw', kind: 'Valiz', name: 'Hasır', base: 800, new: true, v: '1.3' },
+  { id: 'bag-dots', kind: 'Valiz', name: 'Puantiye', base: 800, new: true, v: '1.3' },
+  { id: 'belt-rubber', kind: 'Bant', name: 'Kauçuk', base: 800, new: true, v: '1.3' },
+  { id: 'belt-wood', kind: 'Bant', name: 'Ahşap', base: 1000, new: true, v: '1.3' },
+  { id: 'belt-roller', kind: 'Bant', name: 'Makaralı', base: 1200, new: true, v: '1.3' },
+  { id: 'belt-rail', kind: 'Bant', name: 'Ray', base: 1200, new: true, v: '1.3' },
+  { id: 'belt-neon', kind: 'Bant', name: 'Neon', base: 1500, new: true, v: '1.3' },
+  // Effects: as before (the second set and the 1.2.0 set start off; switched on here).
   { id: 'trail:none', kind: 'Sürüş izi', name: 'Standart', base: 0, fixed: true },
   { id: 'trail:confetti', kind: 'Sürüş izi', name: 'Konfeti', base: 800 },
   { id: 'trail:stars', kind: 'Sürüş izi', name: 'Yıldız yağmuru', base: 1000 },
   { id: 'trail:contrail', kind: 'Sürüş izi', name: 'Uçak izi', base: 1200 },
   { id: 'trail:fireworks', kind: 'Sürüş izi', name: 'Havai fişek', base: 1500 },
-  // Second set, shipped ahead of time: off until switched on here (seasonal ones when their time comes).
-  { id: 'theme:lunar', kind: 'Tema', name: 'Ay Yeni Yılı', base: 2500, off: true },
-  { id: 'theme:valentine', kind: 'Tema', name: 'Sevgililer Günü', base: 2000, off: true },
-  { id: 'theme:ramadan', kind: 'Tema', name: 'Ramazan Gecesi', base: 2500, off: true },
-  { id: 'theme:sakura', kind: 'Tema', name: 'Sakura', base: 2000, off: true },
-  { id: 'theme:spring', kind: 'Tema', name: 'Bahar Şenliği', base: 2000, off: true },
-  { id: 'theme:beach', kind: 'Tema', name: 'Plaj', base: 2000, off: true },
-  { id: 'theme:autumn', kind: 'Tema', name: 'Sonbahar', base: 2000, off: true },
-  { id: 'theme:halloween', kind: 'Tema', name: 'Cadılar Bayramı', base: 2500, off: true },
-  { id: 'theme:aurora', kind: 'Tema', name: 'Kuzey Işıkları', base: 3000, off: true },
-  { id: 'theme:space', kind: 'Tema', name: 'Uzay İstasyonu', base: 3000, off: true },
   { id: 'trail:hearts', kind: 'Sürüş izi', name: 'Kalpler', base: 1000, off: true },
   { id: 'trail:sakura', kind: 'Sürüş izi', name: 'Sakura yaprakları', base: 1000, off: true },
   { id: 'trail:leaves', kind: 'Sürüş izi', name: 'Sonbahar yaprakları', base: 1000, off: true },
@@ -42,20 +52,43 @@ export const CATALOG = [
   { id: 'win:confetti', kind: 'Kutlama', name: 'Konfeti (standart)', base: 0, fixed: true },
   { id: 'win:balloons', kind: 'Kutlama', name: 'Balonlar', base: 1500, off: true },
   { id: 'win:lanterns', kind: 'Kutlama', name: 'Uçan fenerler', base: 1500, off: true },
-  // 1.2.0 set (docs/design/kozmetik-seti.md): off until switched on here; `new` drives the game's YENİ dot and tag.
-  { id: 'theme:vip', kind: 'Tema', name: 'VIP Salon', base: 2000, off: true, new: true },
-  { id: 'theme:istanbul', kind: 'Tema', name: 'İstanbul: Boğaz Gecesi', base: 2500, off: true, new: true },
-  { id: 'theme:cappadocia', kind: 'Tema', name: 'Kapadokya Şafağı', base: 2500, off: true, new: true },
-  { id: 'theme:paris', kind: 'Tema', name: 'Paris: Bulvar Gecesi', base: 2500, off: true, new: true },
-  { id: 'theme:amsterdam', kind: 'Tema', name: 'Amsterdam: Kanal Boyu', base: 2000, off: true, new: true },
-  { id: 'trail:flaps', kind: 'Sürüş izi', name: 'Pano Harfleri', base: 1500, off: true, new: true },
-  { id: 'trail:tags', kind: 'Sürüş izi', name: 'Bagaj Etiketleri', base: 1200, off: true, new: true },
-  { id: 'trail:runway', kind: 'Sürüş izi', name: 'Pist Işıkları', base: 1500, off: true, new: true },
-  { id: 'tap:stamp', kind: 'Dokunma efekti', name: 'Pasaport Damgası', base: 800, off: true, new: true },
-  { id: 'tap:focus', kind: 'Dokunma efekti', name: 'Hedef Köşeleri', base: 600, off: true, new: true },
-  { id: 'win:fireworks', kind: 'Kutlama', name: 'Şehir Üstünde Havai Fişek', base: 2000, off: true, new: true },
-  { id: 'win:boarding', kind: 'Kutlama', name: 'Biniş Kartı', base: 1800, off: true, new: true },
-  { id: 'win:tags', kind: 'Kutlama', name: 'Etiket Yağmuru', base: 1500, off: true, new: true },
+  { id: 'trail:flaps', kind: 'Sürüş izi', name: 'Pano Harfleri', base: 1500, off: true, new: true, v: '1.2' },
+  { id: 'trail:tags', kind: 'Sürüş izi', name: 'Bagaj Etiketleri', base: 1200, off: true, new: true, v: '1.2' },
+  { id: 'trail:runway', kind: 'Sürüş izi', name: 'Pist Işıkları', base: 1500, off: true, new: true, v: '1.2' },
+  { id: 'tap:stamp', kind: 'Dokunma efekti', name: 'Pasaport Damgası', base: 800, off: true, new: true, v: '1.2' },
+  { id: 'tap:focus', kind: 'Dokunma efekti', name: 'Hedef Köşeleri', base: 600, off: true, new: true, v: '1.2' },
+  { id: 'win:fireworks', kind: 'Kutlama', name: 'Şehir Üstünde Havai Fişek', base: 2000, off: true, new: true, v: '1.2' },
+  { id: 'win:boarding', kind: 'Kutlama', name: 'Biniş Kartı', base: 1800, off: true, new: true, v: '1.2' },
+  { id: 'win:tags', kind: 'Kutlama', name: 'Etiket Yağmuru', base: 1500, off: true, new: true, v: '1.2' },
+];
+/**
+ * Themes, for apps up to 1.2.0 only. Those apps fall back to their own catalog for any id missing
+ * here, which would put the first set back on sale, so each is still sent, always off (owned ones
+ * keep working there). Not shown for sale in the panel; their sales stay visible for the refund.
+ */
+export const LEGACY_THEMES = [
+  { id: 'theme:apron', kind: 'Tema', name: 'Gece Apronu', base: 0, fixed: true },
+  { id: 'theme:sunrise', kind: 'Tema', name: 'Gün Doğumu', base: 1500 },
+  { id: 'theme:tropic', kind: 'Tema', name: 'Tropik', base: 2000 },
+  { id: 'theme:snow', kind: 'Tema', name: 'Karlı Apron', base: 2000 },
+  { id: 'theme:xmas', kind: 'Tema', name: 'Yeni Yıl', base: 2500 },
+  { id: 'theme:retro', kind: 'Tema', name: 'Retro', base: 2500 },
+  { id: 'theme:neon', kind: 'Tema', name: 'Neon Şehir', base: 3000 },
+  { id: 'theme:lunar', kind: 'Tema', name: 'Ay Yeni Yılı', base: 2500 },
+  { id: 'theme:valentine', kind: 'Tema', name: 'Sevgililer Günü', base: 2000 },
+  { id: 'theme:ramadan', kind: 'Tema', name: 'Ramazan Gecesi', base: 2500 },
+  { id: 'theme:sakura', kind: 'Tema', name: 'Sakura', base: 2000 },
+  { id: 'theme:spring', kind: 'Tema', name: 'Bahar Şenliği', base: 2000 },
+  { id: 'theme:beach', kind: 'Tema', name: 'Plaj', base: 2000 },
+  { id: 'theme:autumn', kind: 'Tema', name: 'Sonbahar', base: 2000 },
+  { id: 'theme:halloween', kind: 'Tema', name: 'Cadılar Bayramı', base: 2500 },
+  { id: 'theme:aurora', kind: 'Tema', name: 'Kuzey Işıkları', base: 3000 },
+  { id: 'theme:space', kind: 'Tema', name: 'Uzay İstasyonu', base: 3000 },
+  { id: 'theme:vip', kind: 'Tema', name: 'VIP Salon', base: 2000 },
+  { id: 'theme:istanbul', kind: 'Tema', name: 'İstanbul: Boğaz Gecesi', base: 2500 },
+  { id: 'theme:cappadocia', kind: 'Tema', name: 'Kapadokya Şafağı', base: 2500 },
+  { id: 'theme:paris', kind: 'Tema', name: 'Paris: Bulvar Gecesi', base: 2500 },
+  { id: 'theme:amsterdam', kind: 'Tema', name: 'Amsterdam: Kanal Boyu', base: 2000 },
 ];
 const BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 
@@ -77,7 +110,9 @@ const DISCOVER_NUMS = [
   ['buyHint', 'minLevel', 1, 5000, 'Hatırlatma: en düşük bölüm'],
   ['newDot', 'newDays', 1, 60, 'YENİ etiketi: gün'],
 ];
-const isTheme = (id) => BY_ID.get(id)?.kind === 'Tema' && !BY_ID.get(id).fixed;
+const THEME_IDS = new Set(LEGACY_THEMES.filter((c) => !c.fixed).map((c) => c.id));
+/** Gift themes (Keşif) are for apps up to 1.2.0, which still have themes. */
+const isTheme = (id) => THEME_IDS.has(id);
 const isItem = (id) => BY_ID.has(id) && !BY_ID.get(id).fixed;
 
 /** Clean discovery settings from any stored value: unknown or bad fields fall back to the defaults. */
@@ -115,17 +150,26 @@ CREATE TABLE IF NOT EXISTS shop_campaigns (
   created BIGINT NOT NULL
 );`;
 
-/** Catalog with saved overrides: {id: {on, price, new?}}. */
+/**
+ * Catalog with saved overrides: {id: {on, price, new?, parts?}}. Themes follow, always off (fixed
+ * Gece Apronu on), so apps up to 1.2.0 stop selling them instead of falling back to their own catalog.
+ */
 async function items(db) {
   const r = (await db.query("SELECT value FROM app_settings WHERE key = 'shop'")).rows[0]?.value ?? {};
-  return Object.fromEntries(CATALOG.map((c) => {
+  const legacy = LEGACY_THEMES.map((c) => [c.id, c.fixed ? { on: true, price: 0 } : { on: false, price: c.base, new: false }]);
+  return Object.fromEntries([...CATALOG.map((c) => {
     const o = r[c.id] ?? {};
     const price = c.fixed ? 0 : Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base;
     // `new` is sent as true or false for every sold item, so the panel can also take the mark off
     // (without it the game would fall back to its own catalog's mark).
     const isNew = typeof o.new === 'boolean' ? o.new : !!c.new;
-    return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price, ...(c.fixed ? {} : { new: isNew }) }];
-  }));
+    return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price, ...(c.fixed ? {} : { new: isNew }), ...(c.parts ? { parts: c.parts } : {}) }];
+  }), ...legacy]);
+}
+
+/** Sets that cost as much as their parts or more (the design says a set is cheaper): [set, parts total]. */
+function dearSets(it) {
+  return CATALOG.filter((c) => c.parts).map((c) => [c, c.parts.reduce((t, p) => t + (it[p]?.price ?? 0), 0)]).filter(([c, sum]) => it[c.id].price >= sum);
 }
 
 const stateOf = (c, t = now()) => (t < c.starts ? 'zamanlandı' : t > c.ends ? 'bitti' : 'yayında');
@@ -149,8 +193,9 @@ export async function shopForGame(db) {
 }
 
 const SHOP_TABS = [['', 'Ürünler'], ['kesif', 'Keşif'], ['kampanyalar', 'Kampanyalar']];
-const KIND_ORDER = ['Tema', 'Sürüş izi', 'Dokunma efekti', 'Kutlama'];
-const KIND_PLURAL = { Tema: 'Temalar', 'Sürüş izi': 'Sürüş izleri', 'Dokunma efekti': 'Dokunma efektleri', Kutlama: 'Kutlamalar' };
+const KIND_ORDER = ['Set', 'Araç', 'Valiz', 'Bant', 'Sürüş izi', 'Dokunma efekti', 'Kutlama'];
+const KIND_PLURAL = { Set: 'Setler', Araç: 'Araç kılıkları', Valiz: 'Valiz desenleri', Bant: 'Bant ve rampa', 'Sürüş izi': 'Sürüş izleri', 'Dokunma efekti': 'Dokunma efektleri', Kutlama: 'Kutlamalar' };
+const NAME_OF = new Map(CATALOG.map((c) => [c.id, c.name]));
 const SHOP_CSS = `<style>
 .fbar .seg{flex-wrap:wrap}
 .shopt td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -171,12 +216,14 @@ document.querySelectorAll('[name=sf]').forEach(function(r){r.addEventListener('c
 export async function shopPage(db, url) {
   const tab = tabOf(url, SHOP_TABS.map(([k]) => k));
   const it = await items(db);
-  const [camps, stats] = await Promise.all([
+  const [camps, stats, legacy] = await Promise.all([
     db.query('SELECT * FROM shop_campaigns ORDER BY starts DESC LIMIT 30'),
     db.query(`SELECT data->>'id' AS id, COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'buy') AS bought,
-        COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'claim') AS claimed, COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'use') AS used,
+        COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'claim') AS claimed, COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'use') AS used, COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'gift') AS gifted,
         SUM((data->>'price')::int) FILTER (WHERE data->>'act' = 'buy') AS coins FROM events WHERE name = 'cosm' GROUP BY 1`),
+    db.query(`SELECT COUNT(DISTINCT pid) AS p, COALESCE(SUM((data->>'price')::int), 0) AS coins FROM events WHERE name = 'cosm' AND data->>'act' = 'buy' AND data->>'id' LIKE 'theme:%'`),
   ]);
+  const legacyBought = Number(legacy.rows[0]?.p ?? 0), legacyCoins = Number(legacy.rows[0]?.coins ?? 0);
   const st = new Map(stats.rows.map((r) => [r.id, r]));
   const cid = Number(url.searchParams.get('c')) || null;
   const edit = cid ? camps.rows.find((c) => c.id === cid) : null;
@@ -185,7 +232,7 @@ export async function shopPage(db, url) {
   const onCount = sold.filter((c) => it[c.id].on).length;
   const d = await discover(db);
   const dOn = Object.values(d).filter((x) => x && typeof x === 'object' && x.on).length;
-  const head = header('Mağaza', 'Jetonla satılan temalar ve efektler: satış, fiyat, keşif ve kampanyalar.', {
+  const head = header('Mağaza', 'Jetonla satılan görünümler (setler, araç, valiz, bant) ve efektler: satış, fiyat, keşif ve kampanyalar.', {
     tabs: tabs('/shop', [['', 'Ürünler', `${onCount}/${sold.length}`], ['kesif', 'Keşif', `${dOn}/5`], ['kampanyalar', 'Kampanyalar', camps.rows.length || undefined]], tab),
   }) + (live ? `<p class="lead" style="padding:0;margin:0 0 14px">${badge('green', 'oyunda')} Kampanya: <b>${esc(live.name)}</b>, ${esc(when(live.ends))} tarihine kadar.</p>` : '');
 
@@ -195,7 +242,7 @@ export async function shopPage(db, url) {
       const s = st.get(c.id) ?? {};
       const sale = live?.prices?.[c.id];
       const cur = it[c.id];
-      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.new ? ` ${badge('info', '1.2 seti', 'Oyunun 1.2 sürümüyle gelen set; eski sürümler göstermez.')}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}</td>
+      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.v ? ` ${badge('info', `${c.v} seti`, `Oyunun ${c.v} sürümüyle gelir; eski sürümler göstermez.`)}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}${c.parts ? `<div class="muted small">${c.parts.map((p) => esc(NAME_OF.get(p) ?? p)).join(' + ')} · tek tek ${c.parts.reduce((t, p) => t + it[p].price, 0).toLocaleString('tr-TR')} jeton${it[c.id].price >= c.parts.reduce((t, p) => t + it[p].price, 0) ? ` ${badge('yellow', 'parçalardan ucuz değil')}` : ''}</div>` : ''}</td>
         <td data-label="Satışta">${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${cur.on ? 'checked' : ''}>satışta</label>`}</td>
         <td data-label="Fiyat">${c.fixed ? '<span class="muted">ücretsiz</span>' : numField({ name: `price_${c.id}`, value: cur.price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true })}</td>
         <td data-label="Kampanyada">${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? badge('green', 'ücretsiz') : `<s class="muted">${cur.price}</s> <b>${sale}</b>`}</td>
@@ -211,28 +258,32 @@ export async function shopPage(db, url) {
         <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
       <div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Ürün</th><th>Satış</th><th>Fiyat</th><th>Şu an kampanyada</th><th>YENİ</th><th class="n">Satın alan</th><th class="n">Ücretsiz alan</th><th class="n">Kullanan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${groups}</tbody></table></div></div>
       ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Fiyatları kaydet' })}
-    </form>${SHOP_FILTER}`;
+    </form>${SHOP_FILTER}
+    <details class="panel" style="margin-top:16px"><summary><b>Eski temalar</b> <span class="muted small">satışta değil · ${legacyBought} oyuncu jetonla almış, ${legacyCoins.toLocaleString('tr-TR')} jeton</span></summary>
+      <p class="muted small" style="margin:8px 0 10px">Temalar Tug &amp; Tag (1.3.0) ile oyundan kalktı. 1.2.0 ve öncesine hâlâ "satışta değil" diye gönderilir: o sürümlerde yeni tema alınamaz, alınmış olan kullanılmaya devam eder. Jetonla alanlara iade Hediye gönder sayfasından yapılır.</p>
+      <div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Tema</th><th class="n">Satın alan</th><th class="n">Hediye alan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${LEGACY_THEMES.filter((c) => !c.fixed).map((c) => { const x = st.get(c.id) ?? {}; return `<tr><td data-label="Tema">${esc(c.name)}</td><td class="n" data-label="Satın alan">${Number(x.bought ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Hediye alan">${Number(x.gifted ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Harcanan jeton">${Number(x.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`; }).join('')}</tbody></table></div>
+    </details>`;
   } else if (tab === 'kesif') {
     const numIn = (part, k, unit) => {
       const [, , lo, hi, label] = DISCOVER_NUMS.find((x) => x[0] === part && x[1] === k);
       return numField({ name: `${part}_${k}`, value: d[part][k], unit, min: lo, max: hi, step: 1, required: true, extra: { 'aria-label': label } });
     };
     const sel = (name, value, list, none) => `<select name="${name}">${none ? `<option value="" ${value === '' ? 'selected' : ''}>${esc(none)}</option>` : ''}${list.map((c) => `<option value="${c.id}" ${c.id === value ? 'selected' : ''}>${esc(c.name)} (${esc(c.kind)})</option>`).join('')}</select>`;
-    const themes = CATALOG.filter((c) => isTheme(c.id));
+    const themes = LEGACY_THEMES.filter((c) => isTheme(c.id));
     const chk = (name, on, text) => `<label class="tick"><input type="checkbox" name="${name}" value="1" ${on ? 'checked' : ''}>${esc(text)}</label>`;
     const D = DISCOVER_DEFAULTS;
     body = `<div class="settings-grid"><form method="post" action="/shop/discover" id="kesif" data-savebar>
-      <p class="muted" style="margin:0 0 12px">Oyuncuların temaları ve efektleri bulması. Her biri ayrı açılıp kapanır; kapalı olan bugünkü davranışa döner. ${since('1.2')}</p>
+      <p class="muted" style="margin:0 0 12px">Oyuncuların görünümleri ve efektleri bulması. Her biri ayrı açılıp kapanır; kapalı olan bugünkü davranışa döner. ${since('1.2')} Hediye tema ve hatırlatma temalarla çalışır; yalnızca 1.2.0 ve öncesini ilgilendirir.</p>
       ${setCard('Vitrin', `${settingRow({ label: 'Durum', help: 'Mağaza "Vitrin" sekmesiyle açılır: öne çıkan kart, yeni temalar ve efektler.', def: 'Varsayılan Açık', control: toggle('shopShowcase_on', d.shopShowcase.on), changed: !d.shopShowcase.on })}
-        ${settingRow({ label: 'Öne çıkan', help: 'Boşsa en yeni setin en pahalı teması.', def: 'Varsayılan Kendiliğinden', control: sel('shopShowcase_featured', d.shopShowcase.featured, CATALOG.filter((c) => isItem(c.id)), 'Kendiliğinden'), changed: d.shopShowcase.featured !== D.shopShowcase.featured, dimWhen: 'shopShowcase_on=0' })}
+        ${settingRow({ label: 'Öne çıkan', help: 'Boşsa en yeni setin en pahalı ürünü. 1.2.0 ve öncesi yalnızca temaları öne çıkarır; temalar satışta olmadığı için orada vitrin kartı boş kalır.', def: 'Varsayılan Kendiliğinden', control: sel('shopShowcase_featured', d.shopShowcase.featured, CATALOG.filter((c) => isItem(c.id)), 'Kendiliğinden'), changed: d.shopShowcase.featured !== D.shopShowcase.featured, dimWhen: 'shopShowcase_on=0' })}
         ${settingRow({ label: 'Video', help: 'Öne çıkan kartta kısa önizleme.', control: chk('shopShowcase_video', d.shopShowcase.video, 'video göster'), dimWhen: 'shopShowcase_on=0' })}`)}
-      ${setCard('Hediye tema', `${settingRow({ label: 'Durum', help: 'Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz.', def: 'Varsayılan Açık', control: toggle('introGift_on', d.introGift.on), changed: !d.introGift.on })}
+      ${setCard('Hediye tema (yalnızca 1.2.0 ve öncesi)', `${settingRow({ label: 'Durum', help: 'Bu bölüm ilk kez kazanılınca bir tema hediye. Oyuncuda varsa yedeği; o da varsa çıkmaz. Tug & Tag (1.3.0) temaları kaldırdı ve hediye vermez; 1.2.0 oyuncularına yeni tema gitmesin istiyorsan kapat.', def: 'Varsayılan Açık', control: toggle('introGift_on', d.introGift.on), changed: !d.introGift.on })}
         ${settingRow({ label: 'Bölüm', def: `Varsayılan ${D.introGift.level}`, control: numIn('introGift', 'level', 'bölüm'), changed: d.introGift.level !== D.introGift.level, dimWhen: 'introGift_on=0' })}
         ${settingRow({ label: 'Tema', control: sel('introGift_theme', d.introGift.theme, themes), changed: d.introGift.theme !== D.introGift.theme, dimWhen: 'introGift_on=0' })}
         ${settingRow({ label: 'Yedek tema', help: 'Hediye temadan farklı olmalı.', control: sel('introGift_fallback', d.introGift.fallback, themes), changed: d.introGift.fallback !== D.introGift.fallback, dimWhen: 'introGift_on=0' })}`)}
       ${setCard('Bir bölüm dene', `${settingRow({ label: 'Durum', help: 'Öğeyi satın almadan bir bölüm kullanma. Her öğe ömür boyu bir kez denenir. Günün bulmacası ve meydan okumada yok.', def: 'Varsayılan Açık', control: toggle('tryIt_on', d.tryIt.on), changed: !d.tryIt.on })}
         ${settingRow({ label: 'Efektler', control: chk('tryIt_effects', d.tryIt.effects, 'efektlerde de'), dimWhen: 'tryIt_on=0' })}`)}
-      ${setCard('Hatırlatma', `${settingRow({ label: 'Durum', help: 'Jetonu bir temaya yetince kazanma ekranında tek satır. Rekor ya da başka satır varsa o kazanmada çıkmaz.', def: 'Varsayılan Açık', control: toggle('buyHint_on', d.buyHint.on), changed: !d.buyHint.on })}
+      ${setCard('Hatırlatma', `${settingRow({ label: 'Durum', help: 'Jetonu bir temaya yetince kazanma ekranında tek satır (1.2.0 ve öncesi; satışta tema olmadığı için artık çıkmaz). Rekor ya da başka satır varsa o kazanmada çıkmaz.', def: 'Varsayılan Açık', control: toggle('buyHint_on', d.buyHint.on), changed: !d.buyHint.on })}
         ${settingRow({ label: 'Sıklık', def: `Varsayılan ${D.buyHint.everyDays} günde bir`, control: numIn('buyHint', 'everyDays', 'günde bir'), changed: d.buyHint.everyDays !== D.buyHint.everyDays, dimWhen: 'buyHint_on=0' })}
         ${settingRow({ label: 'En düşük bölüm', def: `Varsayılan ${D.buyHint.minLevel}`, control: numIn('buyHint', 'minLevel', 'bölüm'), changed: d.buyHint.minLevel !== D.buyHint.minLevel, dimWhen: 'buyHint_on=0' })}`)}
       ${setCard('YENİ noktası', `${settingRow({ label: 'Durum', help: 'Görülmemiş yeni öğe varsa Mağaza sekmesinde nokta. Hangi öğenin yeni olduğu Ürünler sekmesindeki "yeni" işaretinden.', def: 'Varsayılan Açık', control: toggle('newDot_on', d.newDot.on), changed: !d.newDot.on })}
@@ -285,7 +336,8 @@ async function shopChange(db, path, f) {
       out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: p, new: f.get(`new_${c.id}`) === '1' };
     }
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
-    return back('Fiyatlar kaydedildi. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
+    const dear = dearSets(out);
+    return back(`Fiyatlar kaydedildi. Oyuncular bir sonraki açılışta görür.${dear.length ? ` Dikkat: ${dear.map(([c, sum]) => `${c.name} seti parçalarından ucuz değil (${out[c.id].price} / ${sum})`).join('; ')}.` : ''}`, undefined, undefined, '');
   }
   if (path === '/shop/discover') {
     const raw = {};

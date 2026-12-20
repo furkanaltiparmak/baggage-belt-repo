@@ -549,7 +549,7 @@ const SUITCASE = 'M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M4 7h16v12H4zM9 11v4M15 
 const MENU = 'M4 6h16M4 12h16M4 18h16';
 const CLOSE = 'M6 6l12 12M18 6L6 18';
 const BELL = 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0';
-const brand = (tag = 'a') => `<${tag} class="brand" ${tag === 'a' ? 'href="/overview"' : ''}><i class="mark">${icon(SUITCASE)}</i>BAGGAGE <span>BELT</span></${tag}>`;
+const brand = (tag = 'a') => `<${tag} class="brand" ${tag === 'a' ? 'href="/overview"' : ''}><i class="mark">${icon(SUITCASE)}</i>TUG <span>&amp; TAG</span></${tag}>`;
 
 // Small helpers: Escape closes the phone menu; the players' filters start open on wide screens.
 const SCRIPT = `<script>
@@ -680,7 +680,7 @@ export function page(path, title, body, { flash = '', kind = '' } = {}) {
   const k = flashKind(flash, kind);
   const toast = flash ? `<div class="toast ${k}" role="${k === 'err' ? 'alert' : 'status'}"><i aria-hidden="true">${TOAST_ICON[k]}</i><p>${esc(flash)}</p><button type="button" aria-label="Kapat">×</button></div>` : '';
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0D13"><title>${esc(testTitle(title))} · Baggage Belt</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}
+<meta name="theme-color" content="#0A0D13"><title>${esc(testTitle(title))} · Tug &amp; Tag</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}
 <input type="checkbox" id="nav" aria-hidden="true" tabindex="-1">
 <div class="shell">
 <header class="mtop"><label for="nav" class="iconbtn" aria-label="Menüyü aç">${icon(MENU)}</label>${brand()}<span class="where">${esc(current)}</span></header>
@@ -698,7 +698,7 @@ export function page(path, title, body, { flash = '', kind = '' } = {}) {
 
 export function loginPage(error = '') {
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E121A"><title>${esc(testTitle('Giriş'))} · Baggage Belt</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}<div class="login">
+<meta name="theme-color" content="#0E121A"><title>${esc(testTitle('Giriş'))} · Tug &amp; Tag</title><style>${CSS}</style>${IS_TEST_ENV ? TEST_CSS : ''}</head><body${IS_TEST_ENV ? ' class="testenv"' : ''}>${envStrip()}<div class="login">
 <form method="post" action="/login">${brand('div')}<p class="muted" style="margin:-6px 0 4px">Yönetim paneli</p>
 ${error ? `<p class="bad" style="margin:0">${esc(error)}</p>` : ''}
 <label>Şifre<input type="password" name="password" autocomplete="current-password" autofocus required></label>

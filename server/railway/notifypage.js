@@ -136,10 +136,10 @@ export async function notifyPage(db, url) {
       </form>
       <div class="side-stack">
         <div class="panel"><div class="card-h"><h2>Şu an oyunda</h2>${n.on ? badge('green', 'açık') : badge('', 'kapalı')}</div>
-          <div class="notif-preview"><div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.daily.texts.tr)}</span></div><small>${n.daily.on ? `${String(n.daily.hour).padStart(2, '0')}:00` : 'kapalı'}</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.on ? `${n.missed.days.join('. ve ')}. gün` : 'kapalı'}</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.puzzle.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00 · bulmaca açıksa</small></div>
-            <div class="np"><i></i><div><b>Baggage Belt</b><span>${esc(n.streak.texts.tr.replaceAll('{n}', String(sample)))}</span></div><small>${n.streak.on ? `${String(n.streak.hour).padStart(2, '0')}:00 · seri en az ${n.streak.min} gün` : 'kapalı'}</small></div></div></div>
+          <div class="notif-preview"><div class="np"><i></i><div><b>Tug &amp; Tag</b><span>${esc(n.daily.texts.tr)}</span></div><small>${n.daily.on ? `${String(n.daily.hour).padStart(2, '0')}:00` : 'kapalı'}</small></div>
+            <div class="np"><i></i><div><b>Tug &amp; Tag</b><span>${esc(n.missed.texts.tr)}</span></div><small>${n.missed.on ? `${n.missed.days.join('. ve ')}. gün` : 'kapalı'}</small></div>
+            <div class="np"><i></i><div><b>Tug &amp; Tag</b><span>${esc(n.puzzle.texts.tr)}</span></div><small>${String(n.daily.hour).padStart(2, '0')}:00 · bulmaca açıksa</small></div>
+            <div class="np"><i></i><div><b>Tug &amp; Tag</b><span>${esc(n.streak.texts.tr.replaceAll('{n}', String(sample)))}</span></div><small>${n.streak.on ? `${String(n.streak.hour).padStart(2, '0')}:00 · seri en az ${n.streak.min} gün` : 'kapalı'}</small></div></div></div>
         <div class="panel"><div class="card-h"><h2>Oyuncular</h2></div><div class="cards mini">
           <div class="card"><span>İzin verdi</span><b>${fmt.num(perm)}</b></div><div class="card"><span>Reddetti</span><b>${fmt.num(deny)}</b></div>
           <div class="card"><span>Bildirimden açtı</span><b>${fmt.num(count('daily', 'open') + count('missed', 'open') + count('streak', 'open'))}</b></div></div>

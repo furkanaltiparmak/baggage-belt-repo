@@ -1,5 +1,5 @@
 // Difficulty multiplier: turns a multiplier into the judge bot's win-rate target for a tier.
-// It is set per ten-level group on the Şehirler page (citiespage.js).
+// It is set per ten-level group on the Duraklar page (citiespage.js).
 // "Difficulty" is the share of bot games lost: easy ~28, normal ~48, hard ~69, very hard
 // ~86 at ×1. A multiplier scales that, capped at 98 (the bot still wins 2 games in 100).
 // The tier labels players see do not change: they follow the ten-level rhythm as before.
