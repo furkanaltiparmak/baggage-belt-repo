@@ -349,7 +349,7 @@ const gateOf = (n: number) => `${'ABCD'[n % 4]}${String(((n * 7) % 24) + 1).padS
 const stopCode = (c: number) => cityCodeFor(c) ?? cityCode(c, cityNameFor(c, 'en'));
 
 /** The Tug & Tag logo: bold "TUG" and "& TAG" in a yellow luggage tag. */
-const LOGO = `<div class="logo" aria-hidden="true"><b>TUG</b><span class="ltag"><i></i>&amp; TAG</span></div>`;
+const LOGO = `<div class="logo" aria-hidden="true"><b>TUG</b><span class="lgtag"><i></i>&amp; TAG</span></div>`;
 
 /**
  * Home (1.3.0): the stop the player is at (code, name, how far along) and its postcard; the next
@@ -876,7 +876,7 @@ function buildPiece(stop: number, from: 'home' | 'bag') {
     const box = document.querySelector('#screen.home .hcard');
     if (box) box.innerHTML = homeCardHtml(stop, b.pieces);
     // The top bar's stars are the ones to spend: show what is left.
-    document.querySelectorAll('#screen.home .topbar .pill:first-child b').forEach((el) => (el.textContent = String(save.stars)));
+    document.querySelectorAll('#screen.home .topbar > .pill:first-child b').forEach((el) => (el.textContent = String(save.stars)));
   } else showBag(stop, b.pieces);
   // "−7 ★" rises from the card.
   const card = document.querySelector('#screen .pcframe');

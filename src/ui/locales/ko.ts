@@ -124,7 +124,7 @@ export const strings: Dict = {
   pc_view: "풍경",
   pc_streets: "거리",
   pc_landmark: "랜드마크",
-  pc_local: "도시의 색",
+  pc_local: "정거장의 색",
   pc_finish: "마무리",
   postcards: "엽서",
   postcardOf: "{city} 엽서",

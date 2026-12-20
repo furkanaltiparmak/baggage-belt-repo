@@ -476,15 +476,25 @@ export class GameScene extends Phaser.Scene {
   // ---------- Static drawing ----------
 
   private drawBackground() {
-    const g = this.add.graphics();
     const { L, R, H: vh } = this.view;
-    // The ground in soft bands: a touch lighter at the top, deeper towards the bottom.
-    const BANDS = 24;
-    for (let i = 0; i < BANDS; i++) {
-      const t = i / (BANDS - 1);
-      g.fillStyle(shade(this.pal.ground, t < 0.35 ? 0.05 * (1 - t / 0.35) : -0.3 * ((t - 0.35) / 0.65)), 1);
-      g.fillRect(L, Math.floor((i * vh) / BANDS), R - L, Math.ceil(vh / BANDS) + 1);
+    // The ground: a touch lighter at the top, deeper towards the bottom. A 2 × 64 px texture stretched
+    // over the screen (the texture filter smooths it into a gradient), not a full-screen picture: the
+    // same look for a few hundred bytes of texture memory instead of several megabytes.
+    const key = `ground-${this.pal.ground.toString(16)}`;
+    if (!this.textures.exists(key)) {
+      const N = 64;
+      const tex = this.textures.createCanvas(key, 2, N)!;
+      const ctx = tex.getContext();
+      for (let i = 0; i < N; i++) {
+        const t = i / (N - 1);
+        const c = shade(this.pal.ground, t < 0.35 ? 0.05 * (1 - t / 0.35) : -0.3 * ((t - 0.35) / 0.65));
+        ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
+        ctx.fillRect(0, i, 2, 1);
+      }
+      tex.refresh();
     }
+    this.add.image(L, 0, key).setOrigin(0, 0).setDisplaySize(R - L, vh).setDepth(-1);
+    const g = this.add.graphics();
     // Service road between the docks and the garage, with a dashed centre line (in step with the
     // stage's own dashes, which start at x = 6 every 68 units).
     const y = this.lay.roadY;

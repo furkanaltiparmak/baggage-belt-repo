@@ -129,7 +129,7 @@ export const strings: Dict = {
   pc_finish: "Последний штрих",
   postcards: "Открытки",
   postcardOf: "Открытка «{city}»",
-  greetings: "Привет из города {city}",
+  greetings: "Привет с остановки «{city}»",
   cardMsg: "Открытка готова. Бирка «{city}» завершает сумку.",
   cardMsgLast: "Открытка готова.",
   cardLevels: "Уровни {a}–{b}",

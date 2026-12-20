@@ -124,7 +124,7 @@ export const strings: Dict = {
   pc_view: "景色",
   pc_streets: "街並み",
   pc_landmark: "名所",
-  pc_local: "街の彩り",
+  pc_local: "スポットの彩り",
   pc_finish: "仕上げ",
   postcards: "ポストカード",
   postcardOf: "{city}のポストカード",

@@ -123,7 +123,7 @@ export const strings = {
   pc_view: "Manzara",
   pc_streets: "Sokaklar",
   pc_landmark: "Simge yapı",
-  pc_local: "Şehrin rengi",
+  pc_local: "Durağın rengi",
   pc_finish: "Son dokunuş",
   postcards: "Kartpostallar",
   postcardOf: "{city} kartpostalı",
