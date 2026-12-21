@@ -1,7 +1,7 @@
 // 1.3.0 looks and bags (src/core/cosmetics.ts, src/core/bags.ts): ids, sets, the theme migration, the
 // bag rules (label at the big departure, card with stars, paid once) and the Turkish name endings.
 // Run: node --experimental-strip-types tests/looks.test.ts (part of `npm test`).
-import { CARS, BAGS, BELTS, SETS, SET_PARTS, LOOK_PRICES, dropThemes, grantLook, lookKind, outfitOf, ownsLook } from '../src/core/cosmetics.ts';
+import { CARS, BAGS, BELTS, SETS, SET_PARTS, LOOK_PRICES, dropThemes, grantLook, lookKind, outfitOf, ownsLook, setPrice } from '../src/core/cosmetics.ts';
 import { bagState, canBuild, pieceCost, unpaidBags } from '../src/core/bags.ts';
 
 let failures = 0;
@@ -73,6 +73,27 @@ eq('closed stop', canBuild(3, s, 99), false);
 // Card first, label later: complete only once the big departure is passed.
 eq('card before label', bagState(1, { ...s, cards: [5, 5] }).complete, false);
 eq('label then', bagState(1, { ...s, level: 41, cards: [5, 5] }).complete, true);
+
+// Set prices: missing parts less the set discount (10 % by default), rounded down to a hundred.
+const P = (id: string) => LOOK_PRICES[id];
+eq('retro full', setPrice('set-retro', P, []), { price: 4200, full: 4700, missing: 3 });
+eq('cargo full', setPrice('set-cargo', P, []).price, 5200);
+eq('toy full', setPrice('set-toy', P, []).price, 3700);
+eq('night full', setPrice('set-night', P, []).price, 6100);
+for (const s of SETS) eq(`${s} default = computed`, LOOK_PRICES[s], setPrice(s, P, []).price);
+eq('retro with car', setPrice('set-retro', P, ['car-old']), { price: 2400, full: 2700, missing: 2 });
+eq('retro with car and bag', setPrice('set-retro', P, ['car-old', 'bag-leather']), { price: 1000, full: 1200, missing: 1 });
+eq('night with belt', setPrice('set-night', P, ['belt-neon']).price, 4300);
+eq('all parts owned', setPrice('set-toy', P, ['car-toy', 'bag-dots', 'belt-rubber']), { price: 0, full: 0, missing: 0 });
+eq('other parts ignored', setPrice('set-retro', P, ['car-race', 'bag-metal']).price, 4200);
+eq('round down 2750', setPrice('set-retro', () => 1000, ['car-old'], 0).price, 2000);
+eq('round 2750 → 2700', setPrice('set-retro', (id) => (id === 'bag-leather' ? 1750 : 1000), ['car-old'], 0).price, 2700);
+eq('discount 20', setPrice('set-retro', P, [], 20).price, 3700);
+eq('discount 0', setPrice('set-retro', P, [], 0).price, 4700);
+eq('discount capped at 90', setPrice('set-retro', P, [], 150).price, 400);
+eq('discount below 0', setPrice('set-retro', P, [], -5).price, 4700);
+eq('never free by rounding', setPrice('set-retro', () => 30, ['car-old']).price, 60);
+eq('panel prices', setPrice('set-cargo', (id) => ({ 'car-cargo': 3000, 'bag-metal': 2000, 'belt-roller': 1000 })[id] ?? 0, []).price, 5400);
 
 console.log(`looks: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);

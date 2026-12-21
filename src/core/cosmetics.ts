@@ -26,13 +26,33 @@ export const SET_PARTS: Record<SetId, [CarId, BagId, BeltId]> = {
   'set-night': ['car-race', 'bag-sticker', 'belt-neon'],
 };
 
-/** Built-in prices in coins (the panel's defaults); a set costs less than its three parts. */
+/**
+ * Built-in prices in coins (the panel's defaults). A set's entry here is only its full price for the
+ * catalog's defaults: what a player pays comes from setPrice (its missing parts less the set discount).
+ */
 export const LOOK_PRICES: Record<string, number> = {
   'car-old': 2000, 'car-toy': 2000, 'car-van': 2500, 'car-vip': 4000, 'car-cargo': 2500, 'car-race': 3000, 'car-offroad': 3000,
   'bag-leather': 1500, 'bag-plaid': 1500, 'bag-sticker': 1800, 'bag-metal': 1800, 'bag-straw': 1200, 'bag-dots': 1200,
   'belt-rubber': 1000, 'belt-wood': 1200, 'belt-roller': 1500, 'belt-rail': 2000, 'belt-neon': 2000,
-  'set-retro': 3600, 'set-cargo': 4400, 'set-toy': 3200, 'set-night': 5200,
+  'set-retro': 4200, 'set-cargo': 5200, 'set-toy': 3700, 'set-night': 6100,
 };
+
+/** Set discount in percent when the panel does not say (`setDiscount`). */
+export const SET_DISCOUNT_DEFAULT = 10;
+
+/**
+ * What a set costs a player: the prices of the parts they do not own yet, less `discount` percent,
+ * rounded down to a hundred (2750 → 2700). `full` is those parts bought one by one, `missing` how many
+ * there are. With every part owned the set is owned: price 0, missing 0. A total under a hundred keeps
+ * its price undiscounted, so a set is never free by rounding.
+ */
+export function setPrice(id: SetId, priceOf: (part: string) => number, owned: readonly string[], discount = SET_DISCOUNT_DEFAULT) {
+  const left = SET_PARTS[id].filter((p) => !owned.includes(p));
+  const full = left.reduce((a, p) => a + priceOf(p), 0);
+  const d = Math.min(90, Math.max(0, Math.round(discount)));
+  const cut = Math.floor((full * (100 - d)) / 10_000) * 100;
+  return { price: cut > 0 ? cut : full, full, missing: left.length };
+}
 
 export const LOOKS: string[] = [...SETS, ...CARS, ...BAGS, ...BELTS];
 

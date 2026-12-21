@@ -1585,12 +1585,12 @@ function recordRowHtml(hits: RecordHit[]) {
 function buyHintFor(level: number): string | null {
   const rules = discover();
   if (!rules.hint) return null;
-  const items = shopState().items.map((i) => ({ ...i, price: i.sale ?? i.price }));
+  const items = shopState(save.owned).items.map((i) => ({ ...i, price: i.sale ?? i.price }));
   return hintLook(rules.hint, { level, today: dayNum(Date.now()), last: save.hintLast, coins: save.coins, featured: featuredId(rules.showcase, items, owns), items, owns });
 }
 
 function hintRowHtml(id: string) {
-  const it = shopState().items.find((i) => i.id === id)!;
+  const it = shopState(save.owned).items.find((i) => i.id === id)!;
   return `<button class="kzhint" data-a="hint">${lookArt(id, 'hint')}<span><b>${esc(t('hintCan', { name: itemName(id) }))}</b><small>${esc(t('hintLine', { p: num(it.sale ?? it.price), c: num(save.coins) }))}</small></span>${icon.next}</button>`;
 }
 
@@ -2713,7 +2713,7 @@ type LookChip = 'set' | 'car' | 'bag' | 'belt';
 let lookChip: LookChip = 'set';
 
 /** New items (panel `items[id].new`) the player has not looked at yet, of the given kinds. */
-const unseenItems = (kinds?: string[]) => unseen(discover(), shopState().items, save.seenNew, owns, kinds);
+const unseenItems = (kinds?: string[]) => unseen(discover(), shopState(save.owned).items, save.seenNew, owns, kinds);
 /** The dot on the bottom menu's Shop tab. */
 const shopDot = () => unseenItems().length > 0;
 /** Effects tab kinds. */
@@ -2736,6 +2736,12 @@ const DESC = { trail: 'trailDesc', tap: 'tapDesc', win: 'winDesc' } as unknown a
 const descOf = (id: string) => (lookKind(id) ? t(`${nameKey(id)}Desc` as 'carOldDesc') : t(DESC[kindOfItem(id)]));
 /** An item's picture: the game's own drawing for a look, a live preview for effects. */
 const itemArt = (id: string, big = false) => (lookKind(id) ? lookArt(id, big ? 'big' : 'card') : fxCanvas(id));
+
+/**
+ * The struck-through price beside what an item costs: a set with a part already owned shows its
+ * missing parts bought one by one; anything on sale, its full price.
+ */
+const strike = (it: ShopItem) => (it.parts !== null ? `<s>${num(it.parts)}</s>` : it.sale !== null ? `<s>${num(it.price)}</s>` : '');
 
 /** Discount badge: "-%50" in Turkish, "-50%" elsewhere. */
 const offText = (it: ShopItem) => {
@@ -2789,7 +2795,7 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     const btn = using ? `<span class="cs-btn on">${esc(t('inUse'))}</span>`
       : mine ? `<span class="cs-btn use">${esc(t('use'))}</span>`
         : cost === 0 ? `<span class="cs-btn free">${esc(t('claimFree'))}</span>`
-          : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}${icon.coin}${num(cost)}</span>`;
+          : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${strike(it)}${icon.coin}${num(cost)}</span>`;
     const fresh = isNewCard(rules, it, save.seenNew, owns, today) ? `<span class="cs-badge new">${esc(t('newBadge'))}</span>` : '';
     return `<button class="cosm ${using ? 'using' : ''} ${lookKind(it.id) ? 'look' : ''}" data-item="${it.id}" aria-label="${esc(itemName(it.id))}"><span class="cs-art ${it.kind}">${art}${badge}${fresh}</span><b>${esc(itemName(it.id))}</b>${btn}</button>`;
   };
@@ -2800,7 +2806,7 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
       : `<span class="cs-btn buy ${save.coins < cost ? 'short' : ''}">${icon.coin}${num(cost)}</span>`;
   };
   const showcase = () => showcaseHtml({
-    items: shopState().items, rules, owns, inUse, card: cardHtml, name: itemName, priceBtn,
+    items: shopState(save.owned).items, rules, owns, inUse, card: cardHtml, name: itemName, priceBtn,
     coinRows: (plus ? plusCardHtml(plus) : '') + packs.slice(0, 2).map(packRow).join(''),
     canTry: (id) => canTryItem(id, rules) !== 'no',
     art: (id) => itemArt(id, true),
@@ -2817,7 +2823,7 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     });
   };
   const cosmHtml = (tabKind: 'look' | 'trail') => {
-    const st = shopState();
+    const st = shopState(save.owned);
     const shown = (kind: string) => st.items.filter((i) => i.kind === kind && (i.on || owns(i.id)));
     // The Look tab: one kind at a time (Sets, Vehicle, Bag, Belt chips); the standard look of each slot
     // first, so the player can go back to it.
@@ -2873,7 +2879,7 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
    * picture (and a running trail preview keeps going), so nothing on screen starts over.
    */
   const refreshCards = () => {
-    const st = shopState();
+    const st = shopState(save.owned);
     body.querySelectorAll<HTMLElement>('.cosm[data-item]').forEach((old) => {
       const it = st.items.find((i) => i.id === old.dataset.item);
       if (!it) return;
@@ -3003,11 +3009,11 @@ function startTry(id: string, closeShop: () => void) {
  * turn its vehicle), its line, its price, buy (or claim when free) and a try in one level.
  */
 function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, closeShop: () => void) {
-  const it = shopState().items.find((i) => i.id === id);
+  const it = shopState(save.owned).items.find((i) => i.id === id);
   if (!it) return;
   const kind = kindOfItem(id);
   const cost = it.sale ?? it.price;
-  const sale = shopState().sale;
+  const sale = shopState(save.owned).sale;
   const short = save.coins < cost;
   const tryState = canTryItem(id);
   const dots = kind === 'car' || kind === 'set'
@@ -3016,7 +3022,7 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
     <div class="cd-art ${kind}">${itemArt(id, true)}</div>${dots}
     <div class="cd-head"><h2>${esc(itemName(id))}</h2>${it.sale === 0 ? `<span class="cs-badge free">${esc(t('freeTag'))}</span>` : it.sale !== null ? `<span class="cs-badge off">${offText(it)}</span>` : ''}</div>
     <p>${esc(descOf(id))}</p>
-    ${cost > 0 ? `<div class="cd-price">${it.sale !== null ? `<s>${num(it.price)}</s>` : ''}<b>${icon.coin}${num(cost)}</b></div>` : ''}
+    ${cost > 0 ? `<div class="cd-price">${strike(it)}<b>${icon.coin}${num(cost)}</b></div>` : ''}
     ${it.sale !== null && sale ? `<span class="cd-left">${esc(leftText(sale.ends))}</span>` : ''}
     ${short && cost > 0
       ? `<button class="btn green" data-a="coins">${esc(t('buyShort', { n: num(cost - save.coins) }))}</button>`
@@ -3063,7 +3069,7 @@ function showItem(id: string, refresh: () => void, toTab: (t: ShopTab) => void, 
  * The other button keeps what the player uses now. No pressure: it shows once per try.
  */
 function showTrialOver(id: string): Promise<void> {
-  const it = shopState().items.find((i) => i.id === id);
+  const it = shopState(save.owned).items.find((i) => i.id === id);
   if (!it || owns(id)) return Promise.resolve();
   const kind = kindOfItem(id);
   const cost = it.sale ?? it.price;

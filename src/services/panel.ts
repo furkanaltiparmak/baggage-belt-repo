@@ -4,7 +4,7 @@ import type { NotifyRules } from '../core/notifyPlan.ts';
 import { LANG, t } from '../ui/i18n.ts';
 import { liveSettings } from './remoteLevels.ts';
 import { parseDiscover, type DiscoverRules } from '../core/discover.ts';
-import { LOOK_PRICES, LOOKS, lookKind, type LookKind } from '../core/cosmetics.ts';
+import { isSet, LOOK_PRICES, LOOKS, lookKind, SET_DISCOUNT_DEFAULT, setPrice, type LookKind } from '../core/cosmetics.ts';
 
 
 /**
@@ -136,10 +136,26 @@ export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean
 /** Owned by everyone, always. */
 export const FREE_ITEMS = ['trail:none', 'tap:none', 'win:confetti'];
 
-export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null; isNew: boolean }
+/**
+ * `parts` (sets only): the missing parts bought one by one, shown struck through beside the set price
+ * once the player owns a part of it; null otherwise.
+ */
+export interface ShopItem { id: string; kind: CosmKind; on: boolean; price: number; sale: number | null; isNew: boolean; parts: number | null }
 export interface ShopState { items: ShopItem[]; sale: { id: number; ends: number; banner: string } | null }
 
-export function shopState(): ShopState {
+/** Set discount in percent (panel `setDiscount`, top level or under `shop`): 0 to 90, else the default 10. */
+export function setDiscount(): number {
+  const l = liveSettings();
+  const v = l.setDiscount ?? (l.shop as { setDiscount?: unknown } | undefined)?.setDiscount;
+  return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 90 ? (v as number) : SET_DISCOUNT_DEFAULT;
+}
+
+/**
+ * The shop as the panel sets it. A set's price is worked out from its parts the player does not own
+ * (`owned`, core/cosmetics.ts setPrice): the panel's price for a set is not used. Parts on sale make
+ * the set's sale price from their sale prices; a sale price the panel gives the set itself counts when lower.
+ */
+export function shopState(owned: readonly string[] = []): ShopState {
   const s = liveSettings().shop as { items?: Record<string, { on?: unknown; price?: unknown; new?: unknown }>; sale?: { id?: unknown; ends?: unknown; banner?: unknown; prices?: Record<string, unknown> } } | undefined;
   const okPrice = (p: unknown): p is number => Number.isInteger(p) && (p as number) >= 0 && (p as number) <= 1_000_000;
   const sale = s?.sale && typeof s.sale === 'object' && Number.isInteger(s.sale.ends) && (s.sale.ends as number) > now() ? s.sale : null;
@@ -150,8 +166,20 @@ export function shopState(): ShopState {
     const price = fixed ? 0 : it && okPrice(it.price) ? it.price : c.price;
     const sp = sale?.prices?.[c.id];
     const isNew = !fixed && (it && typeof it === 'object' && typeof it.new === 'boolean' ? it.new : !!c.new);
-    return { id: c.id, kind: c.kind, on, price, sale: !fixed && okPrice(sp) && sp < price ? sp : null, isNew };
+    return { id: c.id, kind: c.kind, on, price, sale: !fixed && okPrice(sp) && sp < price ? sp : null, isNew, parts: null as number | null };
   });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const d = setDiscount();
+  for (const i of items) {
+    if (!isSet(i.id)) continue;
+    const base = setPrice(i.id, (p) => byId.get(p)?.price ?? LOOK_PRICES[p], owned, d);
+    const now = setPrice(i.id, (p) => { const x = byId.get(p); return x ? x.sale ?? x.price : LOOK_PRICES[p]; }, owned, d);
+    const own = i.sale;
+    i.price = base.price;
+    const best = Math.min(now.price, own ?? Infinity);
+    i.sale = best < base.price ? best : null;
+    i.parts = base.missing > 0 && base.missing < 3 ? now.full : null;
+  }
   const anySale = items.some((i) => i.sale !== null);
   return { items, sale: sale && anySale ? { id: Number(sale.id) || 0, ends: sale.ends as number, banner: pick(sale.banner) } : null };
 }
