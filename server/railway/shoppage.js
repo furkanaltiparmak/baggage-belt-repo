@@ -162,8 +162,8 @@ export function setPriceOf(full, pct) {
 // Starter pack (Tug & Tag 1.3.0): offered once, after road level `from`, for `hours` hours. Sent as shop.starter.
 export const STARTER_DEFAULTS = { on: true, from: 15, hours: 48 };
 export const STARTER_LIMITS = { from: [1, 500], hours: [1, 720] };
-/** What the pack holds comes from the game's code (src/config.ts); the panel only shows it. */
-export const STARTER_CONTENT = '2.500 jeton, her jokerden 3 (Vinç, Ayırıcı, Rampa) ve bir araç kılığı';
+/** What the pack holds comes from the game's code (src/core/starter.ts STARTER); the panel only shows it. */
+export const STARTER_CONTENT = { coins: 2500, boosters: 3, look: 'car-van' };
 async function starterSetting(db) {
   const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'starter'")).rows[0];
   const v = r?.value ?? {};
@@ -352,7 +352,7 @@ export async function shopPage(db, url) {
         control: numField({ name: 'starterFrom', value: sp.from, unit: 'bölüm', min: STARTER_LIMITS.from[0], max: STARTER_LIMITS.from[1], step: 1, required: true, extra: { 'data-what': 'Başlangıç paketi: bölüm' } }) })}
         ${settingRow({ label: 'Kaç saat', help: 'İlk gösterildiği andan itibaren alınabileceği süre.', def: `Varsayılan ${STARTER_DEFAULTS.hours} · ${STARTER_LIMITS.hours[0]}–${STARTER_LIMITS.hours[1]}`, changed: sp.hours !== STARTER_DEFAULTS.hours,
         control: numField({ name: 'starterHours', value: sp.hours, unit: 'saat', min: STARTER_LIMITS.hours[0], max: STARTER_LIMITS.hours[1], step: 1, required: true, extra: { 'data-what': 'Başlangıç paketi: saat' } }) })}
-        ${settingRow({ label: 'İçerik', help: 'Oyunun kodundan gelir; panelden değişmez. Fiyatı mağaza (App Store / Google Play) belirler.', wide: true, control: `<span>${esc(STARTER_CONTENT)}</span>` })}`)}
+        ${settingRow({ label: 'İçerik', help: 'Oyunun kodundan gelir; panelden değişmez. Liste fiyatı 1,99 $ (App Store / Google Play).', wide: true, control: `<div class="prod">${img(STARTER_CONTENT.look, 40)}<div>${n(STARTER_CONTENT.coins)} jeton, her jokerden ${STARTER_CONTENT.boosters} (Vinç, Ayırıcı, Rampa) ve <b>${esc(NAME_OF.get(STARTER_CONTENT.look) ?? STARTER_CONTENT.look)}</b> kılığı <span class="muted small mono">${esc(STARTER_CONTENT.look)}</span><div class="muted small">Kılık oyuncuda zaten varsa yerine jeton değeri verilir: şu anki fiyatı ${n(it[STARTER_CONTENT.look]?.price ?? 2500)} jeton.</div></div></div>` })}`)}
       <div class="fbar"><span class="seg sm" role="radiogroup" aria-label="Göster">${[['all', 'Hepsi'], ['on', 'Satışta'], ['off', 'Satışta değil'], ['new', 'YENİ işaretli']].map(([v, l], i) => `<label><input type="radio" name="sf" value="${v}" form="nofilter" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>
         <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
       ${lookSec('Araç')}${lookSec('Valiz')}${lookSec('Bant')}

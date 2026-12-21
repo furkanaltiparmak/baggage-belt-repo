@@ -110,8 +110,8 @@ export function cleanEvent(name, rest) {
 
 // ---------------------------------------------------------------- summaries, on every batch
 
-/** Starter pack (com.sixfin.bagajbandi.starter) list price in USD: not set yet, so its revenue counts as 0 until filled in. */
-export const STARTER_USD = 0;
+/** Starter pack (com.sixfin.bagajbandi.starter, consumable) list price in USD. */
+export const STARTER_USD = 1.99;
 /** List prices in USD (docs/GELIR-OLCUM.md, src/config.ts PRODUCTS): an estimate, before the store's cut. */
 export const PRICES = { 'coins.small': 1.99, 'coins.medium': 4.99, 'coins.large': 9.99, rescue: 2.99, rescue2: 4.99, noads: 5.99, noadsplus: 8.99, starter: STARTER_USD };
 /** Product key from the shop event's id ('rescue', 'coins.small', 'bagajbandi.noads', full ids). */
