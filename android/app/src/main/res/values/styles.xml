@@ -19,7 +19,13 @@
     </style>
 
 
+    <!-- Launch: Android 11 and older show the full splash image (drawable-port-*/splash.png).
+         androidx core-splashscreen also draws its own icon there while it fades out; it is made empty,
+         over the game's background, so only the image shows. Android 12+: values-v31/styles.xml. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/bbBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
