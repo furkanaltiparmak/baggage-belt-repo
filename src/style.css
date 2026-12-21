@@ -1098,6 +1098,8 @@ svg { width: 1em; height: 1em; flex: none; }
 .pcbuy svg { color: var(--sign); }
 .pcbuy.can { background: var(--sign); color: var(--ink); box-shadow: 0 0 0 calc(6 * var(--p)) rgba(255, 199, 44, .25), 0 calc(4 * var(--p)) 0 var(--sign-d); animation: pcBuy 1.6s ease-in-out 3; }
 .pcbuy.can svg { color: var(--ink); }
+/* On the yellow buttons the star is filled dark (the gold star would read as an outline there). */
+.pcbuy.can svg path, .bd-info .btn.green svg path { fill: var(--ink); stroke: none; }
 @keyframes pcBuy { 50% { box-shadow: 0 0 0 calc(12 * var(--p)) rgba(255, 199, 44, .1), 0 calc(4 * var(--p)) 0 var(--sign-d); } }
 .hpcfoot { flex: none; display: flex; align-items: center; gap: calc(10 * var(--p)); margin-top: calc(12 * var(--p)); height: calc(24 * var(--p)); }
 .hpcfoot b { flex: 1; font-family: var(--cond); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-size: 1.05em; }
@@ -1222,7 +1224,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .nst { position: absolute; bottom: calc(-14 * var(--p)); left: 50%; transform: translateX(-50%); display: flex; gap: calc(1 * var(--p)); font-size: .8em; }
 .nst i { color: #3A405C; display: flex; } .nst i.on { color: var(--sign); }
 .ntag { position: absolute; left: 50%; top: calc(100% + 14 * var(--p)); transform: translateX(-50%); white-space: nowrap; font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .1em; }
-.ntag.now { top: auto; bottom: calc(100% + 6 * var(--p)); color: var(--sign); }
+.ntag.now { top: auto; bottom: calc(100% + 6 * var(--p)); color: var(--sign); background: var(--asphalt); padding: calc(1 * var(--p)) calc(6 * var(--p)); border-radius: calc(4 * var(--p)); }
 .ntag.hard, .ntag.super { top: auto; bottom: calc(100% + 4 * var(--p)); background: var(--red); color: #fff; padding: calc(1 * var(--p)) calc(6 * var(--p)); border-radius: calc(4 * var(--p)); }
 .ntag.fin { top: calc(100% + 26 * var(--p)); display: flex; flex-direction: column; align-items: center; color: var(--sign); font-size: 1.05em; }
 .ntag.fin small { margin: 0; color: var(--muted-2); font-size: .75em; letter-spacing: .02em; }
