@@ -1,5 +1,6 @@
-// Starter pack (1.3.0): a one-time offer that opens when level `from` is won and lasts `hours`, then never
-// shows again (bought or run out). Consumable: 2500 coins, 3 of each booster and a vehicle look; a player who
+// Starter pack (1.3.0): a one-time offer. Winning level `from` makes it ready; its `hours` start when its sheet
+// is first shown on the home screen (a player who stays away a day after that win does not miss it unseen),
+// then it never shows again (bought or run out). Consumable: 2500 coins, 3 of each booster and a vehicle look; a player who
 // already owns that look gets the look's coin value instead. No Phaser, no save: services/starter.ts holds the
 // state and the panel rules, the tests read these.
 import type { TxSource } from './revenue.ts';
@@ -22,16 +23,33 @@ export function parseStarter(raw: unknown): StarterRules {
 }
 
 /**
- * Saved state (kept when progress is reset, like the ad-free purchase): when the offer opened (ms, 0: not
- * yet), whether its contents were given, and whether its sheet was shown on the home screen.
+ * Saved state (kept when progress is reset, like the ad-free purchase): `ready` once level `from` is won,
+ * `at` when its time started (the home sheet first shown, ms; 0: not yet), whether its contents were given,
+ * and whether its sheet was shown.
  */
-export interface StarterState { at: number; granted: boolean; sheet: boolean }
-export const freshStarter = (): StarterState => ({ at: 0, granted: false, sheet: false });
+export interface StarterState { ready: boolean; at: number; granted: boolean; sheet: boolean }
+export const freshStarter = (): StarterState => ({ ready: false, at: 0, granted: false, sheet: false });
 
-/** A level was won: the offer opens on the first win of level `from` or later (once; its time is kept). */
-export function starterOpen(s: StarterState, rules: StarterRules, levelWon: number, now: number): StarterState {
-  if (!rules.on || s.at > 0 || s.granted || levelWon < rules.from) return s;
-  return { ...s, at: now };
+/**
+ * A saved state as it is now. Test builds before this rule started the time at the win (`at` set, sheet not
+ * shown): that offer is ready and its time starts at its first sheet.
+ */
+export function starterLoad(raw: unknown): StarterState {
+  const r = raw && typeof raw === 'object' ? (raw as Partial<StarterState>) : {};
+  const s = { ...freshStarter(), ...r } as StarterState;
+  if (!s.sheet && s.at > 0) return { ...s, ready: true, at: 0 };
+  return s;
+}
+
+/** A level was won: the offer becomes ready on the first win of level `from` or later (its time does not start yet). */
+export function starterOpen(s: StarterState, rules: StarterRules, levelWon: number, _now?: number): StarterState {
+  if (!rules.on || s.ready || s.at > 0 || s.granted || levelWon < rules.from) return s;
+  return { ...s, ready: true };
+}
+
+/** Its sheet is shown on the home screen for the first time: the offer's time starts now. */
+export function starterStart(s: StarterState, now: number): StarterState {
+  return s.at > 0 ? { ...s, sheet: true } : { ...s, sheet: true, at: now };
 }
 
 /** Milliseconds the offer still runs (0: not open, bought, ended, or switched off in the panel). */
@@ -42,8 +60,8 @@ export function starterLeft(s: StarterState, rules: StarterRules, now: number): 
 
 export const starterActive = (s: StarterState, rules: StarterRules, now: number) => starterLeft(s, rules, now) > 0;
 
-/** The home screen's one-time sheet is due: the offer runs and its sheet has not been shown. */
-export const starterSheetDue = (s: StarterState, rules: StarterRules, now: number) => starterActive(s, rules, now) && !s.sheet;
+/** The home screen's one-time sheet is due: the offer is ready (level `from` won), not bought, its sheet not shown yet. */
+export const starterSheetDue = (s: StarterState, rules: StarterRules, _now?: number) => rules.on && s.ready && !s.granted && !s.sheet && s.at <= 0;
 
 /**
  * What a starter purchase gives, or null when nothing is given. Once per player (`granted`): a second report
@@ -66,4 +84,10 @@ export function starterContents(source: TxSource, granted: boolean, ownsLook: bo
 export function starterValue(boosterPrices: number[], lookCoins: number) {
   const boosters = boosterPrices.reduce((a, p) => a + p, 0) * STARTER.boosters;
   return { boosters, look: Math.max(0, lookCoins), total: STARTER.coins + boosters + Math.max(0, lookCoins), boosterCount: boosterPrices.length * STARTER.boosters };
+}
+
+/** The shop tab's countdown: whole hours left, minutes (rounded up) in the last hour; null when the offer does not run. */
+export function starterTabCount(leftMs: number): { unit: 'h' | 'm'; n: number } | null {
+  if (leftMs <= 0) return null;
+  return leftMs >= 3_600_000 ? { unit: 'h', n: Math.floor(leftMs / 3_600_000) } : { unit: 'm', n: Math.max(1, Math.ceil(leftMs / 60_000)) };
 }

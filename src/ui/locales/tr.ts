@@ -460,6 +460,9 @@ export const strings = {
   starterValueSub: "{coins} jeton + {b} joker ({bc}) + kılık ({lc})",
   starterCardLine: "{coins} jeton · {b} joker · kılık",
   starterFoot: "{h} saat sonra kaybolur, bir kez alınabilir.",
+  // The shop tab's little countdown while the starter offer runs ("23 sa"; minutes in its last hour).
+  starterTabH: "{n} sa",
+  starterTabM: "{n} dk",
   openPiece: "Parçayı aç",
   cardDoneTitle: "Tamam",
   bagWaiting: "{city}'i bitirince tamamlanır",

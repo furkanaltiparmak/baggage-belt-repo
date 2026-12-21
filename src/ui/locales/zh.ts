@@ -461,6 +461,8 @@ export const strings: Dict = {
   starterValueSub: "{coins}金币 + {b}个道具（{bc}）+ 外观（{lc}）",
   starterCardLine: "{coins}金币 · {b}个道具 · 外观",
   starterFoot: "{h}小时后消失，只能购买一次。",
+  starterTabH: "{n}小时",
+  starterTabM: "{n}分钟",
   openPiece: "解锁碎片",
   cardDoneTitle: "完成",
   bagWaiting: "完成{city}后即可完成",

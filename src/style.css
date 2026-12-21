@@ -184,6 +184,8 @@ svg { width: 1em; height: 1em; flex: none; }
 .tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab.on { color: var(--sign); }
 .tab .dot { top: calc(8 * var(--p)); right: 28%; box-shadow: 0 0 0 calc(2 * var(--p)) var(--panel); }
+/* The shop tab's starter countdown ("23 sa"), in place of the dot. */
+.tab .tabcd { position: absolute; top: calc(4 * var(--p)); left: 54%; height: calc(17 * var(--p)); padding: 0 calc(5 * var(--p)); border-radius: calc(9 * var(--p)); display: grid; place-items: center; background: var(--sign); color: var(--ink); font-family: var(--cond); font-weight: 700; font-style: normal; font-size: calc(12 * var(--p)); line-height: 1; white-space: nowrap; box-shadow: 0 0 0 calc(2 * var(--p)) var(--panel); }
 .tab:active { transform: scale(.94); }
 
 /* ---------- home: departures board ---------- */

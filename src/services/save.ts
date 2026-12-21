@@ -4,7 +4,7 @@ import type { Lang } from '../ui/i18n.ts';
 import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
 import { freshAttr, type AttrState } from '../core/revenue.ts';
 import { dropThemes } from '../core/cosmetics.ts';
-import { freshStarter, type StarterState } from '../core/starter.ts';
+import { freshStarter, starterLoad, type StarterState } from '../core/starter.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -118,8 +118,8 @@ export interface SaveData {
    */
   plusGranted: boolean;
   /**
-   * 1.3.0: the starter pack offer (core/starter.ts): when it opened, whether its contents were given (once per
-   * player), whether its home sheet was shown. Kept when progress is reset: a reset never offers it again.
+   * 1.3.0: the starter pack offer (core/starter.ts): ready (level 15 won), when its time started (its first
+   * home sheet), whether its contents were given (once per player), whether its home sheet was shown. Kept when progress is reset: a reset never offers it again.
    */
   starter: StarterState;
   /**
@@ -238,7 +238,7 @@ export async function loadSave() {
       save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
       save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
-      save.starter = { ...freshStarter(), ...(old.starter && typeof old.starter === 'object' ? old.starter : {}) };
+      save.starter = starterLoad(old.starter);
       if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
       if (!Array.isArray(save.tried)) save.tried = [];
       if (!Array.isArray(save.owned)) save.owned = [];

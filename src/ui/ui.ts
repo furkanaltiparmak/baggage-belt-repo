@@ -35,7 +35,7 @@ import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
 import { canTryOnce, featuredId, hintLook, isLookKind, markTried } from '../core/discover.ts';
 import { grantLook, isSet, lookKind, outfitOf, ownsLook, SET_PARTS, type Outfit, type Slot } from '../core/cosmetics.ts';
 import { starterLookCoins, starterNoteWin, starterOwnsLook, starterRules, starterSheetNow, starterSheetShown, starterShow, starterTimeLeft } from '../services/starter.ts';
-import { STARTER, starterValue } from '../core/starter.ts';
+import { STARTER, starterTabCount, starterValue } from '../core/starter.ts';
 import { lookArt, drawLookArt } from './lookArt.ts';
 import { bagIcon, chestIcon, icon } from './icons.ts';
 import { BAG_HEX as BAG_COLORS, setSymbols } from '../game/palette.ts';
@@ -321,10 +321,33 @@ const bagsDot = () => {
 
 /** Bottom navigation shared by the home, bags and level screens. */
 function tabbar(active: Tab) {
-  const tab = (id: Tab, ic: string, label: string, dot = false) =>
-    `<button class="tab ${active === id ? 'on' : ''}" data-tab="${id}" ${active === id ? 'aria-current="page"' : ''}>${ic}<span>${esc(label)}</span>${dot ? '<i class="dot"></i>' : ''}</button>`;
-  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.bagTab, t('tabCards'), active !== 'cards' && bagsDot())}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'), active !== 'shop' && shopDot())}</nav>`;
+  const tab = (id: Tab, ic: string, label: string, dot = false, extra = '') =>
+    `<button class="tab ${active === id ? 'on' : ''}" data-tab="${id}" ${active === id ? 'aria-current="page"' : ''}>${ic}<span>${esc(label)}</span>${extra || (dot ? '<i class="dot"></i>' : '')}</button>`;
+  // While the starter offer runs, the shop tab carries its countdown ("23 sa") in place of the dot.
+  const cd = starterTabText();
+  return `<nav class="tabbar" aria-label="${esc(t('title'))}">${tab('play', icon.play, t('tabPlay'))}${tab('cards', icon.bagTab, t('tabCards'), active !== 'cards' && bagsDot())}${tab('levels', icon.levels, t('tabLevels'))}${tab('shop', icon.shop, t('tabShop'), active !== 'shop' && shopDot(), cd ? `<i class="tabcd">${esc(cd)}</i>` : '')}</nav>`;
 }
+
+/** The shop tab's countdown: whole hours left ("23 sa"), minutes in the last hour ("45 dk"); '' when the offer does not run. */
+function starterTabText(): string {
+  const c = starterTabCount(starterTimeLeft());
+  return !c ? '' : t(c.unit === 'h' ? 'starterTabH' : 'starterTabM', { n: c.n });
+}
+/** Keeps the shop tab's countdown current (every 20 s; it goes when the offer ends or is bought). */
+setInterval(() => {
+  const btn = document.querySelector<HTMLElement>('.tabbar .tab[data-tab="shop"]');
+  if (!btn) return;
+  const cd = starterTabText();
+  let el = btn.querySelector<HTMLElement>('.tabcd');
+  if (!cd) return void el?.remove();
+  if (!el) {
+    btn.querySelector('.dot')?.remove();
+    el = document.createElement('i');
+    el.className = 'tabcd';
+    btn.appendChild(el);
+  }
+  if (el.textContent !== cd) el.textContent = cd;
+}, 20_000);
 
 function onTab(e: Event): boolean {
   const id = ((e.target as HTMLElement).closest('[data-tab]') as HTMLElement | null)?.dataset.tab as Tab | undefined;
@@ -631,9 +654,10 @@ function homePopups() {
   if (scene || $('#screen').className !== 'home' || $('#modal').childElementCount) return;
   const u = updateState();
   if (u.kind === 'force') return showUpdate(true, u.latest, u.url);
-  // The starter pack's sheet: once, on the first return home after the offer opened (level 15 won),
-  // whatever else showed this session; nothing else pops up after it this session.
-  if (starterSheetNow()) {
+  // The starter pack's sheet: once, on the first return home after level 15 was won (its 24 hours start
+  // here), whatever else showed this session; nothing else pops up after it this session. Not before the
+  // store has told the price: the time must not start on a sheet that cannot sell.
+  if (starterSheetNow() && priceOf(STARTER_PACK.id)) {
     homePopupDone = true;
     starterSheetShown();
     return showStarterSheet('sheet');

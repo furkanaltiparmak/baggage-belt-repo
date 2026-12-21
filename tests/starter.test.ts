@@ -1,8 +1,8 @@
-// Starter pack (src/core/starter.ts): the offer opens at the first win of level 15 (panel `shop.starter.from`)
-// and lasts 24 hours (`hours`), never again once bought or run out, never when the panel switches it off; its
+// Starter pack (src/core/starter.ts): the offer is ready at the first win of level 15 (panel `shop.starter.from`)
+// and lasts 24 hours (`hours`) from its first home sheet, never again once bought or run out, never when the panel switches it off; its
 // contents are given once per player (never on a restore), and a look already owned comes as its coin value.
 // Run: node --experimental-strip-types tests/starter.test.ts (part of `npm test`).
-import { STARTER, STARTER_DEFAULT, freshStarter, parseStarter, starterActive, starterContents, starterLeft, starterOpen, starterSheetDue } from '../src/core/starter.ts';
+import { STARTER, STARTER_DEFAULT, freshStarter, parseStarter, starterActive, starterContents, starterLeft, starterLoad, starterOpen, starterSheetDue, starterStart, starterTabCount } from '../src/core/starter.ts';
 import { readFileSync } from 'node:fs';
 
 let failures = 0;
@@ -25,32 +25,52 @@ eq('switched off', parseStarter({ on: false }).on, false);
 eq('bad values fall back', parseStarter({ from: 0, hours: 9999 }), { on: true, from: 15, hours: 24 });
 eq('not an object', parseStarter('x'), STARTER_DEFAULT);
 
-// Opening.
+// Ready at the win, time from the first sheet.
 const R = STARTER_DEFAULT;
 let s = freshStarter();
-eq('closed before level 15', starterOpen(s, R, 14, T0).at, 0);
+eq('not ready before level 15', starterOpen(s, R, 14, T0).ready, false);
 s = starterOpen(s, R, 15, T0);
-eq('opens at level 15', s.at, T0);
-eq('opens once (its time kept)', starterOpen(s, R, 16, T0 + 5 * H).at, T0);
-eq('a later first win opens too', starterOpen(freshStarter(), R, 22, T0).at, T0);
-eq('panel off: never opens', starterOpen(freshStarter(), { ...R, on: false }, 30, T0).at, 0);
-eq('panel level 20', starterOpen(freshStarter(), { ...R, from: 20 }, 19, T0).at, 0);
+eq('ready at level 15', [s.ready, s.at], [true, 0]);
+eq('ready: no time running yet', starterActive(s, R, T0 + 30 * H), false);
+eq('ready once', starterOpen(s, R, 16, T0 + 5 * H), s);
+eq('a later first win makes it ready too', starterOpen(freshStarter(), R, 22, T0).ready, true);
+eq('panel off: never ready', starterOpen(freshStarter(), { ...R, on: false }, 30, T0).ready, false);
+eq('panel level 20', starterOpen(freshStarter(), { ...R, from: 20 }, 19, T0).ready, false);
+// A player who stays away two days after the win still gets the sheet, and the full 24 hours from it.
+eq('sheet due days later', starterSheetDue(s, R, T0 + 50 * H), true);
+const SHOWN = T0 + 50 * H;
+s = starterStart(s, SHOWN);
+eq('time starts at the first sheet', [s.at, s.sheet], [SHOWN, true]);
+eq('sheet once', starterSheetDue(s, R, SHOWN + H), false);
+eq('a second start keeps the first time', starterStart(s, SHOWN + 5 * H).at, SHOWN);
 
-// Duration: 24 hours from the win.
-eq('runs right after', starterActive(s, R, T0), true);
-eq('23 h left at 1 h', Math.round(starterLeft(s, R, T0 + H) / H), 23);
-eq('runs at 23:59', starterActive(s, R, T0 + 24 * H - 60_000), true);
-eq('ends at 24 h', starterActive(s, R, T0 + 24 * H), false);
-eq('ended: 0 left', starterLeft(s, R, T0 + 26 * H), 0);
-eq('panel hours 48', starterActive(s, { ...R, hours: 48 }, T0 + 30 * H), true);
-eq('panel off later: hidden', starterActive(s, { ...R, on: false }, T0 + H), false);
-eq('bought: hidden', starterActive({ ...s, granted: true }, R, T0 + H), false);
-eq('ended stays ended (no reopen)', starterOpen(s, R, 40, T0 + 60 * H).at, T0);
+// Duration: 24 hours from the first sheet.
+eq('runs right after', starterActive(s, R, SHOWN), true);
+eq('23 h left at 1 h', Math.round(starterLeft(s, R, SHOWN + H) / H), 23);
+eq('runs at 23:59', starterActive(s, R, SHOWN + 24 * H - 60_000), true);
+eq('ends at 24 h', starterActive(s, R, SHOWN + 24 * H), false);
+eq('ended: 0 left', starterLeft(s, R, SHOWN + 26 * H), 0);
+eq('panel hours 48', starterActive(s, { ...R, hours: 48 }, SHOWN + 30 * H), true);
+eq('panel off later: hidden', starterActive(s, { ...R, on: false }, SHOWN + H), false);
+eq('panel off: no sheet', starterSheetDue(starterOpen(freshStarter(), R, 15, T0), { ...R, on: false }), false);
+eq('bought: hidden', starterActive({ ...s, granted: true }, R, SHOWN + H), false);
+eq('bought before its sheet: no sheet', starterSheetDue({ ...starterOpen(freshStarter(), R, 15, T0), granted: true }, R), false);
+eq('ended stays ended (no reopen)', starterOpen(s, R, 40, SHOWN + 60 * H), s);
+eq('ended: no sheet again', starterSheetDue(s, R, SHOWN + 60 * H), false);
 
-// The home sheet: once, while the offer runs.
-eq('sheet due', starterSheetDue(s, R, T0 + H), true);
-eq('sheet once', starterSheetDue({ ...s, sheet: true }, R, T0 + H), false);
-eq('no sheet after the end', starterSheetDue(s, R, T0 + 25 * H), false);
+// Saves from test builds that started the time at the win: ready, time from the first sheet.
+eq('old save, sheet not shown', starterLoad({ at: T0, granted: false, sheet: false }), { ready: true, at: 0, granted: false, sheet: false });
+eq('old save, sheet shown: kept', starterLoad({ at: T0, granted: false, sheet: true }), { ready: false, at: T0, granted: false, sheet: true });
+eq('no save', starterLoad(undefined), freshStarter());
+
+// The shop tab's countdown: "23 sa" while hours are left, "45 dk" in the last hour, gone when it ends.
+eq('tab at start', starterTabCount(24 * H), { unit: 'h', n: 24 });
+eq('tab 23:59', starterTabCount(24 * H - 60_000), { unit: 'h', n: 23 });
+eq('tab 1:00', starterTabCount(H), { unit: 'h', n: 1 });
+eq('tab 59:59 → minutes', starterTabCount(H - 1000), { unit: 'm', n: 60 });
+eq('tab 45 min', starterTabCount(45 * 60_000), { unit: 'm', n: 45 });
+eq('tab last seconds', starterTabCount(20_000), { unit: 'm', n: 1 });
+eq('tab gone at the end', starterTabCount(0), null);
 
 // Contents: once per player, never on a restore; an owned look as its coin value.
 eq('buy', starterContents('buy', false, false, 2500), { coins: 2500, boosters: 3, look: 'car-van' });

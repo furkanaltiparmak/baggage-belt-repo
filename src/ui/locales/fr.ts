@@ -460,6 +460,8 @@ export const strings: Dict = {
   starterValueSub: "{coins} pièces + {b} jokers ({bc}) + look ({lc})",
   starterCardLine: "{coins} pièces · {b} jokers · look",
   starterFoot: "Disparaît dans {h} heures, achetable une seule fois.",
+  starterTabH: "{n} h",
+  starterTabM: "{n} min",
   openPiece: "Ouvrir la pièce",
   cardDoneTitle: "Terminée",
   bagWaiting: "Se complète à la fin de {city}",
