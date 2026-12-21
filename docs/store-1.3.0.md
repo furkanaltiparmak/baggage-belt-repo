@@ -6,11 +6,14 @@ Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlı
 
 ## Kararlar ve notlar
 
-- **Ad:** Uygulamanın adı **Tug & Tag**. Mağaza adında aranabilirlik için her dilde kısa bir ek öneriyorum: `Tug & Tag: Luggage Puzzle`, `Tug & Tag: Valiz Bulmacası` gibi (eski Play adı "Baggage Belt: Valiz Bulmacası" idi). Yalnızca "Tug & Tag" boşsa ve tercih edilirse ad o olur, ek alt başlığa taşınabilir; bu kullanıcının kararı.
-- **Eski ad:** "baggage" ve "luggage" her dilin anahtar kelimelerinde; Türkçede ayrıca "valiz" ve "bagaj". İngilizcede "belt" de var, böylece "baggage belt" araması tutar. Türkçede "valiz" adda da geçiyor; istendiği için anahtar kelimelerde de bırakıldı (App Store adla tekrarı saymaz, yerine başka kelime konabilir).
-- **Tema iadesi:** Yenilikler metninde "tema satın aldıysan harcadığın jetonlar iade edilecek" yazıyor. İade panelden elle yapılacak (`src/core/cosmetics.ts` `dropThemes`: oyun iadeyi kendisi yapmaz). İade yöntemi ya da zamanı değişirse bu cümle güncellenmeli.
-- **Bölüm ve şehir sayısı yazılmadı:** 1.2.0 metninde "7 şehirde 150 bölüm" vardı (17 Aralık, canlı `levels.json`). Canlı panele erişimim yok, güncel sayıyı doğrulayamadım; eskiyen ya da yanlış bir sayı yazmamak için açıklamalarda sayı yok. İstenirse gönderimden önce canlı `levels.json`'dan bakılıp eklenir.
-- **Bilerek yazılmayanlar:** Kapalı efektler (panelden açılmamış iz, dokunma, kutlama efektleri), başlangıç paketinin fiyatı ve süresi (mağaza metninde değil, oyunda görünür).
+- **Ad (kullanıcı kararı):** Her dilde ve Play'de yalnızca **Tug & Tag**. App Store'da ad alınmışsa yedek ek önerileri (metinde değil): TR `Tug & Tag: Renk Bulmacası`, EN `Tug & Tag: Color Sort Puzzle`, DE `Tug & Tag: Farben-Puzzle`, FR `Tug & Tag : tri de couleurs`, ES `Tug & Tag: Puzle de colores`, PT `Tug & Tag: Jogo de cores`, IT `Tug & Tag: Puzzle colori`, RU `Tug & Tag: цветная головоломка`, JA `Tug & Tag：色分けパズル`, KO `Tug & Tag: 색깔 퍼즐`, ZH `Tug & Tag：颜色解谜`.
+- **Arama kelimeleri (kullanıcı kararı):** Alt başlık ve anahtar kelimelerde insanların aradığı tür kelimeleri (renk sıralama, eşleştirme, araba, park, trafik, sıkışma, zeka, mantık ve dillerdeki karşılıkları); nesne adları ("valiz bulmacası", "airport luggage") yok. Anahtar kelimeler ad ve alt başlıktaki kelimeleri tekrarlamıyor (betik denetliyor). "baggage, luggage" (TR'de "valiz, bagaj") eski kullanıcılar için listenin sonunda; yer gerekirse önce bunlar çıkar.
+- **Başka oyunların adları yok:** "Bus Jam", "Car Out", "Parking Jam 3D" gibi adlar hiçbir alanda geçmiyor (betik denetliyor); "parking" ve "jam" ayrı kelime olarak var.
+- **Açıklamaların ilk cümlesi** tür kelimelerini doğal biçimde taşıyor (ör. EN "Sort colors and clear the car jam in this airport puzzle!"); Play kısa açıklaması da öyle. Doldurma yapılmadı.
+- **Temalar ve iade:** "Yenilikler" ve Play sürüm notlarında temaların kaldırılması ve iade cümlesi yok (kullanıcı kararı). İade panelden hediye notuyla yapılacak.
+- **Bölüm ve şehir sayısı yazılmadı:** 1.2.0 metninde "7 şehirde 150 bölüm" vardı (17 Aralık, canlı `levels.json`). Canlı panele erişimim yok, güncel sayıyı doğrulayamadım; açıklamalarda sayı yok. İstenirse gönderimden önce canlı `levels.json`'dan bakılıp eklenir.
+- **Bilerek yazılmayanlar:** Kapalı efektler (panelden açılmamış iz, dokunma, kutlama efektleri), başlangıç paketinin fiyatı ve süresi (oyunda görünür).
+- **İngilizce** U.S. yazımıyla (color).
 - **Fransızca:** "? ! : ;" öncesindeki boşluklar bölünmez boşluk (oyundaki kuralla aynı).
 - **Tanıtım metni** incelemesiz değişir; açıklama, anahtar kelimeler ve yenilikler yalnızca yeni sürümle.
 
@@ -20,24 +23,24 @@ Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlı
 
 | Dil | Ad (30) | Alt başlık (30) | Tanıtım (170) | Anahtar kelimeler (100) | Açıklama (4000) | Yenilikler (4000) |
 |---|---|---|---|---|---|---|
-| Türkçe | 26 | 29 | 140 | 90 | 1250 | 461 |
-| English | 25 | 26 | 153 | 92 | 1229 | 451 |
-| Deutsch | 24 | 29 | 155 | 99 | 1383 | 497 |
-| Français | 26 | 28 | 169 | 86 | 1461 | 548 |
-| Español | 27 | 29 | 161 | 89 | 1413 | 541 |
-| Português | 27 | 27 | 158 | 91 | 1389 | 514 |
-| Italiano | 25 | 26 | 164 | 93 | 1389 | 507 |
-| Русский | 29 | 26 | 150 | 98 | 1309 | 470 |
-| 日本語 | 18 | 12 | 82 | 60 | 596 | 255 |
-| 한국어 | 20 | 11 | 87 | 52 | 658 | 250 |
-| 简体中文 | 16 | 8 | 54 | 51 | 443 | 171 |
+| Türkçe | 9 | 23 | 140 | 96 | 1285 | 364 |
+| English | 9 | 27 | 152 | 83 | 1236 | 349 |
+| Deutsch | 9 | 29 | 155 | 88 | 1407 | 383 |
+| Français | 9 | 28 | 169 | 95 | 1478 | 439 |
+| Español | 9 | 30 | 161 | 89 | 1422 | 439 |
+| Português | 9 | 30 | 158 | 100 | 1402 | 410 |
+| Italiano | 9 | 27 | 164 | 92 | 1406 | 405 |
+| Русский | 9 | 26 | 150 | 86 | 1319 | 375 |
+| 日本語 | 9 | 12 | 82 | 53 | 597 | 207 |
+| 한국어 | 9 | 16 | 87 | 48 | 657 | 201 |
+| 简体中文 | 9 | 11 | 54 | 46 | 448 | 139 |
 
 ### Google Play
 
 | Dil | Uygulama adı (30) | Kısa açıklama (80) | Tam açıklama (4000) | Sürüm notları (500) |
 |---|---|---|---|---|
-| en-US | 25 | 77 | 1229 | 451 |
-| tr-TR | 26 | 66 | 1250 | 461 |
+| en-US | 9 | 79 | 1236 | 349 |
+| tr-TR | 9 | 79 | 1285 | 364 |
 
 App Store Connect dil eşlemesi: Fransızca, İspanyolca ve Portekizce metinler ikişer sayfaya (French + French (Canada), Spanish (Spain) + Spanish (Mexico), Portuguese (Brazil) + Portuguese (Portugal)) aynen yapıştırılır; toplam 14 sayfa.
 
@@ -47,19 +50,19 @@ App Store Connect dil eşlemesi: Fransızca, İspanyolca ve Portekizce metinler 
 
 App Store Connect: Turkish
 
-- **Ad (26/30):** `Tug & Tag: Valiz Bulmacası`
-- **Alt başlık (29/30):** `Havalimanında renk eşleştirme`
-- **Anahtar kelimeler (90/100):** `bagaj,baggage,luggage,valiz,bavul,bant,araba,park,günlük,seri,zeka,mantık,rahatlatıcı,uçak`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (23/30):** `Renk sıralama bulmacası`
+- **Anahtar kelimeler (96/100):** `bulmaca,eşleştirme,araba,park,otopark,trafik,sıkışma,zeka,mantık,renkli,sırala,beyin,valiz,bagaj`
 - **Tanıtım metni (140/170):**
 
 ```
 Arabayı çek, valizi yükle! Sıkışan arabaları kurtar, her durağın çantasını tamamla. Yeni: örtülü araçlar, araç görünümleri ve bant stilleri.
 ```
 
-**Açıklama (1250/4000):**
+**Açıklama (1285/4000):**
 
 ```
-Havalimanının en hareketli bagaj bandı senin elinde!
+Renkleri sırala, sıkışan arabaları kurtar: havalimanında bir renk eşleştirme bulmacası!
 
 Renkli valizler bantta dönüyor, aşağıdaki garajda arabalar sıkışmış bekliyor. Önü açık bir arabaya dokun: araba rampaya çıkar, aynı renkteki valizler hemen biner. Dolan araba uçağa gider. Rampalar sınırlı; hamleni planla, yoksa sıkışırsın!
 
@@ -78,7 +81,7 @@ Renkli valizler bantta dönüyor, aşağıdaki garajda arabalar sıkışmış be
 Oyun ücretsizdir; isteğe bağlı uygulama içi satın alımlar ve reklamlar içerir. Reklamsız Paket bölüm aralarındaki reklamları kalıcı olarak kaldırır.
 ```
 
-**Yenilikler (461/4000):**
+**Yenilikler (364/4000):**
 
 ```
 Baggage Belt artık Tug & Tag!
@@ -87,45 +90,44 @@ Baggage Belt artık Tug & Tag!
 • Örtülü araçlar sisli garajların yerini aldı
 • Mağazada yeni araç görünümleri, valiz desenleri, bant stilleri ve setler
 • Başlangıç Paketi: yeni oyunculara tek seferlik teklif
-• Apron temaları oyundan kaldırıldı. Tema satın aldıysan harcadığın jetonlar sana iade edilecek.
 ```
 
 ### English (U.S.), birincil dil
 
 App Store Connect: English (U.S.)
 
-- **Ad (25/30):** `Tug & Tag: Luggage Puzzle`
-- **Alt başlık (26/30):** `Colour sort at the airport`
-- **Anahtar kelimeler (92/100):** `baggage,luggage,belt,suitcase,cart,parking,jam,daily,streak,logic,brain,relaxing,match,plane`
-- **Tanıtım metni (153/170):**
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (27/30):** `Color sort & car jam puzzle`
+- **Anahtar kelimeler (83/100):** `match,parking,traffic,brain,logic,unblock,escape,cars,relaxing,game,baggage,luggage`
+- **Tanıtım metni (152/170):**
 
 ```
-Tug carts, tag bags! Clear the jam, fill every cart with its colour and collect a bag at each stop. New: covered vehicles, vehicle looks and belt styles.
+Tug carts, tag bags! Clear the jam, fill every cart with its color and collect a bag at each stop. New: covered vehicles, vehicle looks and belt styles.
 ```
 
-**Açıklama (1229/4000):**
+**Açıklama (1236/4000):**
 
 ```
-Run the busiest baggage belt at the airport!
+Sort colors and clear the car jam in this airport puzzle!
 
-Colourful suitcases ride the belt while carts wait, jammed, in the garage below. Tap a cart with a clear way out: it drives up to a dock and every bag of its colour hops on. Full carts head for the plane. Docks are limited, so plan your moves or you'll be stuck!
+Colorful suitcases ride the belt while carts wait, jammed, in the garage below. Tap a cart with a clear way out: it drives up to a dock and every bag of its color hops on. Full carts head for the plane. Docks are limited, so plan your moves or you'll be stuck!
 
 • Baggage Belt is now Tug & Tag, with a fresh new look
 • Stops: travel city to city along the road; every stop ends with a double-reward Big Departure
 • Bags: every stop has its own bag. Finish the stop for its label, spend stars on its postcard, and a finished bag pays coins
-• Covered vehicles: their colour and direction stay hidden until their way is clear
+• Covered vehicles: their color and direction stay hidden until their way is clear
 • Vehicle looks, bag patterns, belt styles and sets in the shop; try a look in a level before you buy it
 • Daily streak and the Daily puzzle: the same puzzle for everyone, every day
 • Limited-time challenges with double coins when you play without help
-• Baggage trains, long and diagonal carts, turntables, locks, colour barriers and gates
+• Baggage trains, long and diagonal carts, turntables, locks, color barriers and gates
 • Crane, Sort and +1 Dock jokers
-• A symbol for every colour, for colour-blind players
+• A symbol for every color, for color-blind players
 • Play offline
 
 Free to play; contains optional in-app purchases and ads. The No-Ads Pack removes the ads between levels for good.
 ```
 
-**Yenilikler (451/4000):**
+**Yenilikler (349/4000):**
 
 ```
 Baggage Belt is now Tug & Tag!
@@ -134,26 +136,25 @@ Baggage Belt is now Tug & Tag!
 • Covered vehicles replace the foggy garages
 • New vehicle looks, bag patterns, belt styles and sets in the shop
 • Starter Pack: a one-time offer for new players
-• Apron themes have been removed. If you bought a theme, the coins you spent will be refunded to you.
 ```
 
 ### Deutsch
 
 App Store Connect: German
 
-- **Ad (24/30):** `Tug & Tag: Koffer-Puzzle`
-- **Alt başlık (29/30):** `Farben sortieren am Flughafen`
-- **Anahtar kelimeler (99/100):** `baggage,luggage,gepäck,gepäckband,rätsel,tagesrätsel,täglich,sortieren,wagen,parken,logik,denkspiel`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (29/30):** `Farbsortier-Puzzle & Autostau`
+- **Anahtar kelimeler (88/100):** `farben,sortieren,rätsel,parken,stau,auto,verkehr,logik,denkspiel,knobeln,baggage,luggage`
 - **Tanıtım metni (155/170):**
 
 ```
 Wagen ziehen, Koffer taggen! Löse den Stau, belade jeden Wagen mit seiner Farbe und sammle an jedem Halt einen Koffer. Neu: abgedeckte Fahrzeuge und Looks.
 ```
 
-**Açıklama (1383/4000):**
+**Açıklama (1407/4000):**
 
 ```
-Das geschäftigste Gepäckband am Flughafen gehört dir!
+Farben sortieren und den Autostau lösen: ein Farbsortier-Puzzle am Flughafen!
 
 Bunte Koffer fahren auf dem Band, während unten in der Garage die Wagen im Stau stehen. Tippe einen Wagen mit freiem Weg an: Er fährt an eine Rampe, und alle Koffer seiner Farbe steigen ein. Volle Wagen fahren zum Flugzeug. Die Rampen sind begrenzt, also plane deine Züge, sonst steckst du fest!
 
@@ -172,7 +173,7 @@ Bunte Koffer fahren auf dem Band, während unten in der Garage die Wagen im Stau
 Kostenlos spielbar; enthält optionale In-App-Käufe und Werbung. Das Werbefrei-Paket entfernt die Werbung zwischen den Levels dauerhaft.
 ```
 
-**Yenilikler (497/4000):**
+**Yenilikler (383/4000):**
 
 ```
 Aus Baggage Belt wird Tug & Tag!
@@ -181,26 +182,25 @@ Aus Baggage Belt wird Tug & Tag!
 • Abgedeckte Fahrzeuge ersetzen die Nebelgaragen
 • Neue Fahrzeug-Looks, Koffermuster, Bandstile und Sets im Shop
 • Starterpaket: ein einmaliges Angebot für neue Spieler
-• Die Vorfeld-Themen wurden entfernt. Wenn du ein Thema gekauft hast, bekommst du die ausgegebenen Münzen zurück.
 ```
 
 ### Français (French, French (Canada))
 
 App Store Connect: French, French (Canada)
 
-- **Ad (26/30):** `Tug & Tag : puzzle valises`
-- **Alt başlık (28/30):** `Tri de couleurs à l’aéroport`
-- **Anahtar kelimeler (86/100):** `baggage,luggage,bagage,valise,tapis,tri,couleur,parking,logique,quotidien,défi,détente`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (28/30):** `Puzzle tri couleur & parking`
+- **Anahtar kelimeler (95/100):** `trier,couleurs,embouteillage,voiture,trafic,logique,réflexion,casse-tête,bloqué,baggage,luggage`
 - **Tanıtım metni (169/170):**
 
 ```
 Tire les chariots, étiquette les valises ! Débloque le garage, remplis chaque chariot de sa couleur et gagne un sac à chaque escale. Nouveau : véhicules bâchés et looks.
 ```
 
-**Açıklama (1461/4000):**
+**Açıklama (1478/4000):**
 
 ```
-Le tapis à bagages le plus animé de l’aéroport est à toi !
+Trie les couleurs et débloque l’embouteillage dans ce puzzle à l’aéroport !
 
 Des valises colorées tournent sur le tapis pendant que les chariots attendent, coincés dans le garage. Touche un chariot dont la voie est libre : il monte à un quai et toutes les valises de sa couleur embarquent. Les chariots pleins partent vers l’avion. Les quais sont limités : prévois tes coups ou tu seras bloqué !
 
@@ -219,7 +219,7 @@ Des valises colorées tournent sur le tapis pendant que les chariots attendent, 
 Gratuit ; contient des achats intégrés facultatifs et des publicités. Le Pack sans pub supprime définitivement les pubs entre les niveaux.
 ```
 
-**Yenilikler (548/4000):**
+**Yenilikler (439/4000):**
 
 ```
 Baggage Belt devient Tug & Tag !
@@ -228,26 +228,25 @@ Baggage Belt devient Tug & Tag !
 • Les véhicules bâchés remplacent les garages dans le brouillard
 • Nouveaux looks de véhicules, motifs de valises, styles de tapis et sets dans la boutique
 • Pack de départ : une offre unique pour les nouveaux joueurs
-• Les thèmes de piste ont été retirés. Si tu as acheté un thème, les pièces dépensées te seront remboursées.
 ```
 
 ### Español (Spanish (Spain), Spanish (Mexico))
 
 App Store Connect: Spanish (Spain), Spanish (Mexico)
 
-- **Ad (27/30):** `Tug & Tag: Puzle de maletas`
-- **Alt başlık (29/30):** `Ordena colores del aeropuerto`
-- **Anahtar kelimeler (89/100):** `baggage,luggage,equipaje,maleta,cinta,ordenar,parking,lógica,diario,racha,relajante,avión`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (30/30):** `Puzle ordenar colores y atasco`
+- **Anahtar kelimeler (89/100):** `color,coches,parking,aparcar,tráfico,lógica,mente,rompecabezas,clasificar,baggage,luggage`
 - **Tanıtım metni (161/170):**
 
 ```
 ¡Arrastra carritos, etiqueta maletas! Desatasca el garaje, llena cada carrito con su color y gana un bolso en cada parada. Nuevo: vehículos cubiertos y aspectos.
 ```
 
-**Açıklama (1413/4000):**
+**Açıklama (1422/4000):**
 
 ```
-¡La cinta de equipaje más ajetreada del aeropuerto es tuya!
+¡Ordena colores y desatasca los coches en este puzle del aeropuerto!
 
 Maletas de colores giran en la cinta mientras los carritos esperan atascados en el garaje. Toca un carrito con el camino libre: sube a una rampa y todas las maletas de su color se suben. Los carritos llenos van al avión. Las rampas son limitadas: ¡planea tus jugadas o te quedarás atascado!
 
@@ -266,7 +265,7 @@ Maletas de colores giran en la cinta mientras los carritos esperan atascados en 
 Gratis; incluye compras opcionales en la app y anuncios. El Pack sin anuncios elimina para siempre los anuncios entre niveles.
 ```
 
-**Yenilikler (541/4000):**
+**Yenilikler (439/4000):**
 
 ```
 ¡Baggage Belt ahora es Tug & Tag!
@@ -275,26 +274,25 @@ Gratis; incluye compras opcionales en la app y anuncios. El Pack sin anuncios el
 • Los vehículos cubiertos sustituyen a los garajes con niebla
 • Nuevos aspectos de vehículos, estampados de maletas, estilos de cinta y sets en la tienda
 • Pack de inicio: una oferta única para jugadores nuevos
-• Se han retirado los temas de pista. Si compraste un tema, te devolveremos las monedas que gastaste.
 ```
 
 ### Português (Portuguese (Brazil), Portuguese (Portugal))
 
 App Store Connect: Portuguese (Brazil), Portuguese (Portugal)
 
-- **Ad (27/30):** `Tug & Tag: Enigma das malas`
-- **Alt başlık (27/30):** `Organize cores no aeroporto`
-- **Anahtar kelimeler (91/100):** `baggage,luggage,bagagem,mala,esteira,organizar,estacionar,lógica,diário,sequência,relaxante`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (30/30):** `Jogo de ordenar cores e carros`
+- **Anahtar kelimeler (100/100):** `quebra-cabeça,cor,estacionamento,trânsito,engarrafamento,lógica,raciocínio,organizar,baggage,luggage`
 - **Tanıtım metni (158/170):**
 
 ```
 Puxe carrinhos, etiquete malas! Desfaça o engarrafamento, encha cada carrinho com sua cor e ganhe uma bolsa em cada parada. Novo: veículos cobertos e visuais.
 ```
 
-**Açıklama (1389/4000):**
+**Açıklama (1402/4000):**
 
 ```
-A esteira de bagagens mais movimentada do aeroporto é sua!
+Organize as cores e libere o trânsito neste quebra-cabeça no aeroporto!
 
 Malas coloridas giram na esteira enquanto os carrinhos esperam presos na garagem. Toque em um carrinho com o caminho livre: ele sobe para uma rampa e todas as malas da sua cor embarcam. Carrinhos cheios vão para o avião. As rampas são limitadas: planeje suas jogadas ou você vai travar!
 
@@ -313,7 +311,7 @@ Malas coloridas giram na esteira enquanto os carrinhos esperam presos na garagem
 Grátis; contém compras opcionais no app e anúncios. O Pacote sem anúncios remove para sempre os anúncios entre as fases.
 ```
 
-**Yenilikler (514/4000):**
+**Yenilikler (410/4000):**
 
 ```
 Baggage Belt agora é Tug & Tag!
@@ -322,26 +320,25 @@ Baggage Belt agora é Tug & Tag!
 • Os veículos cobertos substituem as garagens com neblina
 • Novos visuais de veículos, estampas de malas, estilos de esteira e conjuntos na loja
 • Pacote inicial: uma oferta única para novos jogadores
-• Os temas de pátio foram removidos. Se você comprou um tema, as moedas gastas serão devolvidas a você.
 ```
 
 ### Italiano
 
 App Store Connect: Italian
 
-- **Ad (25/30):** `Tug & Tag: Puzzle valigie`
-- **Alt başlık (26/30):** `Ordina colori in aeroporto`
-- **Anahtar kelimeler (93/100):** `baggage,luggage,bagagli,valigia,nastro,colore,parcheggio,logica,giornaliero,serie,relax,aereo`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (27/30):** `Ordina colori, sblocca auto`
+- **Anahtar kelimeler (92/100):** `puzzle,colore,parcheggio,traffico,ingorgo,logica,rompicapo,macchine,smistare,baggage,luggage`
 - **Tanıtım metni (164/170):**
 
 ```
 Traina i carrelli, etichetta le valigie! Sblocca il garage, riempi ogni carrello del suo colore e ottieni una borsa a ogni tappa. Novità: veicoli coperti e aspetti.
 ```
 
-**Açıklama (1389/4000):**
+**Açıklama (1406/4000):**
 
 ```
-Il nastro bagagli più trafficato dell’aeroporto è tuo!
+Ordina i colori e sblocca il traffico in questo rompicapo in aeroporto!
 
 Valigie colorate girano sul nastro mentre i carrelli aspettano bloccati nel garage. Tocca un carrello con la strada libera: sale su una rampa e tutte le valigie del suo colore salgono a bordo. I carrelli pieni partono verso l’aereo. Le rampe sono limitate: pianifica le mosse o resterai bloccato!
 
@@ -360,7 +357,7 @@ Valigie colorate girano sul nastro mentre i carrelli aspettano bloccati nel gara
 Gratis; contiene acquisti in-app facoltativi e pubblicità. Il Pacchetto senza pubblicità rimuove per sempre la pubblicità tra i livelli.
 ```
 
-**Yenilikler (507/4000):**
+**Yenilikler (405/4000):**
 
 ```
 Baggage Belt diventa Tug & Tag!
@@ -369,26 +366,25 @@ Baggage Belt diventa Tug & Tag!
 • I veicoli coperti sostituiscono i garage nella nebbia
 • Nuovi aspetti dei veicoli, fantasie delle valigie, stili del nastro e set nel negozio
 • Pacchetto iniziale: un’offerta unica per i nuovi giocatori
-• I temi del piazzale sono stati rimossi. Se hai acquistato un tema, ti restituiremo le monete spese.
 ```
 
 ### Русский
 
 App Store Connect: Russian
 
-- **Ad (29/30):** `Tug & Tag: головоломка багажа`
-- **Alt başlık (26/30):** `Сортируй цвета в аэропорту`
-- **Anahtar kelimeler (98/100):** `baggage,luggage,чемодан,лента,сортировка,цвет,парковка,логика,ежедневно,серия,расслабление,самолёт`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (26/30):** `Сортировка цветов и пробки`
+- **Anahtar kelimeler (86/100):** `головоломка,цвет,сортировать,парковка,машины,пробка,логика,мозг,трафик,baggage,luggage`
 - **Tanıtım metni (150/170):**
 
 ```
 Тяни тележки, вешай бирки! Разгрузи пробку, заполни каждую тележку её цветом и получи сумку на каждой остановке. Новое: машины под брезентом и облики.
 ```
 
-**Açıklama (1309/4000):**
+**Açıklama (1319/4000):**
 
 ```
-Самая загруженная багажная лента аэропорта — в ваших руках!
+Сортируйте цвета и разгребайте пробки в этой головоломке в аэропорту!
 
 Цветные чемоданы едут по ленте, а внизу в гараже стоят зажатые тележки. Нажмите на тележку со свободным путём: она подъедет к рампе, и все чемоданы её цвета сядут в неё. Полные тележки едут к самолёту. Рамп мало — планируйте ходы, иначе застрянете!
 
@@ -407,7 +403,7 @@ App Store Connect: Russian
 Бесплатно; есть необязательные покупки в приложении и реклама. Набор «Без рекламы» навсегда убирает рекламу между уровнями.
 ```
 
-**Yenilikler (470/4000):**
+**Yenilikler (375/4000):**
 
 ```
 Baggage Belt теперь Tug & Tag!
@@ -416,26 +412,25 @@ Baggage Belt теперь Tug & Tag!
 • Машины под брезентом заменили гаражи в тумане
 • Новые облики машин, узоры чемоданов, стили ленты и наборы в магазине
 • Стартовый набор: разовое предложение для новых игроков
-• Темы перрона убраны из игры. Если вы покупали тему, потраченные монеты будут вам возвращены.
 ```
 
 ### 日本語
 
 App Store Connect: Japanese
 
-- **Ad (18/30):** `Tug & Tag：荷物仕分けパズル`
-- **Alt başlık (12/30):** `空港で色をそろえるパズル`
-- **Anahtar kelimeler (60/100):** `baggage,luggage,スーツケース,空港,仕分け,駐車,脳トレ,今日のパズル,毎日,連続記録,ロジック,飛行機`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (12/30):** `色分けパズル＆駐車場脱出`
+- **Anahtar kelimeler (53/100):** `色,仕分け,駐車,渋滞,車,脳トレ,ロジック,パーキング,整理,カジュアル,baggage,luggage`
 - **Tanıtım metni (82/170):**
 
 ```
 カートを引いて、バッグにタグを！渋滞をほどいて、カートを同じ色の荷物でいっぱいにし、スポットごとにバッグを集めよう。新登場：シートのクルマ、見た目、ベルトスタイル。
 ```
 
-**Açıklama (596/4000):**
+**Açıklama (597/4000):**
 
 ```
-空港でいちばん忙しい荷物ベルトをまかせたよ！
+色をそろえて渋滞をほどく、空港の色分けパズル！
 
 カラフルなスーツケースがベルトを回り、下のガレージではカートが詰まって待っています。前が空いているカートをタップすると、ランプに上がって同じ色の荷物が乗り込みます。満杯のカートは飛行機へ。ランプの数には限りがあるので、手順を考えないと詰まってしまいます！
 
@@ -454,7 +449,7 @@ App Store Connect: Japanese
 基本プレイ無料。任意のアプリ内課金と広告があります。広告なしパックでレベル間の広告がずっと消えます。
 ```
 
-**Yenilikler (255/4000):**
+**Yenilikler (207/4000):**
 
 ```
 Baggage BeltはTug & Tagになりました！
@@ -463,26 +458,25 @@ Baggage BeltはTug & Tagになりました！
 • 霧のガレージはシートのクルマに変わりました
 • ショップに新しいクルマの見た目、バッグの柄、ベルトスタイル、セット
 • スターターパック：新しいプレイヤー向けの1回限りのオファー
-• エプロンのテーマは削除されました。テーマを購入していた方には、使ったコインをお返しします。
 ```
 
 ### 한국어
 
 App Store Connect: Korean
 
-- **Ad (20/30):** `Tug & Tag: 수하물 정리 퍼즐`
-- **Alt başlık (11/30):** `공항에서 색깔 맞추기`
-- **Anahtar kelimeler (52/100):** `baggage,luggage,짐,캐리어,가방,정렬,주차,두뇌,오늘의퍼즐,매일,연속,로직,비행기`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (16/30):** `색깔 정렬 & 주차 탈출 퍼즐`
+- **Anahtar kelimeler (48/100):** `색,분류,교통,자동차,차,두뇌,로직,막힘,정리,게임,캐주얼,baggage,luggage`
 - **Tanıtım metni (87/170):**
 
 ```
 카트를 끌고, 가방에 태그를! 막힌 카트를 풀고 같은 색 짐으로 가득 채운 뒤 정거장마다 가방을 모아 보세요. 새로운 것: 덮개 차량, 외형, 벨트 스타일.
 ```
 
-**Açıklama (658/4000):**
+**Açıklama (657/4000):**
 
 ```
-공항에서 가장 바쁜 수하물 벨트를 맡아 보세요!
+색깔을 정렬하고 막힌 차를 빼내는 공항 퍼즐!
 
 알록달록한 캐리어가 벨트 위를 돌고, 아래 차고에는 카트들이 꽉 막혀 기다리고 있어요. 앞이 빈 카트를 탭하면 램프로 올라가고 같은 색 짐이 모두 올라타요. 가득 찬 카트는 비행기로 출발해요. 램프는 한정되어 있으니 순서를 잘 생각하지 않으면 막혀 버려요!
 
@@ -501,7 +495,7 @@ App Store Connect: Korean
 무료로 즐길 수 있으며, 선택형 인앱 구매와 광고가 포함되어 있어요. 광고 제거 패키지는 레벨 사이 광고를 영구히 없애 줘요.
 ```
 
-**Yenilikler (250/4000):**
+**Yenilikler (201/4000):**
 
 ```
 Baggage Belt가 Tug & Tag가 되었어요!
@@ -510,26 +504,25 @@ Baggage Belt가 Tug & Tag가 되었어요!
 • 안개 차고 대신 덮개 차량이 나와요
 • 상점에 새로운 차량 외형, 가방 무늬, 벨트 스타일, 세트
 • 스타터 팩: 새 플레이어를 위한 1회 한정 제안
-• 에이프런 테마가 삭제되었어요. 테마를 구매했다면 사용한 코인을 돌려드릴 예정이에요.
 ```
 
 ### 简体中文
 
 App Store Connect: Chinese (Simplified)
 
-- **Ad (16/30):** `Tug & Tag：行李分类谜题`
-- **Alt başlık (8/30):** `在机场按颜色分类`
-- **Anahtar kelimeler (51/100):** `baggage,luggage,行李箱,机场,停车,益智,烧脑,每日谜题,每日,连胜,逻辑,飞机,解谜`
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (11/30):** `颜色排序与停车挪车解谜`
+- **Anahtar kelimeler (46/100):** `分类,堵车,交通,汽车,益智,烧脑,逻辑,休闲,停车场,配对,baggage,luggage`
 - **Tanıtım metni (54/170):**
 
 ```
 拉车、挂牌！疏通拥堵，把同色行李装满每辆车，在每一站收集一个行李包。新内容：盖布车辆、车辆外观和传送带样式。
 ```
 
-**Açıklama (443/4000):**
+**Açıklama (448/4000):**
 
 ```
-机场最繁忙的行李传送带交给你了！
+在机场按颜色分类、疏通堵车的益智解谜游戏！
 
 彩色行李箱在传送带上转动，下方车库里的行李车挤成一团。点击前方畅通的车：它会开上装货位，同色的行李立刻上车。装满的车开往飞机。装货位有限，要想好步骤，不然就会卡住！
 
@@ -548,7 +541,7 @@ App Store Connect: Chinese (Simplified)
 免费游戏；包含可选的应用内购买和广告。免广告礼包可永久去除关卡之间的广告。
 ```
 
-**Yenilikler (171/4000):**
+**Yenilikler (139/4000):**
 
 ```
 Baggage Belt 现在是 Tug & Tag！
@@ -557,41 +550,40 @@ Baggage Belt 现在是 Tug & Tag！
 • 盖布车辆取代了雾中车库
 • 商店新增车辆外观、行李箱图案、传送带样式和套装
 • 新手礼包：给新玩家的一次性优惠
-• 停机坪主题已移除。如果你购买过主题，花费的金币将退还给你。
 ```
 
 ## Google Play
 
-Play Console → Ana mağaza girişi (en-US varsayılan, tr-TR çeviri) ve sürümün "Sürüm notları" alanı (`<en-US>…</en-US>`, `<tr-TR>…</tr-TR>`). Tam açıklama App Store açıklamasıyla aynı; sürüm notları App Store yenilikleriyle aynı (500 sınırının altında).
+Play Console → Ana mağaza girişi (en-US varsayılan, tr-TR çeviri) ve sürümün "Sürüm notları" alanı (`<en-US>…</en-US>`, `<tr-TR>…</tr-TR>`). Tam açıklama App Store açıklamasıyla aynı (ilk cümle tür kelimeleriyle); sürüm notları App Store yenilikleriyle aynı (500 sınırının altında).
 
 ### en-US
 
-- **Uygulama adı (25/30):** `Tug & Tag: Luggage Puzzle`
-- **Kısa açıklama (77/80):** `Tug carts, tag bags: clear the jam in this colour sort puzzle at the airport.`
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (79/80):** `Color sort puzzle with a car jam: tap carts, fill them by color, clear the way.`
 
-**Tam açıklama (1229/4000):**
+**Tam açıklama (1236/4000):**
 
 ```
-Run the busiest baggage belt at the airport!
+Sort colors and clear the car jam in this airport puzzle!
 
-Colourful suitcases ride the belt while carts wait, jammed, in the garage below. Tap a cart with a clear way out: it drives up to a dock and every bag of its colour hops on. Full carts head for the plane. Docks are limited, so plan your moves or you'll be stuck!
+Colorful suitcases ride the belt while carts wait, jammed, in the garage below. Tap a cart with a clear way out: it drives up to a dock and every bag of its color hops on. Full carts head for the plane. Docks are limited, so plan your moves or you'll be stuck!
 
 • Baggage Belt is now Tug & Tag, with a fresh new look
 • Stops: travel city to city along the road; every stop ends with a double-reward Big Departure
 • Bags: every stop has its own bag. Finish the stop for its label, spend stars on its postcard, and a finished bag pays coins
-• Covered vehicles: their colour and direction stay hidden until their way is clear
+• Covered vehicles: their color and direction stay hidden until their way is clear
 • Vehicle looks, bag patterns, belt styles and sets in the shop; try a look in a level before you buy it
 • Daily streak and the Daily puzzle: the same puzzle for everyone, every day
 • Limited-time challenges with double coins when you play without help
-• Baggage trains, long and diagonal carts, turntables, locks, colour barriers and gates
+• Baggage trains, long and diagonal carts, turntables, locks, color barriers and gates
 • Crane, Sort and +1 Dock jokers
-• A symbol for every colour, for colour-blind players
+• A symbol for every color, for color-blind players
 • Play offline
 
 Free to play; contains optional in-app purchases and ads. The No-Ads Pack removes the ads between levels for good.
 ```
 
-**Sürüm notları (451/500):**
+**Sürüm notları (349/500):**
 
 ```
 <en-US>
@@ -601,19 +593,18 @@ Baggage Belt is now Tug & Tag!
 • Covered vehicles replace the foggy garages
 • New vehicle looks, bag patterns, belt styles and sets in the shop
 • Starter Pack: a one-time offer for new players
-• Apron themes have been removed. If you bought a theme, the coins you spent will be refunded to you.
 </en-US>
 ```
 
 ### tr-TR
 
-- **Uygulama adı (26/30):** `Tug & Tag: Valiz Bulmacası`
-- **Kısa açıklama (66/80):** `Arabayı çek, valizi yükle! Havalimanında sıkışan arabaları kurtar.`
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (79/80):** `Renk sıralama ve araba sıkışması bulmacası: arabaları çıkar, renge göre doldur.`
 
-**Tam açıklama (1250/4000):**
+**Tam açıklama (1285/4000):**
 
 ```
-Havalimanının en hareketli bagaj bandı senin elinde!
+Renkleri sırala, sıkışan arabaları kurtar: havalimanında bir renk eşleştirme bulmacası!
 
 Renkli valizler bantta dönüyor, aşağıdaki garajda arabalar sıkışmış bekliyor. Önü açık bir arabaya dokun: araba rampaya çıkar, aynı renkteki valizler hemen biner. Dolan araba uçağa gider. Rampalar sınırlı; hamleni planla, yoksa sıkışırsın!
 
@@ -632,7 +623,7 @@ Renkli valizler bantta dönüyor, aşağıdaki garajda arabalar sıkışmış be
 Oyun ücretsizdir; isteğe bağlı uygulama içi satın alımlar ve reklamlar içerir. Reklamsız Paket bölüm aralarındaki reklamları kalıcı olarak kaldırır.
 ```
 
-**Sürüm notları (461/500):**
+**Sürüm notları (364/500):**
 
 ```
 <tr-TR>
@@ -642,6 +633,5 @@ Baggage Belt artık Tug & Tag!
 • Örtülü araçlar sisli garajların yerini aldı
 • Mağazada yeni araç görünümleri, valiz desenleri, bant stilleri ve setler
 • Başlangıç Paketi: yeni oyunculara tek seferlik teklif
-• Apron temaları oyundan kaldırıldı. Tema satın aldıysan harcadığın jetonlar sana iade edilecek.
 </tr-TR>
 ```
