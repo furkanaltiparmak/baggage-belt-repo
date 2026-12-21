@@ -1,6 +1,6 @@
 # 1.3.0 mağaza metinleri (Tug & Tag)
 
-Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlık, tanıtım metni, açıklama, anahtar kelimeler, yenilikler), Google Play için 11 dil, 13 Play dil kodu (uygulama adı, kısa açıklama, tam açıklama, sürüm notları). Karakter sayıları bu metinlerden betikle sayıldı (`len`, Unicode karakter); sınırı aşan yok.
+Bu dosya kullanıcı onayına sunulacak. App Store için 16 dil (ad, alt başlık, tanıtım metni, açıklama, anahtar kelimeler, yenilikler), Google Play için 16 dil, 18 Play dil kodu (uygulama adı, kısa açıklama, tam açıklama, sürüm notları). Karakter sayıları bu metinlerden betikle sayıldı (`len`, Unicode karakter); sınırı aşan yok.
 
 Özellik ve ürün adları oyunun kendi çevirileriyle aynı (`src/ui/locales`): Çantalar, durak, Büyük Kalkış, örtülü araç, Vinç / Sırala / +1 Rampa, Başlangıç Paketi, Reklamsız Paket ve diğer dillerdeki karşılıkları. Ton ve gerçekler `docs/store-listing.md` ve `docs/store-1.2.0.md` ile aynı çizgide: uydurma özellik ya da "en iyi" gibi iddia yok.
 
@@ -15,6 +15,7 @@ Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlı
 - **Bilerek yazılmayanlar:** Kapalı efektler (panelden açılmamış iz, dokunma, kutlama efektleri), başlangıç paketinin fiyatı ve süresi (oyunda görünür).
 - **İngilizce** U.S. yazımıyla (color).
 - **Fransızca:** "? ! : ;" öncesindeki boşluklar bölünmez boşluk (oyundaki kuralla aynı).
+- **Yeni 5 dil (ar, zh-Hant, id, pl, nl):** Özellik adları oyunun bu dillerdeki çevirileriyle aynı. Bu dillerde "valiz arabası" için ayrı kelime olmadığından açıklamalar oyundaki "araç" kelimesini kullanıyor (مركبة, 車輛, kendaraan, pojazd, voertuig); "bagaj treni" oyundaki "bağlı araçlar" oldu. Tanıtım metninde id, pl ve nl'de "Yeni:" listesi 170'e sığsın diye kısaldı (pl yalnızca örtülü araçlar). Arapça yeniliklerin ilk satırı fiille başlıyor ("أصبحت Baggage Belt الآن Tug & Tag!"), çünkü Latin adla başlayan satır sağdan sola düzende karışıyor. ar anahtar kelimesi "باركينج" günlük dildeki ödünç kelime. zh-Hant Tayvan kullanımında (塞車, 輸送帶, 套組). Yedek ad önerileri: AR `Tug & Tag: لغز الألوان`, ZH-Hant `Tug & Tag：顏色解謎`, ID `Tug & Tag: Puzzle Warna`, PL `Tug & Tag: kolorowe puzzle`, NL `Tug & Tag: kleurpuzzel`.
 - **Tanıtım metni** incelemesiz değişir; açıklama, anahtar kelimeler ve yenilikler yalnızca yeni sürümle.
 
 ## Karakter sayıları
@@ -34,6 +35,11 @@ Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlı
 | 日本語 | 9 | 12 | 82 | 53 | 597 | 207 |
 | 한국어 | 9 | 16 | 87 | 48 | 657 | 201 |
 | 简体中文 | 9 | 11 | 54 | 46 | 448 | 139 |
+| العربية | 9 | 30 | 141 | 91 | 1161 | 328 |
+| 繁體中文 | 9 | 11 | 53 | 48 | 448 | 138 |
+| Bahasa Indonesia | 9 | 28 | 163 | 96 | 1404 | 395 |
+| Polski | 9 | 29 | 169 | 96 | 1353 | 386 |
+| Nederlands | 9 | 30 | 167 | 92 | 1396 | 394 |
 
 ### Google Play
 
@@ -52,8 +58,13 @@ Bu dosya kullanıcı onayına sunulacak. App Store için 11 dil (ad, alt başlı
 | ja-JP | 9 | 24 | 597 | 207 |
 | ko-KR | 9 | 31 | 657 | 201 |
 | zh-CN | 9 | 18 | 448 | 139 |
+| ar | 9 | 77 | 1161 | 328 |
+| zh-TW | 9 | 18 | 448 | 138 |
+| id | 9 | 80 | 1404 | 395 |
+| pl-PL | 9 | 78 | 1353 | 386 |
+| nl-NL | 9 | 76 | 1396 | 394 |
 
-App Store Connect dil eşlemesi: Fransızca, İspanyolca ve Portekizce metinler ikişer sayfaya (French + French (Canada), Spanish (Spain) + Spanish (Mexico), Portuguese (Brazil) + Portuguese (Portugal)) aynen yapıştırılır; toplam 14 sayfa.
+App Store Connect dil eşlemesi: Fransızca, İspanyolca ve Portekizce metinler ikişer sayfaya (French + French (Canada), Spanish (Spain) + Spanish (Mexico), Portuguese (Brazil) + Portuguese (Portugal)) aynen yapıştırılır; toplam 19 sayfa (yeni 5 dil: Arabic, Chinese (Traditional), Indonesian, Polish, Dutch).
 
 ## App Store
 
@@ -563,6 +574,236 @@ Baggage Belt 现在是 Tug & Tag！
 • 新手礼包：给新玩家的一次性优惠
 ```
 
+### العربية
+
+App Store Connect: Arabic
+
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (30/30):** `فرز الألوان ولغز زحمة السيارات`
+- **Anahtar kelimeler (91/100):** `ترتيب,مطابقة,مواقف,ركن,باركينج,مرور,ازدحام,ذكاء,منطق,ألغاز,تفكير,عقل,هروب,ألعاب,حقائب,أمتعة`
+- **Tanıtım metni (141/170):**
+
+```
+اسحب العربات وعلّق الملصقات! افتح الزحمة واملأ كل مركبة بحقائب لونها واجمع حقيبة في كل محطة. جديد: مركبات مغطاة ومظاهر للمركبات وأنماط للسير.
+```
+
+**Açıklama (1161/4000):**
+
+```
+افرز الألوان وافتح زحمة السيارات في لغز المطار هذا!
+
+تدور الحقائب الملونة على السير، بينما تنتظر المركبات متكدسة في المرآب بالأسفل. المس مركبة طريقها مفتوح: تصعد إلى رصيف، وتقفز إليها كل الحقائب التي بلونها. المركبات الممتلئة تنطلق إلى الطائرة. الأرصفة محدودة، فخطط لحركاتك وإلا علقت!
+
+• أصبحت Baggage Belt الآن Tug & Tag، بمظهر جديد كليًا
+• المحطات: سافر من مدينة إلى مدينة على طول الطريق، وتنتهي كل محطة بالانطلاقة الكبرى بمكافأة مضاعفة
+• الحقائب: لكل محطة حقيبتها. أنهِ المحطة لتحصل على ملصقها، وأنفق النجوم على بطاقتها البريدية، والحقيبة المكتملة تمنحك عملات
+• المركبات المغطاة: يبقى لونها واتجاهها مخفيين حتى يصبح طريقها مفتوحًا
+• مظاهر المركبات ونقوش الحقائب وأنماط السير والأطقم في المتجر، وجرّب المظهر في مستوى قبل شرائه
+• السلسلة اليومية ولغز اليوم: اللغز نفسه للجميع كل يوم
+• تحديات لفترة محدودة بعملات مضاعفة عندما تلعب دون مساعدة
+• مركبات مترابطة، ومركبات طويلة ومائلة، وأقراص دوّارة، وأقفال، وحواجز ملوّنة، وبوابات
+• جوكرات الرافعة والفرز و+1 رصيف
+• رمز لكل لون من أجل اللاعبين المصابين بعمى الألوان
+• العب دون اتصال بالإنترنت
+
+اللعبة مجانية، وتحتوي على مشتريات اختيارية داخل التطبيق وإعلانات. تزيل حزمة بلا إعلانات الإعلانات بين المستويات نهائيًا.
+```
+
+**Yenilikler (328/4000):**
+
+```
+أصبحت Baggage Belt الآن Tug & Tag!
+• اسم جديد ومظهر جديد كليًا
+• المحطات والحقائب: لكل محطة حقيبة. أنهِ المحطة لتحصل على ملصقها، واملأ بطاقتها البريدية بالنجوم، واجمع عملاتك
+• المركبات المغطاة تحل محل المرائب الضبابية
+• مظاهر جديدة للمركبات ونقوش للحقائب وأنماط للسير وأطقم في المتجر
+• حزمة البداية: عرض لمرة واحدة للاعبين الجدد
+```
+
+### 繁體中文
+
+App Store Connect: Chinese (Traditional)
+
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (11/30):** `顏色分類與停車挪車解謎`
+- **Anahtar kelimeler (48/100):** `排序,塞車,交通,汽車,益智,燒腦,邏輯,休閒,消除,配對,遊戲,baggage,luggage`
+- **Tanıtım metni (53/170):**
+
+```
+拉車、掛牌！疏通塞車，把同色行李裝滿每輛車，每一站收集一個行李箱。新內容：蓋布車輛、車輛外觀和輸送帶樣式。
+```
+
+**Açıklama (448/4000):**
+
+```
+在機場依顏色分類、疏通塞車的益智解謎遊戲！
+
+彩色行李在輸送帶上轉動，下方車庫裡的車輛擠成一團。點一下前方暢通的車輛：它會開上裝貨位，同色的行李立刻上車。裝滿的車開往飛機。裝貨位有限，要想好步驟，不然就會卡住！
+
+• Baggage Belt 更名為 Tug & Tag，外觀煥然一新
+• 站點：沿著道路從一座城市到另一座城市；每一站都以獎勵加倍的盛大起飛收尾
+• 行李箱：每一站都有自己的行李箱。完成該站取得吊牌，用星星集滿明信片，完成的行李箱會給你金幣
+• 蓋布車輛：在前方暢通之前，顏色和方向都被遮住
+• 商店裡有車輛外觀、行李圖案、輸送帶樣式和套組；購買前可以在關卡中試用
+• 每日連勝和每日謎題：每天所有人玩同一道謎題
+• 限時挑戰：不用道具過關可得雙倍金幣
+• 連結車輛、長車和斜向車、轉盤、鎖、彩色柵欄和閘門
+• 吊車、整理和裝貨位+1 道具
+• 每種顏色都有專屬符號，照顧色盲玩家
+• 可離線遊玩
+
+免費遊戲；包含可選的 App 內購買和廣告。免廣告禮包可永久移除關卡之間的廣告。
+```
+
+**Yenilikler (138/4000):**
+
+```
+Baggage Belt 現在是 Tug & Tag！
+• 新名字，全新外觀
+• 站點和行李箱：每一站都有一個行李箱。完成該站取得吊牌，用星星集滿明信片，領取金幣
+• 蓋布車輛取代了霧中車庫
+• 商店新增車輛外觀、行李圖案、輸送帶樣式和套組
+• 新手禮包：給新玩家的一次性優惠
+```
+
+### Bahasa Indonesia
+
+App Store Connect: Indonesian
+
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (28/30):** `Puzzle sortir warna & parkir`
+- **Anahtar kelimeler (96/100):** `macet,mobil,lalu lintas,asah otak,logika,teka-teki,cocokkan,susun,kabur,santai,game,koper,bagasi`
+- **Tanıtım metni (163/170):**
+
+```
+Tarik troli, pasang label! Urai kemacetan, isi tiap kendaraan dengan koper warnanya, dan kumpulkan tas di setiap halte. Baru: kendaraan tertutup dan tampilan baru.
+```
+
+**Açıklama (1404/4000):**
+
+```
+Sortir warna dan urai mobil yang macet dalam puzzle bandara ini!
+
+Koper warna-warni berputar di ban berjalan, sementara kendaraan menunggu berdesakan di garasi bawah. Ketuk kendaraan yang jalannya terbuka: ia naik ke dok dan semua koper yang warnanya sama ikut naik. Kendaraan yang penuh berangkat ke pesawat. Dok terbatas, jadi rencanakan langkahmu atau kamu akan terjebak!
+
+• Baggage Belt kini menjadi Tug & Tag, dengan tampilan yang serba baru
+• Halte: jelajahi kota demi kota di sepanjang jalan; setiap halte diakhiri Keberangkatan Besar dengan hadiah ganda
+• Tas: setiap halte punya tasnya sendiri. Selesaikan halte untuk mendapat labelnya, pakai bintang untuk kartu posnya, dan tas yang lengkap memberi koin
+• Kendaraan tertutup: warna dan arahnya tersembunyi sampai jalannya terbuka
+• Tampilan kendaraan, motif koper, gaya ban berjalan, dan set di toko; coba tampilan di level sebelum membelinya
+• Beruntun harian dan Teka-teki harian: teka-teki yang sama untuk semua orang, setiap hari
+• Tantangan waktu terbatas dengan koin ganda jika bermain tanpa bantuan
+• Kendaraan gandeng, kendaraan panjang dan diagonal, meja putar, gembok, palang warna, dan gerbang
+• Joker Derek, Urutkan, dan +1 Dok
+• Simbol untuk setiap warna, bagi pemain buta warna
+• Main offline
+
+Gratis dimainkan; berisi pembelian dalam aplikasi opsional dan iklan. Paket Tanpa Iklan menghapus iklan di antara level untuk selamanya.
+```
+
+**Yenilikler (395/4000):**
+
+```
+Baggage Belt kini menjadi Tug & Tag!
+• Nama baru dan tampilan yang serba baru
+• Halte dan Tas: setiap halte punya tas. Selesaikan halte untuk mendapat labelnya, isi kartu posnya dengan bintang, dan kumpulkan koinmu
+• Kendaraan tertutup menggantikan garasi berkabut
+• Tampilan kendaraan, motif koper, gaya ban berjalan, dan set baru di toko
+• Paket Pemula: penawaran sekali saja untuk pemain baru
+```
+
+### Polski
+
+App Store Connect: Polish
+
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (29/30):** `Sortuj kolory, rozładuj korek`
+- **Anahtar kelimeler (96/100):** `parking,samochody,ruch,logiczne,łamigłówka,puzzle,dopasuj,ucieczka,mózg,relaks,gra,bagaż,walizki`
+- **Tanıtım metni (169/170):**
+
+```
+Ciągnij wózki, przypinaj przywieszki! Rozładuj korek, wypełnij każdy pojazd walizkami w jego kolorze i zbierz walizkę na każdym przystanku. Nowość: pojazdy pod plandeką.
+```
+
+**Açıklama (1353/4000):**
+
+```
+Sortuj kolory i rozładuj korek aut w tej lotniskowej łamigłówce!
+
+Kolorowe walizki jadą po taśmie, a pojazdy czekają stłoczone w garażu poniżej. Stuknij pojazd z wolną drogą: wjedzie na dok, a wszystkie walizki w jego kolorze wskoczą na pokład. Pełne pojazdy jadą do samolotu. Doków jest niewiele, więc planuj ruchy, bo inaczej utkniesz!
+
+• Baggage Belt to teraz Tug & Tag, w zupełnie nowej odsłonie
+• Przystanki: podróżuj od miasta do miasta wzdłuż drogi; każdy przystanek kończy się Wielkim odlotem z podwójną nagrodą
+• Walizki: każdy przystanek ma swoją walizkę. Ukończ przystanek, by zdobyć przywieszkę, wydaj gwiazdki na pocztówkę, a gotowa walizka da ci monety
+• Pojazdy pod plandeką: ich kolor i kierunek pozostają ukryte, dopóki nie mają wolnej drogi
+• Wygląd pojazdów, wzory walizek, style taśmy i zestawy w sklepie; wypróbuj wygląd na poziomie, zanim go kupisz
+• Seria dzienna i Łamigłówka dnia: ta sama łamigłówka dla wszystkich, codziennie
+• Wyzwania dostępne przez ograniczony czas, z podwójnymi monetami, gdy grasz bez pomocy
+• Pojazdy połączone, długie i ukośne pojazdy, obrotnice, kłódki, szlabany kolorów i bramy
+• Jokery Dźwig, Sortuj i +1 dok
+• Symbol dla każdego koloru, dla graczy z daltonizmem
+• Graj offline
+
+Gra darmowa; zawiera opcjonalne zakupy w aplikacji i reklamy. Pakiet bez reklam na zawsze usuwa reklamy między poziomami.
+```
+
+**Yenilikler (386/4000):**
+
+```
+Baggage Belt to teraz Tug & Tag!
+• Nowa nazwa i zupełnie nowy wygląd
+• Przystanki i Walizki: każdy przystanek ma walizkę. Ukończ przystanek, by zdobyć przywieszkę, wypełnij pocztówkę gwiazdkami i odbierz monety
+• Pojazdy pod plandeką zastępują garaże we mgle
+• Nowe wyglądy pojazdów, wzory walizek, style taśmy i zestawy w sklepie
+• Pakiet startowy: jednorazowa oferta dla nowych graczy
+```
+
+### Nederlands
+
+App Store Connect: Dutch
+
+- **Ad (9/30):** `Tug & Tag`
+- **Alt başlık (30/30):** `Kleur sorteren & parkeerpuzzel`
+- **Anahtar kelimeler (92/100):** `file,verkeer,auto,parkeren,brein,logica,denkspel,puzzel,match,ontspannen,spel,bagage,koffers`
+- **Tanıtım metni (167/170):**
+
+```
+Trek de karren, hang de labels! Los de file op, vul elk voertuig met koffers in zijn kleur en verzamel een koffer bij elke halte. Nieuw: afgedekte voertuigen en looks.
+```
+
+**Açıklama (1396/4000):**
+
+```
+Sorteer kleuren en los de autofile op in deze vliegveldpuzzel!
+
+Kleurrijke koffers draaien rond op de band, terwijl voertuigen vastgelopen in de garage eronder wachten. Tik op een voertuig met een vrije weg: het rijdt naar een dock en alle koffers in zijn kleur stappen in. Volle voertuigen rijden naar het vliegtuig. Er zijn maar een paar docks, dus plan je zetten of je zit vast!
+
+• Baggage Belt heet nu Tug & Tag, met een gloednieuwe look
+• Haltes: reis langs de weg van stad naar stad; elke halte eindigt met een Groot Vertrek met dubbele beloning
+• Koffers: elke halte heeft een eigen koffer. Rond de halte af voor het label, besteed sterren aan de ansichtkaart, en een complete koffer levert munten op
+• Afgedekte voertuigen: hun kleur en richting blijven verborgen tot hun weg vrij is
+• Voertuiglooks, kofferpatronen, bandstijlen en sets in de winkel; probeer een look in een level voordat je hem koopt
+• Dagreeks en de Dagpuzzel: elke dag dezelfde puzzel voor iedereen
+• Tijdelijke uitdagingen met dubbele munten als je zonder hulp speelt
+• Gekoppelde voertuigen, lange en diagonale voertuigen, draaischijven, sloten, kleurslagbomen en poorten
+• Jokers Kraan, Sorteer en +1 Dock
+• Een symbool voor elke kleur, voor kleurenblinde spelers
+• Speel offline
+
+Gratis te spelen; bevat optionele in-app-aankopen en advertenties. Het No-Ads-pakket haalt de advertenties tussen levels voorgoed weg.
+```
+
+**Yenilikler (394/4000):**
+
+```
+Baggage Belt heet nu Tug & Tag!
+• Een nieuwe naam en een gloednieuwe look
+• Haltes en Koffers: elke halte heeft een koffer. Rond de halte af voor het label, vul de ansichtkaart met sterren en haal je munten op
+• Afgedekte voertuigen vervangen de mistige garages
+• Nieuwe voertuiglooks, kofferpatronen, bandstijlen en sets in de winkel
+• Startpakket: een eenmalige aanbieding voor nieuwe spelers
+```
+
 ## Google Play
 
 Play Console → Ana mağaza girişi (en-US varsayılan, diğerleri çeviri) ve sürümün "Sürüm notları" alanı (`<en-US>…</en-US>`, `<tr-TR>…</tr-TR>` …). Tam açıklama o dilin App Store açıklamasıyla aynı (ilk cümle tür kelimeleriyle); sürüm notları App Store yenilikleriyle aynı, hepsi 500 sınırının altında. es-419 İspanyolca (es-ES) metni, pt-PT Portekizce (pt-BR) metni paylaşır; yalnız pt-PT kısa açıklamasında Avrupa yazımı ("liberte", "quebra-cabeças"). İstenirse pt-PT tam metni ayrıca Avrupa Portekizcesine uyarlanır.
@@ -674,6 +915,46 @@ Baggage Belt 现在是 Tug & Tag！
 • 商店新增车辆外观、行李箱图案、传送带样式和套装
 • 新手礼包：给新玩家的一次性优惠
 </zh-CN>
+<ar>
+أصبحت Baggage Belt الآن Tug & Tag!
+• اسم جديد ومظهر جديد كليًا
+• المحطات والحقائب: لكل محطة حقيبة. أنهِ المحطة لتحصل على ملصقها، واملأ بطاقتها البريدية بالنجوم، واجمع عملاتك
+• المركبات المغطاة تحل محل المرائب الضبابية
+• مظاهر جديدة للمركبات ونقوش للحقائب وأنماط للسير وأطقم في المتجر
+• حزمة البداية: عرض لمرة واحدة للاعبين الجدد
+</ar>
+<zh-TW>
+Baggage Belt 現在是 Tug & Tag！
+• 新名字，全新外觀
+• 站點和行李箱：每一站都有一個行李箱。完成該站取得吊牌，用星星集滿明信片，領取金幣
+• 蓋布車輛取代了霧中車庫
+• 商店新增車輛外觀、行李圖案、輸送帶樣式和套組
+• 新手禮包：給新玩家的一次性優惠
+</zh-TW>
+<id>
+Baggage Belt kini menjadi Tug & Tag!
+• Nama baru dan tampilan yang serba baru
+• Halte dan Tas: setiap halte punya tas. Selesaikan halte untuk mendapat labelnya, isi kartu posnya dengan bintang, dan kumpulkan koinmu
+• Kendaraan tertutup menggantikan garasi berkabut
+• Tampilan kendaraan, motif koper, gaya ban berjalan, dan set baru di toko
+• Paket Pemula: penawaran sekali saja untuk pemain baru
+</id>
+<pl-PL>
+Baggage Belt to teraz Tug & Tag!
+• Nowa nazwa i zupełnie nowy wygląd
+• Przystanki i Walizki: każdy przystanek ma walizkę. Ukończ przystanek, by zdobyć przywieszkę, wypełnij pocztówkę gwiazdkami i odbierz monety
+• Pojazdy pod plandeką zastępują garaże we mgle
+• Nowe wyglądy pojazdów, wzory walizek, style taśmy i zestawy w sklepie
+• Pakiet startowy: jednorazowa oferta dla nowych graczy
+</pl-PL>
+<nl-NL>
+Baggage Belt heet nu Tug & Tag!
+• Een nieuwe naam en een gloednieuwe look
+• Haltes en Koffers: elke halte heeft een koffer. Rond de halte af voor het label, vul de ansichtkaart met sterren en haal je munten op
+• Afgedekte voertuigen vervangen de mistige garages
+• Nieuwe voertuiglooks, kofferpatronen, bandstijlen en sets in de winkel
+• Startpakket: een eenmalige aanbieding voor nieuwe spelers
+</nl-NL>
 ```
 
 ### en-US
@@ -1012,3 +1293,148 @@ Gratis; contiene acquisti in-app facoltativi e pubblicità. Il Pacchetto senza p
 ```
 
 **Sürüm notları (139/500):** yukarıdaki blokta `<zh-CN>`.
+
+### ar
+
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (77/80):** `لغز فرز الألوان وزحمة السيارات: المس المركبات واملأها حسب اللون وافتح الطريق.`
+
+**Tam açıklama (1161/4000):**
+
+```
+افرز الألوان وافتح زحمة السيارات في لغز المطار هذا!
+
+تدور الحقائب الملونة على السير، بينما تنتظر المركبات متكدسة في المرآب بالأسفل. المس مركبة طريقها مفتوح: تصعد إلى رصيف، وتقفز إليها كل الحقائب التي بلونها. المركبات الممتلئة تنطلق إلى الطائرة. الأرصفة محدودة، فخطط لحركاتك وإلا علقت!
+
+• أصبحت Baggage Belt الآن Tug & Tag، بمظهر جديد كليًا
+• المحطات: سافر من مدينة إلى مدينة على طول الطريق، وتنتهي كل محطة بالانطلاقة الكبرى بمكافأة مضاعفة
+• الحقائب: لكل محطة حقيبتها. أنهِ المحطة لتحصل على ملصقها، وأنفق النجوم على بطاقتها البريدية، والحقيبة المكتملة تمنحك عملات
+• المركبات المغطاة: يبقى لونها واتجاهها مخفيين حتى يصبح طريقها مفتوحًا
+• مظاهر المركبات ونقوش الحقائب وأنماط السير والأطقم في المتجر، وجرّب المظهر في مستوى قبل شرائه
+• السلسلة اليومية ولغز اليوم: اللغز نفسه للجميع كل يوم
+• تحديات لفترة محدودة بعملات مضاعفة عندما تلعب دون مساعدة
+• مركبات مترابطة، ومركبات طويلة ومائلة، وأقراص دوّارة، وأقفال، وحواجز ملوّنة، وبوابات
+• جوكرات الرافعة والفرز و+1 رصيف
+• رمز لكل لون من أجل اللاعبين المصابين بعمى الألوان
+• العب دون اتصال بالإنترنت
+
+اللعبة مجانية، وتحتوي على مشتريات اختيارية داخل التطبيق وإعلانات. تزيل حزمة بلا إعلانات الإعلانات بين المستويات نهائيًا.
+```
+
+**Sürüm notları (328/500):** yukarıdaki blokta `<ar>`.
+
+### zh-TW
+
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (18/80):** `依顏色分類、疏通塞車的益智解謎遊戲。`
+
+**Tam açıklama (448/4000):**
+
+```
+在機場依顏色分類、疏通塞車的益智解謎遊戲！
+
+彩色行李在輸送帶上轉動，下方車庫裡的車輛擠成一團。點一下前方暢通的車輛：它會開上裝貨位，同色的行李立刻上車。裝滿的車開往飛機。裝貨位有限，要想好步驟，不然就會卡住！
+
+• Baggage Belt 更名為 Tug & Tag，外觀煥然一新
+• 站點：沿著道路從一座城市到另一座城市；每一站都以獎勵加倍的盛大起飛收尾
+• 行李箱：每一站都有自己的行李箱。完成該站取得吊牌，用星星集滿明信片，完成的行李箱會給你金幣
+• 蓋布車輛：在前方暢通之前，顏色和方向都被遮住
+• 商店裡有車輛外觀、行李圖案、輸送帶樣式和套組；購買前可以在關卡中試用
+• 每日連勝和每日謎題：每天所有人玩同一道謎題
+• 限時挑戰：不用道具過關可得雙倍金幣
+• 連結車輛、長車和斜向車、轉盤、鎖、彩色柵欄和閘門
+• 吊車、整理和裝貨位+1 道具
+• 每種顏色都有專屬符號，照顧色盲玩家
+• 可離線遊玩
+
+免費遊戲；包含可選的 App 內購買和廣告。免廣告禮包可永久移除關卡之間的廣告。
+```
+
+**Sürüm notları (138/500):** yukarıdaki blokta `<zh-TW>`.
+
+### id
+
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (80/80):** `Puzzle sortir warna dan mobil macet: ketuk kendaraan, isi per warna, buka jalan.`
+
+**Tam açıklama (1404/4000):**
+
+```
+Sortir warna dan urai mobil yang macet dalam puzzle bandara ini!
+
+Koper warna-warni berputar di ban berjalan, sementara kendaraan menunggu berdesakan di garasi bawah. Ketuk kendaraan yang jalannya terbuka: ia naik ke dok dan semua koper yang warnanya sama ikut naik. Kendaraan yang penuh berangkat ke pesawat. Dok terbatas, jadi rencanakan langkahmu atau kamu akan terjebak!
+
+• Baggage Belt kini menjadi Tug & Tag, dengan tampilan yang serba baru
+• Halte: jelajahi kota demi kota di sepanjang jalan; setiap halte diakhiri Keberangkatan Besar dengan hadiah ganda
+• Tas: setiap halte punya tasnya sendiri. Selesaikan halte untuk mendapat labelnya, pakai bintang untuk kartu posnya, dan tas yang lengkap memberi koin
+• Kendaraan tertutup: warna dan arahnya tersembunyi sampai jalannya terbuka
+• Tampilan kendaraan, motif koper, gaya ban berjalan, dan set di toko; coba tampilan di level sebelum membelinya
+• Beruntun harian dan Teka-teki harian: teka-teki yang sama untuk semua orang, setiap hari
+• Tantangan waktu terbatas dengan koin ganda jika bermain tanpa bantuan
+• Kendaraan gandeng, kendaraan panjang dan diagonal, meja putar, gembok, palang warna, dan gerbang
+• Joker Derek, Urutkan, dan +1 Dok
+• Simbol untuk setiap warna, bagi pemain buta warna
+• Main offline
+
+Gratis dimainkan; berisi pembelian dalam aplikasi opsional dan iklan. Paket Tanpa Iklan menghapus iklan di antara level untuk selamanya.
+```
+
+**Sürüm notları (395/500):** yukarıdaki blokta `<id>`.
+
+### pl-PL
+
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (78/80):** `Sortowanie kolorów i korek aut: stukaj pojazdy, ładuj kolorami, zrób przejazd.`
+
+**Tam açıklama (1353/4000):**
+
+```
+Sortuj kolory i rozładuj korek aut w tej lotniskowej łamigłówce!
+
+Kolorowe walizki jadą po taśmie, a pojazdy czekają stłoczone w garażu poniżej. Stuknij pojazd z wolną drogą: wjedzie na dok, a wszystkie walizki w jego kolorze wskoczą na pokład. Pełne pojazdy jadą do samolotu. Doków jest niewiele, więc planuj ruchy, bo inaczej utkniesz!
+
+• Baggage Belt to teraz Tug & Tag, w zupełnie nowej odsłonie
+• Przystanki: podróżuj od miasta do miasta wzdłuż drogi; każdy przystanek kończy się Wielkim odlotem z podwójną nagrodą
+• Walizki: każdy przystanek ma swoją walizkę. Ukończ przystanek, by zdobyć przywieszkę, wydaj gwiazdki na pocztówkę, a gotowa walizka da ci monety
+• Pojazdy pod plandeką: ich kolor i kierunek pozostają ukryte, dopóki nie mają wolnej drogi
+• Wygląd pojazdów, wzory walizek, style taśmy i zestawy w sklepie; wypróbuj wygląd na poziomie, zanim go kupisz
+• Seria dzienna i Łamigłówka dnia: ta sama łamigłówka dla wszystkich, codziennie
+• Wyzwania dostępne przez ograniczony czas, z podwójnymi monetami, gdy grasz bez pomocy
+• Pojazdy połączone, długie i ukośne pojazdy, obrotnice, kłódki, szlabany kolorów i bramy
+• Jokery Dźwig, Sortuj i +1 dok
+• Symbol dla każdego koloru, dla graczy z daltonizmem
+• Graj offline
+
+Gra darmowa; zawiera opcjonalne zakupy w aplikacji i reklamy. Pakiet bez reklam na zawsze usuwa reklamy między poziomami.
+```
+
+**Sürüm notları (386/500):** yukarıdaki blokta `<pl-PL>`.
+
+### nl-NL
+
+- **Uygulama adı (9/30):** `Tug & Tag`
+- **Kısa açıklama (76/80):** `Kleuren sorteren en de file oplossen: tik op voertuigen en vul ze per kleur.`
+
+**Tam açıklama (1396/4000):**
+
+```
+Sorteer kleuren en los de autofile op in deze vliegveldpuzzel!
+
+Kleurrijke koffers draaien rond op de band, terwijl voertuigen vastgelopen in de garage eronder wachten. Tik op een voertuig met een vrije weg: het rijdt naar een dock en alle koffers in zijn kleur stappen in. Volle voertuigen rijden naar het vliegtuig. Er zijn maar een paar docks, dus plan je zetten of je zit vast!
+
+• Baggage Belt heet nu Tug & Tag, met een gloednieuwe look
+• Haltes: reis langs de weg van stad naar stad; elke halte eindigt met een Groot Vertrek met dubbele beloning
+• Koffers: elke halte heeft een eigen koffer. Rond de halte af voor het label, besteed sterren aan de ansichtkaart, en een complete koffer levert munten op
+• Afgedekte voertuigen: hun kleur en richting blijven verborgen tot hun weg vrij is
+• Voertuiglooks, kofferpatronen, bandstijlen en sets in de winkel; probeer een look in een level voordat je hem koopt
+• Dagreeks en de Dagpuzzel: elke dag dezelfde puzzel voor iedereen
+• Tijdelijke uitdagingen met dubbele munten als je zonder hulp speelt
+• Gekoppelde voertuigen, lange en diagonale voertuigen, draaischijven, sloten, kleurslagbomen en poorten
+• Jokers Kraan, Sorteer en +1 Dock
+• Een symbool voor elke kleur, voor kleurenblinde spelers
+• Speel offline
+
+Gratis te spelen; bevat optionele in-app-aankopen en advertenties. Het No-Ads-pakket haalt de advertenties tussen levels voorgoed weg.
+```
+
+**Sürüm notları (394/500):** yukarıdaki blokta `<nl-NL>`.
