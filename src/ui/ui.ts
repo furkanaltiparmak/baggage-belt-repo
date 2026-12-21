@@ -227,11 +227,12 @@ export function initUi(g: Phaser.Game) {
   // A new published set arrived while a menu is open: show what it opened.
   onLevelsChange(() => {
     clearFeatureMemo();
-    if (scene || $('#modal').childElementCount) return;
-    const cls = $('#screen').className;
-    if (cls === 'home') showHome();
-    else if (cls === 'levels') showLevels();
-    else if (cls.startsWith('bags')) showBags();
+    whenMenuFree(() => {
+      const cls = $('#screen').className;
+      if (cls === 'home') showHome();
+      else if (cls === 'levels') showLevels();
+      else if (cls.startsWith('bags')) showBags();
+    });
   });
   onGrant((def, goods) => {
     if (def.kind !== 'noadsplus') return toast(t('thanks'), 'ok');
@@ -244,8 +245,9 @@ export function initUi(g: Phaser.Game) {
   // Newer panel settings: notifications set again, and on the home screen what they bring (update, announcement, challenge).
   onLiveChange(() => {
     void reschedule();
-    if (scene || $('#modal').childElementCount) return;
-    if ($('#screen').className === 'home') showHome();
+    whenMenuFree(() => {
+      if ($('#screen').className === 'home') showHome();
+    });
   });
   onDaysChange(refreshPuzzleRow);
   // Gifts from the panel: shown on the home screen (never during a level), after an update card.
@@ -509,6 +511,34 @@ function refreshPuzzleRow() {
   if (html) rows.insertAdjacentHTML('afterbegin', html);
   glowPuzzleRow(scr);
   puzzleClock();
+}
+
+/**
+ * Runs `redraw` now, or once the pop-up in front is closed: an answer from the panel that arrives while the
+ * daily gift or an announcement is open (often the case on a first start) still brings its rows (puzzle,
+ * challenge) to the home screen. During a level nothing: the menus are drawn afresh on the way back.
+ */
+let redrawWaiting: MutationObserver | null = null;
+let redrawLater = false;
+function whenMenuFree(redraw: () => void) {
+  if (scene) return;
+  const pops = $('#modal');
+  if (!pops.childElementCount) return redraw();
+  // One redraw after the pop-ups, whichever answers came meanwhile: the screen that is open is drawn again.
+  redrawLater = true;
+  if (redrawWaiting) return;
+  redrawWaiting = new MutationObserver(() => {
+    if (pops.childElementCount) return;
+    redrawWaiting?.disconnect();
+    redrawWaiting = null;
+    if (!redrawLater || scene) return;
+    redrawLater = false;
+    const cls = $('#screen').className;
+    if (cls === 'home') showHome();
+    else if (cls === 'levels') showLevels();
+    else if (cls.startsWith('bags')) showBags();
+  });
+  redrawWaiting.observe(pops, { childList: true });
 }
 
 /** A puzzle ready to play glows once, the first time the home screen shows it (one short CSS pulse, never again that day). */

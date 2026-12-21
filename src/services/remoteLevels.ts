@@ -167,16 +167,29 @@ export function onLiveChange(fn: () => void) {
   liveChanged = fn;
 }
 
-async function refresh() {
+/**
+ * Waits before each new try when the server did not answer (timeout, offline, 5xx): a panel that wakes slowly
+ * (a cold server) still reaches a first-time player in their first session, not only at the next start.
+ */
+export const RETRY_MS = [8000, 25000];
+
+async function refresh(attempt = 0) {
   if (!LEVELS_URL) return;
+  const again = () => {
+    if (attempt < RETRY_MS.length) setTimeout(() => void refresh(attempt + 1), RETRY_MS[attempt]);
+  };
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 6000);
+    // The first try is short (start-up must not wait on it); later ones give a waking server more time.
+    const timer = setTimeout(() => ctl.abort(), attempt ? 15000 : 6000);
     const have = release.fmt === 2 ? release.id : '';
     const held = dph();
     const res = await fetch(`${LEVELS_URL}?have=${encodeURIComponent(have)}${held ? `&dph=${held}` : ''}`, { signal: ctl.signal, cache: 'no-store' });
     clearTimeout(timer);
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (res.status >= 500) again();
+      return;
+    }
     const data = await res.json();
     if (data && useAds(data.ads)) await Preferences.set({ key: ADS_KEY, value: JSON.stringify(ads) });
     if (data && typeof data === 'object') await useLive(data);
@@ -196,7 +209,8 @@ async function refresh() {
       changed?.();
     }
   } catch {
-    // Offline or the server is down: keep playing with what we have.
+    // Offline, slow or down: keep playing with what we have, and ask again a little later.
+    again();
   }
 }
 

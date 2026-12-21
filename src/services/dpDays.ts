@@ -31,7 +31,7 @@ export function validPacked(p: unknown): p is Packed {
 function title(v: unknown): Record<string, string> | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const out: Record<string, string> = {};
-  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === 'string' && x.trim() && /^[a-z]{2}$/.test(k)) out[k] = x.trim().slice(0, 60);
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (typeof x === 'string' && x.trim() && /^[a-z]{2}(-[A-Z][a-z]{3})?$/.test(k)) out[k] = x.trim().slice(0, 60);
   return Object.keys(out).length ? out : undefined;
 }
 
