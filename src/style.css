@@ -1053,15 +1053,9 @@ svg { width: 1em; height: 1em; flex: none; }
    1.3.0 · Tug & Tag: logo, home, levels V2, bags, big departure, Look tab
    ===================================================================== */
 /* Locked postcard pieces: the picture still reads, faint and darker, with thin lines between pieces. */
-/* Locked pieces (1.3.0 rule, the same on home, shelf, bag detail and piece opening): the whole picture
-   reads from the start; a piece not opened yet is only a little faded and darker, with a thin light
-   edge between pieces. An opened piece is in full colour. */
-.postcard .pcp.ghost, .postcard .pcp.next, .postcard .pcsky.ghost { filter: saturate(.42) brightness(.7) contrast(.92); }
-/* The sky belongs to the first piece (the view): faded too until it is opened. */
+/* Locked pieces (1.3.0 rule, the same on home, shelf, bag detail and piece opening): faded with an SVG
+   filter in postcard.ts (not a CSS filter: iOS ignores those on SVG groups, Android draws them wrongly). */
 .postcard .pcp.ghost > *, .postcard .pcp.next > * { stroke: rgba(255, 255, 255, .28); stroke-width: .35; }
-/* The next piece glows softly while the stars cover it. */
-.glow .postcard .pcp.next { filter: saturate(.7) brightness(.88) drop-shadow(0 0 3px rgba(255, 199, 44, .95)); animation: pcNextGlow 1.6s ease-in-out 3; }
-@keyframes pcNextGlow { 50% { filter: saturate(.5) brightness(.76) drop-shadow(0 0 1px rgba(255, 199, 44, .4)); } }
 
 /* Logo: bold TUG and a yellow luggage tag with "& TAG". */
 .logo { display: flex; align-items: center; gap: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; line-height: 1; }

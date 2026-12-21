@@ -433,7 +433,7 @@ function homeCardHtml(stop: number, pop = -1) {
     : can ? `<button class="pcbuy can" data-go="piece">${esc(t('openWith', { n: num(cost) })).replace('★', icon.star)}</button>`
       : `<span class="pcbuy">${num(cost)} ${icon.star}</span>`;
   const segs = Array.from({ length: PIECES_PER_CITY }, (_, i) => `<i class="${i < b.pieces ? 'on' : ''}"></i>`).join('');
-  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone })}</span></button>${btn}
+  return `<div class="hpcwrap"><div class="hpcbox"><button class="hpc ${can ? 'glow' : ''}" data-go="cards" aria-label="${esc(t('postcardOf', { city: cityLabel(stop) }))}"><span class="pcframe">${postcardSvg(stop, b.pieces, { pop, title: b.cardDone, glow: can })}</span></button>${btn}
     <div class="hpcfoot ${b.cardDone ? 'done' : ''}"><b>${esc(b.cardDone ? t('postcardDone') : t('postcardLbl'))}</b><span class="segs">${segs}</span><em>${b.pieces}/${PIECES_PER_CITY}</em></div></div></div>`;
 }
 
@@ -757,7 +757,7 @@ function bagHtml(stop: number, size: 'shelf' | 'big' | 'bhero' = 'shelf', opts: 
     ? `<div class="bag-tag on ${opts.dropTag ? 'drop' : ''}" style="--tc:${tagColor(stop)}"><i class="eye"></i><b>${esc(stopCode(stop))}</b><small>${esc(name)}</small><em>${esc(t('level', { n: `${b.first}–${b.last}` }))} · ${icon.star}${stars}</em></div>`
     : `<div class="bag-tag ghost"><i class="eye"></i><b>${esc(stopCode(stop))}</b><small>${b.done}/${b.len}</small></div>`;
   return `<div class="bag ${size} ${b.complete ? 'complete' : ''}"><i class="bag-handle"></i><div class="bag-body"><i class="bag-strap l"></i><i class="bag-strap r"></i>${tag}
-    <div class="bag-card"><span class="pcframe">${postcardSvg(stop, b.pieces, { title: b.cardDone, pop: opts.pop ?? -1 })}</span></div></div></div>`;
+    <div class="bag-card"><span class="pcframe">${postcardSvg(stop, b.pieces, { title: b.cardDone, pop: opts.pop ?? -1, glow: canBuild(stop, save, cardsLimit()) })}</span></div></div></div>`;
 }
 
 /**
