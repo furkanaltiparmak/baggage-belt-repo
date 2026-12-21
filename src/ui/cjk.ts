@@ -37,3 +37,14 @@ export function cjkPhrases(text: string, seg: Intl.Segmenter, lang: string, keep
   }
   return out;
 }
+
+/**
+ * Whether `seg` knows words of `lang`, or only cuts at every character: Android's WebView ships Intl.Segmenter
+ * without the Chinese dictionary ("顏色" → 顏|色). Then <wbr> between every character would let a line break
+ * anywhere while keep-all forbids nothing, so cjkBreaks leaves the text to the browser's own line breaking.
+ */
+export function hasDictionary(seg: Intl.Segmenter, lang: string): boolean {
+  const probe = lang === 'ja' ? '東京駅' : lang === 'zh-Hant' ? '明信片和顏色' : '明信片和颜色';
+  const words = [...seg.segment(probe)].filter((s) => s.isWordLike).length;
+  return words < [...probe].length;
+}

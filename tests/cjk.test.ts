@@ -1,7 +1,7 @@
 // Phrase marks for Japanese and Chinese titles (src/ui/cjk.ts): a line may break only between the
 // pieces, so no word is cut ("イスタンブールのポス / トカード") and particles stay on their word.
 // Run: node --experimental-strip-types tests/cjk.test.ts (part of `npm test`).
-import { cjkPhrases } from '../src/ui/cjk.ts';
+import { cjkPhrases, hasDictionary } from '../src/ui/cjk.ts';
 import * as ja from '../src/ui/locales/ja.ts';
 import * as zh from '../src/ui/locales/zh.ts';
 import * as zhHant from '../src/ui/locales/zh-Hant.ts';
@@ -57,6 +57,18 @@ ok('ja シートの / クルマ', cjkPhrases('シートのクルマ', seg, 'ja')
   const css = readFileSync('src/style.css', 'utf8');
   ok('auto-phrase only for Japanese (Chinese: keep-all, Chrome breaks anywhere with auto-phrase)', !/lang\(zh\)[^{]*\{[^}]*auto-phrase/.test(css) && /html:lang\(ja\) \.fit2, html:lang\(ja\) \.cjk \{ word-break: auto-phrase/.test(css));
   ok('tip text cut before it is measured', /cjkBreaks\(tip, 'b, span'\)/.test(readFileSync('src/ui/guide.ts', 'utf8')));
+}
+
+// Android's WebView: Intl.Segmenter without the Chinese dictionary cuts at every character. Then no <wbr>
+// (they would let 顏 / 色 split); with a dictionary (iOS, desktop, Node) the phrases as above.
+{
+  const perChar = { segment: (t: string) => [...t].map((c, i) => ({ segment: c, index: i, input: t, isWordLike: /\p{L}/u.test(c) })) } as unknown as Intl.Segmenter;
+  for (const l of ['zh', 'zh-Hant', 'ja']) {
+    ok(`${l}: a real dictionary is seen`, hasDictionary(new Intl.Segmenter(l, { granularity: 'word' }), l));
+    ok(`${l}: one character per word = no dictionary`, !hasDictionary(perChar, l));
+  }
+  const dom = (await import('node:fs')).readFileSync('src/ui/cjkdom.ts', 'utf8');
+  ok('no dictionary: Chinese left to the browser, Japanese without <wbr>', /if \(!dict && LANG !== 'ja'\) return;/.test(dom) && /el\.classList\.add\('cjk'\);\n    if \(!dict\) continue;/.test(dom));
 }
 
 console.log(`cjk: ${checks} checks, ${failures} failures`);

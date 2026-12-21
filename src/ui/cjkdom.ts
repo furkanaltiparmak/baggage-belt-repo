@@ -1,5 +1,5 @@
 // Line breaks between phrases in Japanese and Chinese screens (the DOM half of cjk.ts).
-import { cjkPhrases } from './cjk.ts';
+import { cjkPhrases, hasDictionary } from './cjk.ts';
 import { CITIES, DESTINATIONS, LANG } from './i18n.ts';
 
 /**
@@ -10,9 +10,15 @@ import { CITIES, DESTINATIONS, LANG } from './i18n.ts';
  * (keep-all) lets a line break only there. Android's auto-phrase still applies on top. Other
  * languages: nothing.
  */
+const dictOf: Record<string, boolean> = {};
+
 export function cjkBreaks(root: ParentNode, sel: string) {
   if ((LANG !== 'ja' && LANG !== 'zh' && LANG !== 'zh-Hant') || typeof Intl.Segmenter !== 'function') return;
   const seg = new Intl.Segmenter(LANG, { granularity: 'word' });
+  // No dictionary (Android's WebView): Chinese keeps the browser's own breaking between characters; Japanese gets
+  // .cjk without <wbr>, so Chrome's auto-phrase (its own phrase model) finds the breaks.
+  const dict = (dictOf[LANG] ??= hasDictionary(seg, LANG));
+  if (!dict && LANG !== 'ja') return;
   const keep = [...CITIES, ...DESTINATIONS]; // city names never split across lines
   const els = root instanceof HTMLElement && root.matches(sel) ? [root] : [...root.querySelectorAll<HTMLElement>(sel)];
   for (const el of els) {
@@ -20,6 +26,7 @@ export function cjkBreaks(root: ParentNode, sel: string) {
     if (el.dataset.cjk === el.textContent) continue;
     el.dataset.cjk = el.textContent ?? '';
     el.classList.add('cjk');
+    if (!dict) continue;
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const texts: Text[] = [];
     while (walk.nextNode()) texts.push(walk.currentNode as Text);
