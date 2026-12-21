@@ -4,6 +4,7 @@ import { badge, cards, empty, esc, fmt, header, page, table, tabOf, tabs } from 
 import { OS_NAME, osOf, osSwitch } from './pages.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
 import { playerGifts, what } from './giftpage.js';
+import { flagsCard } from './playerflags.js';
 import { buyPlaceLabel } from './revenue.js';
 
 const PID = /^[0-9a-f-]{36}$/;
@@ -270,11 +271,12 @@ async function player(db, pid, url) {
   for (const r of lvls.rows) [r.pts, r.clean] = lvPts[r.lv] ?? [null, false];
   const s = sum.rows[0];
   const gifts = await playerGifts(db, pid);
+  const flags = await flagsCard(db, pid);
   const giftSection = `<h2>Hediyeler${gifts.count ? ` <span class="muted small">(${gifts.count})</span>` : ''}</h2>${gifts.html}`;
   // A player with statistics off sends no events, but can still have been sent gifts.
   if (!Number(s.events)) return page('/players', 'Oyuncu', `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
     <div class="top"><div><h1>Oyuncu</h1><p class="muted" style="margin:0"><code>${esc(pid)}</code></p></div><a class="btn primary" href="/gifts?pid=${encodeURIComponent(pid)}" style="text-decoration:none">Hediye gönder</a></div>
-    <p class="muted">Bu kimlikle kayıt yok: istatistik paylaşımı kapalı olabilir, ya da veriler silinmiş olabilir.</p>${giftSection}`);
+    <p class="muted">Bu kimlikle kayıt yok: istatistik paylaşımı kapalı olabilir, ya da veriler silinmiş olabilir.</p>${flags}${giftSection}`);
   const TIER = { easy: 'kolay', normal: 'normal', hard: 'zor', super: 'çok zor' };
   const tab = tabOf(url, ['', 'bolumler', 'hediyeler', 'olaylar']);
   const word = pid.slice(0, 4).toUpperCase();
@@ -297,7 +299,8 @@ async function player(db, pid, url) {
   } else {
     inner = `${cards([['Bagaj Puanı', sr.score ? fmt.num(sr.score) : '0', sr.rank ? `${sr.rank}. / ${fmt.num(sr.ranked)}` : ''], ['En ileri bölüm', s.max_lv ?? '–', `${fmt.num(s.won)} bölüm geçti`], ['Son görülme', ago(s.last), `ilk ${fmt.date(Number(s.first), true)}`], ['Aktif gün', fmt.num(s.days), `${fmt.num(s.sessions)} oturum · ${mins(s.play_sec)}`]])}
     ${cards([['Temiz geçiş', fmt.num(sr.cleans ?? 0)], ['Kayıp', fmt.num(s.fails)], ['Joker', fmt.num(s.boosters)], ['İzlenen reklam', fmt.num(s.ads)], ['Satın alma', fmt.num(s.buys)], ['Kartpostal parçası', fmt.num(s.pieces)]])}
-    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${fmt.num(s.events)} kayıt</p>`;
+    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${fmt.num(s.events)} kayıt</p>
+    ${flags}`;
   }
   const body = `<p class="small"><a href="/players">← Bütün oyuncular</a></p>
     ${header('Oyuncu', `<code>${esc(pid)}</code> <button type="button" class="copy" data-copy="${esc(pid)}" aria-label="Kimliği kopyala">kopyala</button>`, { actions, tabs: tabs('/players', [['', 'Özet'], ['bolumler', 'Bölümler', lvls.rows.length], ['hediyeler', 'Hediyeler', gifts.count || undefined], ['olaylar', 'Olaylar']], tab, { id: pid }) })}

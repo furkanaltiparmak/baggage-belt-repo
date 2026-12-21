@@ -2,6 +2,7 @@
 // player ID the game shows in Settings (save.pid). Version 1.1 and later ask GET /gifts.json?pid=…
 // when they open, show what is waiting, and report what was taken with POST /gifts/claim
 // {pid, ids}. Each gift is taken once. Nothing here is tied to a person: only the random ID.
+import { noIntFor } from './playerflags.js';
 import { badge, empty, esc, flashOf, fmt as f2, header, helpBox, numField, page, setCard, settingRow, shortId } from './ui.js';
 
 export const GIFTS_SCHEMA = `
@@ -25,16 +26,22 @@ const now = () => Math.floor(Date.now() / 1000);
 const fmt = (ts) => (ts ? f2.dateTime(Number(ts)) : '');
 const NO_STORE = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' };
 
-/** GET /gifts.json?pid=…: the gifts still waiting for this player (oldest first). */
+/**
+ * GET /gifts.json?pid=…: the gifts still waiting for this player (oldest first), and `noInt` (always a
+ * boolean): true when interstitial ads are off for this player (Oyuncu → Oyuncu ayarları). Apps up to
+ * 1.2.0 read only `gifts`.
+ */
 export async function giftsJson(db, url, res) {
   const pid = String(url.searchParams.get('pid') ?? '').toLowerCase();
   let gifts = [];
+  let noInt = false;
   if (PID.test(pid)) {
     const r = await db.query('SELECT id, coins, crane, sorter, dock, note FROM gifts WHERE pid = $1 AND claimed IS NULL ORDER BY id LIMIT 20', [pid]);
     gifts = r.rows;
+    noInt = await noIntFor(db, pid);
   }
   res.writeHead(200, NO_STORE);
-  res.end(JSON.stringify({ gifts }));
+  res.end(JSON.stringify({ gifts, noInt }));
 }
 
 /** POST /gifts/claim {"pid", "ids": [..]}: marks those gifts taken (only this player's, only once). */

@@ -24,6 +24,7 @@ import { notifyAction, notifyPage } from './notifypage.js';
 import { LOOK_IDS, shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
 import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepage.js';
 import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
+import { flagsAction, PLAYER_FLAGS_SCHEMA } from './playerflags.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
 import { alertsJson, autoOpen } from './alerts.js';
 import { difficultyPage } from './difficultypage.js';
@@ -244,7 +245,7 @@ const server = createServer(async (req, res) => {
       const body = await readBody(req, res, path === '/releases/import' ? IMPORT_MAX : MAX_BODY);
       if (body === null) return;
       const form = new URLSearchParams(body);
-      const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await giftAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await dailyAction(db, path, form)) ?? (await action(db, path, form));
+      const to = (await adsAction(db, path, form)) ?? (await versionAction(db, path, form)) ?? (await noticesAction(db, path, form)) ?? (await notifyAction(db, path, form)) ?? (await shopAction(db, path, form)) ?? (await challengeAction(db, path, form)) ?? (await giftAction(db, path, form)) ?? (await flagsAction(db, path, form)) ?? (await citiesAction(db, path, form)) ?? (await dailyAction(db, path, form)) ?? (await action(db, path, form));
       if (to) return redirect(res, withKind(to));
     }
     send(res, 404, 'not found');
@@ -318,7 +319,7 @@ async function prune() {
   }
 }
 
-for (const sql of [readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'), SCHEMA, CITY_SCHEMA, ADS_SCHEMA, BOTS_SCHEMA, NOTICES_SCHEMA, SHOP_SCHEMA, CHALLENGE_SCHEMA, GIFTS_SCHEMA, DAILY_SCHEMA, REVENUE_SCHEMA]) await untimed(sql);
+for (const sql of [readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'), SCHEMA, CITY_SCHEMA, ADS_SCHEMA, BOTS_SCHEMA, NOTICES_SCHEMA, SHOP_SCHEMA, CHALLENGE_SCHEMA, GIFTS_SCHEMA, PLAYER_FLAGS_SCHEMA, DAILY_SCHEMA, REVENUE_SCHEMA]) await untimed(sql);
 const maxConn = Number((await db.query('SHOW max_connections')).rows[0].max_connections);
 console.log(`database connections: game ${GAME_MAX} + panel ${PANEL_MAX} of max_connections ${maxConn}`);
 if (GAME_MAX + PANEL_MAX > maxConn - 10) console.error('warning: the two pools may use up the database connections');

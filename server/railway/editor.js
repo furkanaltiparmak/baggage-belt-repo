@@ -573,7 +573,9 @@ export async function action(db, path, form) {
     const r = await db.query('DELETE FROM events WHERE pid = $1', [pid]);
     // Gifts sent to this ID go too (waiting or taken).
     const g = await db.query('DELETE FROM gifts WHERE pid = $1', [pid]);
-    return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay${g.rowCount ? ` ve ${g.rowCount} hediye` : ''} silindi.`)}`;
+    // And the panel's settings for it (Oyuncu ayarları).
+    const fl = await db.query('DELETE FROM player_flags WHERE pid = $1', [pid]);
+    return `/privacy?msg=${encodeURIComponent(`${r.rowCount} olay${g.rowCount ? ` ve ${g.rowCount} hediye` : ''}${fl.rowCount ? ', oyuncu ayarları' : ''} silindi.`)}`;
   }
   if (path === '/privacy/delete-versions') {
     const versions = form.getAll('v').map((v) => String(v).slice(0, 40));
