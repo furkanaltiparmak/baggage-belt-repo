@@ -754,12 +754,13 @@ export async function postcards(db, url) {
 
 // ---------------------------------------------------------------- new cities
 
-// The game's languages, in the order "|"-joined names use (city names: tr|en|…|zh|zh-Hant|id|pl|nl|ar).
-// New ones go at the end: older apps read names by position and stop after the 11th. Empty: English.
-export const LANGS = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl', 'ar'];
+// The game's languages, in the order "|"-joined names use (city names: tr|en|…|zh|id|pl|nl|zh-Hant|ar,
+// agreed with the game). New ones go at the end: older apps read names by position and stop after the
+// 11th. Empty: English.
+export const LANGS = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh', 'id', 'pl', 'nl', 'zh-Hant', 'ar'];
 export const LANG_TR = { tr: 'Türkçe', en: 'İngilizce', de: 'Almanca', es: 'İspanyolca', fr: 'Fransızca', it: 'İtalyanca', pt: 'Portekizce', ru: 'Rusça', ja: 'Japonca', ko: 'Korece', zh: 'Çince (Basitleştirilmiş)', 'zh-Hant': 'Çince (Geleneksel)', id: 'Endonezce', pl: 'Lehçe', nl: 'Felemenkçe', ar: 'Arapça' };
 /** Added with the worldwide launch (January 2027); their default texts were machine-translated. */
-export const NEW_LANGS = ['zh-Hant', 'id', 'pl', 'nl', 'ar'];
+export const NEW_LANGS = ['id', 'pl', 'nl', 'zh-Hant', 'ar'];
 /** "ar (Arapça)" for a language code from the analytics, the code alone when unknown. */
 export const langLabel = (code) => (code && LANG_TR[code] ? `${code} (${LANG_TR[code]})` : String(code ?? '–'));
 
