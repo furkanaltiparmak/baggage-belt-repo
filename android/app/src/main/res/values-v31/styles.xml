@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launch on Android 12+: the system splash. The Tug & Tag drawing (splash_icon, 288 dp canvas, the
+         middle 192 dp circle shows) on the game's background; then the game's own first screen. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@null</item>
+        <item name="windowSplashScreenBackground">@color/bbBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>
