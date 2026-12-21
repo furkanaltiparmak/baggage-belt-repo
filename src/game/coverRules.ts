@@ -19,3 +19,15 @@ export function blockedCue(covered: boolean) {
     ? { move: 'rock' as const, flashBlocker: false, wobbleFixture: false }
     : { move: 'nudge' as const, flashBlocker: true, wobbleFixture: true };
 }
+
+/**
+ * One "no" rock (a tarp, a padlock, a gate): it always swings about the object's resting turn and ends
+ * there, whatever turn a rock still running had reached. `current` is ignored on purpose: reading it was
+ * how quick taps in a row stacked rocks and turned the tarp round.
+ */
+export function rock(rest: number, amp: number, _current?: number) {
+  return { from: rest - amp, to: rest + amp, end: rest };
+}
+
+/** What shows of a vehicle under its tarp: only the tarp (no body, lights, headlight beam or glow). */
+export const underTarp = { body: false, beam: false, halo: false, tarp: true } as const;

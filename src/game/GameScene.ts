@@ -5,7 +5,7 @@ import { HIDDEN_NEXT } from '../core/features.ts';
 import { cityCode, cityOf } from '../core/cities.ts';
 import { cityCodeFor, cityNameFor } from '../services/remoteLevels.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
-import { blockedCue, tarpTurnDeg } from './coverRules.ts';
+import { blockedCue, rock, tarpTurnDeg, underTarp } from './coverRules.ts';
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import {
@@ -852,9 +852,12 @@ export class GameScene extends Phaser.Scene {
     // its way until its way out is clear. Its own texture per kind, the same in every vehicle look.
     const tarp = covered ? this.add.image(0, 0, `cover-${kind}`) : null;
     if (tarp) {
-      tarp.setRotation(tarpTurn(def.dir));
+      // Under the tarp nothing of the vehicle shows: not its body (whose lights stick out past the tarp's
+      // ends when it rocks), not its headlights. The tarp is the whole picture until it comes off.
+      tarp.setRotation(tarpTurn(def.dir)).setData('rest', tarpTurn(def.dir));
       parts.push(tarp);
-      beam.setVisible(false);
+      beam.setVisible(underTarp.beam);
+      body.setVisible(underTarp.body);
     }
     const lockText = def.lock > 0 ? this.add.text(0, 12, String(def.lock), { fontFamily: FONT, fontSize: '28px', color: '#111318', fontStyle: '700' }).setOrigin(0.5) : null;
     const lockUi = this.add.container(0, 0, lockText ? [this.add.image(0, 0, 'padlock').setScale(1.2), lockText] : []);
@@ -963,7 +966,7 @@ export class GameScene extends Phaser.Scene {
       const lead = def.role === 2 ? this.lvl.carts[def.link] : def;
       const lc = this.carts.get(lead.id);
       const ui = lc?.getData('lockUi') as Phaser.GameObjects.Container | undefined;
-      if (ui) this.tweens.add({ targets: ui, angle: { from: -18, to: 18 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => ui.setAngle(0) });
+      if (ui) this.wobble(ui, -headingOf(this.sim.dirs[lead.id] as Dir), 0.31);
       this.stats.locked++;
       this.hooks.onLocked(Math.max(1, lead.lock - this.sim.departed));
       return;
@@ -977,7 +980,7 @@ export class GameScene extends Phaser.Scene {
       const cue = blockedCue(this.isCovered(id));
       const blocker = this.sim.blockerOf(id);
       const fixture = !cue.wobbleFixture ? null : blocker >= GATE ? this.gateObjs[blocker - GATE] : blocker >= BARRIER ? this.barrierObjs[blocker - BARRIER] : null;
-      if (fixture) this.tweens.add({ targets: fixture, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => fixture.setAngle(0) });
+      if (fixture) this.wobble(fixture, 0, 0.14, 70);
       const bc = cue.flashBlocker ? this.carts.get(blocker) : undefined;
       if (bc) {
         const body = bc.getData('body') as Phaser.GameObjects.Image;
@@ -1039,6 +1042,30 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(900, () => e.destroy());
   }
 
+  /**
+   * A quick "no" rock of a tarp, a padlock, a gate or a parked cart: from its resting turn `rest` to
+   * ±`amp` radians and back, `repeat` times, ending exactly at rest. A new one stops the last first,
+   * so taps in a row never stack and the turn never drifts (the rest is given, not read mid-rock).
+   */
+  private wobble(o: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject, rest: number, amp: number, duration = 60, repeat = 2, scale = 1) {
+    this.stopWobble(o, rest);
+    o.setData('rest', rest);
+    o.setData('wobbleScale', scale !== 1);
+    const r = rock(rest, amp, o.rotation);
+    o.setData('wobble', this.tweens.add({
+      targets: o, rotation: { from: r.from, to: r.to }, ...(scale !== 1 ? { scaleX: scale, scaleY: scale } : {}),
+      duration, yoyo: true, repeat, ease: 'Sine.inOut',
+      onComplete: () => { o.setRotation(r.end); if (scale !== 1) o.setScale(1); },
+    }));
+  }
+
+  private stopWobble(o: Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject, rest: number) {
+    (o.getData('wobble') as Phaser.Tweens.Tween | undefined)?.stop();
+    o.setRotation(rest);
+    // Only what the rock itself scaled goes back to 1 (a parked cart keeps its dock size).
+    if (o.getData('wobbleScale')) o.setScale(1);
+  }
+
   /** Still under its tarp: its colour and its way are not shown yet. */
   isCovered(id: number): boolean {
     return !!this.carts.get(id)?.getData('tarp');
@@ -1057,13 +1084,14 @@ export class GameScene extends Phaser.Scene {
         const tarp = c?.getData('tarp') as Phaser.GameObjects.Image | null;
         const target = tarp ?? (c?.getData('body') as Phaser.GameObjects.Image | undefined);
         if (!target) continue;
-        const rest = target.rotation;
-        (target.getData('twitch') as Phaser.Tweens.Tween | undefined)?.stop();
-        target.setRotation(rest).setScale(1);
-        target.setData('twitch', REDUCED_MOTION
-          ? this.tweens.add({ targets: target, scaleX: 0.96, scaleY: 0.96, duration: 90, yoyo: true, onComplete: () => target.setScale(1) })
-          : this.tweens.add({ targets: target, rotation: { from: rest - 0.06, to: rest + 0.06 }, scaleX: 1.03, scaleY: 1.03, duration: 60, yoyo: true, repeat: 1, ease: 'Sine.inOut',
-            onComplete: () => target.setRotation(rest).setScale(1) }));
+        // Always from its resting turn (kept on the tarp), never from where the last twitch left it:
+        // quick taps stacked twitches and the tarp turned round.
+        const rest = (target.getData('rest') as number | undefined) ?? 0;
+        if (REDUCED_MOTION) {
+          this.stopWobble(target, rest);
+          target.setData('wobbleScale', true);
+          target.setData('wobble', this.tweens.add({ targets: target, scaleX: 0.96, scaleY: 0.96, duration: 90, yoyo: true, onComplete: () => target.setScale(1) }));
+        } else this.wobble(target, rest, 0.06, 60, 1, 1.03);
       }
       return;
     }
@@ -1229,7 +1257,9 @@ export class GameScene extends Phaser.Scene {
             this.at(now + 160, () => {
               this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => {
                 c.setRotation(to);
-                (c.getData('tarp') as Phaser.GameObjects.Image | null)?.setRotation(tarpTurn(this.sim.dirs[id] as Dir));
+                const tp = c.getData('tarp') as Phaser.GameObjects.Image | null;
+                tp?.setRotation(tarpTurn(this.sim.dirs[id] as Dir)).setData('rest', tarpTurn(this.sim.dirs[id] as Dir));
+                (c.getData('lockUi') as Phaser.GameObjects.Container).setData('rest', -to);
               } });
               // Not if the player has just sent it off: it would point at a cart in flight.
               if (!this.dockCart.includes(id)) this.opened('spin', this.cartBox(id));
@@ -1398,6 +1428,7 @@ export class GameScene extends Phaser.Scene {
     const tarp = c.getData('tarp') as Phaser.GameObjects.Image | null;
     if (tarp) {
       c.setData('tarp', null);
+      (c.getData('body') as Phaser.GameObjects.Image).setVisible(true);
       this.blowTarp(c, tarp);
       (c.getData('beam') as Phaser.GameObjects.Image).setVisible(this.kindOf(id) !== 'trailer' && this.dockCart.indexOf(id) < 0);
     }
@@ -1658,7 +1689,7 @@ export class GameScene extends Phaser.Scene {
     for (let d = 0; d < this.sim.dockCount; d++) {
       const id = this.dockCart[d];
       const c = id !== null ? this.carts.get(id) : null;
-      if (c) this.tweens.add({ targets: c, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => c.setAngle(0) });
+      if (c) this.wobble(c, 0, 0.07, 60, 3);
     }
   }
 
