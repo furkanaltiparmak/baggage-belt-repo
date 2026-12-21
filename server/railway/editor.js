@@ -17,7 +17,7 @@ import { adRulesForGame, helpForGame } from './adsettings.js';
 import { versionForGame } from './versionpage.js';
 import { noticeForGame } from './noticespage.js';
 import { notifyForGame } from './notifypage.js';
-import { shopForGame } from './shoppage.js';
+import { setDiscountForGame, shopForGame } from './shoppage.js';
 import { challengeForGame, challengeLevel } from './challengepage.js';
 import { saveMeta } from './botspage.js';
 import { bagRewardForGame, cityJob, legacyNames, loadPlan, placeOf, planCodes, planSnapshot, planUnpublished, rebuildRange, releaseCodes, targetOf } from './citiespage.js';
@@ -151,12 +151,13 @@ export async function levelsJson(db, url, res, req) {
   const help = await helpForGame(db);
   // Bag reward (Tug & Tag, 1.3.0): coins for a completed bag; older apps ignore it.
   const bagReward = await bagRewardForGame(db);
+  const setDiscount = await setDiscountForGame(db);
   // Streak, daily puzzle and records (1.2): settings and the puzzles of the window, in both answers.
   const { streak, daily, records } = await dailyForGame(db, url);
   // City codes ride along too (a few bytes): devices that already hold the release get them without a new one.
-  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, streak, daily, records }), 60);
+  if (url.searchParams.get('have') === a.id) return json(req, res, JSON.stringify({ v: a.v, id: a.id, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, setDiscount, streak, daily, records }), 60);
   const levels = Object.fromEntries(Object.entries(a.levels).filter(([n]) => Number(n) <= BUNDLED));
-  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, streak, daily, records, levels }), 60);
+  json(req, res, JSON.stringify({ v: a.v, id: a.id, open: a.open, cards: a.cards, names: a.names, cities: a.cities ?? undefined, codes: releaseCodes(a) ?? undefined, ads, update, notice, notify, shop, challenge, help, bagReward, setDiscount, streak, daily, records, levels }), 60);
 }
 
 /** Shipped levels kept on the server (the pool the app no longer carries past level 100). */

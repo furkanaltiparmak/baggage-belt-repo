@@ -13,10 +13,10 @@ import { badge, empty, esc, flashOf, header, helpBox, numField, page, saveBar, s
 // (LOOK_PRICES, SET_PARTS). `off` keeps an item out of the shop
 // until it is switched on here, as with the 1.2.0 set; `new` drives the game's NEW dot and tag.
 export const CATALOG = [
-  { id: 'set-retro', kind: 'Set', name: 'Retro', base: 3600, parts: ['car-old', 'bag-leather', 'belt-wood'], new: true, v: '1.3' },
-  { id: 'set-cargo', kind: 'Set', name: 'Kargo', base: 4400, parts: ['car-cargo', 'bag-metal', 'belt-roller'], new: true, v: '1.3' },
-  { id: 'set-toy', kind: 'Set', name: 'Oyuncak', base: 3200, parts: ['car-toy', 'bag-dots', 'belt-rubber'], new: true, v: '1.3' },
-  { id: 'set-night', kind: 'Set', name: 'Gece yarışı', base: 5200, parts: ['car-race', 'bag-sticker', 'belt-neon'], new: true, v: '1.3' },
+  { id: 'set-retro', kind: 'Set', name: 'Retro', base: 4200, parts: ['car-old', 'bag-leather', 'belt-wood'], new: true, v: '1.3' },
+  { id: 'set-cargo', kind: 'Set', name: 'Kargo', base: 5200, parts: ['car-cargo', 'bag-metal', 'belt-roller'], new: true, v: '1.3' },
+  { id: 'set-toy', kind: 'Set', name: 'Oyuncak', base: 3700, parts: ['car-toy', 'bag-dots', 'belt-rubber'], new: true, v: '1.3' },
+  { id: 'set-night', kind: 'Set', name: 'Gece yarışı', base: 6100, parts: ['car-race', 'bag-sticker', 'belt-neon'], new: true, v: '1.3' },
   { id: 'car-old', kind: 'Araç', name: 'Eski model', base: 2000, new: true, v: '1.3' },
   { id: 'car-toy', kind: 'Araç', name: 'Oyuncak araba', base: 2000, new: true, v: '1.3' },
   { id: 'car-van', kind: 'Araç', name: 'Retro minibüs', base: 2500, new: true, v: '1.3' },
@@ -135,6 +135,27 @@ async function discover(db) {
   return { ...cleanDiscover(r?.value), updated: r ? Number(r.updated) : 0 };
 }
 const MAX_PRICE = 100000;
+
+/**
+ * Set discount (Tug & Tag, 1.3.0): a set costs its parts less this many percent, rounded down to a
+ * hundred. Stored in app_settings 'setdisc' as {pct}; sent in /levels.json as top-level `setDiscount`.
+ * The game works out the same price itself (src/core/cosmetics.ts setPrice), also for the parts a
+ * player still misses, so the panel's set price is only shown, never entered.
+ */
+export const SET_DISCOUNT_DEFAULT = 10; // the game's own default (SET_DISCOUNT_DEFAULT)
+export const SET_DISCOUNT_LIMITS = [0, 90]; // the range the game accepts
+async function discountSetting(db) {
+  const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'setdisc'")).rows[0];
+  const v = r?.value?.pct;
+  return { pct: Number.isInteger(v) && v >= SET_DISCOUNT_LIMITS[0] && v <= SET_DISCOUNT_LIMITS[1] ? v : SET_DISCOUNT_DEFAULT, updated: r ? Number(r.updated) : 0 };
+}
+/** What the game gets: the set discount in percent. */
+export const setDiscountForGame = async (db) => (await discountSetting(db)).pct;
+/** A set's price from its parts' total, as the game's setPrice: less `pct` percent, down to a hundred (never 0). */
+export function setPriceOf(full, pct) {
+  const cut = Math.floor((full * (100 - pct)) / 10_000) * 100;
+  return cut > 0 ? cut : full;
+}
 const now = () => Math.floor(Date.now() / 1000);
 const parseTime = (v) => (v ? Math.floor(Date.parse(`${v}:00+03:00`) / 1000) || null : null);
 const toInput = (ts) => (ts ? new Date((Number(ts) + 3 * 3600) * 1000).toISOString().slice(0, 16) : '');
@@ -155,10 +176,11 @@ CREATE TABLE IF NOT EXISTS shop_campaigns (
  * Catalog with saved overrides: {id: {on, price, new?, parts?}}. Themes follow, always off (fixed
  * Gece Apronu on), so apps up to 1.2.0 stop selling them instead of falling back to their own catalog.
  */
-async function items(db) {
+async function items(db, pct) {
   const r = (await db.query("SELECT value FROM app_settings WHERE key = 'shop'")).rows[0]?.value ?? {};
+  if (pct === undefined) pct = (await discountSetting(db)).pct;
   const legacy = LEGACY_THEMES.map((c) => [c.id, c.fixed ? { on: true, price: 0 } : { on: false, price: c.base, new: false }]);
-  return Object.fromEntries([...CATALOG.map((c) => {
+  const out = Object.fromEntries([...CATALOG.map((c) => {
     const o = r[c.id] ?? {};
     const price = c.fixed ? 0 : Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base;
     // `new` is sent as true or false for every sold item, so the panel can also take the mark off
@@ -166,11 +188,12 @@ async function items(db) {
     const isNew = typeof o.new === 'boolean' ? o.new : !!c.new;
     return [c.id, { on: c.fixed ? true : typeof o.on === 'boolean' ? o.on : !c.off, price, ...(c.fixed ? {} : { new: isNew }), ...(c.parts ? { parts: c.parts } : {}) }];
   }), ...legacy]);
-}
-
-/** Sets that cost as much as their parts or more (the design says a set is cheaper): [set, parts total]. */
-function dearSets(it) {
-  return CATALOG.filter((c) => c.parts).map((c) => [c, c.parts.reduce((t, p) => t + (it[p]?.price ?? 0), 0)]).filter(([c, sum]) => it[c.id].price >= sum);
+  // A set's price is worked out from its parts (the saved price, if any, is not used).
+  for (const c of CATALOG.filter((x) => x.parts)) {
+    const full = c.parts.reduce((t, p) => t + (out[p]?.price ?? 0), 0);
+    out[c.id].price = setPriceOf(full, pct);
+  }
+  return out;
 }
 
 const stateOf = (c, t = now()) => (t < c.starts ? 'zamanlandı' : t > c.ends ? 'bitti' : 'yayında');
@@ -216,7 +239,8 @@ document.querySelectorAll('[name=sf]').forEach(function(r){r.addEventListener('c
 
 export async function shopPage(db, url) {
   const tab = tabOf(url, SHOP_TABS.map(([k]) => k));
-  const it = await items(db);
+  const disc = await discountSetting(db);
+  const it = await items(db, disc.pct);
   const [camps, stats, legacy] = await Promise.all([
     db.query('SELECT * FROM shop_campaigns ORDER BY starts DESC LIMIT 30'),
     db.query(`SELECT data->>'id' AS id, COUNT(DISTINCT pid) FILTER (WHERE data->>'act' = 'buy') AS bought,
@@ -239,13 +263,18 @@ export async function shopPage(db, url) {
 
   let body = '';
   if (tab === '') {
+    // A set's price is not entered: parts total → full set price, worked out with the set discount.
+    const setCell = (c) => {
+      const full = c.parts.reduce((t, p) => t + it[p].price, 0);
+      return `<span class="setp" title="Parça fiyatları toplamı, %${disc.pct} indirimle, 100'ün katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçaları için aynı hesapla öder."><s class="muted">${full.toLocaleString('tr-TR')}</s> → <b>${it[c.id].price.toLocaleString('tr-TR')}</b> jeton</span><div class="muted small">parçalardan hesaplanır</div>`;
+    };
     const row = (c) => {
       const s = st.get(c.id) ?? {};
       const sale = live?.prices?.[c.id];
       const cur = it[c.id];
-      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.v ? ` ${badge('info', `${c.v} seti`, `Oyunun ${c.v} sürümüyle gelir; eski sürümler göstermez.`)}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}${c.parts ? `<div class="muted small">${c.parts.map((p) => esc(NAME_OF.get(p) ?? p)).join(' + ')} · tek tek ${c.parts.reduce((t, p) => t + it[p].price, 0).toLocaleString('tr-TR')} jeton${it[c.id].price >= c.parts.reduce((t, p) => t + it[p].price, 0) ? ` ${badge('yellow', 'parçalardan ucuz değil')}` : ''}</div>` : ''}</td>
+      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.v ? ` ${badge('info', `${c.v} seti`, `Oyunun ${c.v} sürümüyle gelir; eski sürümler göstermez.`)}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}${c.parts ? `<div class="muted small">${c.parts.map((p) => esc(NAME_OF.get(p) ?? p)).join(' + ')}</div>` : ''}</td>
         <td data-label="Satışta">${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${cur.on ? 'checked' : ''}>satışta</label>`}</td>
-        <td data-label="Fiyat">${c.fixed ? '<span class="muted">ücretsiz</span>' : numField({ name: `price_${c.id}`, value: cur.price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true })}</td>
+        <td data-label="Fiyat">${c.fixed ? '<span class="muted">ücretsiz</span>' : c.parts ? setCell(c) : numField({ name: `price_${c.id}`, value: cur.price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true })}</td>
         <td data-label="Kampanyada">${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? badge('green', 'ücretsiz') : `<s class="muted">${cur.price}</s> <b>${sale}</b>`}</td>
         <td data-label="YENİ etiketi">${c.fixed ? '' : `<label class="tick" style="padding:0" title="Oyunda YENİ noktası ve etiketi (Keşif sekmesinde YENİ noktası açıksa)"><input type="checkbox" name="new_${c.id}" value="1" ${cur.new ? 'checked' : ''}>yeni</label>`}</td>
         <td class="n" data-label="Satın alan">${Number(s.bought ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Ücretsiz alan">${Number(s.claimed ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Kullanan">${Number(s.used ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Harcanan jeton">${Number(s.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`;
@@ -254,11 +283,15 @@ export async function shopPage(db, url) {
       const list = CATALOG.filter((c) => c.kind === k);
       return `<tr class="grp"><td colspan="9">${esc(KIND_PLURAL[k])} <span class="muted small">${list.filter((c) => !c.fixed && it[c.id].on).length} satışta / ${list.filter((c) => !c.fixed).length}</span></td></tr>${list.map(row).join('')}`;
     }).join('');
-    body = `${SHOP_CSS}<form method="post" action="/shop/items" id="itemsform" data-savebar>
+    body = `${SHOP_CSS}<form method="post" action="/shop/setdiscount" data-savebar style="margin-bottom:16px">${setCard('Set indirimi', settingRow({ label: 'İndirim', help: `Set fiyatı = parça fiyatları toplamı × (1 − indirim/100), 100'ün katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçalar için aynı hesapla öder. Tug &amp; Tag (1.3.0) ve sonrası okur. ${disc.updated ? `Son değişiklik: ${esc(when(disc.updated))}.` : 'Henüz kaydedilmedi.'}`,
+        def: `Varsayılan %${SET_DISCOUNT_DEFAULT} · ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]}`, changed: disc.pct !== SET_DISCOUNT_DEFAULT,
+        control: numField({ name: 'setDiscount', value: disc.pct, unit: '%', min: SET_DISCOUNT_LIMITS[0], max: SET_DISCOUNT_LIMITS[1], step: 1, required: true }) }))}
+      ${saveBar({ note: 'Oyuncular bir sonraki açılışta alır.', button: 'İndirimi kaydet' })}</form>
+      <form method="post" action="/shop/items" id="itemsform" data-savebar>
       <div class="fbar"><span class="seg sm" role="radiogroup" aria-label="Göster">${[['all', 'Hepsi'], ['on', 'Satışta'], ['off', 'Satışta değil'], ['new', 'YENİ işaretli']].map(([v, l], i) => `<label><input type="radio" name="sf" value="${v}" form="nofilter" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>
         <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
       <div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Ürün</th><th>Satış</th><th>Fiyat</th><th>Şu an kampanyada</th><th>YENİ</th><th class="n">Satın alan</th><th class="n">Ücretsiz alan</th><th class="n">Kullanan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${groups}</tbody></table></div></div>
-      ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Fiyatları kaydet' })}
+      ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton; set fiyatları parçalardan hesaplanır. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Fiyatları kaydet' })}
     </form>${SHOP_FILTER}
     <details class="panel" style="margin-top:16px"><summary><b>Eski temalar</b> <span class="muted small">satışta değil · ${legacyBought} oyuncu jetonla almış, ${legacyCoins.toLocaleString('tr-TR')} jeton</span></summary>
       <p class="muted small" style="margin:8px 0 10px">Temalar Tug &amp; Tag (1.3.0) ile oyundan kalktı. 1.2.0 ve öncesine hâlâ "satışta değil" diye gönderilir: o sürümlerde yeni tema alınamaz, alınmış olan kullanılmaya devam eder. Jetonla alanlara iade Hediye gönder sayfasından yapılır.</p>
@@ -332,13 +365,20 @@ async function shopChange(db, path, f) {
     const out = {};
     for (const c of CATALOG) {
       if (c.fixed) continue;
+      if (c.parts) { out[c.id] = { on: f.get(`on_${c.id}`) === '1', new: f.get(`new_${c.id}`) === '1' }; continue; }
       const p = Number(String(f.get(`price_${c.id}`) ?? '').trim());
       if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`Kaydedilmedi: ${c.name} fiyatı 1–${MAX_PRICE} arası tam sayı olmalı.`, undefined, `price_${c.id}`, '');
       out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: p, new: f.get(`new_${c.id}`) === '1' };
     }
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
-    const dear = dearSets(out);
-    return back(`Fiyatlar kaydedildi. Oyuncular bir sonraki açılışta görür.${dear.length ? ` Dikkat: ${dear.map(([c, sum]) => `${c.name} seti parçalarından ucuz değil (${out[c.id].price} / ${sum})`).join('; ')}.` : ''}`, undefined, undefined, '');
+    return back('Fiyatlar kaydedildi. Set fiyatları parçalardan yeniden hesaplandı. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
+  }
+  if (path === '/shop/setdiscount') {
+    const raw = String(f.get('setDiscount') ?? '').trim();
+    const n = Number(raw);
+    if (!/^\d{1,2}$/.test(raw) || n < SET_DISCOUNT_LIMITS[0] || n > SET_DISCOUNT_LIMITS[1]) return back(`Kaydedilmedi: set indirimi ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'setDiscount', '');
+    await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('setdisc', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ pct: n }), now()]);
+    return back(`Set indirimi %${n} olarak kaydedildi. Oyuncular bir sonraki açılışta görür.`, undefined, undefined, '');
   }
   if (path === '/shop/discover') {
     const raw = {};
