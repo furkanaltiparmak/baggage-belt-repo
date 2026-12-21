@@ -54,6 +54,8 @@ ok('ja シートの / クルマ', cjkPhrases('シートのクルマ', seg, 'ja')
   const dom = readFileSync('src/ui/cjkdom.ts', 'utf8');
   ok('paragraphs and tips are watched', /const PROSE = 'p, \.tip b, \.tip span'/.test(dom));
   ok('watchCjk started at boot', /watchCjk\(\);/.test(readFileSync('src/main.ts', 'utf8')));
+  const css = readFileSync('src/style.css', 'utf8');
+  ok('auto-phrase only for Japanese (Chinese: keep-all, Chrome breaks anywhere with auto-phrase)', !/lang\(zh\)[^{]*\{[^}]*auto-phrase/.test(css) && /html:lang\(ja\) \.fit2, html:lang\(ja\) \.cjk \{ word-break: auto-phrase/.test(css));
   ok('tip text cut before it is measured', /cjkBreaks\(tip, 'b, span'\)/.test(readFileSync('src/ui/guide.ts', 'utf8')));
 }
 

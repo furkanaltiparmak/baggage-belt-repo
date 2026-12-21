@@ -74,7 +74,9 @@ html:lang(ko) { word-break: keep-all; }
 /* Japanese and Chinese have no spaces: a long title there gets phrase marks from cjkBreaks() … */
 /* … and a line breaks only at the <wbr> cjkBreaks() puts between phrases (Safari), or where
    auto-phrase finds a phrase boundary (Chrome, Android). */
-html:lang(ja) .fit2, html:lang(zh) .fit2, html:lang(ja) .cjk, html:lang(zh) .cjk { word-break: keep-all !important; word-break: auto-phrase !important; }
+html:lang(ja) .fit2, html:lang(zh) .fit2, html:lang(ja) .cjk, html:lang(zh) .cjk { word-break: keep-all !important; }
+/* auto-phrase knows Japanese only: in Chinese Chrome treats it as "normal" and breaks anywhere ("顏 / 色"), so there keep-all and the <wbr> breaks. */
+html:lang(ja) .fit2, html:lang(ja) .cjk { word-break: auto-phrase !important; }
 html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', system-ui, -apple-system, sans-serif; }
 /* Traditional Chinese (Taiwan, Hong Kong): iOS's Traditional face before the Simplified one (the same characters
    drawn the Taiwan way); Android picks Noto Sans CJK TC from lang="zh-Hant". */
@@ -320,7 +322,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .flt.hard .no, .flt.super .no { background: var(--red); color: #fff; }
 .flt .body { flex: 1; min-width: 0; background: #0B0E14; padding: calc(4 * var(--p)) calc(10 * var(--p)); display: flex; flex-direction: column; justify-content: center; gap: calc(5 * var(--p)); }
 .flt .line { display: flex; justify-content: space-between; align-items: baseline; gap: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
-.flt .dest { color: var(--sign); font-size: 1.15em; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flt .dest { flex: 1 1 0; min-width: 0; color: var(--sign); font-size: 1.15em; letter-spacing: .05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .flt .left { flex: none; color: var(--muted); font-size: .9em; letter-spacing: .06em; white-space: nowrap; }
 .flt .left.short { display: inline-flex; align-items: center; gap: calc(3 * var(--p)); align-self: center; }
 .flt .left.short svg { font-size: 1.05em; }
@@ -996,7 +998,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .bp-top span:first-child { display: flex; align-items: center; gap: calc(8 * var(--p)); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .bp-body { padding: calc(14 * var(--p)) calc(16 * var(--p)) calc(12 * var(--p)); display: flex; flex-direction: column; gap: calc(12 * var(--p)); }
 .bp-row { display: flex; gap: calc(10 * var(--p)); }
-.bp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); padding-inline-end: calc(6 * var(--p)); }
+.bp-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: calc(2 * var(--p)); padding-inline-end: calc(6 * var(--p)); } /* a label on two lines (pl "DLA WSZYSTKICH") keeps the values on one row */
 .bp-row small { margin: 0 !important; font-size: calc(11 * var(--p)) !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #6A6455 !important; }
 .bp-row b { font-family: var(--cond); font-weight: 700; font-size: calc(22 * var(--p)); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp-row b.hot { color: #B23A26; text-transform: uppercase; }

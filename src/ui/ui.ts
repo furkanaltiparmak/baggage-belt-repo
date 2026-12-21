@@ -1424,11 +1424,11 @@ function renderFlight(info: BoardInfo) {
     write();
     const check = () => {
       if (!dest.isConnected || dest.textContent !== destText) return;
-      fitText(f, '.dest', { wrap: false, min: 0.7 });
-      if (flight.short || (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest) && naturalWidth(dest) <= dest.clientWidth + 0.5)) return;
+      fitText(f, '.dest', { wrap: false, min: 0.7, slack: 1 });
+      if (flight.short || (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest) && naturalWidth(dest) <= dest.getBoundingClientRect().width - 1)) return;
       flight.short = true;
       write();
-      fitText(f, '.dest', { wrap: false, min: 0.7 });
+      fitText(f, '.dest', { wrap: false, min: 0.7, slack: 1 });
     };
     requestAnimationFrame(check);
     // Once more a little later: on Android the HUD (and a Korean or Chinese system font) can settle after the
@@ -2340,13 +2340,14 @@ function inkOver(el: HTMLElement): boolean {
   return ink > box + 0.05;
 }
 
-function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number } = {}) {
+function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number; slack?: number } = {}) {
   const els = [...root.querySelectorAll<HTMLElement>(sel)];
   if (!els.length) return;
   // One-line text is also measured on a hidden copy: Android's WebView reports no overflow in scrollWidth
-  // while it cuts the text with "…" ("→ 이즈미…", 3 px short).
+  // while it cuts the text with "…" ("→ 이즈미…"). `slack`: room to keep free (px) in a box that does not
+  // follow its text (the flight title fills its line): the WebView cut it with 0.02 px to spare.
   const oneLine = (el: HTMLElement) => /^(nowrap|pre)$/.test(getComputedStyle(el).whiteSpace);
-  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el) || (oneLine(el) && naturalWidth(el) > el.getBoundingClientRect().width + 0.5);
+  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el) || (oneLine(el) && naturalWidth(el) > el.getBoundingClientRect().width - (opts.slack ?? -0.5));
   const shrink = (el: HTMLElement, from: number, to: number) => {
     let size = from;
     el.style.fontSize = `${size}px`;
