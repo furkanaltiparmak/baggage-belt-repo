@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!--
+  Capacitor's error page (capacitor.config.ts server.errorPath). Android opens it when the system WebView is
+  older than android.minWebViewVersion (the game's bundle needs Chrome 80), and both platforms when the game's
+  page fails to load. Plain ES5, no module, no other file: it must run in a WebView too old for the game.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tug &amp; Tag</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #181A2E; color: #F2EEE4; font-family: system-ui, -apple-system, Roboto, sans-serif; }
+  body { display: -webkit-box; display: flex; -webkit-box-align: center; align-items: center; -webkit-box-pack: center; justify-content: center; padding: 24px; box-sizing: border-box; text-align: center; }
+  .box { max-width: 360px; }
+  .logo { font-weight: 800; font-size: 28px; letter-spacing: 1px; color: #FFC72C; margin-bottom: 24px; direction: ltr; }
+  h1 { font-size: 22px; line-height: 1.35; margin: 0 0 12px; }
+  p { font-size: 16px; line-height: 1.5; margin: 0 0 24px; color: #C9C4D6; }
+  a.btn { display: inline-block; background: #FFC72C; color: #181A2E; font-weight: 700; font-size: 17px; text-decoration: none; padding: 14px 24px; border-radius: 14px; }
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">TUG &amp; TAG</div>
+  <h1 id="t"></h1>
+  <p id="b"></p>
+  <a class="btn" id="a" href="#"></a>
+</div>
+<script>
+(function () {
+  // [update title, update text, update button, error title, error text, error button]
+  var T = {
+    en: ['Update Android System WebView', 'Tug & Tag needs a newer version of Android System WebView. Update it on Google Play, then open the game again.', 'Open Google Play', 'Tug & Tag could not open', 'Close the game and open it again.', 'Try again'],
+    tr: ['Android System WebView\'ı güncelle', 'Tug & Tag, Android System WebView\'ın daha yeni bir sürümünü istiyor. Google Play\'den güncelle, sonra oyunu yeniden aç.', 'Google Play\'i aç', 'Tug & Tag açılamadı', 'Oyunu kapatıp yeniden aç.', 'Yeniden dene'],
+    de: ['Android System WebView aktualisieren', 'Tug & Tag braucht eine neuere Version von Android System WebView. Aktualisiere sie bei Google Play und öffne das Spiel dann erneut.', 'Google Play öffnen', 'Tug & Tag konnte nicht geöffnet werden', 'Schließe das Spiel und öffne es erneut.', 'Erneut versuchen'],
+    fr: ['Mets à jour Android System WebView', 'Tug & Tag a besoin d\u2019une version plus récente d\u2019Android System WebView. Mets-la à jour sur Google Play, puis rouvre le jeu.', 'Ouvrir Google Play', 'Tug & Tag n\u2019a pas pu s\u2019ouvrir', 'Ferme le jeu et rouvre-le.', 'Réessayer'],
+    es: ['Actualiza Android System WebView', 'Tug & Tag necesita una versión más reciente de Android System WebView. Actualízala en Google Play y vuelve a abrir el juego.', 'Abrir Google Play', 'No se pudo abrir Tug & Tag', 'Cierra el juego y vuelve a abrirlo.', 'Reintentar'],
+    pt: ['Atualize o Android System WebView', 'Tug & Tag precisa de uma versão mais recente do Android System WebView. Atualize-o no Google Play e abra o jogo novamente.', 'Abrir o Google Play', 'Não foi possível abrir Tug & Tag', 'Feche o jogo e abra-o novamente.', 'Tentar de novo'],
+    it: ['Aggiorna Android System WebView', 'Tug & Tag richiede una versione più recente di Android System WebView. Aggiornala su Google Play, poi riapri il gioco.', 'Apri Google Play', 'Impossibile aprire Tug & Tag', 'Chiudi il gioco e riaprilo.', 'Riprova'],
+    ru: ['Обновите Android System WebView', 'Для Tug & Tag нужна более новая версия Android System WebView. Обновите её в Google Play и снова откройте игру.', 'Открыть Google Play', 'Не удалось открыть Tug & Tag', 'Закройте игру и откройте её снова.', 'Повторить'],
+    ja: ['Android System WebView を更新してください', 'Tug & Tag には新しいバージョンの Android System WebView が必要です。Google Play で更新してから、もう一度ゲームを開いてください。', 'Google Play を開く', 'Tug & Tag を開けませんでした', 'ゲームを閉じて、もう一度開いてください。', 'もう一度試す'],
+    ko: ['Android System WebView를 업데이트하세요', 'Tug & Tag를 실행하려면 최신 버전의 Android System WebView가 필요해요. Google Play에서 업데이트한 뒤 게임을 다시 열어 주세요.', 'Google Play 열기', 'Tug & Tag를 열 수 없어요', '게임을 닫고 다시 열어 주세요.', '다시 시도'],
+    zh: ['请更新 Android System WebView', 'Tug & Tag 需要更新版本的 Android System WebView。请在 Google Play 中更新，然后重新打开游戏。', '打开 Google Play', '无法打开 Tug & Tag', '请关闭游戏后重新打开。', '重试'],
+    'zh-Hant': ['請更新 Android System WebView', 'Tug & Tag 需要較新版本的 Android System WebView。請在 Google Play 更新後，再重新開啟遊戲。', '開啟 Google Play', '無法開啟 Tug & Tag', '請關閉遊戲後重新開啟。', '重試'],
+    id: ['Perbarui Android System WebView', 'Tug & Tag memerlukan versi Android System WebView yang lebih baru. Perbarui di Google Play, lalu buka game lagi.', 'Buka Google Play', 'Tug & Tag tidak dapat dibuka', 'Tutup game, lalu buka lagi.', 'Coba lagi'],
+    pl: ['Zaktualizuj Android System WebView', 'Tug & Tag wymaga nowszej wersji Android System WebView. Zaktualizuj ją w Google Play, a potem ponownie otwórz grę.', 'Otwórz Google Play', 'Nie udało się otworzyć Tug & Tag', 'Zamknij grę i otwórz ją ponownie.', 'Spróbuj ponownie'],
+    nl: ['Werk Android System WebView bij', 'Tug & Tag heeft een nieuwere versie van Android System WebView nodig. Werk die bij in Google Play en open het spel daarna opnieuw.', 'Google Play openen', 'Tug & Tag kon niet worden geopend', 'Sluit het spel en open het opnieuw.', 'Opnieuw proberen'],
+    ar: ['حدّث Android System WebView', 'تحتاج Tug & Tag إلى إصدار أحدث من Android System WebView. حدّثه من Google Play ثم افتح اللعبة من جديد.', 'افتح Google Play', 'تعذّر فتح Tug & Tag', 'أغلق اللعبة ثم افتحها من جديد.', 'أعد المحاولة']
+  };
+  var tag = String(navigator.language || 'en').toLowerCase();
+  var base = tag.split('-')[0];
+  var lang = base === 'zh' ? (/-(hant|tw|hk|mo)\b/.test(tag) ? 'zh-Hant' : 'zh') : base === 'in' ? 'id' : T[base] ? base : 'en';
+  var s = T[lang];
+  var ua = navigator.userAgent;
+  var chrome = /Chrome\/(\d+)/.exec(ua);
+  // The game needs Chrome 80 (vite.config.ts build.target, capacitor.config.ts android.minWebViewVersion).
+  var old = /Android/.test(ua) && chrome && parseInt(chrome[1], 10) < 80;
+  var i = old ? 0 : 3;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.getElementById('t').textContent = s[i];
+  document.getElementById('b').textContent = s[i + 1];
+  var a = document.getElementById('a');
+  a.textContent = s[i + 2];
+  a.href = old ? 'market://details?id=com.google.android.webview' : 'index.html';
+  // The native splash would cover this page: hide it (the bridge is there on Android).
+  try {
+    var c = window.Capacitor;
+    if (c && c.Plugins && c.Plugins.SplashScreen) c.Plugins.SplashScreen.hide();
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

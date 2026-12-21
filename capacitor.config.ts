@@ -6,9 +6,14 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#181A2E',
   android: {
-    // The bundle needs Chrome 80 (vite.config.ts build.target): an older WebView gets Capacitor's
-    // "update your WebView" page instead of a white screen.
+    // The bundle needs Chrome 80 (vite.config.ts build.target). Below it Capacitor only logs an error and opens
+    // server.errorPath, when there is one.
     minWebViewVersion: 80,
+  },
+  server: {
+    // public/webview-update.html (ES5, 16 languages): "update Android System WebView" with a Google Play link on
+    // an old WebView; otherwise (a page that failed to load, either platform) "could not open, try again".
+    errorPath: 'webview-update.html',
   },
   ios: {
     contentInset: 'never',

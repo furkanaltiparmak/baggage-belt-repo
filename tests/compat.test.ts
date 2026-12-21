@@ -63,5 +63,18 @@ none('Promise.any / withResolvers', /\bPromise\.(any|withResolvers)\(/);
 ok('vite build.target: es2020, safari15, chrome80', /target: \['es2020', 'safari15', 'chrome80'\]/.test(readFileSync('vite.config.ts', 'utf8')));
 ok('release-check runs the bundle check', /compatIssues\(t\)/.test(readFileSync('scripts/release-check.ts', 'utf8')));
 
+// Android below WebView 80: Capacitor opens server.errorPath (no page of its own), so that page must run in
+// an old WebView: plain ES5, no module, nothing else to load; one text per game language.
+{
+  const cap = readFileSync('capacitor.config.ts', 'utf8');
+  ok('capacitor: minWebViewVersion 80 and errorPath', /minWebViewVersion: 80/.test(cap) && /errorPath: 'webview-update\.html'/.test(cap));
+  const page = readFileSync('public/webview-update.html', 'utf8');
+  const js = page.slice(page.indexOf('<script>') + 8, page.indexOf('</script>'));
+  ok('error page script is ES5 (no let/const, =>, `…`, class)', !/\b(let|const|class)\s|=>|`/.test(js));
+  ok('error page: no module, no other file', !/type="module"|<script src=|<link /.test(page));
+  ok('error page: dark, edge to edge', /viewport-fit=cover/.test(page) && /html, body \{[^}]*background: #181A2E/.test(page));
+  for (const l of ['en', 'tr', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl', 'ar']) ok(`error page in ${l}`, new RegExp(`\\n    '?${l}'?: \\[`).test(js));
+}
+
 console.log(`compat: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);
