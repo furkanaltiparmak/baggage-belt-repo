@@ -91,7 +91,8 @@ Test ve canlı yapı ayrı ikili dosyalardır. Mağazalar bir test yapısını c
   | Sürüm | iOS build | Android versionCode | Not |
   |---|---|---|---|
   | 1.2.0 | 17 | 5 | vc4 kapalı testte; vc5 canlı 1.2.0 yapısıydı, yüklenmedi |
-  | 1.3.0 | 18 | 6 | Tug & Tag; ilk 1.3.0 test yapısı (TestFlight, Play kapalı test) |
+  | 1.3.0 | 18 | 6 | Tug & Tag; ilk 1.3.0 test yapısı (TestFlight, Play kapalı test). Android vc6 TEST AAB b19403d'den üretildi |
+  | 1.3.0 | – | 7 | Play'de vc6 test yapısına verildiği için canlı 1.3.0 Android yapısı vc7 olmalı |
 - **Build numarası** iOS'ta `scripts/ios-setup.py` → `BUILD_NUMBER`, Android'de `android/app/build.gradle` → `versionCode`. Test ya da canlı fark etmeksizin her yüklemede bir artar ve iki yapı aynı sayaçtan pay alır. Aynı numara asla iki kez kullanılmaz.
 - **Canlı yapı her zaman o sürümün en yüksek numarasını alır.** Örnek: test yapıları b15, b16 ve b17 olarak yüklenir, onaydan sonra canlı yapı b18 olur. Böylece:
   - App Store'a gönderilen yapı, TestFlight'taki son yapıdır.
