@@ -1389,7 +1389,7 @@ function renderFlight(info: BoardInfo) {
     const check = () => {
       if (!dest.isConnected || dest.textContent !== destText) return;
       fitText(f, '.dest', { wrap: false, min: 0.7 });
-      if (flight.short || (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest))) return;
+      if (flight.short || (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest) && naturalWidth(dest) <= dest.clientWidth + 0.5)) return;
       flight.short = true;
       write();
       fitText(f, '.dest', { wrap: false, min: 0.7 });
@@ -2282,6 +2282,19 @@ function showChallenge() {
  * clientWidth are whole pixels: text 0.4 px too wide passed as fitting, and text-overflow then cut it
  * to "NEW YO…" (seen in the level's flight panel).
  */
+/**
+ * The width `el`'s text would take on one line, measured on a hidden copy beside it. Android's WebView cut
+ * "→ 이즈미르" with "…" while scrollWidth and the text range both said it fit (Korean, 1.3.0).
+ */
+function naturalWidth(el: HTMLElement): number {
+  const probe = el.cloneNode(true) as HTMLElement;
+  probe.style.cssText += ';position:absolute;visibility:hidden;width:auto;max-width:none;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;';
+  (el.parentElement ?? document.body).append(probe);
+  const w = probe.getBoundingClientRect().width;
+  probe.remove();
+  return w;
+}
+
 function inkOver(el: HTMLElement): boolean {
   const range = document.createRange();
   range.selectNodeContents(el);
