@@ -39,7 +39,10 @@ export default defineConfig(({ command, mode }) => {
   return {
     base: './',
     define: { __APP_VERSION__: JSON.stringify(pkg.version), __APP_BUILDS__: JSON.stringify(builds) },
-    build: { target: 'es2020', chunkSizeWarningLimit: 2000 },
+    // Where the game runs: iOS 15 (IPHONEOS_DEPLOYMENT_TARGET 15.0, Safari 15) and Android's WebView. The
+    // Android floor stays where es2020 put it (Chrome 80; Capacitor itself opens from WebView 60). Syntax newer
+    // than these is lowered here; what cannot be lowered (RegExp lookbehind, new APIs) release-check finds in dist.
+    build: { target: ['es2020', 'safari15', 'chrome80'], chunkSizeWarningLimit: 2000 },
     server: { port: 5190 },
   };
 });

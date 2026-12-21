@@ -2644,7 +2644,7 @@ function showFail() {
   // when the sheet would cover it, the board slides up.
   requestAnimationFrame(() => liftBoard(spot ? spotBottom(spot) - (window.innerHeight - (m.el.firstElementChild as HTMLElement).offsetHeight) + 14 : 0));
   // The red rings pulse a few times (style.css) and again now and then while the card is up and on top.
-  replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals.at(-1)?.wrap === m.el);
+  replayWhile(() => document.querySelectorAll('.ring.red'), () => m.el.isConnected && openModals[openModals.length - 1]?.wrap === m.el);
   const resume = (how: 'ad' | 'coins' | 'iap') => {
     m.close();
     attempt.continues++;
@@ -2738,7 +2738,7 @@ function restoreToast(r: RestoreResult) {
  * background then.
  */
 export function onBack(): boolean {
-  const top = openModals.at(-1);
+  const top = openModals[openModals.length - 1]; // not Array.prototype.at (Safari 15.4+; the game runs from iOS 15)
   if (top) {
     if (top.closable) top.close();
     else top.back?.();

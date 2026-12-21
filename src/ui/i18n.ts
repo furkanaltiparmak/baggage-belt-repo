@@ -129,9 +129,9 @@ export function beforeCity(s: string, lang: Lang): string {
 export function trSuffix(name: string, kind: 'acc' | 'gen'): string {
   const low = name.toLocaleLowerCase('tr');
   const vowels = [...low].filter((ch) => 'aıoueiöü'.includes(ch));
-  const last = vowels.at(-1) ?? 'e';
+  const last = vowels[vowels.length - 1] ?? 'e'; // not Array.prototype.at (Safari 15.4+; the game runs from iOS 15)
   const v = 'aı'.includes(last) ? 'ı' : 'ei'.includes(last) ? 'i' : 'ou'.includes(last) ? 'u' : 'ü';
-  const endsVowel = 'aıoueiöü'.includes(low.at(-1) ?? '');
+  const endsVowel = 'aıoueiöü'.includes(low.slice(-1));
   return kind === 'acc' ? (endsVowel ? 'y' : '') + v : (endsVowel ? 'n' : '') + v + 'n';
 }
 

@@ -1,6 +1,7 @@
 // Lists what still has to be filled in before an App Store build. Exit code 1 if anything is left.
 // With --dist test|live it instead checks a finished bundle in dist/ (npm run build:test / build:prod run it).
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { compatIssues } from './compat.ts';
 const root = new URL('..', import.meta.url);
 const read = (p: string) => (existsSync(new URL(p, root)) ? readFileSync(new URL(p, root), 'utf8') : '');
 const issues: string[] = [];
@@ -67,6 +68,8 @@ function checkDist(kind: string | undefined) {
     if (liveHost && !found(liveHost).length) issues.push(`Canlı panel adresi (${liveHost}) yapıda yok`);
     if (![...pubs].some((p) => p !== TEST_PUB)) issues.push('Gerçek reklam birimleri yapıda yok');
   }
+  // iOS 15 and Android's WebView: no syntax or built-in API they lack (scripts/compat.ts).
+  for (const [f, t] of text) if (/\.m?js$/.test(f)) for (const why of compatIssues(t)) issues.push(`iOS 15 / Chrome 80'de yok: ${why} — ${f}`);
   if (issues.length) {
     console.log(`dist/ ${kind === 'test' ? 'TEST' : 'CANLI'} yapısına uymuyor:\n` + issues.map((i) => ' • ' + i).join('\n'));
     process.exit(1);

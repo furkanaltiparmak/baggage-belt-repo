@@ -70,7 +70,7 @@ export function buildPlan(rules: NotifyRules | null, st: NotifyState, nowMs: num
     if (now.n >= Math.max(1, rules.streak.min) && t > nowMs + SOON) {
       const same = out.findIndex((n) => n.at === t);
       if (same >= 0) out.splice(same, 1);
-      out.push({ id: `streak-${day}`, at: t, body: rules.streak.text.replaceAll('{n}', String(now.n)), kind: 'streak' });
+      out.push({ id: `streak-${day}`, at: t, body: rules.streak.text.split('{n}').join(String(now.n)), kind: 'streak' });
     }
   }
   return out.sort((a, b) => a.at - b.at);
