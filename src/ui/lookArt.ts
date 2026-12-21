@@ -10,11 +10,12 @@ import { symbolsOn } from '../game/palette.ts';
 const css = (c: number, a = 1) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`;
 
 /** Phaser's Graphics calls on a canvas. */
-class CanvasPen implements Pen {
+export class CanvasPen implements Pen {
   private fill = 'rgba(0,0,0,1)';
   private stroke = 'rgba(0,0,0,1)';
   private lw = 1;
-  constructor(private c: CanvasRenderingContext2D) {}
+  private c: CanvasRenderingContext2D;
+  constructor(c: CanvasRenderingContext2D) { this.c = c; }
   fillStyle(color: number, alpha = 1) { this.fill = css(color, alpha); }
   lineStyle(width: number, color: number, alpha = 1) { this.lw = width; this.stroke = css(color, alpha); }
   fillRect(x: number, y: number, w: number, h: number) { this.c.fillStyle = this.fill; this.c.fillRect(x, y, w, h); }
@@ -60,7 +61,7 @@ function surface(w: number, h: number) {
 }
 
 /** A vehicle at (x, y) (its centre), `size` css px tall, front up, with its headlight beam. */
-function vehicle(c: CanvasRenderingContext2D, pen: CanvasPen, look: CarId | '', color: number, x: number, y: number, size: number, beam = false) {
+function vehicle(c: CanvasRenderingContext2D, pen: Pen, look: CarId | '', color: number, x: number, y: number, size: number, beam = false) {
   const s = size / CART_H;
   c.save();
   c.translate(x - (CART_W * s) / 2, y - (CART_H * s) / 2);
@@ -75,7 +76,7 @@ function vehicle(c: CanvasRenderingContext2D, pen: CanvasPen, look: CarId | '', 
   drawVehicle(pen, 'cart', color, look, symbolsOn());
   c.restore();
 }
-function bag(c: CanvasRenderingContext2D, pen: CanvasPen, look: BagId | '', color: number, x: number, y: number, size: number) {
+function bag(c: CanvasRenderingContext2D, pen: Pen, look: BagId | '', color: number, x: number, y: number, size: number) {
   const s = size / 80;
   c.save();
   c.translate(x - 40 * s, y - 40 * s);
@@ -123,7 +124,7 @@ function belt(c: CanvasRenderingContext2D, look: BeltId | '', x0: number, x1: nu
 const cache = new Map<string, string>();
 /** Picture sizes: a shop card, the product sheet's big look, the win screen's hint row. */
 export type ArtSize = 'card' | 'big' | 'hint';
-const SIZES: Record<ArtSize, [number, number]> = { card: [150, 96], big: [330, 210], hint: [64, 64] };
+export const SIZES: Record<ArtSize, [number, number]> = { card: [150, 96], big: [330, 210], hint: [64, 64] };
 
 /**
  * A look's picture as an image URL: three vehicles (red, blue, yellow) for a vehicle look, four bags
@@ -138,6 +139,18 @@ export function lookUrl(id: string, size: ArtSize, color = 1): string {
   const { cv, c, pen } = surface(w, h);
   c.fillStyle = '#1C1F33';
   c.fillRect(0, 0, w, h);
+  paintLook(c, pen, id, size, color);
+  const url = cv.toDataURL('image/png');
+  cache.set(key, url);
+  return url;
+}
+
+/**
+ * Draws a look's picture of `size` (SIZES, css px) on `c` from its top left, with no background: the
+ * shop's pictures and the panel's thumbnails (scripts/look-thumbs.ts) are the same drawing.
+ */
+export function paintLook(c: CanvasRenderingContext2D, pen: Pen, id: string, size: ArtSize, color = 1) {
+  const [w, h] = SIZES[size];
   // "std-car", "std-bag", "std-belt": the standard look of that slot (the Look tab's first card).
   if (id.startsWith('std-')) id = id === 'std-car' ? 'car-' : id === 'std-bag' ? 'bag-' : 'belt-';
   const parts = isSet(id) ? SET_PARTS[id] : null;
@@ -167,9 +180,6 @@ export function lookUrl(id: string, size: ArtSize, color = 1): string {
     belt(c, bt, 0, w, h * 0.24, h * 0.22, 3, h * 0.44);
     [0, 1, 2, 4].forEach((col, i) => bag(c, pen, '', col, w * (0.15 + i * 0.24), h * 0.23, h * 0.26));
   }
-  const url = cv.toDataURL('image/png');
-  cache.set(key, url);
-  return url;
 }
 
 /** The picture as markup for a card, the product sheet or the hint row. */

@@ -41,16 +41,25 @@ export const LOOK_PRICES: Record<string, number> = {
 export const SET_DISCOUNT_DEFAULT = 10;
 
 /**
+ * A set price rounded down (the panel uses the same rule): from 1000 up to a hundred (2750 → 2700,
+ * 4230 → 4200), under 1000 to ten (945 → 940, 270 → 270).
+ */
+export function roundSetPrice(raw: number): number {
+  const step = raw >= 1000 ? 100 : 10;
+  return Math.floor(raw / step + 1e-9) * step;
+}
+
+/**
  * What a set costs a player: the prices of the parts they do not own yet, less `discount` percent,
- * rounded down to a hundred (2750 → 2700). `full` is those parts bought one by one, `missing` how many
- * there are. With every part owned the set is owned: price 0, missing 0. A total under a hundred keeps
- * its price undiscounted, so a set is never free by rounding.
+ * rounded down by roundSetPrice. `full` is those parts bought one by one, `missing` how many there are.
+ * With every part owned the set is owned: price 0, missing 0. A total that rounds to 0 keeps its price
+ * undiscounted, so a set is never free by rounding.
  */
 export function setPrice(id: SetId, priceOf: (part: string) => number, owned: readonly string[], discount = SET_DISCOUNT_DEFAULT) {
   const left = SET_PARTS[id].filter((p) => !owned.includes(p));
   const full = left.reduce((a, p) => a + priceOf(p), 0);
   const d = Math.min(90, Math.max(0, Math.round(discount)));
-  const cut = Math.floor((full * (100 - d)) / 10_000) * 100;
+  const cut = roundSetPrice((full * (100 - d)) / 100);
   return { price: cut > 0 ? cut : full, full, missing: left.length };
 }
 

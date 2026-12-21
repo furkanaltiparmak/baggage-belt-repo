@@ -15,7 +15,8 @@
     "levels": "node --experimental-strip-types scripts/build-all-levels.ts 100",
     "playtest": "node --experimental-strip-types --no-warnings scripts/playtest.ts 100 300 && node --experimental-strip-types --no-warnings scripts/playtest-report.ts",
     "bundle-levels": "node --experimental-strip-types --no-warnings scripts/bundle-levels.ts",
-    "release-check": "node --experimental-strip-types --no-warnings scripts/release-check.ts"
+    "release-check": "node --experimental-strip-types --no-warnings scripts/release-check.ts",
+    "look-thumbs": "node --experimental-strip-types --no-warnings scripts/look-thumbs.ts"
   },
   "dependencies": {
     "@capacitor-community/admob": "^8.5.1",
