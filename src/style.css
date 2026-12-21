@@ -84,7 +84,7 @@ html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', syst
 html:lang(ar) { --font: 'Barlow', 'Cairo', system-ui, -apple-system, sans-serif; --cond: 'Barlow Condensed', 'Cairo', 'Arial Narrow', system-ui, -apple-system, sans-serif; }
 /* B-17: Cairo's dots and tails reach below Barlow's box; one-line headings that clip (overflow: hidden) get room
    for them. Spacing between letters breaks Arabic's joined writing: none (the Latin logo keeps its own). */
-html:lang(ar) :is(.stopline h1, .topbar .scr-title, .bp-row b, .st-l b, .flt .dest, .hrow b, .hpcfoot b) { line-height: 1.5; padding-block: .05em; }
+html:lang(ar) :is(.stopline h1, .topbar .scr-title, .bp-row b, .st-l b, .flt .dest) { line-height: 1.5; padding-block: .05em; }
 html:lang(ar) body :not(.logo, .logo *, #boot, #boot *) { letter-spacing: 0 !important; }
 html:lang(zh-Hant) { --font: 'Barlow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1176,10 +1176,10 @@ svg { width: 1em; height: 1em; flex: none; }
 .pcbuy.can svg path, .bd-info .btn.green svg path { fill: var(--ink); stroke: none; }
 @keyframes pcBuy { 50% { box-shadow: 0 0 0 calc(12 * var(--p)) rgba(255, 199, 44, .1), 0 calc(4 * var(--p)) 0 var(--sign-d); } }
 .hpcfoot { flex: none; display: flex; align-items: center; gap: calc(10 * var(--p)); margin-top: calc(12 * var(--p)); height: calc(24 * var(--p)); }
-.hpcfoot b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; font-family: var(--cond); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-size: 1.05em; }
+.hpcfoot b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; font-family: var(--cond); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-size: 1.05em; }
 .hpcfoot.done b { color: #43D693; }
-/* The pieces give way first (a long word: ポストカード, CARTE POSTALE); the label then shrinks (fitText), never wraps. */
-.hpcfoot .segs { flex: 0 1 auto; min-width: 0; }
+/* The label keeps its width; the pieces take what is left and narrow down to 52p first (ポストカード, CARTE POSTALE, بطاقة بريدية on a small card); only then the label shrinks (fitText), never wraps. */
+.hpcfoot .segs { flex: 1 1 0; min-width: calc(52 * var(--p)); justify-content: flex-end; }
 .hpcfoot .segs i { flex: 0 1 calc(24 * var(--p)); min-width: calc(8 * var(--p)); }
 .hpcfoot em { font-style: normal; font-family: var(--cond); font-weight: 700; color: var(--muted-2); }
 .hrows { flex: none; display: flex; flex-direction: column; gap: calc(8 * var(--p)); }
