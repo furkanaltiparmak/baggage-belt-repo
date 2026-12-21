@@ -5,6 +5,7 @@ import { OS_NAME, osOf, osSwitch } from './pages.js';
 import { loadPlan, pointsFactorSql } from './citiespage.js';
 import { playerGifts, what } from './giftpage.js';
 import { flagsCard } from './playerflags.js';
+import { langLabel } from './editor.js';
 import { buyPlaceLabel } from './revenue.js';
 
 const PID = /^[0-9a-f-]{36}$/;
@@ -165,7 +166,7 @@ export async function players(db, url) {
       <label>Aktif gün en az${numIn('daysmin', 'ör. 3')}</label><label>Kazanma en az${numIn('winsmin', 'ör. 5')}</label>
       <label>Reklam${sel('ads', [['yes', 'İzledi'], ['no', 'İzlemedi']], f.ads)}</label>
       <label>Sürüm${sel('v', (o.vs ?? []).sort().reverse().map((v) => [v, v]), f.v)}</label>
-      <label>Dil${sel('lang', (o.langs ?? []).sort().map((v) => [v, v]), f.lang)}</label>
+      <label>Dil${sel('lang', (o.langs ?? []).sort().map((v) => [v, langLabel(v)]), f.lang)}</label>
       <button class="primary">Uygula</button></div></details></form>`;
   const nav = n > PAGE ? `<p class="row small">${pg > 0 ? `<a class="btn sm" href="${link({ p: pg - 1 })}">← Önceki</a>` : ''}<span class="muted">${pg * PAGE + 1}–${Math.min(n, (pg + 1) * PAGE)} / ${fmt.num(n)}</span>${(pg + 1) * PAGE < n ? `<a class="btn sm" href="${link({ p: pg + 1 })}">Sonraki →</a>` : ''}</p>` : '';
   // The seven columns shown at first (design 4.2); the rest can be switched on under "Sütunlar".
@@ -299,7 +300,7 @@ async function player(db, pid, url) {
   } else {
     inner = `${cards([['Bagaj Puanı', sr.score ? fmt.num(sr.score) : '0', sr.rank ? `${sr.rank}. / ${fmt.num(sr.ranked)}` : ''], ['En ileri bölüm', s.max_lv ?? '–', `${fmt.num(s.won)} bölüm geçti`], ['Son görülme', ago(s.last), `ilk ${fmt.date(Number(s.first), true)}`], ['Aktif gün', fmt.num(s.days), `${fmt.num(s.sessions)} oturum · ${mins(s.play_sec)}`]])}
     ${cards([['Temiz geçiş', fmt.num(sr.cleans ?? 0)], ['Kayıp', fmt.num(s.fails)], ['Joker', fmt.num(s.boosters)], ['İzlenen reklam', fmt.num(s.ads)], ['Satın alma', fmt.num(s.buys)], ['Kartpostal parçası', fmt.num(s.pieces)]])}
-    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(s.lang ?? '–')} · ${osTag(s.os)} · ${fmt.num(s.events)} kayıt</p>
+    <p class="muted small">Sürüm ${esc(s.v ?? '–')} · dil ${esc(langLabel(s.lang))} · ${osTag(s.os)} · ${fmt.num(s.events)} kayıt</p>
     ${flags}`;
   }
   const body = `<p class="small"><a href="/players">← Bütün oyuncular</a></p>

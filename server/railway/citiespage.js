@@ -7,6 +7,7 @@ import { tierFor } from './core/tier.ts';
 import { CITY_CODES, CITY_POOL, cityCodeFallback } from './citypool.js';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
+import { autoLangs, autoTag, keepAuto } from './autotr.js';
 import { CITIES } from './pages.js';
 import { attention, badge, cards, dangerZone, esc, flashOf, fmt, header, numField, page, saveBar, setCard, settingRow, table, tabOf, tabs, toggle } from './ui.js';
 import { botName, botShort, STATE } from './terms.js';
@@ -399,9 +400,9 @@ function codeForm(c) {
     <button>Kodu kaydet</button><span class="muted small">Boş bırakılırsa addan otomatik: <b>${esc(codeFor(c.names, c.idx))}</b>.</span></form>`;
 }
 
-function nameForm(c) {
+function nameForm(c, auto) {
   const parts = (c.names ?? '').split('|');
-  return `<form method="post" action="/cities/name" class="row"><input type="hidden" name="c" value="${c.idx}">${LANGS.map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(parts[i] ?? '')}" maxlength="40" ${i < 2 ? 'required' : ''}></label>`).join('')}<button class="primary">İsmi kaydet</button></form>`;
+  return `<form method="post" action="/cities/name" class="row"><input type="hidden" name="c" value="${c.idx}">${LANGS.map((l, i) => `<label>${LANG_TR[l]}${autoTag(auto, l)}<input name="${l}" value="${esc(parts[i] ?? '')}" maxlength="40" dir="auto" ${i < 2 ? 'required' : ''}></label>`).join('')}<button class="primary">İsmi kaydet</button></form>`;
 }
 
 /** Everything a page needs about the cities: plan, release, drafts, players, queue. */
@@ -454,7 +455,7 @@ export async function citiesPage(db, url) {
   if (url.searchParams.get('new')) return newCityPage(ctx, url);
   const ci = url.searchParams.get('c');
   const c = ci !== null ? ctx.plan.find((x) => x.idx === Number(ci)) : null;
-  if (c) return cityPage(db, ctx, c, url);
+  if (c) return cityPage(db, { ...ctx, autoName: await autoLangs(db, `city:${c.idx}`) }, c, url);
   return listPage(ctx, url, await bagSetting(db));
 }
 
@@ -540,7 +541,7 @@ function newCityPage(ctx, url) {
       <div class="setrow"><div><b>Uzunluk</b><span>Son bölümü büyük kalkıştır. 1.0 sürümündeki oyuncular için 20 bölüm en sorunsuzu.</span></div>
         <div class="nctl"><label>Bölüm sayısı<select name="len">${LENGTHS.map((l) => `<option value="${l}" ${l === 20 ? 'selected' : ''}>${l} bölüm (${last.end + 1}–${last.end + l})</option>`).join('')}</select></label></div></div>
       <div class="setrow"><div><b>Adı</b><span>Kartpostal duraklarından boş olan önerildi; değiştirebilirsin.</span>
-        <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(names[i + 2] ?? '')}" maxlength="40"></label>`).join('')}</div></details></div>
+        <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l, i) => `<label>${LANG_TR[l]}<input name="${l}" value="${esc(names[i + 2] ?? '')}" maxlength="40" dir="auto"></label>`).join('')}</div></details></div>
         <div class="nctl"><label>Türkçe<input name="tr" value="${esc(names[0] ?? '')}" maxlength="40" required></label><label>İngilizce<input name="en" value="${esc(names[1] ?? '')}" maxlength="40" required></label>
           <label>Uçuş kodu<input name="code" value="${esc(codeFor(names.join('|'), plan.length))}" maxlength="3" size="5" pattern="[A-Za-z]{3}" autocomplete="off" style="text-transform:uppercase" title="3 harf: durağın IATA kodu (bölümdeki uçuş tablosunda görünür)"></label>
           <input type="hidden" name="code_auto" value="${esc(codeFor(names.join('|'), plan.length))}"></div></div>
@@ -618,7 +619,7 @@ function cityPage(db, ctx, c, url) {
     ${cstep(1, 'Üret', madeDone, madeDone ? `✓ ${c.len} bölüm üretildi` : `${s.pub + s.dr}/${c.len} bölüm üretildi`, stepMake, !madeDone || anyEditable && !pubDone)}
     ${cstep(2, 'Yayınla', pubDone, pubDone ? `✓ ${c.len} bölüm hazır` : s.dr ? `${s.dr} taslak bekliyor` : `${s.pub}/${c.len} hazır`, stepPublish, madeDone && !pubDone)}
     ${cstep(3, 'Oyunculara aç', openDone, openDone ? `✓ ${c.end}. bölüme kadar oyunda` : s.openN ? `${s.openN}/${c.len} oyunda` : 'henüz oyunda değil', stepOpen, pubDone && !openDone)}
-    <details class="panel"><summary><b>Durağın adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · 11 dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c)}
+    <details class="panel"><summary><b>Durağın adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · ${LANGS.length} dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c, ctx.autoName)}
       <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: durağın kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
       <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (Acemi · Dikkatli · Usta)</label>
@@ -749,6 +750,8 @@ export async function citiesAction(db, path, form) {
   if (path === '/cities/name') {
     const parts = LANGS.map((l) => String(form.get(l) ?? '').replace(/[|<>]/g, '').trim().slice(0, 40));
     if (!parts[0] || !parts[1]) return back('Türkçe ve İngilizce isim gerekli.');
+    const byLang = (s) => Object.fromEntries(String(s ?? '').split('|').map((x, i) => [LANGS[i], x]));
+    await keepAuto(db, `city:${c.idx}`, byLang(c.names), byLang(parts.join('|')));
     await db.query('UPDATE city_plan SET names = $1, updated = $2 WHERE idx = $3', [parts.join('|'), now(), c.idx]);
     return back('İsim kaydedildi. Yayınlar sayfasından yayınlayınca oyunda görünür.');
   }

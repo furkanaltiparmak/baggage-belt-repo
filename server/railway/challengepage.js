@@ -7,6 +7,7 @@ import { BOTS, botById } from './core/bots.ts';
 import { tierFor } from './core/tier.ts';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { LANG_TR, LANGS, work } from './editor.js';
+import { autoLangs, autoTag, dropAuto, keepAuto } from './autotr.js';
 import { badge, empty, esc, flashOf, header, numField, page, setCard, settingRow } from './ui.js';
 import { botName } from './terms.js';
 
@@ -88,7 +89,7 @@ export async function challengeLevel(db, cid, n) {
   return (await db.query('SELECT packed FROM challenge_levels WHERE cid = $1 AND k = $2', [cid, n - genLevel(0)])).rows[0]?.packed ?? null;
 }
 
-function form(c) {
+function form(c, auto) {
   const t = c?.title ?? {};
   const vals = TIER_KEYS.map((x) => c?.mult?.[x] ?? 1);
   const same = vals.every((v) => v === vals[0]);
@@ -101,8 +102,8 @@ function form(c) {
   return `<form method="post" action="/challenge/save" id="yeni">
     <input type="hidden" name="id" value="${c?.id ?? ''}">
     ${setCard(c ? `Paket #${c.id}` : 'Yeni meydan okuma paketi', `
-    ${settingRow({ label: 'Başlık', help: 'Ana ekrandaki kartta görünür. Türkçe ve İngilizce zorunlu.', wide: true, control: `<div class="nctl"><label>Türkçe<input name="t_tr" value="${esc(t.tr ?? '')}" required maxlength="40" placeholder="Kış maratonu"></label><label>İngilizce<input name="t_en" value="${esc(t.en ?? '')}" required maxlength="40" placeholder="Winter marathon"></label></div>
-      <details><summary class="small">Diğer diller</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}<input name="t_${l}" value="${esc(t[l] ?? '')}" maxlength="40"></label>`).join('')}</div></details>` })}
+    ${settingRow({ label: 'Başlık', help: 'Ana ekrandaki kartta görünür. Türkçe ve İngilizce zorunlu.', wide: true, control: `<div class="nctl"><label>Türkçe<input name="t_tr" value="${esc(t.tr ?? '')}" required maxlength="40" placeholder="Kış maratonu" dir="auto"></label><label>İngilizce<input name="t_en" value="${esc(t.en ?? '')}" required maxlength="40" placeholder="Winter marathon" dir="auto"></label></div>
+      <details><summary class="small">Diğer diller (${LANGS.length - 2}; boş diller İngilizceyi gösterir)</summary><div class="langgrid">${LANGS.slice(2).map((l) => `<label>${LANG_TR[l]}${autoTag(auto, l)}<input name="t_${l}" value="${esc(t[l] ?? '')}" maxlength="40" dir="auto"></label>`).join('')}</div></details>` })}
     ${settingRow({ label: 'Tarih', help: 'İstanbul saati. Varsayılan: önümüzdeki Pazartesi 00:00\'dan bir hafta.', wide: true, control: `<div class="nctl"><label>Başlangıç<input type="datetime-local" name="starts" value="${toInput(start)}" required ${dis}></label><label>Bitiş<input type="datetime-local" name="ends" value="${toInput(c?.ends ?? start + 7 * 86400)}" required></label></div>` })}
     ${settingRow({ label: 'Bölüm sayısı', def: 'Varsayılan 10 · 1–30 arası', control: numField({ name: 'len', value: c?.len ?? 10, unit: 'bölüm', min: 1, max: 30, disabled: locked }) })}
     ${settingRow({ label: 'Zorluk', help: 'Hakem bot ve zorluk ayarı, duraklardaki gibi. Paket başlayınca bölümler kilitlenir.', wide: true, control: `<div class="nctl"><label>Hakem bot${botSel}</label><label>Zorluk ayarı${multSel}</label></div>` })}
@@ -159,7 +160,7 @@ export async function challengePage(db, url) {
   const body = `${header('Meydan okuma', 'Belirli tarihlerde açık özel bölüm paketleri. Ana ekranda bir kartla görünür (oyunun 1.1.0 ve sonraki sürümleri).', { actions: '<a class="btn primary" href="/challenge?new=1#yeni">+ Yeni paket</a>' })}
     ${list.rows.length ? `<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="scroll flat cardable"><table><thead><tr><th>Paket</th><th>Durum</th><th>Tarih (İstanbul)</th><th>Bölüm</th><th>Hakem</th><th>Ödül</th><th>Açılış</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>` : `<div class="panel">${empty({ title: 'Henüz paket yok', why: 'Aşağıdan ilk paketi oluştur.' })}</div>`}
     ${detail}
-    ${showForm ? form(edit) : ''}`;
+    ${showForm ? form(edit, edit ? await autoLangs(db, `challenge:${edit.id}`) : null) : ''}`;
   return page('/challenge', 'Meydan okuma', body + MULT_FIT_SCRIPT, flashOf(url));
 }
 
@@ -172,6 +173,7 @@ export async function challengeAction(db, path, f) {
     if (!c || stateOf(c) !== 'zamanlandı') return back('Başlamış ya da bitmiş paket silinemez.', null);
     await db.query('DELETE FROM challenge_levels WHERE cid = $1', [id]);
     await db.query('DELETE FROM challenges WHERE id = $1', [id]);
+    await dropAuto(db, `challenge:${id}`);
     return back('Paket silindi.', null);
   }
   if (path === '/challenge/fill') {
@@ -200,6 +202,7 @@ export async function challengeAction(db, path, f) {
   if (c && stateOf(c) !== 'zamanlandı') {
     if (!ends || ends <= Number(c.starts)) return back('Bitiş, başlangıçtan sonra olmalı; kaydedilmedi.');
     await db.query('UPDATE challenges SET title = $1, ends = $2, bonus = $3, from_level = $4 WHERE id = $5', [JSON.stringify(title), ends, bonus, from, id]);
+    await keepAuto(db, `challenge:${id}`, c.title, title);
     cache = null;
     return back('Kaydedildi (paket başladığı için yalnızca başlık, bitiş, bonus ve açılış bölümü).');
   }
@@ -215,6 +218,7 @@ export async function challengeAction(db, path, f) {
   if (c) {
     const changed = c.len !== len || c.bot !== bot || JSON.stringify(c.mult) !== JSON.stringify(mult);
     await db.query('UPDATE challenges SET title = $1, starts = $2, ends = $3, len = $4, bot = $5, mult = $6, bonus = $7, from_level = $8 WHERE id = $9', [...vals, from, id]);
+    await keepAuto(db, `challenge:${id}`, c.title, title);
     // New judge or multiplier: the old levels no longer fit, make them again.
     if (changed) await db.query('DELETE FROM challenge_levels WHERE cid = $1', [id]);
     else await db.query('DELETE FROM challenge_levels WHERE cid = $1 AND k > $2', [id, len]);

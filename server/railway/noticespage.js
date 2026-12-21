@@ -3,6 +3,7 @@
 // {notice: {id, title, body, button, url, minV, maxV}}; the game reports "notice" events
 // ({id, act: "show" | "tap"}) so the panel can count views and button taps.
 import { LANG_TR, LANGS } from './editor.js';
+import { autoLangs, autoTag, dropAuto, keepAuto } from './autotr.js';
 import { badge, empty, esc, flashOf, header, page, settingRow, toggle } from './ui.js';
 import { cmpVersion } from './versionpage.js';
 
@@ -53,12 +54,12 @@ export async function noticeForGame(db) {
   return value;
 }
 
-function form(n, others = []) {
+function form(n, others = [], auto = null) {
   const tx = n?.texts ?? {};
-  const field = (l, req) => `<div class="langrow"><b>${LANG_TR[l]}${req ? ' *' : ''}</b>
-    <input name="t_${l}" value="${esc(tx[l]?.t ?? '')}" maxlength="60" placeholder="Başlık" ${req ? 'required' : ''} data-l="${l}" data-k="t">
-    <textarea name="b_${l}" maxlength="400" rows="3" placeholder="Metin" ${req ? 'required' : ''} data-l="${l}" data-k="b">${esc(tx[l]?.b ?? '')}</textarea>
-    <input name="k_${l}" value="${esc(tx[l]?.k ?? '')}" maxlength="24" placeholder="Buton yazısı (boş: Tamam / OK)" data-l="${l}" data-k="k"></div>`;
+  const field = (l, req) => `<div class="langrow"><b>${LANG_TR[l]}${req ? ' *' : ''}${autoTag(auto, l)}</b>
+    <input name="t_${l}" value="${esc(tx[l]?.t ?? '')}" maxlength="60" placeholder="Başlık" ${req ? 'required' : ''} data-l="${l}" data-k="t" dir="auto">
+    <textarea name="b_${l}" maxlength="400" rows="3" placeholder="Metin" ${req ? 'required' : ''} data-l="${l}" data-k="b" dir="auto">${esc(tx[l]?.b ?? '')}</textarea>
+    <input name="k_${l}" value="${esc(tx[l]?.k ?? '')}" maxlength="24" placeholder="Buton yazısı (boş: Tamam / OK)" data-l="${l}" data-k="k" dir="auto"></div>`;
   return `<form method="post" action="/notices/save" class="panel setcard noticeform" id="yeni">
     <input type="hidden" name="id" value="${n?.id ?? ''}">
     <div class="card-h"><h2>${n ? `Duyuru #${n.id}` : 'Yeni duyuru'}</h2>${n ? '<a class="btn" href="/notices#yeni">+ Yeni duyuru</a>' : ''}</div>
@@ -109,7 +110,7 @@ export async function noticesPage(db, url) {
   }).join('');
   const body = `${header('Duyurular', 'Oyuncular oyunu açınca bir kez gördüğü mesaj. Ayda birkaç kezden fazla kullanma; her açılışta pencere oyuncuyu bıktırır.', { actions: '<a class="btn primary" href="/notices#yeni">+ Yeni duyuru</a>' })}
     ${list.rows.length ? `<div class="panel" style="padding:0;overflow:hidden;margin-bottom:16px"><div class="scroll flat cardable"><table><thead><tr><th>Duyuru</th><th>Durum</th><th>Oyunda</th><th>Tarih (İstanbul)</th><th>Sürüm</th><th>Gören</th><th>Butona basan</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>` : `<div class="panel">${empty({ title: 'Henüz duyuru yok', why: 'Aşağıdan ilk duyuruyu yaz.' })}</div>`}
-    ${form(edit, others)}`;
+    ${form(edit, others, edit ? await autoLangs(db, `notice:${edit.id}`) : null)}`;
   return page('/notices', 'Duyurular', body + SCRIPT, flashOf(url));
 }
 
@@ -125,6 +126,7 @@ export async function noticesAction(db, path, f) {
   }
   if (path === '/notices/delete' && id) {
     await db.query('DELETE FROM notices WHERE id = $1', [id]);
+    await dropAuto(db, `notice:${id}`);
     cache = null;
     return back(`#${id} silindi.`);
   }
@@ -144,6 +146,7 @@ export async function noticesAction(db, path, f) {
   const active = f.get('active') === '1';
   const vals = [JSON.stringify(texts), link || null, starts, ends, minV || null, maxV || null, active, now()];
   let nid = id;
+  if (id) await keepAuto(db, `notice:${id}`, (await db.query('SELECT texts FROM notices WHERE id = $1', [id])).rows[0]?.texts, texts);
   if (id) await db.query('UPDATE notices SET texts = $1, url = $2, starts = $3, ends = $4, min_v = $5, max_v = $6, active = $7, updated = $8 WHERE id = $9', [...vals, id]);
   else nid = (await db.query('INSERT INTO notices (texts, url, starts, ends, min_v, max_v, active, created, updated) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING id', vals)).rows[0].id;
   if (active) await db.query('UPDATE notices SET active = false WHERE id <> $1 AND active', [nid]);

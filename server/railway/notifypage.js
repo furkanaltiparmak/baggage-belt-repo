@@ -3,7 +3,7 @@
 // puzzle), "we miss you" and (1.2) the evening streak reminder. Sent with /levels.json as
 // {notify: {...}} only when switched on; the game (1.1 and later) asks for permission after the
 // first daily gift and reports "notify" events ({k, act: "perm" | "deny" | "open"}).
-import { LANG_TR, LANGS } from './editor.js';
+import { LANG_TR, LANGS, NEW_LANGS } from './editor.js';
 import { badge, esc, flashOf, fmt, header, helpBox, numField, page, saveBar, setCard, settingRow, since, toggle } from './ui.js';
 
 const DEFAULTS = {
@@ -17,6 +17,9 @@ const DEFAULTS = {
       es: 'Tu regalo diario está listo 🎁', fr: 'Ton cadeau du jour est prêt 🎁', it: 'Il tuo regalo giornaliero è pronto 🎁',
       pt: 'Seu presente diário está pronto 🎁', ru: 'Ежедневный подарок ждёт тебя 🎁', ja: '今日のプレゼントが届いています 🎁',
       ko: '오늘의 선물이 준비됐어요 🎁', zh: '你的每日礼物已准备好 🎁',
+      // Machine-translated (worldwide launch, January 2027): marked in the panel until saved by a person.
+      'zh-Hant': '你的每日禮物已準備好 🎁', id: 'Hadiah harianmu sudah siap 🎁', pl: 'Twój codzienny prezent jest gotowy 🎁',
+      nl: 'Je dagelijkse cadeau staat klaar 🎁', ar: 'هديتك اليومية جاهزة 🎁',
     },
   },
   missed: {
@@ -26,6 +29,8 @@ const DEFAULTS = {
       es: '¡Las maletas te esperan! 🧳', fr: "Les valises t'attendent ! 🧳", it: 'Le valigie ti aspettano! 🧳',
       pt: 'As malas estão esperando por você! 🧳', ru: 'Чемоданы ждут тебя! 🧳', ja: 'スーツケースが待っています！🧳',
       ko: '여행가방들이 기다리고 있어요! 🧳', zh: '行李箱在等你！🧳',
+      'zh-Hant': '行李箱在等你！🧳', id: 'Koper-koper menunggumu! 🧳', pl: 'Walizki na ciebie czekają! 🧳',
+      nl: 'De koffers wachten op je! 🧳', ar: 'الحقائب بانتظارك! 🧳',
     },
   },
   // 1.2: the daily notification's wording for a player whose daily puzzle is open (same hour and switch).
@@ -37,6 +42,9 @@ const DEFAULTS = {
       pt: 'O quebra-cabeça do dia está pronto 🧩 Seu presente também te espera', ru: 'Головоломка дня готова 🧩 Подарок тоже ждёт тебя',
       ja: '今日のパズルができました 🧩 プレゼントも届いています', ko: '오늘의 퍼즐이 준비됐어요 🧩 선물도 기다리고 있어요',
       zh: '今日谜题已就绪 🧩 你的礼物也在等你',
+      'zh-Hant': '今日謎題已就緒 🧩 你的禮物也在等你', id: 'Teka-teki hari ini sudah siap 🧩 Hadiahmu juga menunggu',
+      pl: 'Łamigłówka dnia jest gotowa 🧩 Prezent też na ciebie czeka', nl: 'De puzzel van de dag staat klaar 🧩 Je cadeau wacht ook',
+      ar: 'لغز اليوم جاهز 🧩 وهديتك بانتظارك أيضًا',
     },
   },
   // 1.2: evening streak reminder, to a player with a streak of at least `min` days who has not won a level today.
@@ -50,6 +58,9 @@ const DEFAULTS = {
       pt: 'Sua sequência de {n} dias está acabando 🔥 Vença 1 fase hoje', ru: 'Серия дней подряд: {n}, скоро прервётся 🔥 Пройди сегодня 1 уровень',
       ja: '{n}日連続記録が途切れそう 🔥 今日1ステージクリアしよう', ko: '{n}일 연속 기록이 곧 끊겨요 🔥 오늘 1판만 이겨요',
       zh: '你已连续{n}天，即将中断 🔥 今天通过一关吧',
+      'zh-Hant': '你已連續{n}天，即將中斷 🔥 今天通過一關吧', id: 'Rentetan {n} harimu hampir berakhir 🔥 Menangkan 1 level hari ini',
+      pl: 'Twoja seria dni z rzędu ({n}) zaraz się skończy 🔥 Wygraj dziś 1 poziom', nl: 'Je reeks van {n} dagen loopt bijna af 🔥 Win vandaag 1 level',
+      ar: 'سلسلتك اليومية ({n}) على وشك الانتهاء 🔥 اربح مستوى واحدًا اليوم',
     },
   },
 };
@@ -97,7 +108,9 @@ export async function notifyForGame(db) {
 }
 
 const hours = (sel) => Array.from({ length: 17 }, (_, i) => i + 6).map((h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
-const textTable = (k, texts) => `<details><summary class="small">Metinler (11 dil)</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}<input name="${k}_${l}" value="${esc(texts[l])}" maxlength="${TEXT_MAX}" required></label>`).join('')}</div></details>`;
+// A new language still showing its machine-translated default is marked "otomatik çeviri".
+const autoMark = (k, l, v) => (NEW_LANGS.includes(l) && v === DEFAULTS[k]?.texts?.[l] ? ' <span class="tag yellow" style="font-size:10px;padding:0 5px" title="Otomatik çeviri (varsayılan metin): bir kişi kontrol edip değiştirince bu etiket kalkar.">otomatik çeviri</span>' : '');
+const textTable = (k, texts) => `<details><summary class="small">Metinler (${LANGS.length} dil)</summary><div class="langgrid">${LANGS.map((l) => `<label>${LANG_TR[l]}${autoMark(k, l, texts[l])}<input name="${k}_${l}" value="${esc(texts[l])}" maxlength="${TEXT_MAX}" dir="auto" required></label>`).join('')}</div></details>`;
 
 export async function notifyPage(db, url) {
   const n = await notifyRules(db);
