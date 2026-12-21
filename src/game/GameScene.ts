@@ -5,6 +5,7 @@ import { HIDDEN_NEXT } from '../core/features.ts';
 import { cityCode, cityOf } from '../core/cities.ts';
 import { cityCodeFor, cityNameFor } from '../services/remoteLevels.ts';
 import { BARRIER, DIR_DEG, DX, DY, GATE, MAX_DOCKS, capOf, isDiagonal, type Dir, type LevelDef, type SimEvent } from '../core/types.ts';
+import { blockedCue, tarpTurnDeg } from './coverRules.ts';
 import { sfx } from '../services/audio.ts';
 import { haptic } from '../services/haptics.ts';
 import {
@@ -21,6 +22,8 @@ import { makeDecorTextures, makeTrail, tapEffect, type TapId, type TrailId } fro
 import { isKzTap, kzTap, makeKzFx } from './kz/fx.ts';
 
 const headingOf = (d: Dir) => Phaser.Math.DegToRad(DIR_DEG[d]);
+/** The tarp's turn inside its vehicle (coverRules.ts): opposite headings look alike under it. */
+const tarpTurn = (d: Dir) => Phaser.Math.DegToRad(tarpTurnDeg(d));
 /** Tint of the glow under a cart that can go, and of a cart's body while it is blocked. */
 const OPEN_GLOW = 0xfff0b8;
 const BLOCKED_DIM = 0xe4e6ec;
@@ -849,6 +852,7 @@ export class GameScene extends Phaser.Scene {
     // its way until its way out is clear. Its own texture per kind, the same in every vehicle look.
     const tarp = covered ? this.add.image(0, 0, `cover-${kind}`) : null;
     if (tarp) {
+      tarp.setRotation(tarpTurn(def.dir));
       parts.push(tarp);
       beam.setVisible(false);
     }
@@ -968,10 +972,13 @@ export class GameScene extends Phaser.Scene {
       sfx.blocked();
       haptic.error();
       this.shakeCart(id);
+      // A covered vehicle keeps its way secret (coverRules.ts): no flash on what stands in front of it,
+      // no wobble of the gate or barrier.
+      const cue = blockedCue(this.isCovered(id));
       const blocker = this.sim.blockerOf(id);
-      const fixture = blocker >= GATE ? this.gateObjs[blocker - GATE] : blocker >= BARRIER ? this.barrierObjs[blocker - BARRIER] : null;
+      const fixture = !cue.wobbleFixture ? null : blocker >= GATE ? this.gateObjs[blocker - GATE] : blocker >= BARRIER ? this.barrierObjs[blocker - BARRIER] : null;
       if (fixture) this.tweens.add({ targets: fixture, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => fixture.setAngle(0) });
-      const bc = this.carts.get(blocker);
+      const bc = cue.flashBlocker ? this.carts.get(blocker) : undefined;
       if (bc) {
         const body = bc.getData('body') as Phaser.GameObjects.Image;
         body.setTint(0xff9a9a);
@@ -1032,10 +1039,34 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(900, () => e.destroy());
   }
 
-  /** Nudge a cart (and its train partner) along its arrow, as a "can't go" cue. */
+  /** Still under its tarp: its colour and its way are not shown yet. */
+  isCovered(id: number): boolean {
+    return !!this.carts.get(id)?.getData('tarp');
+  }
+
+  /**
+   * Nudge a cart (and its train partner) along its arrow, as a "can't go" cue. A covered one only
+   * rocks in place (its tarp twitches), the same whichever way it faces.
+   */
   private shakeCart(id: number) {
     const def = this.lvl.carts[id];
     const ids = def.role ? [id, def.link] : [id];
+    if (ids.some((cid) => blockedCue(this.isCovered(cid)).move === 'rock')) {
+      for (const cid of ids) {
+        const c = this.carts.get(cid);
+        const tarp = c?.getData('tarp') as Phaser.GameObjects.Image | null;
+        const target = tarp ?? (c?.getData('body') as Phaser.GameObjects.Image | undefined);
+        if (!target) continue;
+        const rest = target.rotation;
+        (target.getData('twitch') as Phaser.Tweens.Tween | undefined)?.stop();
+        target.setRotation(rest).setScale(1);
+        target.setData('twitch', REDUCED_MOTION
+          ? this.tweens.add({ targets: target, scaleX: 0.96, scaleY: 0.96, duration: 90, yoyo: true, onComplete: () => target.setScale(1) })
+          : this.tweens.add({ targets: target, rotation: { from: rest - 0.06, to: rest + 0.06 }, scaleX: 1.03, scaleY: 1.03, duration: 60, yoyo: true, repeat: 1, ease: 'Sine.inOut',
+            onComplete: () => target.setRotation(rest).setScale(1) }));
+      }
+      return;
+    }
     for (const cid of ids) {
       const c = this.carts.get(cid);
       if (!c) continue;
@@ -1196,7 +1227,10 @@ export class GameScene extends Phaser.Scene {
             if (!c) continue;
             const to = headingOf(this.sim.dirs[id] as Dir);
             this.at(now + 160, () => {
-              this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => c.setRotation(to) });
+              this.tweens.add({ targets: c, rotation: c.rotation + Math.PI / 2, duration: 300, ease: 'Back.out', onComplete: () => {
+                c.setRotation(to);
+                (c.getData('tarp') as Phaser.GameObjects.Image | null)?.setRotation(tarpTurn(this.sim.dirs[id] as Dir));
+              } });
               // Not if the player has just sent it off: it would point at a cart in flight.
               if (!this.dockCart.includes(id)) this.opened('spin', this.cartBox(id));
               for (const k of ['q', 'lockUi']) {
@@ -1378,7 +1412,7 @@ export class GameScene extends Phaser.Scene {
   private blowTarp(c: Phaser.GameObjects.Container, tarp: Phaser.GameObjects.Image) {
     // Out of the vehicle into the world, where it stood, so it can fly on its own.
     const m = tarp.getWorldTransformMatrix();
-    const fly = this.add.image(m.tx, m.ty, tarp.texture.key).setRotation(c.rotation).setScale(c.scaleX, c.scaleY).setDepth(30);
+    const fly = this.add.image(m.tx, m.ty, tarp.texture.key).setRotation(c.rotation + tarp.rotation).setScale(c.scaleX, c.scaleY).setDepth(30);
     c.remove(tarp, true);
     if (REDUCED_MOTION) {
       this.tweens.add({ targets: fly, alpha: 0, duration: 260, onComplete: () => fly.destroy() });
