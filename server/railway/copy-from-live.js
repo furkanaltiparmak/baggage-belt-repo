@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copies the live game's content into a TEST panel's database ("canlıdan tazele"): the published
-// levels and their open limit, the city plan and codes, the shop, and the settings the game gets
+// levels and their open limit, the city plan, codes and postcards, the shop, and the settings the game gets
 // (ads, notifications, help, update rules, the running challenge, the shown notice, the sale; and
 // from 1.2 on the streak, daily puzzle and records settings). Player data is never copied: no
 // events, gifts or player ids.
@@ -87,6 +87,9 @@ for (const t of ['level_releases', 'city_plan', 'app_settings', 'challenges', 'c
 }
 const cur = (await q('SELECT version, open, cards, levels, cities FROM level_releases WHERE active ORDER BY version DESC LIMIT 1')).rows[0];
 const curPlan = (await q('SELECT idx, len, names, code, points FROM city_plan ORDER BY idx')).rows;
+// Postcard per stop (1.3.0): the third item of live's cities; a panel without the column (older) skips it.
+const hasCard = (await q("SELECT 1 FROM information_schema.columns WHERE table_name = 'city_plan' AND column_name = 'card'")).rows.length > 0;
+const liveCard = (i) => { const k = live.cities[i]?.[2]; return Number.isInteger(k) && k >= 0 && k < 300 ? k : null; };
 const curSet = new Map((await q('SELECT key, value FROM app_settings')).rows.map((r) => [r.key, r.value]));
 const nowT = now();
 const liveCh = (await q('SELECT id FROM challenges WHERE starts <= $1 AND ends > $1', [nowT])).rows.map((r) => r.id);
@@ -108,6 +111,7 @@ say(`  → yeni etkin sürüm eklenir (eskiler geçmişte kalır)`);
 if (closed.length) say(`  ! Canlıda yayınlanmış ama kapalı ${closed.length} bölüm (${closed[0]}–${closed.at(-1)}) herkese açık uçlarda yok: kopyalanmaz.`);
 say(`Durak planı: ${plan.plan.length} durak (${plan.plan.map((c) => `${c.code} ${c.len}`).join(', ')})`);
 say(`  test şimdi: ${curPlan.length} durak${curPlan.length > plan.plan.length ? `; fazla ${curPlan.length - plan.plan.length} durak silinir` : ''}. "Bagaj Puanı" ayarı testteki gibi kalır.`);
+if (hasCard) say(`  kartpostal numarası: ${live.cities.some((_, i) => liveCard(i) !== null) ? `canlıdaki gibi (${live.cities.map((_, i) => liveCard(i) ?? '–').join(', ')})` : 'canlıda yok (1.2.0); boş kalır, panel adı olan durağa adının çizimini verir'}`);
 for (const [k, v] of Object.entries(settings)) {
   if (v === undefined) { say(`Ayar ${k}: canlıda yok, dokunulmaz`); continue; }
   say(`Ayar ${k}: ${v === null ? (curSet.has(k) ? 'canlıda yok → testteki silinir' : 'ikisinde de yok') : same(curSet.get(k), v) ? 'aynı' : curSet.has(k) ? 'değişir' : 'eklenir'}`);
@@ -137,11 +141,12 @@ try {
   await c.query('UPDATE level_releases SET active = false WHERE active');
   const rel = await c.query('INSERT INTO level_releases (created, note, levels, active, open, cards, names, cities, codes) VALUES ($1, $2, $3, true, $4, $5, $6, $7, $8) RETURNING version',
     [nowT, `Canlıdan kopya (canlı v${live.v}, ${new Date().toISOString().slice(0, 16)} UTC)`, JSON.stringify(levels), live.open, live.cards, JSON.stringify(live.names ?? {}), JSON.stringify(live.cities), JSON.stringify(live.codes ?? null)]);
-  // City plan: lengths, judges and multipliers, names, codes ("Bagaj Puanı" stays as it is here).
+  // City plan: lengths, judges and multipliers, names, codes, postcards ("Bagaj Puanı" stays as it is here).
   for (const p of plan.plan) {
     await c.query(`INSERT INTO city_plan (idx, len, names, groups, code, points, updated) VALUES ($1, $2, $3, $4, $5, false, $6)
       ON CONFLICT (idx) DO UPDATE SET len = EXCLUDED.len, names = EXCLUDED.names, groups = EXCLUDED.groups, code = EXCLUDED.code, updated = EXCLUDED.updated`,
     [p.idx, p.len, live.cities[p.idx][1], JSON.stringify(p.groups), p.code, nowT]);
+    if (hasCard) await c.query('UPDATE city_plan SET card = $1 WHERE idx = $2', [liveCard(p.idx), p.idx]);
   }
   await c.query('DELETE FROM city_plan WHERE idx >= $1', [plan.plan.length]);
   if (await tableExists('gen_queue')) await c.query('DELETE FROM gen_queue'); // queued generation was for the old plan
