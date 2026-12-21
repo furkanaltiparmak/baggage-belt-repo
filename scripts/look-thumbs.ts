@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const sharp = require('sharp') as (b: Buffer, o?: object) => { png: () => { toBuffer: () => Promise<Buffer> } };
 
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-const OUT = resolve(arg('--out') ?? 'server/railway/play/assets/looks');
+const OUT = resolve(arg('--out') ?? 'server/railway/looks');
 const PX = 256;
 
 type M = [number, number, number, number, number, number];
