@@ -18,7 +18,7 @@ import { adFreeOffered, buy, onGrant, priceOf, restore, storeReady, type Restore
 import { plusCardHtml, plusCelebrationHtml, rescueCardHtml, type Pack } from './offers/offers.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { cjkBreaks } from './cjkdom.ts';
-import { CITIES, DESTINATIONS, intlTag, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
+import { CITIES, DESTINATIONS, intlTag, LANG, LANG_NAMES, LANGS, num, setLang, signed, t, type Lang } from './i18n.ts';
 import { cityCode, cityFirst, cityLen, cityOf, isFinale } from '../core/cities.ts';
 import { bagState, canBuild, currentStop, pieceCost, tagColor, unpaidBags } from '../core/bags.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
@@ -279,8 +279,12 @@ export function initUi(g: Phaser.Game) {
         fitText(scr, '.hrow b', { min: 0.75, wrap: false });
         fitText(scr, '.hpcfoot b', { min: 0.6, wrap: false });
       }
+      fitText(scr, '.scr-title', { min: 0.6, wrap: false });
     }, 150);
   });
+  // A font that arrives after the screen was drawn (Cairo loads on the first Arabic text, B-15: "المستو…"):
+  // the titles are fitted again with the real letters.
+  document.fonts?.addEventListener('loadingdone', () => window.dispatchEvent(new Event('resize')));
 }
 
 function coinsPill() {
@@ -878,6 +882,7 @@ function showBags() {
     ${tabbar('cards')}`;
   renderTopBars();
   bindPills(scr);
+  requestAnimationFrame(() => fitText(scr, '.scr-title', { min: 0.6, wrap: false }));
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const c = (e.target as HTMLElement).closest('[data-bag]') as HTMLElement | null;
@@ -932,7 +937,7 @@ function showBag(stop: number, pop = -1) {
   renderTopBars();
   bindPills(scr);
   requestAnimationFrame(() => {
-    fitText(scr, '.scr-title', { min: 0.6, wrap: false });
+    fitText(scr, '.scr-title', { min: 0.6, wrap: false, floor: 0.38 }); // ja "イスタンブール" beside back, stars and coins at 320 px
     fitText(scr, '.bd-head b', { min: 0.7 }); // ДОСТОПРИМЕЧАТЕЛЬНОСТЬ: smaller, never cut mid-word
   });
   scr.onclick = async (e) => {
@@ -1137,6 +1142,7 @@ function showLevels(focus = save.level) {
     ${tabbar('levels')}`;
   renderTopBars();
   bindPills(scr);
+  requestAnimationFrame(() => fitText(scr, '.scr-title', { min: 0.6, wrap: false })); // B-15: "المستو…"
   scr.onclick = (e) => {
     if (onTab(e)) return;
     const el = e.target as HTMLElement;
@@ -1759,7 +1765,7 @@ async function onWin() {
     </div>
     <div class="panel">
       ${tiles ? `<div class="tiles">${tiles}</div>` : ''}
-      ${comboBonus ? `<p class="combo-line">${t('comboBonus')}: +${comboBonus}</p>` : ''}
+      ${comboBonus ? `<p class="combo-line">${signed(`${t('comboBonus')}: +${comboBonus}`)}</p>` : ''}
       ${recRow}${ready}${hintRow}${nextLine}
       <button class="btn green" data-a="next">${t('next')}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
@@ -2199,7 +2205,7 @@ async function onChalWin() {
     <div class="panel">
       ${total ? `<div class="tiles"><div class="tile">${icon.coin}<b data-count>+0</b></div></div>` : ''}
       ${recordRowHtml(hits)}
-      ${justDone ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('chalPackDone'))}</b><small>${esc(t('chalBonus'))}${bonus ? `: +${num(bonus)}` : ''}</small></div></div>` : ''}
+      ${justDone ? `<div class="readyrow"><span>${icon.check}</span><div><b>${esc(t('chalPackDone'))}</b><small>${esc(t('chalBonus'))}${bonus ? signed(`: +${num(bonus)}`) : ''}</small></div></div>` : ''}
       <button class="btn green" data-a="next">${esc(nextI === undefined ? t('chal') : t('chalNext'))}</button>
       ${reward && rewardedAvailable() ? `<button class="btn light" data-a="double">${icon.ad}${t('double')}</button>` : ''}
     </div>`, false, undefined, 'moment');
@@ -2274,7 +2280,7 @@ function showChallenge() {
         <span class="chal-left">${esc(leftText(ch.ends))}</span>
         <p>${esc(t('chalDesc', { n: num(ch.bonus) }))}</p>
         <div class="chalbar"><i style="width:${Math.round((done / ch.levels.length) * 100)}%"></i></div>
-        <div class="chalmeta"><span>${done}/${ch.levels.length}</span><span class="${pr.bonus ? 'got' : ''}">${pr.bonus ? icon.check : icon.coin}${esc(t('chalBonus'))} +${num(ch.bonus)}</span></div>
+        <div class="chalmeta"><span>${done}/${ch.levels.length}</span><span class="${pr.bonus ? 'got' : ''}">${pr.bonus ? icon.check : icon.coin}${esc(t('chalBonus'))} ${signed(`+${num(ch.bonus)}`)}</span></div>
       </section>
       <section class="lvcity"><div class="lvgrid">${ch.levels.map((_, i) => cell(i + 1)).join('')}</div></section>
       ${done === ch.levels.length ? `<p class="lvhint">${esc(t('chalAllDone'))}</p>` : ''}
@@ -2337,7 +2343,10 @@ function inkOver(el: HTMLElement): boolean {
 function fitText(root: ParentNode, sel: string, opts: { min?: number; wrap?: boolean; floor?: number } = {}) {
   const els = [...root.querySelectorAll<HTMLElement>(sel)];
   if (!els.length) return;
-  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el);
+  // One-line text is also measured on a hidden copy: Android's WebView reports no overflow in scrollWidth
+  // while it cuts the text with "…" ("→ 이즈미…", 3 px short).
+  const oneLine = (el: HTMLElement) => /^(nowrap|pre)$/.test(getComputedStyle(el).whiteSpace);
+  const over = (el: HTMLElement) => el.scrollWidth > el.clientWidth + 0.5 || inkOver(el) || (oneLine(el) && naturalWidth(el) > el.getBoundingClientRect().width + 0.5);
   const shrink = (el: HTMLElement, from: number, to: number) => {
     let size = from;
     el.style.fontSize = `${size}px`;

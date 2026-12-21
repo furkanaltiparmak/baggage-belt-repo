@@ -80,6 +80,10 @@ html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', syst
    drawn the Taiwan way); Android picks Noto Sans CJK TC from lang="zh-Hant". */
 /* Arabic: Cairo draws the Arabic letters; digits and Latin stay in Barlow, so numbers look the same in every language. */
 html:lang(ar) { --font: 'Barlow', 'Cairo', system-ui, -apple-system, sans-serif; --cond: 'Barlow Condensed', 'Cairo', 'Arial Narrow', system-ui, -apple-system, sans-serif; }
+/* B-17: Cairo's dots and tails reach below Barlow's box; one-line headings that clip (overflow: hidden) get room
+   for them. Spacing between letters breaks Arabic's joined writing: none (the Latin logo keeps its own). */
+html:lang(ar) :is(.stopline h1, .topbar .scr-title, .bp-row b, .st-l b, .flt .dest, .hrow b, .hpcfoot b) { line-height: 1.5; padding-block: .05em; }
+html:lang(ar) body :not(.logo, .logo *, #boot, #boot *) { letter-spacing: 0 !important; }
 html:lang(zh-Hant) { --font: 'Barlow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /*

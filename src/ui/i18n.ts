@@ -96,7 +96,15 @@ export function t(key: keyof Dict, vars?: Record<string, string | number>): stri
   const n = typeof vars?.n === 'number' ? vars.n : typeof vars?.n === 'string' && /^[\d\s.,\u00a0\u202f']+$/.test(vars.n) ? Number(vars.n.replace(/\D/g, '')) : NaN;
   let s = (forms && Number.isFinite(n) && forms[pluralRules.select(n)]) || dict[key];
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, k === 'city' ? `\u0001${v}` : String(v));
-  return vars?.city !== undefined ? beforeCity(s, LANG) : s;
+  return signed(vars?.city !== undefined ? beforeCity(s, LANG) : s);
+}
+
+/**
+ * Arabic (B-16): a signed number inside right-to-left text ("+9", "+500", "×2", "+1 رصيف") is isolated as
+ * left to right, so its sign stays in front ("9+" otherwise). Other languages: unchanged.
+ */
+export function signed(s: string): string {
+  return LANG === 'ar' ? s.replace(/(?<![\w\u2066])([+×−]\s?\d[\d,.\u00a0\u202f]*)/g, '\u2066$1\u2069') : s;
 }
 
 /**
