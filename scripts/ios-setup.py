@@ -20,8 +20,8 @@ GAD_APP_ID = 'ca-app-pub-6763922761741429~5557641407'
 # Apple Developer team that signs the app (Xcode → Signing & Capabilities).
 TEAM_ID = '55K6LY4F3M'
 # Version shown on the App Store, and the build number: raise BUILD_NUMBER for every upload.
-MARKETING_VERSION = '1.2.0'
-BUILD_NUMBER = 17
+MARKETING_VERSION = '1.3.0'
+BUILD_NUMBER = 18
 
 SKAN = """cstr6suwn9 4fzdc2evr5 2fnua5tdw4 ydx93a7ass p78axxw29g v72qych5uu ludvb6z3bs cp8zw746q7 3sh42y64q3 c6k4g5qg8m
 s39g8k73mm wg4vff78zm 3qy4746246 f38h382jlk hs6bdukanm mlmmfzh3r3 v4nxqhlyqp wzmmz9fp6w su67r6k2v3 yclnxrl5pm t38b2kh725

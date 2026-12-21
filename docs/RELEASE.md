@@ -34,7 +34,7 @@ Her sürümün iki ayrı yapısı var. Web kodu aynı, ayarları farklı:
 | Ayar dosyası | `.env.staging` (repoda, gizli bilgi yok) | `.env.production` (repoda yok, `.env.example` ile aynı biçimde) |
 | Panel | test paneli `https://baggagebelt-api-staging.sixfinstudio.com/e` | canlı panel `https://baggagebelt-api.sixfinstudio.com/e` (eski `…up.railway.app` adresleri yapıda olursa release-check durdurur) |
 | Reklamlar | Google'ın resmî test birimleri, `isTesting` açık | gerçek AdMob birimleri |
-| Görünüm | ekranın en sol alt kenarında, düğmelerin altındaki boş şeritte ince kırmızı "TEST" yazısı; Ayarlar'daki sürüm satırı "Sürüm 1.2.0-b15 · TEST" biçiminde (b sonrası o yapının build numarası) | iz yok |
+| Görünüm | ekranın en sol alt kenarında, düğmelerin altındaki boş şeritte ince kırmızı "TEST" yazısı; Ayarlar'daki sürüm satırı "Sürüm 1.3.0-b18 · TEST" biçiminde (b sonrası o yapının build numarası) | iz yok |
 | Nereye | TestFlight, Play dahili / kapalı test | App Store, Play üretim |
 
 Yanlış yapıyı zorlaştıran üç kilit var:
@@ -86,13 +86,18 @@ Yanlış yapıyı zorlaştıran üç kilit var:
 
 Test ve canlı yapı ayrı ikili dosyalardır. Mağazalar bir test yapısını canlıya "çeviremez", bu yüzden canlı yapı her zaman kendi numarasını alır.
 
-- **Sürüm (1.2.0)** iki platformda ve iki yapıda aynıdır.
+- **Sürüm (1.3.0)** iki platformda ve iki yapıda aynıdır.
+
+  | Sürüm | iOS build | Android versionCode | Not |
+  |---|---|---|---|
+  | 1.2.0 | 17 | 5 | vc4 kapalı testte; vc5 canlı 1.2.0 yapısıydı, yüklenmedi |
+  | 1.3.0 | 18 | 6 | Tug & Tag; ilk 1.3.0 test yapısı (TestFlight, Play kapalı test) |
 - **Build numarası** iOS'ta `scripts/ios-setup.py` → `BUILD_NUMBER`, Android'de `android/app/build.gradle` → `versionCode`. Test ya da canlı fark etmeksizin her yüklemede bir artar ve iki yapı aynı sayaçtan pay alır. Aynı numara asla iki kez kullanılmaz.
 - **Canlı yapı her zaman o sürümün en yüksek numarasını alır.** Örnek: test yapıları b15, b16 ve b17 olarak yüklenir, onaydan sonra canlı yapı b18 olur. Böylece:
   - App Store'a gönderilen yapı, TestFlight'taki son yapıdır.
   - Play'de testçiler de en yüksek `versionCode` olan canlı yapıya geçer, test yapısında kalmaz.
 - **Canlıdan sonra yeni bir test gerekirse** numara yine artar (b19, test). Testçiler bu yapıyı alır, mağazadaki b18 olduğu gibi kalır.
-- **Panelde ayırt etme:** Oyunun bildirdiği sürüm `1.2.0-b18` biçimindedir, test yapıları da ayrıca test paneline yazar. Canlı panelde yalnızca mağaza yapıları görünür.
+- **Panelde ayırt etme:** Oyunun bildirdiği sürüm `1.3.0-b18` biçimindedir, test yapıları da ayrıca test paneline yazar. Canlı panelde yalnızca mağaza yapıları görünür.
 
 ## İlk yayın: adım adım
 

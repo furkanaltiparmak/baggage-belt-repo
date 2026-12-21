@@ -14,8 +14,8 @@ export const IS_DEV = import.meta.env.DEV;
 declare const __APP_VERSION__: string;
 declare const __APP_BUILDS__: { ios: number | null; android: number | null };
 /**
- * The version the game reports (statistics, settings screen): "1.2.0-b14" on iOS (its build number),
- * "1.2.0-b3" on Android (its versionCode), "1.2.0" in the browser. The panel compares only the
+ * The version the game reports (statistics, settings screen): "1.3.0-b18" on iOS (its build number),
+ * "1.3.0-b6" on Android (its versionCode), "1.3.0" in the browser. The panel compares only the
  * x.y.z part (panel.ts / server cmpVersion), so the build suffix never changes an update rule.
  */
 // (typeof: scripts and tests run this file under Node, where vite has defined nothing.)

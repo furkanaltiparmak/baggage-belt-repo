@@ -54,7 +54,7 @@ function checkDist(kind: string | undefined) {
     for (const p of pubs) if (p !== TEST_PUB) issues.push(`Gerçek reklam kimliği (ca-app-pub-${p.slice(0, 4)}…)`);
     if (testHost && !found(testHost).length) issues.push(`Test paneli adresi (${testHost}) yapıda yok`);
     if (!pubs.has(TEST_PUB)) issues.push('Google test reklam birimleri yapıda yok');
-    // A test build says so only in Settings ("1.2.0-b16 · TEST"); no badge on the screen.
+    // A test build says so only in Settings ("1.3.0-b18 · TEST"); no badge on the screen.
     if (!found('· TEST').length) issues.push('Ayarlar\'daki "· TEST" sürüm yazısı yapıda yok');
     bad('Ekranda TEST etiketi', found('test-build-badge'));
   } else {
