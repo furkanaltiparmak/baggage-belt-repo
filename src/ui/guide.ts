@@ -1,4 +1,5 @@
 import type { Box } from '../game/GameScene.ts';
+import { cjkBreaks } from './cjkdom.ts';
 
 /**
  * Guidance drawn over the game without stopping it: a soft dim with holes, rings around what
@@ -113,6 +114,7 @@ export class Guide {
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     tip.style.width = `${(tw / W) * 100}%`;
     tip.className = 'tip';
+    cjkBreaks(tip, 'b, span'); // ja/zh: break between phrases, never inside クルマ
     this.el.appendChild(tip);
     const hh = (tip.offsetHeight / this.el.clientHeight) * H || 160;
     const roomRight = b.x + b.w + gap + tw <= W - edge;

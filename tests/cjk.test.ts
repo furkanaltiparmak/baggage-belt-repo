@@ -47,5 +47,15 @@ for (const [lang, loc] of [['ja', ja], ['zh', zh], ['zh-Hant', zhHant]] as const
 const seg = new Intl.Segmenter('ja', { granularity: 'word' });
 ok('ja イスタンブールの / ポストカード', cjkPhrases('イスタンブールのポストカード', seg, 'ja').join('/') === 'イスタンブールの/ポストカード');
 
+// B-14: the tip box and the Bags intro (and every paragraph) break only between phrases.
+ok('ja シートの / クルマ', cjkPhrases('シートのクルマ', seg, 'ja').join('/') === 'シートの/クルマ');
+{
+  const { readFileSync } = await import('node:fs');
+  const dom = readFileSync('src/ui/cjkdom.ts', 'utf8');
+  ok('paragraphs and tips are watched', /const PROSE = 'p, \.tip b, \.tip span'/.test(dom));
+  ok('watchCjk started at boot', /watchCjk\(\);/.test(readFileSync('src/main.ts', 'utf8')));
+  ok('tip text cut before it is measured', /cjkBreaks\(tip, 'b, span'\)/.test(readFileSync('src/ui/guide.ts', 'utf8')));
+}
+
 console.log(`cjk: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);

@@ -33,6 +33,7 @@
     "@capgo/native-purchases": "^8.11.0",
     "@fontsource/barlow": "^5.3.0",
     "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/cairo": "^5.3.1",
     "phaser": "^3.90.0"
   },
   "devDependencies": {
