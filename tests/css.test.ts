@@ -10,7 +10,7 @@ import { paletteVars } from '../src/game/palette.ts';
 /** Classes with no rule of their own on purpose: script hooks, or styled through a parent or an attribute. */
 const HOOKS = new Set([
   'cd', 'coins', 'dphero', 'giftpanel', 'inf', 'kztried', 'look', 'noads', 'p', 'pc-title', 'pcsky', 'pt-badge',
-  'segrow', 'sharehero', 'shopbody', 'std', 'trailfx', 'two',
+  'segrow', 'sharehero', 'shopbody', 'trailfx', 'two',
 ]);
 
 const files = (dir: string, ext: string): string[] => readdirSync(dir).flatMap((f) => {

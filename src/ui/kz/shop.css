@@ -7,6 +7,10 @@
 .kzfeat { margin-top: calc(8 * var(--p)); border-radius: var(--r-l); overflow: hidden; background: var(--panel-2); border: calc(1.5 * var(--p)) solid rgba(224, 189, 114, .45); }
 .kzf-art { position: relative; display: block; aspect-ratio: 390 / 116; background: var(--asphalt-2, #10141c); }
 .kzf-art .kzclip { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* QA B-13: a featured look (vehicles, bags, belt) is its whole picture (330:210), not a wide strip that cut the
+   vehicles off; on a tablet it stays a reasonable height, the sides filled with the picture's own ground. */
+.kzf-art:has(> .lookimg) { width: 100%; aspect-ratio: 330 / 210; max-height: calc(250 * var(--p)); background: #1C1F33; }
+.kzf-art > .lookimg { width: 100%; height: 100%; object-fit: contain; }
 .kzf-tag { position: absolute; top: calc(8 * var(--p)); left: calc(8 * var(--p)); padding: calc(2 * var(--p)) calc(8 * var(--p)); border-radius: calc(6 * var(--p)); background: rgba(17, 19, 24, .78); color: #E0BD72; border: calc(1 * var(--p)) solid rgba(224, 189, 114, .55); font-family: var(--cond); font-weight: 700; font-size: .78em; letter-spacing: .08em; text-transform: uppercase; }
 .kzf-foot { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--p)); padding: calc(10 * var(--p)) calc(12 * var(--p)); }
 .kzf-foot > b { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
