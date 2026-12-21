@@ -193,7 +193,13 @@ CREATE TABLE IF NOT EXISTS shop_campaigns (
 async function items(db, pct) {
   const r = (await db.query("SELECT value FROM app_settings WHERE key = 'shop'")).rows[0]?.value ?? {};
   if (pct === undefined) pct = (await discountSetting(db)).pct;
-  const legacy = LEGACY_THEMES.map((c) => [c.id, c.fixed ? { on: true, price: 0 } : { on: false, price: c.base, new: false }]);
+  // Themes keep the price and "new" mark saved for them, so 1.2.0 shows them exactly as before (it lists
+  // the ones a player owns, new ones in their own row); only the sale stays off.
+  const legacy = LEGACY_THEMES.map((c) => {
+    if (c.fixed) return [c.id, { on: true, price: 0 }];
+    const o = r[c.id] ?? {};
+    return [c.id, { on: false, price: Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base, new: typeof o.new === 'boolean' ? o.new : false }];
+  });
   const out = Object.fromEntries([...CATALOG.map((c) => {
     const o = r[c.id] ?? {};
     const price = c.fixed ? 0 : Number.isInteger(o.price) && o.price >= 1 && o.price <= MAX_PRICE ? o.price : c.base;
@@ -455,6 +461,9 @@ async function shopChange(db, path, f) {
     // (what the game is sent is worked out again when read, so it follows later part prices).
     const pctNow = pct ?? (await discountSetting(db)).pct;
     for (const c of CATALOG.filter((x) => x.parts)) out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: setPriceOf(c.parts.reduce((t, p) => t + out[p].price, 0), pctNow), new: f.get(`new_${c.id}`) === '1' };
+    // The old themes are not on this form: their saved price and "new" mark stay as they were (1.2.0 shows them).
+    const saved = (await db.query("SELECT value FROM app_settings WHERE key = 'shop'")).rows[0]?.value ?? {};
+    for (const c of LEGACY_THEMES) if (saved[c.id] !== undefined) out[c.id] = saved[c.id];
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
     // The settings are written only when they changed, so their "last change" stays true.
     const put = async (key, value) => db.query("INSERT INTO app_settings (key, value, updated) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [key, JSON.stringify(value), now()]);
