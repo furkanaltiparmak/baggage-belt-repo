@@ -5,6 +5,7 @@
 // "cosm" events ({id, act: "buy" | "claim" | "use", price}). A free item claimed during a campaign
 // stays the player's for good.
 import { LANG_TR, LANGS } from './editor.js';
+import { BAG_REWARD_DEFAULT, BAG_REWARD_LIMITS, bagSetting } from './citiespage.js';
 import { badge, empty, esc, flashOf, header, helpBox, numField, page, saveBar, setCard, settingRow, since, tabOf, tabs, toggle } from './ui.js';
 
 // Tug & Tag (1.3.0): themes are gone from the game, so they left the catalog (LEGACY_THEMES, below,
@@ -138,7 +139,7 @@ const MAX_PRICE = 100000;
 
 /**
  * Set discount (Tug & Tag, 1.3.0): a set costs its parts less this many percent, rounded down to a
- * hundred. Stored in app_settings 'setdisc' as {pct}; sent in /levels.json as top-level `setDiscount`.
+ * hundred (under 1000: to ten). Stored in app_settings 'setdisc' as {pct}; sent in /levels.json as top-level `setDiscount`.
  * The game works out the same price itself (src/core/cosmetics.ts setPrice), also for the parts a
  * player still misses, so the panel's set price is only shown, never entered.
  */
@@ -151,9 +152,11 @@ async function discountSetting(db) {
 }
 /** What the game gets: the set discount in percent. */
 export const setDiscountForGame = async (db) => (await discountSetting(db)).pct;
-/** A set's price from its parts' total, as the game's setPrice: less `pct` percent, down to a hundred (never 0). */
+/** A set's price from its parts' total, as the game's setPrice: less `pct` percent, rounded down (never 0). */
 export function setPriceOf(full, pct) {
-  const cut = Math.floor((full * (100 - pct)) / 10_000) * 100;
+  const raw = (full * (100 - pct)) / 100;
+  const step = raw >= 1000 ? 100 : 10; // the game's roundSetPrice: from 1000 to a hundred, under it to ten
+  const cut = Math.floor(raw / step + 1e-9) * step;
   return cut > 0 ? cut : full;
 }
 const now = () => Math.floor(Date.now() / 1000);
@@ -217,25 +220,56 @@ export async function shopForGame(db) {
 }
 
 const SHOP_TABS = [['', 'Ürünler'], ['kesif', 'Keşif'], ['kampanyalar', 'Kampanyalar']];
-const KIND_ORDER = ['Set', 'Araç', 'Valiz', 'Bant', 'Sürüş izi', 'Dokunma efekti', 'Kutlama'];
+const KIND_ORDER = ['Araç', 'Valiz', 'Bant', 'Set', 'Sürüş izi', 'Dokunma efekti', 'Kutlama'];
 const KIND_PLURAL = { Set: 'Setler', Araç: 'Araç kılıkları', Valiz: 'Valiz desenleri', Bant: 'Bant ve rampa', 'Sürüş izi': 'Sürüş izleri', 'Dokunma efekti': 'Dokunma efektleri', Kutlama: 'Kutlamalar' };
 const NAME_OF = new Map(CATALOG.map((c) => [c.id, c.name]));
+const EFFECT_KINDS = ['Sürüş izi', 'Dokunma efekti', 'Kutlama'];
+/** Looks with a shop thumbnail (server/railway/looks/<id>.png, served at /looks/ behind the login). */
+export const LOOK_IDS = new Set(CATALOG.filter((c) => !EFFECT_KINDS.includes(c.kind)).map((c) => c.id));
 const SHOP_CSS = `<style>
 .fbar .seg{flex-wrap:wrap}
 .shopt td.n{text-align:right;font-variant-numeric:tabular-nums}
-.shopt tr.off td:not(:first-child):not(:nth-child(2)){opacity:.55}
+.shopt tr.off td:not(:first-child){opacity:.55}
 .shopt .unit input{width:90px}
+.shopsec{margin-bottom:16px}.shopsec .fbar{margin:0}
+#itemsform>.fbar{margin:16px 0}
+.prod{display:flex;align-items:center;gap:10px}
+.lookimg{display:block;flex:none;border-radius:8px;background:rgba(255,255,255,.04)}
+.parts{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;margin-top:6px}.part{display:flex;align-items:center;gap:5px;white-space:nowrap}.part>span{display:flex;flex-direction:column;line-height:1.2}.plus{padding:0 2px}
+.diffl{margin:0;padding:12px 20px 16px 38px;columns:2 320px;font-size:13px}.diffl li{break-inside:avoid;margin:2px 0}
 .cprices{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 14px}
 .cprices label{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 .cprices h3{grid-column:1/-1;margin:10px 0 0;font-size:12px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
 </style>`;
-const SHOP_FILTER = `<script>(function(){var t=document.querySelector('.shopt');if(!t)return;
+// Show / search: rows of every section; a section (and an effects group) with nothing left hides.
+const SHOP_FILTER = `<script>(function(){var ts=[].slice.call(document.querySelectorAll('.shopt[data-filter]'));if(!ts.length)return;
 function run(){var v=(document.querySelector('[name=sf]:checked')||{}).value||'all',q=(document.getElementById('sq').value||'').toLocaleLowerCase('tr');
-  t.querySelectorAll('tbody tr').forEach(function(r){if(r.classList.contains('grp'))return;var on=r.querySelector('[name^=on_]'),nw=r.querySelector('[name^=new_]');
+  ts.forEach(function(t){var any=false;t.querySelectorAll('tbody tr').forEach(function(r){if(r.classList.contains('grp'))return;var on=r.querySelector('[name^=on_]'),nw=r.querySelector('[name^=new_]');
     var ok=v==='all'||(v==='on'&&(!on||on.checked))||(v==='off'&&on&&!on.checked)||(v==='new'&&nw&&nw.checked);
-    if(q&&r.textContent.toLocaleLowerCase('tr').indexOf(q)<0)ok=false;r.hidden=!ok;r.classList.toggle('off',!!on&&!on.checked)});
-  t.querySelectorAll('tbody tr.grp').forEach(function(g){var n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(!n.hidden)any=true;n=n.nextElementSibling}g.hidden=!any})}
-document.querySelectorAll('[name=sf]').forEach(function(r){r.addEventListener('change',run)});document.getElementById('sq').addEventListener('input',run);t.addEventListener('change',run);run()})();</script>`;
+    if(q&&r.textContent.toLocaleLowerCase('tr').indexOf(q)<0)ok=false;r.hidden=!ok;if(ok)any=true;r.classList.toggle('off',!!on&&!on.checked)});
+    t.querySelectorAll('tbody tr.grp').forEach(function(g){var n=g.nextElementSibling,a=false;while(n&&!n.classList.contains('grp')){if(!n.hidden)a=true;n=n.nextElementSibling}g.hidden=!a});
+    t.closest('.shopsec').hidden=!any})}
+document.querySelectorAll('[name=sf]').forEach(function(r){r.addEventListener('change',run)});document.getElementById('sq').addEventListener('input',run);document.getElementById('itemsform').addEventListener('change',run);run()})();</script>`;
+// Before saving: what changed (also the set prices worked out again), listed above the save bar and in the save confirm.
+const SHOP_DIFF = `<script>(function(){var f=document.getElementById('itemsform');if(!f)return;
+var fmt=function(x){return Number(x).toLocaleString('tr-TR')};
+function round(raw){var s=raw>=1000?100:10;return Math.floor(raw/s+1e-9)*s}
+function val(el){return el.type==='checkbox'?(el.checked?'açık':'kapalı'):el.value}
+var els=[].slice.call(f.querySelectorAll('[data-what]')),first=els.map(val),sets=[].slice.call(f.querySelectorAll('[data-set]'));
+function price(id){var el=f.elements['price_'+id];return el&&el.value!==''?Number(el.value):NaN}
+function setVals(){var dv=f.elements.setDiscount.value,d=dv===''?NaN:Number(dv);if(!(d>=0&&d<=90))d=NaN;
+  return sets.map(function(s){var full=s.getAttribute('data-parts').split(',').reduce(function(t,p){return t+price(p)},0),c=round(full*(100-d)/100);return{s:s,full:full,price:isNaN(full)||isNaN(d)?NaN:c>0?c:full}})}
+var setFirst=setVals().map(function(x){return x.price});
+function upd(){var out=[];
+  els.forEach(function(el,i){var v=val(el);if(v!==first[i])out.push(el.getAttribute('data-what')+': '+(el.type==='checkbox'?first[i]+' → '+v:fmt(first[i])+' → '+(v===''?'boş':fmt(v))))});
+  f.querySelectorAll('[data-partprice]').forEach(function(sp){var p=price(sp.getAttribute('data-partprice'));sp.textContent=isNaN(p)?'–':fmt(p)});
+  setVals().forEach(function(x,i){x.s.querySelector('[data-full]').textContent=isNaN(x.full)?'–':fmt(x.full);x.s.querySelector('[data-price]').textContent=isNaN(x.price)?'–':fmt(x.price);
+    if(x.price!==setFirst[i]&&!(isNaN(x.price)&&isNaN(setFirst[i])))out.push(x.s.closest('tr').querySelector('b').textContent+' seti fiyatı (hesaplanan): '+fmt(setFirst[i])+' → '+(isNaN(x.price)?'–':fmt(x.price)))});
+  var box=document.getElementById('shopdiff'),ul=box.querySelector('ul');box.hidden=!out.length;ul.textContent='';out.forEach(function(t){var li=document.createElement('li');li.textContent=t;ul.appendChild(li)});
+  var b=f.querySelector('.savebar .save');if(!b)return;
+  if(out.length){b.setAttribute('data-confirm',out.length+' değişiklik kaydedilecek: '+out.slice(0,12).join('; ')+(out.length>12?'; … ve '+(out.length-12)+' değişiklik daha':'')+'.');b.setAttribute('data-confirm-ok','Kaydet');b.setAttribute('data-confirm-title','Mağazayı kaydet');b.setAttribute('data-confirm-tone','calm')}
+  else b.removeAttribute('data-confirm')}
+f.addEventListener('input',upd);f.addEventListener('change',upd);f.addEventListener('reset',function(){setTimeout(upd)});upd()})();</script>`;
 
 export async function shopPage(db, url) {
   const tab = tabOf(url, SHOP_TABS.map(([k]) => k));
@@ -263,36 +297,49 @@ export async function shopPage(db, url) {
 
   let body = '';
   if (tab === '') {
-    // A set's price is not entered: parts total → full set price, worked out with the set discount.
-    const setCell = (c) => {
+    const n = (v) => Number(v ?? 0).toLocaleString('tr-TR');
+    const img = (id, px) => `<img class="lookimg" src="/looks/${id}.png" srcset="/looks/${id}@2x.png 2x" width="${px}" height="${px}" alt="" loading="lazy">`;
+    const verBadge = (c) => (c.v ? ` ${badge('info', `${c.v} seti`, `Oyunun ${c.v} sürümüyle gelir; eski sürümler göstermez.`)}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : '');
+    const label = (c) => (c.parts ? `${c.name} seti` : c.name);
+    const onBox = (c) => (c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" data-what="${esc(label(c))}: satış" ${it[c.id].on ? 'checked' : ''}>satışta</label>`);
+    const newBox = (c) => (c.fixed ? '' : `<label class="tick" style="padding:0" title="Oyunda YENİ noktası ve etiketi (Keşif sekmesinde YENİ noktası açıksa)"><input type="checkbox" name="new_${c.id}" value="1" data-what="${esc(label(c))}: YENİ etiketi" ${it[c.id].new ? 'checked' : ''}>yeni</label>`);
+    const saleCell = (c) => { const sale = live?.prices?.[c.id]; return sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? badge('green', 'ücretsiz') : `<s class="muted">${n(it[c.id].price)}</s> <b>${n(sale)}</b>`; };
+    const stats = (c) => { const s = st.get(c.id) ?? {}; return `<td class="n small"><b>${n(s.bought)}</b> alan<div class="muted">${n(s.used)} kullanan · ${n(s.coins)} jeton</div></td>`; };
+    const nameCell = (c, look) => `<td><div class="prod">${look ? img(c.id, 56) : ''}<div><b>${esc(c.name)}</b>${verBadge(c)}<div class="muted small mono">${esc(c.id)}</div></div></div></td>`;
+    const priceCell = (c) => (c.fixed ? '<span class="muted">ücretsiz</span>' : numField({ name: `price_${c.id}`, value: it[c.id].price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true, extra: { 'data-what': `${c.name}: fiyat` } }));
+    const row = (c, look) => `<tr${!c.fixed && !it[c.id].on ? ' class="off"' : ''}>${nameCell(c, look)}<td>${onBox(c)}</td><td>${priceCell(c)}</td><td>${saleCell(c)}</td><td>${newBox(c)}</td>${stats(c)}</tr>`;
+    // A set: its three parts (pictures and prices), their total and the price worked out from it, live as part prices or the discount change.
+    const setRow = (c) => {
       const full = c.parts.reduce((t, p) => t + it[p].price, 0);
-      return `<span class="setp" title="Parça fiyatları toplamı, %${disc.pct} indirimle, 100'ün katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçaları için aynı hesapla öder."><s class="muted">${full.toLocaleString('tr-TR')}</s> → <b>${it[c.id].price.toLocaleString('tr-TR')}</b> jeton</span><div class="muted small">parçalardan hesaplanır</div>`;
+      const parts = c.parts.map((p) => `<span class="part" title="${esc(NAME_OF.get(p) ?? p)}">${img(p, 28)}<span><span class="small">${esc(NAME_OF.get(p) ?? p)}</span><span class="muted small" data-partprice="${p}">${n(it[p].price)}</span></span></span>`).join('');
+      return `<tr${!it[c.id].on ? ' class="off"' : ''}><td><div class="prod">${img(c.id, 56)}<div><b>${esc(c.name)}</b>${verBadge(c)}<div class="muted small mono">${esc(c.id)}</div><div class="parts">${parts}</div></div></div></td><td>${onBox(c)}</td>
+        <td><span class="setp" data-set="${c.id}" data-parts="${c.parts.join(',')}" title="Parça toplamı × (1 − indirim/100); 1000 ve üstü 100'ün katına, altı 10'un katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçalar için aynı hesapla öder."><b data-price>${n(it[c.id].price)}</b> jeton</span><div class="muted small">parça toplamı <s data-full>${n(full)}</s></div></td>
+        <td>${saleCell(c)}</td><td>${newBox(c)}</td>${stats(c)}</tr>`;
     };
-    const row = (c) => {
-      const s = st.get(c.id) ?? {};
-      const sale = live?.prices?.[c.id];
-      const cur = it[c.id];
-      return `<tr${!c.fixed && !cur.on ? ' class="off"' : ''}><td data-label="Ürün"><b>${esc(c.name)}</b>${c.v ? ` ${badge('info', `${c.v} seti`, `Oyunun ${c.v} sürümüyle gelir; eski sürümler göstermez.`)}` : c.off ? ` ${badge('', 'sonraki set', 'Oyunun sonraki sürümleriyle gelen set; eski sürümler göstermez.')}` : ''}${c.parts ? `<div class="muted small">${c.parts.map((p) => esc(NAME_OF.get(p) ?? p)).join(' + ')}</div>` : ''}</td>
-        <td data-label="Satışta">${c.fixed ? '<span class="muted">her zaman</span>' : `<label class="tick" style="padding:0"><input type="checkbox" name="on_${c.id}" value="1" ${cur.on ? 'checked' : ''}>satışta</label>`}</td>
-        <td data-label="Fiyat">${c.fixed ? '<span class="muted">ücretsiz</span>' : c.parts ? setCell(c) : numField({ name: `price_${c.id}`, value: cur.price, unit: 'jeton', min: 1, max: MAX_PRICE, step: 1, required: true, sm: true })}</td>
-        <td data-label="Kampanyada">${sale === undefined ? '<span class="muted">–</span>' : sale === 0 ? badge('green', 'ücretsiz') : `<s class="muted">${cur.price}</s> <b>${sale}</b>`}</td>
-        <td data-label="YENİ etiketi">${c.fixed ? '' : `<label class="tick" style="padding:0" title="Oyunda YENİ noktası ve etiketi (Keşif sekmesinde YENİ noktası açıksa)"><input type="checkbox" name="new_${c.id}" value="1" ${cur.new ? 'checked' : ''}>yeni</label>`}</td>
-        <td class="n" data-label="Satın alan">${Number(s.bought ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Ücretsiz alan">${Number(s.claimed ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Kullanan">${Number(s.used ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Harcanan jeton">${Number(s.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`;
-    };
-    const groups = KIND_ORDER.map((k) => {
-      const list = CATALOG.filter((c) => c.kind === k);
-      return `<tr class="grp"><td colspan="9">${esc(KIND_PLURAL[k])} <span class="muted small">${list.filter((c) => !c.fixed && it[c.id].on).length} satışta / ${list.filter((c) => !c.fixed).length}</span></td></tr>${list.map(row).join('')}`;
-    }).join('');
-    body = `${SHOP_CSS}<form method="post" action="/shop/setdiscount" data-savebar style="margin-bottom:16px">${setCard('Set indirimi', settingRow({ label: 'İndirim', help: `Set fiyatı = parça fiyatları toplamı × (1 − indirim/100), 100'ün katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçalar için aynı hesapla öder. Tug &amp; Tag (1.3.0) ve sonrası okur. ${disc.updated ? `Son değişiklik: ${esc(when(disc.updated))}.` : 'Henüz kaydedilmedi.'}`,
+    const statHead = '<th class="n">Satış verisi</th>';
+    const section = (title, list, inner, headRow) => setCard(title, `<div class="scroll flat cardable"><table class="shopt" data-filter><thead><tr>${headRow}</tr></thead><tbody>${inner}</tbody></table></div>`,
+      { badge: `<span class="muted small">${list.filter((c) => !c.fixed && it[c.id].on).length} satışta / ${list.filter((c) => !c.fixed).length}</span>`, cls: 'shopsec' });
+    const lookHead = `<th>Ürün</th><th>Satış</th><th>Fiyat</th><th title="Şu an oyunda olan kampanyadaki fiyat">Kampanya</th><th>YENİ</th>${statHead}`;
+    const lookSec = (k) => { const list = CATALOG.filter((c) => c.kind === k); return section(KIND_PLURAL[k], list, list.map((c) => row(c, true)).join(''), lookHead); };
+    const sets = CATALOG.filter((c) => c.kind === 'Set');
+    const effects = CATALOG.filter((c) => EFFECT_KINDS.includes(c.kind));
+    const effectRows = EFFECT_KINDS.map((k) => `<tr class="grp"><td colspan="6">${esc(KIND_PLURAL[k])}</td></tr>${effects.filter((c) => c.kind === k).map((c) => row(c, false)).join('')}`).join('');
+    const bag = await bagSetting(db);
+    body = `${SHOP_CSS}<form method="post" action="/shop/items" id="itemsform" data-savebar>
+      ${setCard('Ödül ve set indirimi', `${settingRow({ label: 'Çanta ödülü', help: `Bir durağın çantası tamamlanınca (etiket ve kartpostal) verilen jeton. Duraklar → Ayarlar'daki alanla aynı ayar. Tug &amp; Tag (1.3.0) ve sonrası okur. ${bag.updated ? `Son değişiklik: ${esc(when(bag.updated))}.` : 'Henüz kaydedilmedi.'}`,
+        def: `Varsayılan ${BAG_REWARD_DEFAULT} · ${BAG_REWARD_LIMITS[0]}–${n(BAG_REWARD_LIMITS[1])}`, changed: bag.reward !== BAG_REWARD_DEFAULT,
+        control: numField({ name: 'bagReward', value: bag.reward, unit: 'jeton', min: BAG_REWARD_LIMITS[0], max: BAG_REWARD_LIMITS[1], step: 1, required: true, extra: { 'data-what': 'Çanta ödülü' } }) })}
+        ${settingRow({ label: 'Set indirimi', help: `Set fiyatı = parça toplamı × (1 − indirim/100); 1000 ve üstü 100'ün katına, altı 10'un katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçalar için aynı hesapla öder. Tug &amp; Tag (1.3.0) ve sonrası okur. ${disc.updated ? `Son değişiklik: ${esc(when(disc.updated))}.` : 'Henüz kaydedilmedi.'}`,
         def: `Varsayılan %${SET_DISCOUNT_DEFAULT} · ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]}`, changed: disc.pct !== SET_DISCOUNT_DEFAULT,
-        control: numField({ name: 'setDiscount', value: disc.pct, unit: '%', min: SET_DISCOUNT_LIMITS[0], max: SET_DISCOUNT_LIMITS[1], step: 1, required: true }) }))}
-      ${saveBar({ note: 'Oyuncular bir sonraki açılışta alır.', button: 'İndirimi kaydet' })}</form>
-      <form method="post" action="/shop/items" id="itemsform" data-savebar>
+        control: numField({ name: 'setDiscount', value: disc.pct, unit: '%', min: SET_DISCOUNT_LIMITS[0], max: SET_DISCOUNT_LIMITS[1], step: 1, required: true, extra: { 'data-what': 'Set indirimi (%)' } }) })}`)}
       <div class="fbar"><span class="seg sm" role="radiogroup" aria-label="Göster">${[['all', 'Hepsi'], ['on', 'Satışta'], ['off', 'Satışta değil'], ['new', 'YENİ işaretli']].map(([v, l], i) => `<label><input type="radio" name="sf" value="${v}" form="nofilter" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>
         <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
-      <div class="panel" style="padding:0;overflow:hidden"><div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Ürün</th><th>Satış</th><th>Fiyat</th><th>Şu an kampanyada</th><th>YENİ</th><th class="n">Satın alan</th><th class="n">Ücretsiz alan</th><th class="n">Kullanan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${groups}</tbody></table></div></div>
-      ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton; set fiyatları parçalardan hesaplanır. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Fiyatları kaydet' })}
-    </form>${SHOP_FILTER}
+      ${lookSec('Araç')}${lookSec('Valiz')}${lookSec('Bant')}
+      ${section(KIND_PLURAL.Set, sets, sets.map(setRow).join(''), `<th>Set ve parçaları</th><th>Satış</th><th>Fiyat</th><th title="Şu an oyunda olan kampanyadaki fiyat">Kampanya</th><th>YENİ</th>${statHead}`)}
+      ${section('Efektler', effects, effectRows, `<th>Ürün</th><th>Satış</th><th>Fiyat</th><th title="Şu an oyunda olan kampanyadaki fiyat">Kampanya</th><th>YENİ</th>${statHead}`)}
+      <section class="panel setcard" id="shopdiff" hidden><div class="card-h"><h2>Kaydedilecek değişiklikler</h2></div><ul class="diffl"></ul></section>
+      ${saveBar({ note: `Fiyat 1–${MAX_PRICE.toLocaleString('tr-TR')} jeton; set fiyatları parçalardan hesaplanır. Satıştan kaldırılan ürünü daha önce alanlar kullanmaya devam eder.`, button: 'Kaydet' })}
+    </form>${SHOP_FILTER}${SHOP_DIFF}
     <details class="panel" style="margin-top:16px"><summary><b>Eski temalar</b> <span class="muted small">satışta değil · ${legacyBought} oyuncu jetonla almış, ${legacyCoins.toLocaleString('tr-TR')} jeton</span></summary>
       <p class="muted small" style="margin:8px 0 10px">Temalar Tug &amp; Tag (1.3.0) ile oyundan kalktı. 1.2.0 ve öncesine hâlâ "satışta değil" diye gönderilir: o sürümlerde yeni tema alınamaz, alınmış olan kullanılmaya devam eder. Jetonla alanlara iade Hediye gönder sayfasından yapılır.</p>
       <div class="scroll flat cardable"><table class="shopt"><thead><tr><th>Tema</th><th class="n">Satın alan</th><th class="n">Hediye alan</th><th class="n">Harcanan jeton</th></tr></thead><tbody>${LEGACY_THEMES.filter((c) => !c.fixed).map((c) => { const x = st.get(c.id) ?? {}; return `<tr><td data-label="Tema">${esc(c.name)}</td><td class="n" data-label="Satın alan">${Number(x.bought ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Hediye alan">${Number(x.gifted ?? 0).toLocaleString('tr-TR')}</td><td class="n" data-label="Harcanan jeton">${Number(x.coins ?? 0).toLocaleString('tr-TR')}</td></tr>`; }).join('')}</tbody></table></div>
@@ -363,22 +410,28 @@ async function shopChange(db, path, f) {
   const back = (m, c, bad, tab = 'kampanyalar') => `/shop?${tab ? `tab=${tab}&` : ''}${c ? `c=${c}&` : ''}${bad ? `bad=${bad}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
   if (path === '/shop/items') {
     const out = {};
+    // The two settings above the lists (same form): bag reward and set discount, checked before anything is saved.
+    const num = (k, [lo, hi], digits) => { const raw = String(f.get(k) ?? '').trim(); const v = Number(raw); return new RegExp(`^\\d{1,${digits}}$`).test(raw) && v >= lo && v <= hi ? v : null; };
+    const bag = f.has('bagReward') ? num('bagReward', BAG_REWARD_LIMITS, 6) : undefined;
+    if (bag === null) return back(`Kaydedilmedi: çanta ödülü ${BAG_REWARD_LIMITS[0]}–${BAG_REWARD_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'bagReward', '');
+    const pct = f.has('setDiscount') ? num('setDiscount', SET_DISCOUNT_LIMITS, 2) : undefined;
+    if (pct === null) return back(`Kaydedilmedi: set indirimi ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'setDiscount', '');
     for (const c of CATALOG) {
-      if (c.fixed) continue;
-      if (c.parts) { out[c.id] = { on: f.get(`on_${c.id}`) === '1', new: f.get(`new_${c.id}`) === '1' }; continue; }
+      if (c.fixed || c.parts) continue;
       const p = Number(String(f.get(`price_${c.id}`) ?? '').trim());
       if (!Number.isInteger(p) || p < 1 || p > MAX_PRICE) return back(`Kaydedilmedi: ${c.name} fiyatı 1–${MAX_PRICE} arası tam sayı olmalı.`, undefined, `price_${c.id}`, '');
       out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: p, new: f.get(`new_${c.id}`) === '1' };
     }
+    // Sets keep the stored shape {on, price, new}: the price saved is the one worked out from the parts
+    // (what the game is sent is worked out again when read, so it follows later part prices).
+    const pctNow = pct ?? (await discountSetting(db)).pct;
+    for (const c of CATALOG.filter((x) => x.parts)) out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: setPriceOf(c.parts.reduce((t, p) => t + out[p].price, 0), pctNow), new: f.get(`new_${c.id}`) === '1' };
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
-    return back('Fiyatlar kaydedildi. Set fiyatları parçalardan yeniden hesaplandı. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
-  }
-  if (path === '/shop/setdiscount') {
-    const raw = String(f.get('setDiscount') ?? '').trim();
-    const n = Number(raw);
-    if (!/^\d{1,2}$/.test(raw) || n < SET_DISCOUNT_LIMITS[0] || n > SET_DISCOUNT_LIMITS[1]) return back(`Kaydedilmedi: set indirimi ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'setDiscount', '');
-    await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('setdisc', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify({ pct: n }), now()]);
-    return back(`Set indirimi %${n} olarak kaydedildi. Oyuncular bir sonraki açılışta görür.`, undefined, undefined, '');
+    // The two settings are written only when they changed, so their "last change" stays true.
+    const put = async (key, value) => db.query("INSERT INTO app_settings (key, value, updated) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [key, JSON.stringify(value), now()]);
+    if (bag !== undefined && bag !== (await bagSetting(db)).reward) await put('bag', { reward: bag });
+    if (pct !== undefined && pct !== (await discountSetting(db)).pct) await put('setdisc', { pct });
+    return back('Mağaza kaydedildi; set fiyatları parçalardan yeniden hesaplandı. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
   }
   if (path === '/shop/discover') {
     const raw = {};

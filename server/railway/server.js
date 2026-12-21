@@ -21,7 +21,7 @@ import { botsPage, BOTS_SCHEMA } from './botspage.js';
 import { versionAction, versionPage } from './versionpage.js';
 import { noticesAction, noticesPage, NOTICES_SCHEMA } from './noticespage.js';
 import { notifyAction, notifyPage } from './notifypage.js';
-import { shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
+import { LOOK_IDS, shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
 import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepage.js';
 import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
@@ -222,7 +222,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/logout') return redirect(res, '/', { 'Set-Cookie': `bb_s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure(req)}` });
     // Everything below is the panel: only with a session.
     const page = PAGES[path];
-    if (!loggedIn(req)) return page || req.method === 'POST' || path.startsWith('/play/') || path === '/cities/progress' ? redirect(res, '/') : send(res, 404, 'not found');
+    if (!loggedIn(req)) return page || req.method === 'POST' || path.startsWith('/play/') || path.startsWith('/looks/') || path === '/cities/progress' ? redirect(res, '/') : send(res, 404, 'not found');
     if (req.method === 'GET' && page) {
       // Platform choice (Tümü / iOS / Android): a link sets it, a cookie keeps it for every page.
       const asked = url.searchParams.has('os');
@@ -239,6 +239,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/cities/progress') return await citiesProgress(db, res);
     if (req.method === 'GET' && path === '/alerts') return await alertsJson(db, res);
     if (req.method === 'GET' && path.startsWith('/play/')) return servePlay(path, res);
+    if (req.method === 'GET' && path.startsWith('/looks/')) return serveLook(path, res);
     if (req.method === 'POST') {
       const body = await readBody(req, res, path === '/releases/import' ? IMPORT_MAX : MAX_BODY);
       if (body === null) return;
@@ -281,6 +282,19 @@ function servePlay(path, res) {
   if (rel.includes('..') || !file.startsWith(PLAY_DIR) || !existsSync(file) || !statSync(file).isFile()) return send(res, 404, 'not found');
   const long = rel.startsWith('assets/');
   res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': long ? 'private, max-age=31536000, immutable' : 'no-store' });
+  res.end(readFileSync(file));
+}
+
+/**
+ * Shop thumbnails of the looks (`npm run look-thumbs`, made from the game's own drawing): panel only,
+ * /looks/<id>.png and <id>@2x.png for the ids in the shop catalog, nothing else from the folder.
+ */
+const LOOKS_DIR = new URL('./looks/', import.meta.url).pathname;
+function serveLook(path, res) {
+  const m = /^\/looks\/([a-z]+-[a-z]+)(@2x)?\.png$/.exec(path);
+  const file = m && LOOK_IDS.has(m[1]) ? `${LOOKS_DIR}${m[1]}${m[2] ?? ''}.png` : null;
+  if (!file || !existsSync(file)) return send(res, 404, 'not found');
+  res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' });
   res.end(readFileSync(file));
 }
 

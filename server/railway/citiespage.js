@@ -55,7 +55,7 @@ export const LENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
  */
 export const BAG_REWARD_DEFAULT = 300; // the game's own default (src/services/panel.ts BAG_REWARD_DEFAULT)
 export const BAG_REWARD_LIMITS = [0, 100000]; // the range the game accepts
-async function bagSetting(db) {
+export async function bagSetting(db) {
   const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'bag'")).rows[0];
   const v = r?.value?.reward;
   return { reward: Number.isInteger(v) && v >= BAG_REWARD_LIMITS[0] && v <= BAG_REWARD_LIMITS[1] ? v : BAG_REWARD_DEFAULT, updated: r ? Number(r.updated) : 0 };
