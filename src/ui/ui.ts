@@ -34,6 +34,7 @@ import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
 import { canTryOnce, featuredId, hintLook, isLookKind, markTried } from '../core/discover.ts';
 import { grantLook, isSet, lookKind, outfitOf, ownsLook, SET_PARTS, type Outfit, type Slot } from '../core/cosmetics.ts';
+import { starterNoteWin } from '../services/starter.ts';
 import { lookArt, drawLookArt } from './lookArt.ts';
 import { bagIcon, chestIcon, icon } from './icons.ts';
 import { BAG_HEX as BAG_COLORS, setSymbols } from '../game/palette.ts';
@@ -1629,6 +1630,8 @@ async function onWin() {
   save.lossStreak = 0;
   const prevCity = cityOf(lvl.id);
   save.level = Math.max(save.level, lvl.id + 1);
+  // The starter pack offer opens at the first win of the panel's level (15) or later (services/starter.ts).
+  starterNoteWin(lvl.id);
   commit();
   // Next stop, said on the win screen itself instead of in another pop-up.
   const nextN = lvl.id + 1;

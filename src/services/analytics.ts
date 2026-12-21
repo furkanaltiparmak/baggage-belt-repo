@@ -29,6 +29,8 @@ export type EventName =
   | 'screen'
   | 'tip'
   | 'shop'
+  // 1.3.0: the starter pack offer was shown {place: sheet | showcase, lv, left (minutes)}. The panel's NAMES needs it too.
+  | 'starter_show'
   | 'session'
   | 'share'
   | 'review_ask'

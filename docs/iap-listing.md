@@ -15,9 +15,10 @@ Her ürün için ayrıca:
 | Coins Medium | `com.sixfin.bagajbandi.coins.medium` | Consumable | $4.99 | `iap-review-coins-medium.png` |
 | Coins Large | `com.sixfin.bagajbandi.coins.large` | Consumable | $9.99 | `iap-review-coins-large.png` |
 | Rescue Pack | `com.sixfin.bagajbandi.rescue` | Consumable | $2.99 | `iap-review-rescue.png` |
-| Remove Ads Only (1.2.0 adı) | `com.sixfin.bagajbandi.noads` | Non-Consumable | $3.99 | `iap-review-noads.png` |
+| Remove Ads Only (1.2.0 adı) | `com.sixfin.bagajbandi.noads` | Non-Consumable | $5.99 (1.3.0; önce $3.99) | `iap-review-noads.png` |
 | Rescue Pack (1.2.0) | `com.sixfin.bagajbandi.rescue2` | Consumable | $4.99 | `iap-review-rescue2.png` |
-| No-Ads Pack (1.2.0) | `com.sixfin.bagajbandi.noadsplus` | Non-Consumable | $4.99 | `iap-review-noadsplus.png` |
+| No-Ads Pack (1.2.0) | `com.sixfin.bagajbandi.noadsplus` | Non-Consumable | $8.99 (1.3.0; önce $4.99) | `iap-review-noadsplus.png` |
+| Starter Pack (1.3.0) | `com.sixfin.bagajbandi.starter` | Consumable | $1.99 | `iap-review-starter.png` (tasarım gelince çekilecek) |
 
 1.2.0 ile kaybetme ekranı `rescue2`'yi sunar. Eski `rescue` mağazada kalır, çünkü 1.1.0 hâlâ onu gösteriyor. Silme ve satıştan kaldırma. Play Console'da aynı kimliklerle "Uygulama içi ürünler"e eklenir; Play'de ad en fazla 55, açıklama en fazla 200 karakter olduğundan aynı metinler sığar.
 
@@ -27,6 +28,7 @@ Her ürün için ayrıca:
 - **Rescue Pack:** `Offered on the fail card when the player runs out of docks during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 1000 coins plus one of each booster. To see it: start any level and fill all docks.`
 - **Rescue Pack (rescue2):** `Offered on the fail card when the player runs out of moves during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 3000 coins plus 3 of each booster. To see it: start any level and fill all docks.`
 - **No-Ads Pack (noadsplus):** `Removes the interstitial ads shown between levels, permanently, and adds 1500 coins plus 2 of each booster once. Rewarded ads stay optional. Restoring on another device brings back the ad-free play only (the coins and boosters are a one-time bonus with the purchase). Not offered to players who already own Remove Ads. Shown in the Shop (bottom tab "Shop").`
+- **Starter Pack (starter):** `A one-time offer for new players: it appears after winning level 15 and lasts 48 hours, then it is not offered again. It adds 2500 coins, 3 of each booster and a vehicle look (if the player already owns that look, they get its coin value instead). It is shown once on the home screen and at the top of the Shop's Showcase tab while the offer runs. Delivered instantly.`
 - **Remove Ads:** `Removes the interstitial ads shown between levels, permanently. Rewarded ads stay optional. Use "Restore purchases" in Settings to restore it on another device.`
 
 ## Coins Small (`coins.small`)
@@ -146,3 +148,21 @@ Oyun ürün adını ve açıklamasını mağazadan almıyor; kendi dil dosyalar�
 | 日本語 | 広告なしパック | 広告なし＋コイン1500枚、ブースター各2個。 |
 | 한국어 | 광고 제거 패키지 | 광고 제거 + 코인 1500개, 부스터 각 2개. |
 | 简体中文 | 免广告礼包 | 免广告，另得1500金币和每种道具各2个。 |
+
+## Starter Pack (`starter`, 1.3.0)
+
+Tüketilir, $1.99. Ad en fazla 35, açıklama en fazla 55 karakter (App Store); Play'de de sığar. İçerik oyunda `src/core/starter.ts` (`STARTER`); oyundaki metinler `starterTitle`, `starterDesc`, `starterOwned`.
+
+| Dil | Display Name | Description |
+|---|---|---|
+| Türkçe | Başlangıç Paketi | 2500 jeton, her güçlendiriciden 3 ve bir araç görünümü. |
+| English (U.S.) | Starter Pack | 2500 coins, 3 of each booster and a vehicle look. |
+| Deutsch | Starterpaket | 2500 Münzen, je 3 Booster und ein Fahrzeug-Look. |
+| Français | Pack de départ | 2500 pièces, 3 bonus de chaque et un look de véhicule. |
+| Español (España) | Pack de inicio | 2500 monedas, 3 de cada potenciador y un vehículo. |
+| Português (Brasil) | Pacote inicial | 2500 moedas, 3 de cada reforço e um visual de veículo. |
+| Italiano | Pacchetto iniziale | 2500 monete, 3 per potenziamento e un aspetto veicolo. |
+| Русский | Стартовый набор | 2500 монет, по 3 каждого бустера и облик машины. |
+| 日本語 | スターターパック | コイン2500枚、ブースター各3個、クルマの見た目。 |
+| 한국어 | 스타터 팩 | 코인 2500개, 부스터 각 3개, 차량 외형. |
+| 简体中文 | 新手礼包 | 2500金币、每种道具各3个和一款车辆外观。 |

@@ -4,6 +4,7 @@ import type { Lang } from '../ui/i18n.ts';
 import { dayNum, freshStreak, type Streak } from '../core/streak.ts';
 import { freshAttr, type AttrState } from '../core/revenue.ts';
 import { dropThemes } from '../core/cosmetics.ts';
+import { freshStarter, type StarterState } from '../core/starter.ts';
 
 export type BoosterId = 'crane' | 'sorter' | 'dock';
 
@@ -116,6 +117,11 @@ export interface SaveData {
    * reinstall brings back only the ad-free play). Kept when progress is reset, like noAds.
    */
   plusGranted: boolean;
+  /**
+   * 1.3.0: the starter pack offer (core/starter.ts): when it opened, whether its contents were given (once per
+   * player), whether its home sheet was shown. Kept when progress is reset: a reset never offers it again.
+   */
+  starter: StarterState;
   /** 1.2.0: the one-time install-source check (services/attr.ts). Kept when progress is reset: it is about the install. */
   attr: AttrState;
 }
@@ -182,6 +188,7 @@ function fresh(): SaveData {
     dpGlow: 0,
     adConsent: null,
     plusGranted: false,
+    starter: freshStarter(),
     attr: freshAttr(),
   };
 }
@@ -224,6 +231,7 @@ export async function loadSave() {
       save.streak = { ...freshStreak(), ...(old.streak ?? {}) };
       save.dp = { ...freshDp(), ...(old.dp ?? {}) };
       save.attr = { ...freshAttr(), ...(old.attr ?? {}) };
+      save.starter = { ...freshStarter(), ...(old.starter && typeof old.starter === 'object' ? old.starter : {}) };
       if (!save.seenNew || typeof save.seenNew !== 'object' || Array.isArray(save.seenNew)) save.seenNew = {};
       if (!Array.isArray(save.tried)) save.tried = [];
       if (!Array.isArray(save.owned)) save.owned = [];
@@ -261,9 +269,9 @@ export function onSave(f: () => void) {
   return () => listeners.delete(f);
 }
 export async function resetSave() {
-  const { adConsent, plusGranted, attr } = save;
+  const { adConsent, plusGranted, attr, starter } = save;
   save = fresh();
-  Object.assign(save, { adConsent, plusGranted, attr });
+  Object.assign(save, { adConsent, plusGranted, attr, starter });
   await flush();
   listeners.forEach((f) => f());
 }

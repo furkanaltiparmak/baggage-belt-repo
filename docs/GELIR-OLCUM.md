@@ -8,13 +8,15 @@ Dallar: `gorev/gelir-ortak`, `gorev/gelir-ios`, `gorev/gelir-android`, `gorev/ge
 | Kimlik | Tür | İçerik | Fiyat | Not |
 |---|---|---|---|---|
 | `com.sixfin.bagajbandi.rescue2` | tüketilir, `kind: 'rescue'` | kaybettiğin yerden devam + 3.000 jeton + 3 joker | 4,99 $ | Kaybetme ekranında artık bu sunulur. |
-| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 1.500 jeton + 2 joker | 4,99 $ | Yalnızca mağazada: Jeton sekmesinin en üstünde, Vitrin açıksa Vitrin'in jeton satırlarının üstünde (kullanıcı kararı, 16 Aralık). |
+| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 1.500 jeton + 2 joker | 8,99 $ (1.3.0; önce 4,99 $) | Yalnızca mağazada: Jeton sekmesinin en üstünde, Vitrin açıksa Vitrin'in jeton satırlarının üstünde (kullanıcı kararı, 16 Aralık). |
 | `com.sixfin.bagajbandi.rescue` | tüketilir | değişmez (1.000 + 1, 2,99 $) | 2,99 $ | 1.1.0 için mağazada kalır. 1.2.0 sunmaz ama listede tutar (yarım kalan işlem gelirse içeriği verilir). |
-| `com.sixfin.bagajbandi.noads` | tüketilmez | değişmez | 3,99 $ | Kalır. |
+| `com.sixfin.bagajbandi.noads` | tüketilmez | değişmez | 5,99 $ (1.3.0; önce 3,99 $) | Kalır. |
+| `com.sixfin.bagajbandi.starter` | tüketilir, `kind: 'starter'` | 2.500 jeton + her jokerden 3 + bir araç görünümü (`car-van`) | 1,99 $ | 1.3.0, tek seferlik teklif (aşağıda). |
 
 - `noadsplus`'ın jeton ve jokeri **bir kez** verilir: geri yüklemede (restore) ve yeniden kurulumda yalnızca reklamsızlık döner. Kayıtta `plusGranted` gibi bir işaret tutulur.
 - `noads` ya da `noadsplus` sahibiyse ikisi de satılmaz; reklamsız oyuncuya paket gösterilmez.
 - Ürünleri App Store Connect ve Play Console'da **kullanıcı** açar (kimlikler yukarıdaki gibi, 11 dil adı ve açıklaması ortak geliştiriciden).
+- **Başlangıç paketi (1.3.0, `src/core/starter.ts`, `src/services/starter.ts`):** panelde `shop.starter = {on, from, hours}`, varsayılan `{on: true, from: 15, hours: 48}`. `from`. bölüm (ya da sonrası) ilk kazanılınca teklif açılır, başlangıç zamanı kayda (`save.starter.at`) yazılır, `hours` saat sürer. Satın alınınca ya da süre dolunca bir daha gösterilmez; panel `on: false` derse hiç gösterilmez. Reklamsız oyuncuya da gösterilir. İçerik oyuncu başına **bir kez** verilir (`save.starter.granted`); geri yüklemede bir şey verilmez (tüketilir ürün), yarım kalan işlem gelirse bir kez verilir. Görünüm zaten sahip olunansa onun yerine görünümün jeton değeri (panel fiyatı, yoksa kodaki fiyat) jetona eklenir. Ana sayfada bir kez alt sayfa, Vitrin'in en üstünde kart (arayüz tasarım gelince bağlanacak). Olaylar: `shop` (`id: 'starter'`, `place: 'sheet' | 'showcase'`) ve teklif gösterilince `starter_show` (`place`, `lv`, `left` dakika).
 - Olay: mevcut `shop` olayı, `id: 'rescue2' | 'noadsplus'`. `place`: rescue2 için `'fail'`; noadsplus için Jeton sekmesindeki karttan `'card'`, Vitrin'deki karttan `'showcase'`.
 
 ## 2. Kaybetme ekranında reklamla devam (panelden)

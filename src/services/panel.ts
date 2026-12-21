@@ -191,7 +191,7 @@ export function discover(): DiscoverRules {
 }
 
 /** Coins for a finished bag (label and postcard both done) when the panel does not say. */
-export const BAG_REWARD_DEFAULT = 300;
+export const BAG_REWARD_DEFAULT = 150;
 
 /** Coins a finished bag gives (1.3.0, panel `bagReward`, top level or under `shop`): 0 to 100 000, else the default. */
 export function bagReward(): number {

@@ -107,7 +107,9 @@ Test ve canlı yapı ayrı ikili dosyalardır. Mağazalar bir test yapısını c
    | `…coins.medium` | Tüketilebilir | $4.99 |
    | `…coins.large` | Tüketilebilir | $9.99 |
    | `…rescue` | Tüketilebilir | $2.99 |
-   | `…noads` | Tüketilemez | $3.99 |
+   | `…noads` | Tüketilemez | $5.99 |
+   | `…noadsplus` | Tüketilemez | $8.99 |
+   | `…starter` | Tüketilebilir | $1.99 |
 6. **AdMob:** uygulamayı ve 2 reklam birimini oluştur, GDPR ve IDFA mesajlarını yayınla (bkz. `COMPLIANCE.md`).
 7. **`.env.production`** dosyasını `.env.example` dosyasından kopyalayıp doldur (yalnızca canlı yapı okur; test yapısı repodaki `.env.staging` dosyasını okur). AdMob uygulama kimliğini `scripts/ios-setup.py` içindeki `GAD_APP_ID` alanına yaz.
 8. **Gizlilik ve destek sayfalarını** yayınla (`docs/privacy.html`).

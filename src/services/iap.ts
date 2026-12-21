@@ -1,6 +1,9 @@
 import { NativePurchases, PURCHASE_TYPE, type Transaction } from '@capgo/native-purchases';
 import { IS_ANDROID, IS_NATIVE, NOADS, NOADS_PLUS, PRODUCTS, type ProductDef } from '../config.ts';
 import { plusContents, type TxSource } from '../core/revenue.ts';
+import { starterContents } from '../core/starter.ts';
+import { grantLook } from '../core/cosmetics.ts';
+import { starterLookCoins, starterOwnsLook } from './starter.ts';
 import { addBoosters, addCoins } from './economy.ts';
 import { commit, flush, save } from './save.ts';
 
@@ -65,6 +68,7 @@ export function storeReady() {
  * only for a purchase made now (core/revenue.ts plusContents); otherwise only the ad-free play.
  */
 function grant(def: ProductDef, source: TxSource, purchasedAt = Date.now()) {
+  if (def.kind === 'starter') return grantStarter(def, source);
   let goods = true;
   if (def.kind === 'noadsplus') {
     goods = plusContents(source, purchasedAt, Date.now(), save.plusGranted);
@@ -75,6 +79,21 @@ function grant(def: ProductDef, source: TxSource, purchasedAt = Date.now()) {
   if (goods && def.boosters) addBoosters(def.boosters);
   commit();
   if (goods || source !== 'restore') grantListeners.forEach((f) => f(def, goods));
+}
+
+/**
+ * The starter pack (core/starter.ts starterContents): its coins, boosters and look once per player; a look
+ * already owned comes as its coin value. A restore or a second report of it gives nothing.
+ */
+function grantStarter(def: ProductDef, source: TxSource) {
+  const c = starterContents(source, save.starter.granted, starterOwnsLook(), starterLookCoins());
+  if (!c) return;
+  save.starter = { ...save.starter, granted: true };
+  addCoins(c.coins);
+  addBoosters(c.boosters);
+  if (c.look) save.owned = grantLook(save.owned, c.look);
+  commit();
+  grantListeners.forEach((f) => f(def, true));
 }
 
 async function handle(tx: Transaction, source: TxSource) {

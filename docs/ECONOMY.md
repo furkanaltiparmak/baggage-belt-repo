@@ -10,7 +10,7 @@ Soru: Bölümler ilerledikçe jeton ödülü aşırı artıyor mu, oyuncu reklam
 | Kombo bonusu (yalnızca ilk geçiş) | her kombo adımında 2 × adım, en fazla bölüm ödülünün 2 katı |
 | Tekrar oynama | yalnızca artan yıldızların farkı |
 | Günlük ödül | 7 günde 675 jeton + 1 vinç + 1 düzenleyici |
-| Şehir havalimanı tamamlama | 300 jeton; bir şehir 26 + 5 × şehir sırası yıldız ister |
+| Çanta tamamlama (1.3.0: etiket + kartpostal) | 150 jeton (panel `bagReward`; panel söylemezse 150) |
 | Reklam: 2 katı | bölüm ödülünü bir kez daha verir |
 | Başlangıç | 200 jeton, her joker açılınca 2 hediye |
 
