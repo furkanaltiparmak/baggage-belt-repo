@@ -1356,7 +1356,8 @@ function renderFlight(info: BoardInfo) {
   const f = document.querySelector('#hud .flt');
   if (!f) return;
   const dest = $('.dest', f);
-  const destText = dpPlay ? t('dpTitle') : `→ ${info.dest}`;
+  // The flight's arrow points the reading way: ← in right-to-left languages.
+  const destText = dpPlay ? t('dpTitle') : `${LANG === 'ar' ? '←' : '→'} ${info.dest}`;
   lastDest = info.dest;
   const left = $('.left', f);
   const leftText = t('bagsLeft', { n: info.left });

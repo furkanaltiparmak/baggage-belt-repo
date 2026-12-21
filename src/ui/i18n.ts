@@ -9,11 +9,12 @@ import * as pt from './locales/pt.ts';
 import * as ru from './locales/ru.ts';
 import * as tr from './locales/tr.ts';
 import * as zh from './locales/zh.ts';
-// 1.3.0: more languages (Traditional Chinese for Taiwan and Hong Kong, Indonesian, Polish, Dutch).
+// 1.3.0: five more languages (Traditional Chinese for Taiwan and Hong Kong, Indonesian, Polish, Dutch, Arabic).
 import * as id from './locales/id.ts';
 import * as pl from './locales/pl.ts';
 import * as nl from './locales/nl.ts';
 import * as zhHant from './locales/zh-Hant.ts';
+import * as ar from './locales/ar.ts';
 import type { Dict, Plurals } from './locales/tr.ts';
 
 interface Locale {
@@ -23,14 +24,14 @@ interface Locale {
   destinations: string[];
 }
 
-const LOCALES = { en, tr, de, fr, es, pt, it, ru, ja, ko, zh, 'zh-Hant': zhHant, id, pl, nl } satisfies Record<string, Locale>;
+const LOCALES = { en, tr, de, fr, es, pt, it, ru, ja, ko, zh, 'zh-Hant': zhHant, id, pl, nl, ar } satisfies Record<string, Locale>;
 export type Lang = keyof typeof LOCALES;
 
 /** Language names as their own speakers write them, for the settings picker. */
 export const LANG_NAMES: Record<Lang, string> = {
   en: 'English', tr: 'Türkçe', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português',
   it: 'Italiano', ru: 'Русский', ja: '日本語', ko: '한국어', zh: '简体中文', 'zh-Hant': '繁體中文',
-  id: 'Bahasa Indonesia', pl: 'Polski', nl: 'Nederlands',
+  id: 'Bahasa Indonesia', pl: 'Polski', nl: 'Nederlands', ar: 'العربية',
 };
 export const LANGS = Object.keys(LOCALES) as Lang[];
 
@@ -62,7 +63,7 @@ export function deviceLang(): Lang {
  * Western digits (the game shows 0-9 everywhere, also on the board).
  */
 export function intlTag(l: Lang = LANG): string {
-  return l === 'zh' ? 'zh-CN' : l === 'zh-Hant' ? 'zh-TW' : (l as string) === 'ar' ? 'ar-u-nu-latn' : l;
+  return l === 'zh' ? 'zh-CN' : l === 'zh-Hant' ? 'zh-TW' : l === 'ar' ? 'ar-u-nu-latn' : l;
 }
 
 export let LANG: Lang = deviceLang();
@@ -84,7 +85,7 @@ export function setLang(choice: Lang | 'auto') {
   DESTINATIONS = LOCALES[l].destinations;
   document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
   // Arabic reads right to left: the HTML screens mirror (the board does not, see GameScene).
-  document.documentElement.dir = (l as string) === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   document.title = dict.title;
 }
 

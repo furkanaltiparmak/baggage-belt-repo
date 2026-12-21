@@ -4,7 +4,7 @@
 .kzchip .bs, .kzbst .bs { display: inline-flex; gap: calc(3 * var(--p)); }
 
 /* Shop card (Coins tab, first row). */
-.kzshop { position: relative; width: 100%; display: flex; flex-direction: column; gap: calc(10 * var(--p)); padding: calc(12 * var(--p)); border-radius: var(--r-l); text-align: left; color: var(--text);
+.kzshop { position: relative; width: 100%; display: flex; flex-direction: column; gap: calc(10 * var(--p)); padding: calc(12 * var(--p)); border-radius: var(--r-l); text-align: start; color: var(--text);
   background: linear-gradient(115deg, #2C2717, #232A39 55%); box-shadow: inset 0 0 0 calc(1.5 * var(--p)) rgba(224, 189, 114, .55); }
 .kzshop:active { transform: scale(.98); }
 .kzshop .top { display: flex; align-items: center; gap: calc(12 * var(--p)); }
@@ -34,7 +34,7 @@
 .kzcelm .tile.kzbst { font-size: 1.25em; }
 
 /* Fail card: Rescue Pack. */
-.kzres { width: 100%; margin-top: calc(12 * var(--p)); display: flex; flex-direction: column; gap: calc(9 * var(--p)); padding: calc(11 * var(--p)) calc(12 * var(--p)) calc(12 * var(--p)); border-radius: var(--r-m); text-align: left; color: var(--text);
+.kzres { width: 100%; margin-top: calc(12 * var(--p)); display: flex; flex-direction: column; gap: calc(9 * var(--p)); padding: calc(11 * var(--p)) calc(12 * var(--p)) calc(12 * var(--p)); border-radius: var(--r-m); text-align: start; color: var(--text);
   background: linear-gradient(115deg, #2A2616, #232A39 60%); box-shadow: inset 0 0 0 calc(1.5 * var(--p)) rgba(224, 189, 114, .5); }
 .kzres .hd { display: flex; align-items: center; gap: calc(10 * var(--p)); }
 .kzres .hd b { flex: 1; min-width: 0; font-family: var(--cond); font-weight: 700; font-size: 1.25em; letter-spacing: .04em; text-transform: uppercase; line-height: 1.05; }

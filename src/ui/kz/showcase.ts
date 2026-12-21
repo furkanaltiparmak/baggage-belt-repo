@@ -37,12 +37,12 @@ export function showcaseHtml(c: ShowcaseCtx): string {
     ? `<div class="kzsec"><h3 class="cs-sec">${esc(title)}</h3>${more}</div><div class="kzrow">${list.map(c.card).join('')}</div>` : '';
   const newOnes = on.filter((i) => i.isNew && i.id !== fid);
   return `${feat}
-    ${row(c.tx.newLooks, newOnes.filter((i) => isLookKind(i.kind) && !c.owns(i.id)).slice(0, 8), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} ›</button>`)}
+    ${row(c.tx.newLooks, newOnes.filter((i) => isLookKind(i.kind) && !c.owns(i.id)).slice(0, 8), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} <span class="chevt">›</span></button>`)}
     ${row(c.tx.newEffects, newOnes.filter((i) => !isLookKind(i.kind)))}
-    ${row(c.tx.allLooks, on.filter((i) => isLookKind(i.kind) && !i.isNew && i.id !== fid), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} ›</button>`)}
+    ${row(c.tx.allLooks, on.filter((i) => isLookKind(i.kind) && !i.isNew && i.id !== fid), `<button class="kzmore" data-tab-s="look">${esc(c.tx.seeAll)} <span class="chevt">›</span></button>`)}
     <div class="kzsec"><h3 class="cs-sec">${esc(c.tx.coins)}</h3></div>
     <div class="shoplist">${c.coinRows}</div>
-    <button class="link kzpacks" data-tab-s="coins">${esc(c.tx.allPacks)} ›</button>`;
+    <button class="link kzpacks" data-tab-s="coins">${esc(c.tx.allPacks)} <span class="chevt">›</span></button>`;
 }
 
 /** "NEW" on a card (newDot on, item new, not owned, within its days). */

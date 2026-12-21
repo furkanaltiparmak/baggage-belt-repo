@@ -3,7 +3,7 @@
 // Run: node --experimental-strip-types tests/i18n.test.ts (part of `npm test`).
 import type { Dict, Plurals } from '../src/ui/locales/tr.ts';
 
-const LANGS = ['tr', 'en', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl'];
+const LANGS = ['tr', 'en', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl', 'ar'];
 let failures = 0;
 let checks = 0;
 const ok = (what: string, cond: boolean) => {
@@ -65,7 +65,7 @@ for (const lang of LANGS) {
   const { langOf } = await import('../src/ui/i18n.ts');
   const M: [string, string | null][] = [['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-Hant', 'zh-Hant'], ['zh-Hant-TW', 'zh-Hant'], ['zh_TW', 'zh-Hant'],
     ['zh-CN', 'zh'], ['zh-Hans-CN', 'zh'], ['zh-SG', 'zh'], ['zh', 'zh'], ['id-ID', 'id'], ['in-ID', 'id'], ['in', 'id'], ['pl-PL', 'pl'], ['nl-NL', 'nl'], ['nl-BE', 'nl'],
-    ['tr-TR', 'tr'], ['sv-SE', null]];
+    ['ar', 'ar'], ['ar-SA', 'ar'], ['ar-EG', 'ar'], ['ar-AE', 'ar'], ['tr-TR', 'tr'], ['sv-SE', null]];
   for (const [tag, want] of M) ok(`langOf ${tag} → ${want}`, langOf(tag) === want);
 }
 // The word before a city name (i18n.ts beforeCity): French elision and contraction, Spanish and Italian articles.

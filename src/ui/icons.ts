@@ -1,12 +1,13 @@
 import { BAG_DARK_HEX, BAG_HEX, symbolsOn } from '../game/palette.ts';
 // Inline SVG icons (no icon font, no network).
-const svg = (body: string, vb = '0 0 24 24') => `<svg viewBox="${vb}" aria-hidden="true">${body}</svg>`;
+const svg = (body: string, vb = '0 0 24 24', cls = '') => `<svg viewBox="${vb}" aria-hidden="true"${cls ? ` class="${cls}"` : ''}>${body}</svg>`;
 
 export const icon = {
   coin: svg('<circle cx="12" cy="12" r="10" fill="#f8c33a"/><circle cx="12" cy="12" r="7.2" fill="#fbd35d" stroke="#e0a21b" stroke-width="1.4"/><path d="M10 8.5h3.2a2 2 0 0 1 0 4H10.6v3" fill="none" stroke="#c9860c" stroke-width="2" stroke-linecap="round"/>'),
   levels: svg('<rect x="3" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" fill="currentColor"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" fill="currentColor"/><path d="M17.25 13.6l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z" fill="currentColor"/>'),
-  back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'),
-  next: svg('<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  // back, next and arrow point the way the page reads: mirrored in right-to-left languages (style.css svg.fl).
+  back: svg('<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', undefined, 'fl'),
+  next: svg('<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', undefined, 'fl'),
   gear: svg('<path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.3 4.6-1.9.6a6.8 6.8 0 0 1-.6 1.5l.9 1.8-1.7 1.7-1.8-.9a6.8 6.8 0 0 1-1.5.6l-.6 1.9h-2.4l-.6-1.9a6.8 6.8 0 0 1-1.5-.6l-1.8.9-1.7-1.7.9-1.8a6.8 6.8 0 0 1-.6-1.5l-1.9-.6v-2.4l1.9-.6c.1-.5.3-1 .6-1.5l-.9-1.8 1.7-1.7 1.8.9c.5-.3 1-.5 1.5-.6l.6-1.9h2.4l.6 1.9c.5.1 1 .3 1.5.6l1.8-.9 1.7 1.7-.9 1.8c.3.5.5 1 .6 1.5l1.9.6z" fill="currentColor"/>'),
   home: svg('<path d="M3 11.2 12 4l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'),
@@ -29,7 +30,7 @@ export const icon = {
   ltag: svg('<path d="M3.5 12V4.5a1 1 0 0 1 1-1H12l8.5 8.5-8 8z" fill="currentColor"/><circle cx="8" cy="8" r="1.8" fill="#fff"/><path d="M8 8 3 2.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>'),
   plane: svg('<path d="M21 15.5v-2L13 9V4a1.5 1.5 0 0 0-3 0v5l-8 4.5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5z" fill="currentColor"/>'),
   card: svg('<rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 9h5M13 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="6" y="9" width="4" height="5" fill="currentColor"/>'),
-  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'),
+  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', undefined, 'fl'),
   share: svg('<path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'),
   /** 1.2.0: the streak's luggage tag, a calendar (daily puzzle), clock, trophy (records), start again, a green tick in a circle. */
   stag: svg('<path d="M6 7l4-4h4l4 4v13a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="7.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/>'),

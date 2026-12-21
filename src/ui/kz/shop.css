@@ -39,7 +39,7 @@
 /* "Try in a level": a small "you can try it once" line inside the button; tried: dimmed, one line. */
 
 /* "TRIAL" badge in the level-open banner. */
-.banner .kzbadge { display: inline-block; margin-right: calc(8 * var(--p)); padding: calc(1 * var(--p)) calc(7 * var(--p)); border-radius: calc(5 * var(--p)); background: var(--sign); color: var(--ink); font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .06em; vertical-align: middle; }
+.banner .kzbadge { display: inline-block; margin-inline-end: calc(8 * var(--p)); padding: calc(1 * var(--p)) calc(7 * var(--p)); border-radius: calc(5 * var(--p)); background: var(--sign); color: var(--ink); font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .06em; vertical-align: middle; }
 
 /* "Trial over" sheet. */
 .kztrial .kzover { display: block; font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
@@ -47,11 +47,11 @@
 .kztrial h2 { margin: calc(2 * var(--p)) 0 calc(6 * var(--p)); }
 .kzname { display: flex; align-items: center; gap: calc(8 * var(--p)); margin-bottom: calc(8 * var(--p)); }
 .kzname > b { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
-.kzname .have { margin-left: auto; display: inline-flex; align-items: center; gap: calc(4 * var(--p)); font-weight: 700; flex: none; }
+.kzname .have { margin-inline-start: auto; display: inline-flex; align-items: center; gap: calc(4 * var(--p)); font-weight: 700; flex: none; }
 .kztrial .kzshort { color: var(--muted-2); font-weight: 600; margin: calc(4 * var(--p)) 0 calc(8 * var(--p)); }
 
 /* Win screen: "You can get the X theme" (panel buyHint). Fades in once after a second; no blinking. */
-.kzhint { display: flex; align-items: center; gap: calc(10 * var(--p)); width: 100%; padding: calc(8 * var(--p)) calc(10 * var(--p)); border-radius: var(--r-l); text-align: left;
+.kzhint { display: flex; align-items: center; gap: calc(10 * var(--p)); width: 100%; padding: calc(8 * var(--p)) calc(10 * var(--p)); border-radius: var(--r-l); text-align: start;
   background: rgba(255, 199, 44, .06); border: calc(1 * var(--p)) solid rgba(255, 199, 44, .45); animation: kzHintIn .6s ease-out 1s both; }
 .kzhint img { width: calc(40 * var(--p)); height: calc(40 * var(--p)); border-radius: calc(8 * var(--p)); object-fit: cover; object-position: top; flex: none; }
 .kzhint > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
