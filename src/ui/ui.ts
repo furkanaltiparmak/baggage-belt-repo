@@ -17,7 +17,7 @@ import { haptic } from '../services/haptics.ts';
 import { adFreeOffered, buy, onGrant, priceOf, restore, storeReady, type RestoreResult } from '../services/iap.ts';
 import { plusCardHtml, plusCelebrationHtml, rescueCardHtml, type Pack } from './offers/offers.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
-import { cjkPhrases } from './cjk.ts';
+import { cjkBreaks } from './cjkdom.ts';
 import { CITIES, DESTINATIONS, intlTag, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
 import { cityCode, cityFirst, cityLen, cityOf, isFinale } from '../core/cities.ts';
 import { bagState, canBuild, currentStop, pieceCost, tagColor, unpaidBags } from '../core/bags.ts';
@@ -275,6 +275,7 @@ export function initUi(g: Phaser.Game) {
       if (scr.className === 'home') {
         fitText(scr, '.stopline h1', { min: 0.55, wrap: false });
         fitText(scr, '.hrow b', { min: 0.75, wrap: false });
+        fitText(scr, '.hpcfoot b', { min: 0.6, wrap: false });
       }
     }, 150);
   });
@@ -451,6 +452,7 @@ export function showHome() {
   requestAnimationFrame(() => {
     fitText(scr, '.stopline h1', { min: 0.55, wrap: false });
     fitText(scr, '.hrow b', { min: 0.75, wrap: false });
+    fitText(scr, '.hpcfoot b', { min: 0.6, wrap: false });
     glowPuzzleRow(scr);
   });
   scr.onclick = (e) => {
@@ -899,7 +901,10 @@ function showBag(stop: number, pop = -1) {
     ${tabbar('cards')}`;
   renderTopBars();
   bindPills(scr);
-  requestAnimationFrame(() => fitText(scr, '.scr-title', { min: 0.6, wrap: false }));
+  requestAnimationFrame(() => {
+    fitText(scr, '.scr-title', { min: 0.6, wrap: false });
+    fitText(scr, '.bd-head b', { min: 0.7 }); // ДОСТОПРИМЕЧАТЕЛЬНОСТЬ: smaller, never cut mid-word
+  });
   scr.onclick = async (e) => {
     if (onTab(e)) return;
     const el = e.target as HTMLElement;
@@ -934,7 +939,10 @@ function buildPiece(stop: number, from: 'home' | 'bag') {
   haptic.success();
   if (from === 'home') {
     const box = document.querySelector('#screen.home .hcard');
-    if (box) box.innerHTML = homeCardHtml(stop, b.pieces);
+    if (box) {
+      box.innerHTML = homeCardHtml(stop, b.pieces);
+      fitText(box, '.hpcfoot b', { min: 0.6, wrap: false });
+    }
     // The top bar's stars are the ones to spend: show what is left.
     document.querySelectorAll('#screen.home .topbar > .pill:first-child b').forEach((el) => (el.textContent = String(save.stars)));
   } else showBag(stop, b.pieces);
@@ -1378,14 +1386,18 @@ function renderFlight(info: BoardInfo) {
   if (refit) {
     flight.short = false;
     write();
-    requestAnimationFrame(() => {
-      if (!dest.isConnected) return;
+    const check = () => {
+      if (!dest.isConnected || dest.textContent !== destText) return;
       fitText(f, '.dest', { wrap: false, min: 0.7 });
-      if (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest)) return;
+      if (flight.short || (dest.scrollWidth <= dest.clientWidth + 0.5 && !inkOver(dest))) return;
       flight.short = true;
       write();
       fitText(f, '.dest', { wrap: false, min: 0.7 });
-    });
+    };
+    requestAnimationFrame(check);
+    // Once more a little later: on Android the HUD (and a Korean or Chinese system font) can settle after the
+    // first frame, and "→ 이즈미…" stayed cut beside the long count.
+    setTimeout(check, 450);
   } else write();
   $('.nx', f).innerHTML = info.next.map(bagIcon).join('');
   const segs = $('.fsegs', f);
@@ -2257,39 +2269,6 @@ function showChallenge() {
 }
 
 /** Shrinks a screen title until it fits on its one line beside the coins (long words in some languages). */
-/**
- * Japanese and Chinese have no spaces, and Safari cannot find phrase boundaries itself (no
- * `word-break: auto-phrase`), so "イスタンブールのポストカード" could break inside ポストカード. Here
- * the text of each element matching `sel` is cut into phrases (Intl.Segmenter words, with particles,
- * okurigana, digits and punctuation kept on their word), a <wbr> goes between them, and `.cjk`
- * (keep-all) lets a line break only there. Android's auto-phrase still applies on top. Other
- * languages: nothing.
- */
-function cjkBreaks(root: ParentNode, sel: string) {
-  if ((LANG !== 'ja' && LANG !== 'zh' && LANG !== 'zh-Hant') || typeof Intl.Segmenter !== 'function') return;
-  const seg = new Intl.Segmenter(LANG, { granularity: 'word' });
-  const keep = [...CITIES, ...DESTINATIONS]; // city names never split across lines
-  const els = root instanceof HTMLElement && root.matches(sel) ? [root] : [...root.querySelectorAll<HTMLElement>(sel)];
-  for (const el of els) {
-    if (el.dataset.cjk) continue;
-    el.dataset.cjk = '1';
-    el.classList.add('cjk');
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const texts: Text[] = [];
-    while (walk.nextNode()) texts.push(walk.currentNode as Text);
-    for (const node of texts) {
-      const parts = cjkPhrases(node.data, seg, LANG, keep);
-      if (parts.length < 2) continue;
-      const frag = document.createDocumentFragment();
-      parts.forEach((p, i) => {
-        if (i) frag.append(document.createElement('wbr'));
-        frag.append(p);
-      });
-      node.replaceWith(frag);
-    }
-  }
-}
-
 /**
  * "Shrink, never cut" (long translations): each element matching `sel` in `root` whose text is wider
  * than its box gets a smaller font, down to `min` of its own size; if it still does not fit, it wraps

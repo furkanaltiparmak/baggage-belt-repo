@@ -97,5 +97,15 @@ for (const lang of LANGS) {
   for (const [k, v] of all) if (typeof v === 'string') ok(`fr ${k}: no-break space before ? ! : ;`, !/ [?!:;]/.test(v));
 }
 
+// Postcards 41–300 (specs.ts): 16 "|" slots in the panel order; the new languages filled where their name differs.
+{
+  const { readFileSync } = await import('node:fs');
+  const names = [...readFileSync('src/ui/postcard/specs.ts', 'utf8').matchAll(/^  c\('([^']*)'/gm)].map((m) => m[1].split('|'));
+  ok(`specs: 260 cards (${names.length})`, names.length === 260);
+  ok('specs: 16 slots each', names.every((n) => n.length === 16));
+  ok('specs: every card has its Arabic and zh-Hant name', names.every((n) => n[15] && n[14]));
+  ok('specs: Ölüdeniz is not the Dead Sea', !names.some((n) => n[0] === 'Ölüdeniz' && n[10] === '死海'));
+}
+
 console.log(`i18n: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);

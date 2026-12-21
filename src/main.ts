@@ -3,6 +3,9 @@ import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
+// Arabic letters (1.3.0): Cairo 600/700, Arabic subset only (~14 KB each); OFL 1.1, docs/licenses/Cairo-OFL.txt.
+import '@fontsource/cairo/arabic-600.css';
+import '@fontsource/cairo/arabic-700.css';
 import { App } from '@capacitor/app';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar, Style } from '@capacitor/status-bar';
@@ -13,6 +16,7 @@ import { paletteVars, setSymbols } from './game/palette.ts';
 import { wantLooks } from './game/textures.ts';
 import { outfitOf } from './core/cosmetics.ts';
 import { watchScale } from './ui/scale.ts';
+import { watchCjk } from './ui/cjkdom.ts';
 import { initAds, retryAdsConsent } from './services/ads.ts';
 import { setMuted } from './services/audio.ts';
 import { initIap } from './services/iap.ts';
@@ -79,6 +83,7 @@ async function boot() {
   setSymbols(save.colorBlind);
   wantLooks(outfitOf(save, (id) => save.owned.includes(id)));
   setLang(save.lang);
+  watchCjk(); // ja/zh paragraphs and tips break between phrases (B-14)
   await initAnalytics();
   listenErrors();
   await initRemoteLevels();
