@@ -45,7 +45,7 @@ for (const lang of LANGS) {
   const { strings: fr } = (await import('../src/ui/locales/fr.ts')) as { strings: Dict };
   const C = (lang: 'fr' | 'es' | 'it' | 'pt' | 'tr', tpl: string, city: string) => beforeCity(tpl.replace('{city}', `\u0001${city}`), lang);
   ok('fr d’Istanbul', C('fr', fr.postcardOf, 'Istanbul') === 'Carte postale d’Istanbul');
-  ok('fr d’Amsterdam', C('fr', fr.airportDone, 'Amsterdam') === 'Carte postale d’Amsterdam terminée !');
+  ok('fr d’Amsterdam', C('fr', fr.airportDone, 'Amsterdam') === 'Carte postale d’Amsterdam terminée\u00a0!');
   ok('fr du Caire', C('fr', fr.greetings, 'Le Caire') === 'Bons baisers du Caire');
   ok('fr de Paris', C('fr', fr.postcardOf, 'Paris') === 'Carte postale de Paris');
   ok('fr d’Athènes', C('fr', fr.postcardOf, 'Athènes') === 'Carte postale d’Athènes');
@@ -60,5 +60,13 @@ for (const lang of LANGS) {
   ok('pt de Roma', C('pt', 'Cartão-postal de {city}', 'Roma') === 'Cartão-postal de Roma');
   ok('tr unchanged', C('tr', '{city} kartpostalı', 'Kahire') === 'Kahire kartpostalı');
 }
+// French puts a space before ? ! : ; and it must not break: every one is a no-break space, in the strings and
+// in their plural forms (a plain one let "?" fall alone onto the next line on a narrow phone).
+{
+  const { strings, plurals } = (await import('../src/ui/locales/fr.ts')) as { strings: Dict; plurals: Plurals };
+  const all = [...Object.entries(strings), ...Object.entries(plurals).flatMap(([k, f]) => Object.values(f ?? {}).map((v) => [k, v] as const))];
+  for (const [k, v] of all) if (typeof v === 'string') ok(`fr ${k}: no-break space before ? ! : ;`, !/ [?!:;]/.test(v));
+}
+
 console.log(`i18n: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);
