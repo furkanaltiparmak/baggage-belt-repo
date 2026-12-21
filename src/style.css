@@ -302,8 +302,8 @@ svg { width: 1em; height: 1em; flex: none; }
 }
 #boosters .bubble:active { transform: scale(.95); }
 /* Open (boosters shown, or the crane picking): the bubble turns orange (the bags' orange), never tilts. */
-#boosters.open .bubble { background: linear-gradient(180deg, #FF9A3D, #FF7300); }
-#boosters.open .bubble .tag { box-shadow: 0 0 0 calc(2 * var(--p)) #FF7300; }
+#boosters.open .bubble { background: linear-gradient(180deg, var(--c-orange-l), var(--c-orange)); }
+#boosters.open .bubble .tag { box-shadow: 0 0 0 calc(2 * var(--p)) var(--c-orange); }
 #boosters .bubble .tag { position: absolute; top: calc(-4 * var(--p)); right: calc(-4 * var(--p)); min-width: 1.5em; height: 1.5em; padding: 0 calc(5 * var(--p)); border-radius: 999px;
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .55em; background: var(--ink); color: var(--text); box-shadow: 0 0 0 calc(2 * var(--p)) var(--sign); }
 #boosters .bfan { display: flex; flex-direction: column; align-items: flex-end; gap: calc(8 * var(--p));
@@ -781,15 +781,14 @@ svg { width: 1em; height: 1em; flex: none; }
 .chalmeta span:last-child { display: inline-flex; align-items: center; gap: calc(4 * var(--p)); }
 .chalmeta .got { color: #43D693; }
 .lv .x2 { position: absolute; top: calc(3 * var(--p)); left: calc(5 * var(--p)); font-style: normal; font-size: .7em; font-weight: 700; color: #43D693; }
-/* Challenge grid colours: no "next" (any level can be played). Not played: dark, a hard one dark red, a very
-   hard one bright red, filled. Done: green, its hardness a thin red ring. Stars and ×2 readable on every fill. */
-.chal .lv.hard:not(.done) { background: linear-gradient(180deg, #8C2A33, #6E1E28); box-shadow: none; }
-.chal .lv.super:not(.done) { background: linear-gradient(180deg, #F0573F, #D63A27); box-shadow: none; }
-.chal .lv.done { background: linear-gradient(180deg, #2A9C69, #1F7F55); }
-.chal .lv.done.hard { box-shadow: inset 0 0 0 calc(2.5 * var(--p)) #F06A55; }
-.chal .lv.done.super { box-shadow: inset 0 0 0 calc(2.5 * var(--p)) #FF3B2E, inset 0 0 0 calc(5 * var(--p)) rgba(255, 59, 46, .35); }
+/* Challenge grid colours, from the bags' palette (palette.ts, --c-* set at start): no "next" (any level can be
+   played). Not played: dark, a hard one dark red, a very hard one bright red, filled. Done: plain green (the dark
+   end, so the yellow stars read). Stars and ×2 readable on every fill. */
+.chal .lv.hard:not(.done) { background: linear-gradient(180deg, var(--c-red-d), var(--c-red-dd)); box-shadow: none; }
+.chal .lv.super:not(.done) { background: linear-gradient(180deg, var(--c-red), var(--c-red-m)); box-shadow: none; }
+.chal .lv.done, .chal .lv.done.hard, .chal .lv.done.super { background: linear-gradient(180deg, var(--c-green-m), var(--c-green-d) 55%); box-shadow: none; }
 .chal .lv:is(.done, .hard, .super) .lvst i:not(.on) { filter: brightness(0) invert(1); opacity: .38; }
-.chal .lv .x2 { top: calc(4 * var(--p)); left: calc(4 * var(--p)); font-size: .62em; padding: 0 calc(4 * var(--p)); border-radius: calc(5 * var(--p)); background: rgba(8, 10, 20, .55); color: #7DF0B8; line-height: 1.5; }
+.chal .lv .x2 { top: calc(4 * var(--p)); left: calc(4 * var(--p)); font-size: .62em; padding: 0 calc(4 * var(--p)); border-radius: calc(5 * var(--p)); background: rgba(8, 10, 20, .55); color: var(--c-green-l); line-height: 1.5; }
 .flt.chal .no { background: #5B4A8A; color: #fff; }
 
 /* ---------- announcement and update cards ---------- */

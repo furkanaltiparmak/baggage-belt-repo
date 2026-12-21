@@ -15,6 +15,33 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0').toUpperCase()}`;
 export const BAG_HEX = COLORS.map(hex);
 export const BAG_DARK_HEX = DARK.map(hex);
 
+/** Colour names for the CSS variables below, in the same order as COLORS. */
+export const COLOR_NAMES = ['red', 'blue', 'yellow', 'green', 'purple', 'orange', 'pink', 'cyan'] as const;
+
+/** a·(1 − k) + b·k per channel. */
+const mix = (a: number, b: number, k: number) => {
+  const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+};
+
+/**
+ * The bag colours as CSS variables, so the HTML screens use the very same tones (one source: change
+ * COLORS or DARK and the screens follow). For each colour: --c-<name> (COLORS), --c-<name>-l (a quarter
+ * towards white), --c-<name>-m (half way to its dark edge), --c-<name>-d (DARK) and --c-<name>-dd (DARK a
+ * quarter towards black). main.ts sets them on :root at start.
+ */
+export function paletteVars(): Record<string, string> {
+  const out: Record<string, string> = {};
+  COLOR_NAMES.forEach((n, i) => {
+    out[`--c-${n}`] = hex(COLORS[i]);
+    out[`--c-${n}-l`] = hex(mix(COLORS[i], 0xffffff, 0.25));
+    out[`--c-${n}-m`] = hex(mix(COLORS[i], DARK[i], 0.5));
+    out[`--c-${n}-d`] = hex(DARK[i]);
+    out[`--c-${n}-dd`] = hex(mix(DARK[i], 0x000000, 0.25));
+  });
+  return out;
+}
+
 let symbols = false;
 /** Colour-blind mode: each colour's symbol is drawn on bags, carts and barriers. */
 export const symbolsOn = () => symbols;

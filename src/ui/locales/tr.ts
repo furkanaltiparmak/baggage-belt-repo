@@ -346,7 +346,7 @@ export const strings = {
   doubleShort: "2 katı al",
   rescueTitle: "Serin bozulmak üzere",
   rescueDays: "{n} gün",
-  rescueText: "{n} günlük serin bitmek üzere. Kurtar?",
+  rescueText: "{n} günlük serin yarın sıfırlanacak. Kurtar?",
   rescueAd: "Seriyi kurtar",
   rescueCoins: "{n} jetonla kurtar",
   rescueRestart: "Baştan başla",

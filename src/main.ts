@@ -9,7 +9,7 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 import Phaser from 'phaser';
 import { IS_ANDROID, IS_NATIVE } from './config.ts';
 import { GameScene, H, W, WarmScene } from './game/GameScene.ts';
-import { setSymbols } from './game/palette.ts';
+import { paletteVars, setSymbols } from './game/palette.ts';
 import { wantLooks } from './game/textures.ts';
 import { outfitOf } from './core/cosmetics.ts';
 import { watchScale } from './ui/scale.ts';
@@ -43,6 +43,8 @@ function gameSize(): [number, number] {
 
 async function boot() {
   watchScale();
+  // The bag colours as CSS variables (palette.ts): the HTML screens use the game's own tones.
+  for (const [k, v] of Object.entries(paletteVars())) document.documentElement.style.setProperty(k, v);
   await loadSave();
   setSymbols(save.colorBlind);
   wantLooks(outfitOf(save, (id) => save.owned.includes(id)));

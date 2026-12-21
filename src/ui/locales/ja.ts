@@ -347,7 +347,7 @@ export const strings: Dict = {
   doubleShort: "2倍で受け取る",
   rescueTitle: "連続記録がピンチ",
   rescueDays: "{n}日",
-  rescueText: "{n}日連続の記録がピンチです。守りますか？",
+  rescueText: "{n}日連続の記録は明日リセットされます。守りますか？",
   rescueAd: "記録を守る",
   rescueCoins: "コイン{n}枚で守る",
   rescueRestart: "最初から",

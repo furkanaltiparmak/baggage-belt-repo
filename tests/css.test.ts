@@ -5,6 +5,7 @@
 // Run: node --experimental-strip-types tests/css.test.ts (part of `npm test`).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { paletteVars } from '../src/game/palette.ts';
 
 /** Classes with no rule of their own on purpose: script hooks, or styled through a parent or an attribute. */
 const HOOKS = new Set([
@@ -44,6 +45,15 @@ for (const h of HOOKS) {
 }
 // The weekly challenge's grid (1.2.0 look).
 for (const c of ['lvcity', 'lvgrid', 'lv', 'lvst', 'x2']) if (!styled.has(c)) { failures++; console.log(`FAIL challenge grid: .${c} has no rule`); }
+
+// Bag-palette variables (palette.ts paletteVars, set on :root by main.ts): every --c-* the sheet reads exists,
+// and the challenge grid and the open booster bubble take their colours from them, never a hex of their own.
+const vars = paletteVars();
+const sheet = readFileSync('src/style.css', 'utf8');
+for (const m of sheet.matchAll(/var\((--c-[\w-]+)/g)) if (!(m[1] in vars)) { failures++; console.log(`FAIL ${m[1]} is not made by paletteVars`); }
+for (const rule of sheet.match(/^(?:\.chal \.lv[^{]*|#boosters\.open \.bubble[^{]*)\{[^}]*\}/gm) ?? []) {
+  if (/#[0-9a-fA-F]{3,8}\b/.test(rule)) { failures++; console.log(`FAIL hard-coded colour, use the palette: ${rule.slice(0, 80)}`); }
+}
 
 console.log(`css: ${used.size} classes, ${failures} failures`);
 if (failures) process.exit(1);

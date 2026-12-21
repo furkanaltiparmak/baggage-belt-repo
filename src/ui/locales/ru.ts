@@ -348,7 +348,7 @@ export const strings: Dict = {
   doubleShort: "Забрать ×2",
   rescueTitle: "Серия под угрозой",
   rescueDays: "Дней: {n}",
-  rescueText: "Серия ({n} дн.) под угрозой. Спасти?",
+  rescueText: "Серия ({n} дн.) сбросится завтра. Спасти?",
   rescueAd: "Спасти серию",
   rescueCoins: "Спасти за монеты: {n}",
   rescueRestart: "Заново",

@@ -347,7 +347,7 @@ export const strings: Dict = {
   doubleShort: "Get 2×",
   rescueTitle: "Streak at risk",
   rescueDays: "{n} days",
-  rescueText: "Your {n}-day streak is about to end. Save it?",
+  rescueText: "Your {n}-day streak resets tomorrow. Save it?",
   rescueAd: "Save streak",
   rescueCoins: "Save for {n} coins",
   rescueRestart: "Start over",

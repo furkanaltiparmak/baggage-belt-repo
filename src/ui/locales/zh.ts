@@ -348,7 +348,7 @@ export const strings: Dict = {
   doubleShort: "领取2倍",
   rescueTitle: "连胜即将中断",
   rescueDays: "{n}天",
-  rescueText: "你的{n}天连胜快断了。要挽救吗？",
+  rescueText: "你的{n}天连胜明天会清零。要挽救吗？",
   rescueAd: "挽救连胜",
   rescueCoins: "{n}金币挽救",
   rescueRestart: "重新开始",

@@ -3350,6 +3350,8 @@ function showRescue() {
     ${r.coins ? `<button class="btn ${r.ad ? 'light' : 'green'}" data-a="coins" ${save.coins < r.price ? 'disabled' : ''}>${icon.coin}${esc(t('rescueCoins', { n: num(r.price) }))}</button>` : ''}
     <button class="link u" data-a="restart">${esc(t('rescueRestart'))}</button>`, true, undefined, 'sheet', { cls: 'rescue12' });
   fitText(m.el, 'h2');
+  // Japanese and Chinese: the line may break only between phrases ("守りますか" stays whole).
+  cjkBreaks(m.el, '.rtext');
   const saved = () => {
     sfx.star(2);
     haptic.success();
