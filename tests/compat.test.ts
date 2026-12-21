@@ -76,5 +76,19 @@ ok('release-check runs the bundle check', /compatIssues\(t\)/.test(readFileSync(
   for (const l of ['en', 'tr', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl', 'ar']) ok(`error page in ${l}`, new RegExp(`\\n    '?${l}'?: \\[`).test(js));
 }
 
+// Privacy and support (1.3.0): the studio site under /tug-tag/; the old addresses (1.2.0's links, the App Store
+// field) send there. No github.io left in the game.
+{
+  const P = 'https://sixfinstudio.com/tug-tag/privacy/', S = 'https://sixfinstudio.com/tug-tag/support/';
+  const config = readFileSync('src/config.ts', 'utf8');
+  ok('config: privacy and support on /tug-tag/', config.includes(`?? '${P}'`) && config.includes(`?? '${S}'`) && !/github\.io/.test(config));
+  const st = readFileSync('.env.staging', 'utf8');
+  ok('.env.staging: privacy and support on /tug-tag/', st.includes(`VITE_PRIVACY_URL=${P}`) && st.includes(`VITE_SUPPORT_URL=${S}`));
+  ok('the policy on /tug-tag/privacy/ is the current one', readFileSync('studio-site/tug-tag/privacy/index.html', 'utf8') === readFileSync('docs/privacy.html', 'utf8'));
+  ok('the support page exists in 11 languages', (readFileSync('studio-site/tug-tag/support/index.html', 'utf8').match(/<section lang=/g) ?? []).length === 11);
+  for (const [f, to] of [['studio-site/baggage-belt/privacy/index.html', P], ['studio-site/baggage-belt/support/index.html', S], ['site/privacy.html', P], ['site/support.html', S]] as const)
+    ok(`${f} sends to ${to}`, readFileSync(f, 'utf8').includes(`<meta http-equiv="refresh" content="0; url=${to}">`));
+}
+
 console.log(`compat: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);

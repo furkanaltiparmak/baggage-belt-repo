@@ -68,6 +68,10 @@ function checkDist(kind: string | undefined) {
     if (liveHost && !found(liveHost).length) issues.push(`Canlı panel adresi (${liveHost}) yapıda yok`);
     if (![...pubs].some((p) => p !== TEST_PUB)) issues.push('Gerçek reklam birimleri yapıda yok');
   }
+  // Privacy and support pages (1.3.0): on the studio site, never the old GitHub Pages address.
+  bad('Eski github.io adresi', found(/github\.io/));
+  for (const [what, url] of [['Gizlilik', 'https://sixfinstudio.com/tug-tag/privacy/'], ['Destek', 'https://sixfinstudio.com/tug-tag/support/']])
+    if (!found(url).length) issues.push(`${what} sayfası adresi (${url}) yapıda yok`);
   // iOS 15 and Android's WebView: no syntax or built-in API they lack (scripts/compat.ts).
   for (const [f, t] of text) if (/\.m?js$/.test(f)) for (const why of compatIssues(t)) issues.push(`iOS 15 / Chrome 80'de yok: ${why} — ${f}`);
   if (issues.length) {
@@ -90,6 +94,7 @@ for (const k of ['VITE_PRIVACY_URL', 'VITE_SUPPORT_URL']) {
   // .env.production wins; otherwise the default written in src/config.ts.
   const v = val(k) || (config.match(new RegExp(`${k} as string \\| undefined\\) \\?\\? '([^']+)'`))?.[1] ?? '');
   if (!/^https:\/\//.test(v) || /example/.test(v)) issues.push(`${k}: herkese açık gerçek bir https adresi değil`);
+  else if (!v.startsWith('https://sixfinstudio.com/')) issues.push(`${k}: sixfinstudio.com adresi değil (github.io artık yok)`);
 }
 const analytics = val('VITE_ANALYTICS_URL');
 if (analytics && /your-service|your-account|example/.test(analytics)) issues.push('VITE_ANALYTICS_URL: yer tutucu adres (boş bırakılabilir ya da gerçek Worker adresi girilmeli)');
