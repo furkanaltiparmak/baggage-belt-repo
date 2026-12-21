@@ -90,8 +90,8 @@ export const shopId = (id: string) => {
   return k === 'rescue2' || k === 'noadsplus' || k === 'starter' ? k : id.split('.').slice(-2).join('.');
 };
 
-export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/privacy.html';
-export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://furkanaltiparmak.github.io/baggage-belt/support.html';
+export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefined) ?? 'https://sixfinstudio.com/tug-tag/privacy/';
+export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://sixfinstudio.com/tug-tag/support/';
 
 /**
  * Where anonymous gameplay events are posted (server/railway on Railway, see docs/ANALYTICS.md). Live
