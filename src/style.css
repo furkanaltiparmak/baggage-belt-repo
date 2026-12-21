@@ -238,6 +238,23 @@ svg { width: 1em; height: 1em; flex: none; }
 .seg button.on { background: var(--sign); color: var(--ink); }
 
 /* ---------- level map ---------- */
+/* Level grid of the weekly challenge (1.2.0, unchanged; the Levels screen moved to the road in 1.3.0). */
+.lvcity { border-radius: var(--r-l); padding: calc(12 * var(--p)); margin-bottom: calc(14 * var(--p)); background: var(--panel); }
+.lvcity header { display: flex; justify-content: space-between; align-items: center; padding: 0 calc(2 * var(--p)) calc(10 * var(--p)); font-family: var(--cond); font-weight: 700; text-transform: uppercase; }
+.lvcity header b { font-size: 1.35em; letter-spacing: .05em; }
+.lvcity header span { display: flex; align-items: center; gap: calc(4 * var(--p)); font-size: 1.1em; color: var(--sign); }
+.lvcity.closed { opacity: .55; }
+.lvgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(8 * var(--p)); }
+.lv { position: relative; aspect-ratio: 1; border-radius: var(--r-m); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--p));
+  background: var(--panel-2); color: var(--text); transition: transform .15s var(--out); }
+.lv:active { transform: scale(.92); }
+.lv b { font-family: var(--cond); font-weight: 700; font-size: 1.5em; line-height: 1; }
+.lv.done { background: #2C3A52; }
+.lv.hard:not(.locked), .lv.super:not(.locked) { box-shadow: inset 0 0 0 calc(2 * var(--p)) var(--red); }
+.lv.finale:not(.locked) { box-shadow: inset 0 0 0 calc(2 * var(--p)) var(--sign); }
+.lv.current { background: var(--sign); color: var(--ink); box-shadow: 0 calc(3 * var(--p)) 0 var(--sign-d); }
+.lv.locked { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 calc(1 * var(--p)) var(--line); }
+.lv .lk { position: absolute; top: calc(4 * var(--p)); right: calc(5 * var(--p)); font-size: .7em; }
 .lvst { display: flex; gap: calc(1 * var(--p)); }
 .lvst:empty { display: none; }
 .lvst i { font-size: .75em; display: grid; filter: grayscale(1) brightness(.7); opacity: .55; }
@@ -762,6 +779,7 @@ svg { width: 1em; height: 1em; flex: none; }
 .chalmeta { grid-column: 1 / -1; display: flex; justify-content: space-between; font-weight: 700; font-size: .9em; color: var(--muted); }
 .chalmeta span:last-child { display: inline-flex; align-items: center; gap: calc(4 * var(--p)); }
 .chalmeta .got { color: #43D693; }
+.lv .x2 { position: absolute; top: calc(3 * var(--p)); left: calc(5 * var(--p)); font-style: normal; font-size: .7em; font-weight: 700; color: #43D693; }
 .flt.chal .no { background: #5B4A8A; color: #fff; }
 
 /* ---------- announcement and update cards ---------- */
