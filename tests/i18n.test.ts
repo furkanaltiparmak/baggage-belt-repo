@@ -1,4 +1,4 @@
-// Plural forms of the 11 locales (src/ui/locales/*.ts `plurals`): each form keeps its string's {vars},
+// Plural forms of the 16 locales (src/ui/locales/*.ts `plurals`): each form keeps its string's {vars},
 // uses only the language's own plural categories, and "1 day" / "2 days" come out right.
 // Run: node --experimental-strip-types tests/i18n.test.ts (part of `npm test`).
 import type { Dict, Plurals } from '../src/ui/locales/tr.ts';
@@ -26,7 +26,10 @@ for (const lang of LANGS) {
     ok(`${lang}.${key} counts {n}`, base.includes('{n}'));
     for (const [cat, text] of Object.entries(forms!)) {
       ok(`${lang}.${key}.${cat} is a ${lang} category`, cats.includes(cat));
-      ok(`${lang}.${key}.${cat} keeps the vars`, vars(text!) === vars(base));
+      // Arabic one/two are words ("عملة واحدة", "عملتان"): only {n} may go; the other vars stay.
+      const wordy = lang === 'ar' && (cat === 'one' || cat === 'two');
+      ok(`${lang}.${key}.${cat} keeps the vars`, wordy ? vars(text!) === vars(base.replace('{n}', '')) : vars(text!) === vars(base));
+      if (wordy) ok(`${lang}.${key}.${cat} in words, no digit`, !text!.includes('{n}') && !/\d(?!\s*نجوم)/.test(text!.replace(/\{\w+\}/g, '')));
     }
   }
   // Every locale has every English key, with the same {vars}; 40 cities and 18 board destinations (1.3.0 added five).
@@ -105,6 +108,19 @@ for (const lang of LANGS) {
   ok('specs: 16 slots each', names.every((n) => n.length === 16));
   ok('specs: every card has its Arabic and zh-Hant name', names.every((n) => n[15] && n[14]));
   ok('specs: Ölüdeniz is not the Dead Sea', !names.some((n) => n[0] === 'Ölüdeniz' && n[10] === '死海'));
+}
+
+// Arabic 1 and 2 (Intl one/two): natural words, never "2 عملة".
+{
+  const ar = (await import('../src/ui/locales/ar.ts')) as { strings: Dict; plurals: Plurals };
+  const f = (key: keyof Dict, n: number) => pick(ar.strings, ar.plurals, 'ar', key, n).replace('{n}', String(n));
+  ok('ar 1 coin: عملة واحدة', f('coinPack', 1) === 'عملة واحدة');
+  ok('ar 2 coins: عملتان', f('coinPack', 2) === 'عملتان');
+  ok('ar 2 days left: بقي يومان', f('daysLeft', 2) === 'بقي يومان');
+  ok('ar 1 bag: حقيبة واحدة', f('bagsLeft', 1) === 'حقيبة واحدة');
+  ok('ar 2 more stars (object): نجمتين', f('needStars', 2).includes('نجمتين'));
+  ok('ar 3 coins still with the number', f('coinPack', 3) === '3 عملات');
+  ok('ar every counted key has one and two', Object.values(ar.plurals).every((x) => x?.one && x?.two));
 }
 
 console.log(`i18n: ${checks} checks, ${failures} failures`);
