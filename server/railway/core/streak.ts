@@ -2,7 +2,7 @@
  * Daily streak, daily ticket, the 7th-day chest and personal records (1.2.0): the rules only, no
  * storage and no screens, so they can be tested on their own (tests/streak.test.ts). The numbers
  * (ticket rewards, chest tiers, rescue) come from the panel through services/live12.ts.
- * See docs/tasarim-seri-ve-gunun-bulmacasi.md.
+ * See docs/tasarim/seri-ve-bulmaca.md.
  *
  * Days are whole local calendar days, numbered (days since 1 Jan 1970 of the device's own date),
  * so "yesterday" is simply day - 1, whatever the time zone or daylight saving does.

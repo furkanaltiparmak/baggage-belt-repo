@@ -1,6 +1,6 @@
 // Page layout for the admin panel: login, a sidebar with every section, tables, small charts.
 // Same look as the game ("Gece Apronu"): asphalt, signage yellow, Barlow.
-// Shared pieces (docs/design/panel-yenileme.md, part 3): toast, confirm window, save bar, tabs,
+// Shared pieces (docs/panel/yenileme.md, part 3): toast, confirm window, save bar, tabs,
 // badges, setting rows, number + unit, empty state, danger zone, filter bar, tables that turn
 // into cards on a phone. Pages call these instead of writing their own HTML for them.
 import { NAV_GROUPS, PHONE_TABS } from './terms.js';

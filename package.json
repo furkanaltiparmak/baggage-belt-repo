@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "node -e \"console.error('Hangi yapı? npm run build:test (TestFlight / Play test: test paneli, test reklamları) ya da npm run build:prod (mağaza: canlı panel, gerçek reklamlar). Bkz. docs/RELEASE.md'); process.exit(1)\"",
+    "build": "node -e \"console.error('Hangi yapı? npm run build:test (TestFlight / Play test: test paneli, test reklamları) ya da npm run build:prod (mağaza: canlı panel, gerçek reklamlar). Bkz. docs/yayin/surum-cikarma.md'); process.exit(1)\"",
     "build:test": "tsc --noEmit && vite build --mode staging && node --experimental-strip-types --no-warnings scripts/release-check.ts --dist test",
     "build:prod": "tsc --noEmit && vite build --mode production && node --experimental-strip-types --no-warnings scripts/release-check.ts --dist live",
     "preview": "vite preview",

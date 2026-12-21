@@ -893,7 +893,7 @@ svg { width: 1em; height: 1em; flex: none; }
 
 /* =====================================================================
    1.2.0: daily streak, daily ticket and chest, streak rescue, daily puzzle,
-   personal records (docs/tasarim-seri-ve-gunun-bulmacasi.md). Nothing here
+   personal records (docs/tasarim/seri-ve-bulmaca.md). Nothing here
    loops: the puzzle row's clock changes its text once a minute, the gift's
    bob is the menus' cue (a few rounds, again every 20 s), the chest's rays
    and lid play once.

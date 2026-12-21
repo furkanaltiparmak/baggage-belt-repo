@@ -4,7 +4,7 @@ import { liveSettings } from './remoteLevels.ts';
 
 /**
  * Every number of the 1.2.0 features (daily streak and ticket, the 7th-day chest, the streak
- * rescue, the daily puzzle, records) read from the panel in this one place, as docs/SERI-BULMACA.md
+ * rescue, the daily puzzle, records) read from the panel in this one place, as docs/panel/seri-ve-bulmaca.md
  * defines them (`streak`, `daily`, `records` in /levels.json). Nothing about them is fixed in the
  * game: DEFAULTS below are the panel's own first values, used only while the panel's answer is
  * missing or broken. Each field is checked on its own, so one bad value falls back alone.

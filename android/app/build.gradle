@@ -67,10 +67,10 @@ dependencies {
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 
-    // Install source, once per install (BBAttrPlugin, docs/GELIR-OLCUM.md section 3).
+    // Install source, once per install (BBAttrPlugin, docs/gelir/olcum.md section 3).
     implementation 'com.android.installreferrer:installreferrer:2.2'
 
-    // AdMob mediation partners for rewarded and interstitial (docs/GELIR-OLCUM.md section 6).
+    // AdMob mediation partners for rewarded and interstitial (docs/gelir/olcum.md section 6).
     // Which network serves is chosen by the mediation groups in AdMob; no code calls them. These
     // are the newest adapters built against play-services-ads 25.4.0, the version the AdMob plugin
     // uses today: the next ones need 25.5.0 and would raise the Google Mobile Ads SDK with them.

@@ -15,7 +15,7 @@ import { track } from './analytics.ts';
 import { netName } from '../core/revenue.ts';
 
 /**
- * Ads policy (also in docs/COMPLIANCE.md):
+ * Ads policy (also in docs/yayin/uyumluluk.md):
  * - Rewarded ads are always the player's choice, shown only after they tap a button that says so.
  * - Interstitials only between levels, after a win, never during play, never in the first levels,
  *   at most one per two wins and two minutes. "Remove ads" turns them off for good.
@@ -203,7 +203,7 @@ export async function showPrivacyOptions() {
   if (can !== null) canRequest = sdkStarted && can;
 }
 
-// ---------------------------------------------------------------- ad revenue (1.2.0, docs/GELIR-OLCUM.md Bölüm 4)
+// ---------------------------------------------------------------- ad revenue (1.2.0, docs/gelir/olcum.md Bölüm 4)
 
 /** What the ad on screen is for: set as it is shown, read when AdMob reports what it earned. */
 let shown: { fmt: 'rew' | 'int'; place: string; lv: number } = { fmt: 'rew', place: '', lv: 0 };

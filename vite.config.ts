@@ -15,7 +15,7 @@ const num = (file: string, re: RegExp) => {
 };
 const builds = { ios: num('./scripts/ios-setup.py', /^BUILD_NUMBER = (\d+)/m), android: num('./android/app/build.gradle', /^\s*versionCode (\d+)/m) };
 
-// Two app builds (docs/RELEASE.md): npm run build:test (--mode staging, .env.staging) and npm run build:prod
+// Two app builds (docs/yayin/surum-cikarma.md): npm run build:test (--mode staging, .env.staging) and npm run build:prod
 // (--mode production, .env.production). A build whose .env file points the wrong way stops here, before
 // anything is written; scripts/release-check.ts --dist then checks the finished bundle as well.
 const TEST_AD = 'ca-app-pub-3940256099942544/';
@@ -31,7 +31,7 @@ function checkEnv(mode: string) {
     for (const k of AD_KEYS) if (!(env[k] ?? '').startsWith(TEST_AD)) bad.push(`${k}: Google test birimi değil`);
     if (!/^https:\/\/.*staging.*\/e$/.test(panel)) bad.push('VITE_ANALYTICS_URL: test panelinin /e adresi değil');
   } else return;
-  if (bad.length) throw new Error(`.env.${mode} bu yapıya uymuyor:\n • ${bad.join('\n • ')}\nBkz. docs/RELEASE.md`);
+  if (bad.length) throw new Error(`.env.${mode} bu yapıya uymuyor:\n • ${bad.join('\n • ')}\nBkz. docs/yayin/surum-cikarma.md`);
 }
 
 export default defineConfig(({ command, mode }) => {

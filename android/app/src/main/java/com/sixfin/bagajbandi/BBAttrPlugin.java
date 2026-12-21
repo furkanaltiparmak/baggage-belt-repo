@@ -15,7 +15,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Where the install came from (docs/GELIR-OLCUM.md, section 3), with the same JS name as the
+ * Where the install came from (docs/gelir/olcum.md, section 3), with the same JS name as the
  * iOS plugin (AdServices token there). The Play Install Referrer library
  * gives the referrer text of the Play link and the click and install times (seconds). No
  * advertising ID or other identifier is read. When Play cannot be reached (no Play Store,

@@ -3,7 +3,7 @@
 from PIL import Image, ImageDraw, ImageFilter
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / 'docs' / 'review'
+OUT = Path(__file__).resolve().parent.parent / 'docs' / 'magaza' / 'inceleme'
 N, S = 1024, 2
 n = N * S
 
@@ -36,9 +36,9 @@ def pile(img, count):
 def save(img, name):
     img.convert('RGB').resize((N, N), Image.LANCZOS).save(OUT / name)
 
-save(pile(base((255, 190, 60)), 1), 'promo-coins-small.png')
-save(pile(base((255, 170, 50)), 3), 'promo-coins-medium.png')
-save(pile(base((255, 150, 40)), 6), 'promo-coins-large.png')
+save(pile(base((255, 190, 60)), 1), 'tanitim-coins-small.png')
+save(pile(base((255, 170, 50)), 3), 'tanitim-coins-medium.png')
+save(pile(base((255, 150, 40)), 6), 'tanitim-coins-large.png')
 
 # Rescue: a dock with a big plus and a coin
 img = base((255, 120, 60)); d = ImageDraw.Draw(img)
@@ -52,7 +52,7 @@ cx, cy, a, b = n / 2, n * .48, n * .12, n * .035
 d.rounded_rectangle([cx - a, cy - b, cx + a, cy + b], radius=int(b), fill=(255, 255, 255))
 d.rounded_rectangle([cx - b, cy - a, cx + b, cy + a], radius=int(b), fill=(255, 255, 255))
 coin(d, n * .72, n * .7, n * .09)
-save(img, 'promo-rescue.png')
+save(img, 'tanitim-rescue.png')
 
 # Remove ads: a screen with a play mark, crossed out
 img = base((155, 85, 255)); d = ImageDraw.Draw(img)
@@ -63,5 +63,5 @@ d.polygon([(n * .45, n * .42), (n * .45, n * .58), (n * .59, n * .5)], fill=(255
 w = int(n * .055)
 d.line([(n * .2, n * .24), (n * .8, n * .76)], fill=(15, 18, 54), width=w + int(n * .03))
 d.line([(n * .2, n * .24), (n * .8, n * .76)], fill=(255, 77, 106), width=w)
-save(img, 'promo-noads.png')
+save(img, 'tanitim-noads.png')
 print('written to', OUT)

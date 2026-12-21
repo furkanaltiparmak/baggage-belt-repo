@@ -327,7 +327,7 @@ export const strings: Dict = {
   chalLevelN: "Level {k}",
   chalAllDone: "Semua selesai! Yang baru segera hadir.",
   chalNext: "Level berikutnya",
-  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim-seri-ve-gunun-bulmacasi.md)
+  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim/seri-ve-bulmaca.md)
   streakDays: "Menang {n} hari beruntun",
   streakNone: "Belum menang hari ini",
   streakA11y: "Hadiah harian, beruntun {n} hari",

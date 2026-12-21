@@ -1,4 +1,4 @@
-// Win celebrations of the 1.2.0 cosmetics set (docs/design/kozmetik-seti.md, "Kutlamalar"), from the
+// Win celebrations of the 1.2.0 cosmetics set (docs/tasarim/kozmetik-seti.md, "Kutlamalar"), from the
 // design prototype: fireworks over a skyline, a boarding pass, a rain of luggage tags. Drawn in the win
 // modal's `.cfall` box while the game loop sleeps; each stops by itself (the fireworks' canvas loop
 // ends at 3.7 s, the CSS ones are cleared with the box). Buttons stay tappable throughout.

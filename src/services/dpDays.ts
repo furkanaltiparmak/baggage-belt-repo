@@ -3,7 +3,7 @@ import type { Packed } from '../core/pack.ts';
 import { dayNum, isoDay } from '../core/streak.ts';
 
 /**
- * The daily puzzles kept on the device (docs/SERI-BULMACA.md, "Cihazın saklaması ve dph"). Every
+ * The daily puzzles kept on the device (docs/panel/seri-ve-bulmaca.md, "Cihazın saklaması ve dph"). Every
  * /levels.json answer lists the days of its window with their `rev`; a day comes with its level only
  * when it is new to the device or changed in the panel (`dph` tells the server what is here). Days
  * older than a week are dropped. No imports from remoteLevels, so it can feed this store.

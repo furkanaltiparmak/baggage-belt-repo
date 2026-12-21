@@ -101,7 +101,7 @@ export async function notifyForGame(db) {
     on: true,
     daily: n.daily.on ? { hour: n.daily.hour, texts: n.daily.texts } : undefined,
     missed: n.missed.on ? { days: n.missed.days, hour: n.missed.hour, texts: n.missed.texts } : undefined,
-    // 1.2 (docs/SERI-BULMACA.md): older versions ignore these.
+    // 1.2 (docs/panel/seri-ve-bulmaca.md): older versions ignore these.
     puzzle: { texts: n.puzzle.texts },
     streak: { on: n.streak.on, hour: n.streak.hour, min: n.streak.min, texts: n.streak.texts },
   };

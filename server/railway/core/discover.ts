@@ -1,4 +1,4 @@
-// How players find the cosmetics (docs/design/kozmetik-seti.md, "Keşif"): the panel's `shop.discover`
+// How players find the cosmetics (docs/tasarim/kozmetik-seti.md, "Keşif"): the panel's `shop.discover`
 // settings and the small rules behind them, kept free of the UI so they can be tested under Node.
 // Each feature is read on its own. 1.2.0: all five are on by default; only an explicit `on: false` turns
 // one off, and a missing or broken setting falls back to its default.

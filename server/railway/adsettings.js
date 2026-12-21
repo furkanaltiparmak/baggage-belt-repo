@@ -8,7 +8,7 @@ import { HELP_PACK_TITLE } from './terms.js';
 export const AD_DEFAULTS = { on: true, from: 8, every: 2, gap: 120 };
 export const AD_LIMITS = { from: [1, 500], every: [1, 20], gap: [0, 3600] };
 /**
- * Continue with an ad on the fail card (1.2.0, docs/GELIR-OLCUM.md section 2): from which level, and at
+ * Continue with an ad on the fail card (1.2.0, docs/gelir/olcum.md section 2): from which level, and at
  * most how many times in one attempt (0 = never). Sent as ads.cont; 1.1.0 ignores it.
  */
 export const CONT_DEFAULTS = { from: 1, max: 2 };

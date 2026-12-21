@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 /**
  * Store and ad identifiers. Real ad units are only in the live build (.env.production); test and
  * development builds use Google's test units, so real ads are never clicked while testing
- * (see docs/RELEASE.md).
+ * (see docs/yayin/surum-cikarma.md).
  */
 export const IS_NATIVE = Capacitor.isNativePlatform();
 /** 'ios', 'android' or 'web' (the browser preview). */
@@ -27,7 +27,7 @@ export const APP_VERSION_FULL = appBuild ? `${baseVersion}-b${appBuild}` : baseV
 /**
  * Which build this is. 'live' (npm run build:prod, reads .env.production): store release, live panel,
  * real ads. 'test' (npm run build:test, reads .env.staging): TestFlight and Play testing tracks, the
- * test panel, Google's test ads, a small TEST label. 'dev': npm run dev. See docs/RELEASE.md.
+ * test panel, Google's test ads, a small TEST label. 'dev': npm run dev. See docs/yayin/surum-cikarma.md.
  * import.meta.env.MODE is written into the bundle as a literal, so a live bundle carries no test code.
  */
 export const BUILD_KIND: 'live' | 'test' | 'dev' = IS_DEV ? 'dev' : import.meta.env.MODE === 'staging' ? 'test' : 'live';
@@ -70,7 +70,7 @@ export const PRODUCTS: ProductDef[] = [
   // 1.1.0's rescue pack: no longer offered, kept so a purchase left half-done is still delivered.
   { id: `${BUNDLE_ID}.rescue`, kind: 'rescue', coins: 1000, boosters: 1, consumable: true, fallbackPrice: '$2.99' },
   { id: `${BUNDLE_ID}.noads`, kind: 'noads', coins: 0, boosters: 0, consumable: false, fallbackPrice: '$5.99' },
-  // 1.2.0 (docs/GELIR-OLCUM.md): the fail card's rescue pack, and "no ads plus" (coins and boosters once, see iap.ts).
+  // 1.2.0 (docs/gelir/olcum.md): the fail card's rescue pack, and "no ads plus" (coins and boosters once, see iap.ts).
   { id: `${BUNDLE_ID}.rescue2`, kind: 'rescue', coins: 3000, boosters: 3, consumable: true, fallbackPrice: '$4.99' },
   { id: `${BUNDLE_ID}.noadsplus`, kind: 'noadsplus', coins: 4000, boosters: 4, consumable: false, fallbackPrice: '$8.99' },
   // 1.3.0: the starter pack (core/starter.ts): a one-time offer after level 15, 2500 coins, 3 of each booster and a
@@ -94,7 +94,7 @@ export const PRIVACY_URL = (import.meta.env.VITE_PRIVACY_URL as string | undefin
 export const SUPPORT_URL = (import.meta.env.VITE_SUPPORT_URL as string | undefined) ?? 'https://sixfinstudio.com/tug-tag/support/';
 
 /**
- * Where anonymous gameplay events are posted (server/railway on Railway, see docs/ANALYTICS.md). Live
+ * Where anonymous gameplay events are posted (server/railway on Railway, see docs/gelir/analitik.md). Live
  * builds use the live panel, test builds the test panel (.env.staging). The browser preview (npm run dev)
  * sends nothing unless VITE_ANALYTICS_URL is set, so test play does not mix with players' data. Do not
  * change the live address after release: older versions keep using it.
@@ -113,7 +113,7 @@ export const ECONOMY = {
   startCoins: 200,
   /**
    * Coins for winning with 3 stars; 1 and 2 stars pay a third and two thirds of it. Kept tight on
-   * purpose (docs/ECONOMY.md): play is unlimited, so coins only buy convenience, and the rewarded
+   * purpose (docs/oyun/ekonomi.md): play is unlimited, so coins only buy convenience, and the rewarded
    * ads ("2x", continue, +1 booster) are the generous way to get help.
    */
   winCoins: { easy: 15, normal: 18, hard: 30, super: 45 },

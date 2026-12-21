@@ -1,4 +1,4 @@
-// Revenue and install source (1.2.0, docs/GELIR-OLCUM.md sections 3, 4, 5 and 8).
+// Revenue and install source (1.2.0, docs/gelir/olcum.md sections 3, 4, 5 and 8).
 //
 // The game sends three new events to /e: `attr` (once per install: Apple Search Ads fields or the
 // Play install referrer), `ad_rev` (estimated revenue of one ad impression) and `err` (uncaught
@@ -112,7 +112,7 @@ export function cleanEvent(name, rest) {
 
 /** Starter pack (com.sixfin.bagajbandi.starter, consumable) list price in USD. */
 export const STARTER_USD = 1.99;
-/** List prices in USD (docs/GELIR-OLCUM.md, src/config.ts PRODUCTS): an estimate, before the store's cut. */
+/** List prices in USD (docs/gelir/olcum.md, src/config.ts PRODUCTS): an estimate, before the store's cut. */
 export const PRICES = { 'coins.small': 1.99, 'coins.medium': 4.99, 'coins.large': 9.99, rescue: 2.99, rescue2: 4.99, noads: 5.99, noadsplus: 8.99, starter: STARTER_USD };
 /** Product key from the shop event's id ('rescue', 'coins.small', 'bagajbandi.noads', full ids). */
 export const productKey = (id) => {
@@ -260,7 +260,7 @@ export async function pruneSummaries(run, before) {
 // ---------------------------------------------------------------- pages
 
 const MAX_DAYS = 92;
-/** Where a purchase was made (shop event `place`, docs/GELIR-OLCUM.md). */
+/** Where a purchase was made (shop event `place`, docs/gelir/olcum.md). */
 export const BUY_PLACE = { card: 'Jeton kartı', showcase: 'Vitrin', fail: 'Kaybedince', '': 'belirtilmemiş' };
 export const buyPlaceLabel = (v) => BUY_PLACE[v ?? ''] ?? v;
 const PLAT = { ios: 'iOS', android: 'Android', web: 'Web', '?': '?' };

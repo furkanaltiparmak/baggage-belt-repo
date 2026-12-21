@@ -95,7 +95,7 @@ export const LEGACY_THEMES = [
 const BY_ID = new Map(CATALOG.map((c) => [c.id, c]));
 
 /**
- * Discovery (1.2.0, docs/KOZMETIK-PANEL.md): how players find themes and effects. Each part is switched
+ * Discovery (1.2.0, docs/panel/kozmetik.md): how players find themes and effects. Each part is switched
  * on and off on its own here; all start on (user decision 2026-12-16). Sent as shop.discover, every field always filled.
  */
 export const DISCOVER_DEFAULTS = {

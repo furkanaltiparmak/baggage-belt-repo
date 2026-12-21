@@ -43,7 +43,7 @@ export type EventName =
   | 'streak'
   | 'dp'
   | 'record'
-  // 1.2.0 revenue and measurement (docs/GELIR-OLCUM.md): install source once per install, each ad's estimated earnings, JS errors.
+  // 1.2.0 revenue and measurement (docs/gelir/olcum.md): install source once per install, each ad's estimated earnings, JS errors.
   | 'attr'
   | 'ad_rev'
   | 'err';

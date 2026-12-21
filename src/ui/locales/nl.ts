@@ -327,7 +327,7 @@ export const strings: Dict = {
   chalLevelN: "Level {k}",
   chalAllDone: "Alles klaar! Binnenkort komt er een nieuwe.",
   chalNext: "Volgend level",
-  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim-seri-ve-gunun-bulmacasi.md)
+  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim/seri-ve-bulmaca.md)
   streakDays: "{n} dagen op rij gewonnen",
   streakNone: "Vandaag nog niet gewonnen",
   streakA11y: "Dagelijkse beloning, reeks van {n} dagen",

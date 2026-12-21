@@ -2,7 +2,7 @@ import Foundation
 import Capacitor
 import AdServices
 
-/// Install source (docs/GELIR-OLCUM.md, section 3): Apple's AdServices attribution token. Needs no ATT
+/// Install source (docs/gelir/olcum.md, section 3): Apple's AdServices attribution token. Needs no ATT
 /// permission and reads no identifier. The game sends the token to Apple itself, once per install.
 /// When no token can be made (simulator, old system, any error) `get()` answers `{}`: it never fails.
 @objc(BBAttrPlugin)

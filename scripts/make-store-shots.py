@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """App Store screenshots (6.9", 1320x2868): a caption over each raw simulator screenshot.
-Raw shots: docs/store-screenshots/raw/*.png (taken on the iPhone 17 Pro Max simulator)."""
+Raw shots: docs/magaza/ekran-goruntuleri/ham/*.png (taken on the iPhone 17 Pro Max simulator)."""
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from pathlib import Path
 

@@ -3,7 +3,7 @@ import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/700.css';
-// Arabic letters (1.3.0): Cairo 600/700, Arabic subset only (~14 KB each); OFL 1.1, docs/licenses/Cairo-OFL.txt.
+// Arabic letters (1.3.0): Cairo 600/700, Arabic subset only (~14 KB each); OFL 1.1, docs/lisanslar/Cairo-OFL.txt.
 import '@fontsource/cairo/arabic-600.css';
 import '@fontsource/cairo/arabic-700.css';
 import { App } from '@capacitor/app';

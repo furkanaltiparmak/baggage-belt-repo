@@ -1,5 +1,5 @@
 // Daily streak and the daily puzzle (1.2.0): the streak settings ("Günlük seri" page) and the puzzle
-// calendar, list, settings and summary ("Günün bulmacası" page, in tabs). Contract with the game: docs/SERI-BULMACA.md.
+// calendar, list, settings and summary ("Günün bulmacası" page, in tabs). Contract with the game: docs/panel/seri-ve-bulmaca.md.
 //   - Settings live in app_settings ('streak', 'daily', 'records'); every number the game uses comes from here.
 //   - One puzzle per calendar day (daily_puzzles), made in the background by the level worker with a
 //     tier, a judge bot, a multiplier and a level number, like the city levels. Players never wait.

@@ -258,7 +258,7 @@ export const CITY_POOL = [
 ];
 
 // Flight-board code per Turkish name (IATA: the city code, else the main or nearest airport; see
-// docs/city-pool.md for which are nearby airports or not sure). Missing: use cityCodeFallback.
+// docs/oyun/durak-havuzu.md for which are nearby airports or not sure). Missing: use cityCodeFallback.
 export const CITY_CODES = {
   "İstanbul": "IST",
   "Paris": "PAR",

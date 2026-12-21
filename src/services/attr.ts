@@ -5,7 +5,7 @@ import { analyticsEnabled, track } from './analytics.ts';
 import { commit, save } from './save.ts';
 
 /**
- * Where this install came from, sent once per install as the `attr` event (docs/GELIR-OLCUM.md
+ * Where this install came from, sent once per install as the `attr` event (docs/gelir/olcum.md
  * Bölüm 3). No identifier is collected: on iOS the AdServices token goes from the device straight
  * to Apple, and only the campaign fields listed in core/revenue.ts ASA_FIELDS are kept from the
  * answer; on Android, Play's install referrer text and its two times. The native side is the

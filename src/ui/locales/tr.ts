@@ -326,7 +326,7 @@ export const strings = {
   chalLevelN: "Bölüm {k}",
   chalAllDone: "Hepsini bitirdin! Yenisi yakında.",
   chalNext: "Sonraki bölüm",
-  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim-seri-ve-gunun-bulmacasi.md)
+  // 1.2.0: daily streak, daily ticket, 7th-day chest, streak rescue (docs/tasarim/seri-ve-bulmaca.md)
   streakDays: "{n} gündür üst üste kazandın",
   streakNone: "Bugün henüz kazanmadın",
   streakA11y: "Günlük ödül, {n} günlük seri",

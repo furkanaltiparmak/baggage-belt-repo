@@ -8,7 +8,7 @@
 // Each type runs in its own process. Results are deterministic for the same arguments.
 //
 // What the bots are not: real people. The numbers compare types and levels with each other; real
-// pass and quit rates come from the analytics server after release (docs/ANALYTICS.md).
+// pass and quit rates come from the analytics server after release (docs/gelir/analitik.md).
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { CAP, type LevelDef, type Tier } from '../src/core/types.ts';

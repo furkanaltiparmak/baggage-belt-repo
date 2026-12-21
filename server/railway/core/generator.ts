@@ -27,7 +27,7 @@ export type Mech = 'diag' | 'barrier' | 'long' | 'train' | 'spin' | 'fog' | 'gat
 export const POOL: Mech[] = ['diag', 'barrier', 'long', 'train', 'spin', 'fog', 'gate'];
 
 /**
- * First level of every kind of cart and obstacle (docs/DIFFICULTY.md). That level shows it alone,
+ * First level of every kind of cart and obstacle (docs/oyun/zorluk.md). That level shows it alone,
  * with its info window; from then on it can turn up in any level, mixed with the others.
  * Mini carts, vans, hidden carts and customs locks are common once introduced.
  */

@@ -8,7 +8,7 @@
 //             prove win and avoids moves it can prove lose
 //
 // Each bot has dock and belt limits: the range of level settings where it can be held to the tier
-// targets (from a test of 100 shipped levels, 25 per tier, docs/DIFFICULTY.md).
+// targets (from a test of 100 shipped levels, 25 per tier, docs/oyun/zorluk.md).
 import { Sim } from './sim.ts';
 import { botPlay } from './solver.ts';
 import { CAP, type LevelDef } from './types.ts';

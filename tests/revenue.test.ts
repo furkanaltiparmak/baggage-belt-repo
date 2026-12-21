@@ -1,4 +1,4 @@
-// 1.2.0 revenue and measurement rules (src/core/revenue.ts, docs/GELIR-OLCUM.md).
+// 1.2.0 revenue and measurement rules (src/core/revenue.ts, docs/gelir/olcum.md).
 // Run: node --experimental-strip-types tests/revenue.test.ts (part of `npm test`).
 import {
   asaFields, ATTR_MAX_TRIES, ATTR_WINDOW_MS, attrRetry, CONT_DEFAULT, contAllowed, cutRef, errFields, errNoise, fileOnly,

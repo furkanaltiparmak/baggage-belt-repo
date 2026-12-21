@@ -1,4 +1,4 @@
-// Trails and tap effects of the 1.2.0 cosmetics set (docs/design/kozmetik-seti.md, "İzler", "Dokunma"),
+// Trails and tap effects of the 1.2.0 cosmetics set (docs/tasarim/kozmetik-seti.md, "İzler", "Dokunma"),
 // from the design prototype. Textures are drawn once on canvases; every motion is a short finite tween
 // (the cart is moving or was just tapped, so the game runs at 60 fps then anyway).
 import Phaser from 'phaser';

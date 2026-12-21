@@ -11,7 +11,7 @@ import { isSet, LOOK_PRICES, LOOKS, lookKind, SET_DISCOUNT_DEFAULT, setPrice, ty
  * Reads the settings the panel sends with /levels.json (services/remoteLevels.ts `liveSettings`):
  * update rules, the announcement, notification rules, shop prices and the weekly challenge.
  * Every reader checks the shape and falls back to "nothing" (or built-in prices), so a broken or
- * missing setting can never break the game. See docs/PANEL.md for the field contract.
+ * missing setting can never break the game. See docs/panel/panel.md for the field contract.
  */
 
 /** This app's version without the build number ("1.1.0"). */
@@ -126,7 +126,7 @@ export const CATALOG: { id: string; kind: CosmKind; price: number; off?: boolean
   { id: 'trail:bubbles', kind: 'trail', price: 1200, off: true }, { id: 'trail:rainbow', kind: 'trail', price: 1500, off: true },
   { id: 'tap:none', kind: 'tap', price: 0 }, { id: 'tap:sparkle', kind: 'tap', price: 800, off: true }, { id: 'tap:ripple', kind: 'tap', price: 800, off: true },
   { id: 'win:confetti', kind: 'win', price: 0 }, { id: 'win:balloons', kind: 'win', price: 1500, off: true }, { id: 'win:lanterns', kind: 'win', price: 1500, off: true },
-  // 1.2.0 effects (docs/design/kozmetik-seti.md): off until the panel switches each one on.
+  // 1.2.0 effects (docs/tasarim/kozmetik-seti.md): off until the panel switches each one on.
   { id: 'trail:flaps', kind: 'trail', price: 1500, off: true }, { id: 'trail:tags', kind: 'trail', price: 1200, off: true },
   { id: 'trail:runway', kind: 'trail', price: 1500, off: true },
   { id: 'tap:stamp', kind: 'tap', price: 800, off: true }, { id: 'tap:focus', kind: 'tap', price: 600, off: true },

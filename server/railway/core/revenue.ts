@@ -1,5 +1,5 @@
 /**
- * Revenue and measurement rules for 1.2.0 (docs/GELIR-OLCUM.md), kept free of Capacitor so the
+ * Revenue and measurement rules for 1.2.0 (docs/gelir/olcum.md), kept free of Capacitor so the
  * tests run them under Node: the panel's "continue with an ad" limits, when the "no ads plus"
  * pack's coins and boosters are given, the install-source retries, and the shape of the
  * ad_rev and err events.

@@ -84,7 +84,8 @@ ok('release-check runs the bundle check', /compatIssues\(t\)/.test(readFileSync(
   ok('config: privacy and support on /tug-tag/', config.includes(`?? '${P}'`) && config.includes(`?? '${S}'`) && !/github\.io/.test(config));
   const st = readFileSync('.env.staging', 'utf8');
   ok('.env.staging: privacy and support on /tug-tag/', st.includes(`VITE_PRIVACY_URL=${P}`) && st.includes(`VITE_SUPPORT_URL=${S}`));
-  ok('the policy on /tug-tag/privacy/ is the current one', readFileSync('studio-site/tug-tag/privacy/index.html', 'utf8') === readFileSync('docs/privacy.html', 'utf8'));
+  const policy = readFileSync('studio-site/tug-tag/privacy/index.html', 'utf8');
+  ok('the policy on /tug-tag/privacy/: 11 languages, Tug & Tag', (policy.match(/<section lang=/g) ?? []).length === 11 && policy.includes('Tug &amp; Tag (formerly Baggage Belt)'));
   ok('the support page exists in 11 languages', (readFileSync('studio-site/tug-tag/support/index.html', 'utf8').match(/<section lang=/g) ?? []).length === 11);
   for (const [f, to] of [['studio-site/baggage-belt/privacy/index.html', P], ['studio-site/baggage-belt/support/index.html', S], ['site/privacy.html', P], ['site/support.html', S]] as const)
     ok(`${f} sends to ${to}`, readFileSync(f, 'utf8').includes(`<meta http-equiv="refresh" content="0; url=${to}">`));

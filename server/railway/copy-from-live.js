@@ -22,7 +22,7 @@
 // judge bot and multipliers, a city's "Bagaj Puanı" switch, the bot statistics.
 import pg from 'pg';
 
-// The live server's own domain (docs/ANALYTICS.md); the up.railway.app address stays open for 1.1.0.
+// The live server's own domain (docs/gelir/analitik.md); the up.railway.app address stays open for 1.1.0.
 const LIVE = 'https://baggagebelt-api.sixfinstudio.com';
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? def : process.argv[i + 1]; };
 const has = (name) => process.argv.includes(`--${name}`);

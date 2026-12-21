@@ -132,7 +132,7 @@ export async function initRemoteLevels() {
  */
 export interface Live {
   update?: unknown; notice?: unknown; notify?: unknown; shop?: unknown; challenge?: unknown; help?: unknown;
-  /** 1.2.0 (docs/SERI-BULMACA.md): ticket, chest and rescue numbers; daily puzzle settings (its days go to dpDays.ts); records. */
+  /** 1.2.0 (docs/panel/seri-ve-bulmaca.md): ticket, chest and rescue numbers; daily puzzle settings (its days go to dpDays.ts); records. */
   streak?: unknown; records?: unknown; daily?: unknown;
   /** 1.3.0: coins for a finished bag (services/panel.ts bagReward). */
   bagReward?: unknown;
@@ -148,7 +148,7 @@ async function useLive(data: Record<string, unknown>) {
     update: data.update, notice: data.notice, notify: data.notify, shop: data.shop, challenge: data.challenge, help: data.help,
     streak: data.streak, records: data.records, bagReward: data.bagReward, setDiscount: data.setDiscount, daily: data.daily && typeof data.daily === 'object' ? { ...(data.daily as object), days: undefined } : data.daily,
   };
-  // The daily puzzles go to their own store (levels only for new or changed days, docs/SERI-BULMACA.md).
+  // The daily puzzles go to their own store (levels only for new or changed days, docs/panel/seri-ve-bulmaca.md).
   await mergeDays(data.daily);
   const same = JSON.stringify(next) === JSON.stringify(live);
   live = next;

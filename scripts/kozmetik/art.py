@@ -1,4 +1,4 @@
-# Theme art for the 1.2.0 cosmetics set (docs/design/kozmetik-seti.md), from the design prototype
+# Theme art for the 1.2.0 cosmetics set (docs/tasarim/kozmetik-seti.md), from the design prototype
 # (kozmetik-2-kaynak/art2.py). Drawn in game pixels for level 49's layout, then cut into pieces the game
 # places on any layout (src/game/kz/themes.ts): `ground` stays put, `upper` (inside the belt, the road)
 # moves with the belt, `walls` with the garage, `band` sits on the booster bar, `pool` and `dock` go on

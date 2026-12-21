@@ -1,4 +1,4 @@
-// The shop's "Showcase" tab (docs/design/kozmetik-seti.md, "Keşif" 1, option A) and the "NEW" marks
+// The shop's "Showcase" tab (docs/tasarim/kozmetik-seti.md, "Keşif" 1, option A) and the "NEW" marks
 // (5). Only markup and small helpers: the shop sheet itself (ui.ts showShop) wires the buttons.
 import './shop.css';
 import type { ShopItem } from '../../services/panel.ts';
