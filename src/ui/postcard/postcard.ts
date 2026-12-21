@@ -53,13 +53,15 @@ export function postcardSvg(city: number, built: number, opts: { pop?: number; t
   const card = cityCard(city);
   const id = `pc${city}-${uid++}`;
   const state = (i: number) => (i < built ? `built${i === opts.pop ? ' pop' : ''}` : i === built ? 'next' : 'ghost');
-  // Locked pieces (and the sky until the first piece): about half the colour and a little darker, the
-  // picture still readable; the next piece, while the stars cover it, lighter with a soft yellow glow.
-  // SVG filters on the elements themselves: CSS filter functions on SVG groups are ignored by WebKit
-  // (iOS) and drawn wrongly by Android's WebView.
-  const lock = (i: number) => (i < built ? '' : i === built && opts.glow ? ` filter="url(#${id}g)"` : ` filter="url(#${id}l)"`);
-  const fx = `<filter id="${id}l" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".42"/><feComponentTransfer><feFuncR type="linear" slope=".7"/><feFuncG type="linear" slope=".7"/><feFuncB type="linear" slope=".72"/></feComponentTransfer></filter>
-    <filter id="${id}g" color-interpolation-filters="sRGB" x="-10%" y="-10%" width="120%" height="120%"><feColorMatrix type="saturate" values=".7"/><feComponentTransfer><feFuncR type="linear" slope=".9"/><feFuncG type="linear" slope=".9"/><feFuncB type="linear" slope=".9"/></feComponentTransfer><feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="#FFC72C" flood-opacity=".95"/></filter>`;
+  // Locked pieces (and the sky until the first piece): no filter at all (CSS filters on SVG groups are
+  // ignored by WebKit; SVG and CSS filters both break Android WebView's compositing). Each locked piece
+  // is drawn twice: a flat dark copy, then the piece itself half transparent over it, so it reads
+  // muted and darker but whole. The next piece, while the stars cover it, is lighter with a yellow edge.
+  const piece = (p: string, i: number) => {
+    if (i < built) return `<g class="pcp ${state(i)}">${p}</g>`;
+    const glow = i === built && !!opts.glow;
+    return `<g class="pcp ${state(i)}${glow ? ' lit' : ''}"><g class="pcsh">${p}</g><g opacity="${glow ? '.78' : '.5'}">${p}</g></g>`;
+  };
   const name = cityLabel(city).toLocaleUpperCase(LANG);
   const title = opts.title !== false && built >= PIECES_PER_CITY
     ? `<g class="pc-title"><text x="14" y="34" font-size="${name.length > 10 ? 22 : 28}" font-family="'Barlow Condensed', 'Arial Narrow', sans-serif" font-weight="700" letter-spacing="1" fill="#FFFFFF" stroke="rgba(17,19,24,.55)" stroke-width="3" paint-order="stroke">${escXml(name)}</text></g>`
@@ -67,8 +69,8 @@ export function postcardSvg(city: number, built: number, opts: { pop?: number; t
   const label = opts.label ?? t('postcardOf', { city: cityLabel(city) });
   return `<svg class="postcard" viewBox="0 0 320 200" role="img" aria-label="${escXml(label)}">
     <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${card.sky[0]}"/><stop offset="1" stop-color="${card.sky[1]}"/></linearGradient>
-    <clipPath id="${id}c"><rect width="320" height="200"/></clipPath>${built < PIECES_PER_CITY ? fx : ''}</defs>
-    <g clip-path="url(#${id}c)"><rect class="pcsky" width="320" height="200" fill="url(#${id})"${built > 0 ? '' : ` filter="url(#${id}l)"`}/>
-    ${card.pieces.map((p, i) => `<g class="pcp ${state(i)}"${lock(i)}>${p}</g>`).join('')}${title}</g>
+    <clipPath id="${id}c"><rect width="320" height="200"/></clipPath></defs>
+    <g clip-path="url(#${id}c)"><rect class="pcsky" width="320" height="200" fill="url(#${id})"/>${built > 0 ? '' : '<rect class="pcskysh" width="320" height="200"/>'}
+    ${card.pieces.map(piece).join('')}${title}</g>
   </svg>`;
 }

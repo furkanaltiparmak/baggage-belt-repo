@@ -1053,9 +1053,13 @@ svg { width: 1em; height: 1em; flex: none; }
    1.3.0 · Tug & Tag: logo, home, levels V2, bags, big departure, Look tab
    ===================================================================== */
 /* Locked postcard pieces: the picture still reads, faint and darker, with thin lines between pieces. */
-/* Locked pieces (1.3.0 rule, the same on home, shelf, bag detail and piece opening): faded with an SVG
-   filter in postcard.ts (not a CSS filter: iOS ignores those on SVG groups, Android draws them wrongly). */
-.postcard .pcp.ghost > *, .postcard .pcp.next > * { stroke: rgba(255, 255, 255, .28); stroke-width: .35; }
+/* Locked pieces (1.3.0 rule, the same on home, shelf, bag detail and piece opening): postcard.ts draws a
+   flat dark copy under the piece and the piece half transparent over it (no filters: iOS ignores CSS
+   filters on SVG groups, Android's WebView draws SVG and CSS filters wrongly). */
+.postcard .pcsh * { fill: #262B40 !important; stroke: none !important; }
+.postcard .pcskysh { fill: #262B40; opacity: .42; }
+.postcard .pcp.lit .pcsh * { fill: #4A4430 !important; }
+.postcard .pcp.ghost > g:last-child > *, .postcard .pcp.next > g:last-child > * { stroke: rgba(255, 255, 255, .25); stroke-width: .35; }
 
 /* Logo: bold TUG and a yellow luggage tag with "& TAG". */
 .logo { display: flex; align-items: center; gap: calc(6 * var(--p)); font-family: var(--cond); font-weight: 700; line-height: 1; }
@@ -1217,9 +1221,14 @@ svg { width: 1em; height: 1em; flex: none; }
 .node.big.done > b { color: var(--ink); }
 .nst { position: absolute; bottom: calc(-14 * var(--p)); left: 50%; transform: translateX(-50%); display: flex; gap: calc(1 * var(--p)); font-size: .8em; }
 .nst i { color: #3A405C; display: flex; } .nst i.on { color: var(--sign); }
+/* icon.star has its own gold fill: an unearned star is drawn dim. */
+.nst i:not(.on) svg path { fill: #3A405C; stroke: #2A2F45; }
 .ntag { position: absolute; left: 50%; top: calc(100% + 14 * var(--p)); transform: translateX(-50%); white-space: nowrap; font-family: var(--cond); font-weight: 700; font-size: .85em; letter-spacing: .1em; }
-.ntag.now { top: auto; bottom: calc(100% + 6 * var(--p)); color: var(--sign); background: var(--asphalt); padding: calc(1 * var(--p)) calc(6 * var(--p)); border-radius: calc(4 * var(--p)); }
+/* Beside the current level (towards the screen's middle), never over a neighbour's stars or tag. */
+.ntag.now { top: 50%; color: var(--sign); background: var(--asphalt); padding: calc(1 * var(--p)) calc(6 * var(--p)); border-radius: calc(4 * var(--p)); }
 .ntag.hard, .ntag.super { top: auto; bottom: calc(100% + 4 * var(--p)); background: var(--red); color: #fff; padding: calc(1 * var(--p)) calc(6 * var(--p)); border-radius: calc(4 * var(--p)); }
+.ntag.now.l { left: auto; right: calc(100% + 8 * var(--p)); transform: translateY(-50%); }
+.ntag.now.r { left: calc(100% + 8 * var(--p)); transform: translateY(-50%); }
 .ntag.fin { top: calc(100% + 26 * var(--p)); display: flex; flex-direction: column; align-items: center; color: var(--sign); font-size: 1.05em; }
 .ntag.fin small { margin: 0; color: var(--muted-2); font-size: .75em; letter-spacing: .02em; }
 .lvhint { text-align: center; color: var(--muted); font-weight: 600; margin: calc(14 * var(--p)) 0; }

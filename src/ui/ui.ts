@@ -248,6 +248,13 @@ export function initUi(g: Phaser.Game) {
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
+      // In a level: the flight panel's title is fitted again at the new size ("→ NEW Y…" otherwise).
+      if (scene && lastBoard) {
+        flight.len = -1;
+        const dest = document.querySelector<HTMLElement>('#hud .flt .dest');
+        if (dest) dest.textContent = '';
+        renderFlight(lastBoard);
+      }
       const scr = $('#screen');
       if (scr.hidden || scene) return;
       if (scr.className === 'levels') scr.querySelector(`[data-lv="${save.level}"]`)?.scrollIntoView({ block: 'center' });
@@ -1013,7 +1020,7 @@ function showLevels(focus = save.level) {
       const cls = ['node', fin ? 'big' : '', locked ? 'locked' : n === top ? 'current' : 'done'].join(' ');
       const stars = locked || n === top ? '' : `<span class="nst">${[0, 1, 2].map((k) => `<i class="${k < st ? 'on' : ''}">${icon.star}</i>`).join('')}</span>`;
       const tag = fin ? `<span class="ntag fin"><b>${esc(t('finaleLevel').toLocaleUpperCase(LANG))}</b><small>${esc(t('finaleOf', { city: cityName(c) }))}</small></span>`
-        : n === top ? `<span class="ntag now">${esc(t('nodeNext').toLocaleUpperCase(LANG))}</span>`
+        : n === top ? `<span class="ntag now ${p.x > W0 / 2 ? 'l' : 'r'}">${esc(t('nodeNext').toLocaleUpperCase(LANG))}</span>`
           : tier === 'hard' || tier === 'super' ? `<span class="ntag ${tier}">${esc(t(tier).toLocaleUpperCase(LANG))}</span>` : '';
       return `<button class="${cls}" data-lv="${n}" style="left:${(p.x / W0) * 100}%;top:${p.y}px" aria-label="${esc(t('level', { n }))}"><b>${n}</b>${stars}${tag}</button>`;
     }).join('');
@@ -1283,7 +1290,9 @@ async function startLevel(n: number, opts: { chal?: { ch: Challenge; k: number }
 }
 
 /** The flight panel in the HUD: destination, bags still to load, a few bags further down the queue, and a bar per flight. */
+let lastBoard: BoardInfo | null = null;
 function renderFlight(info: BoardInfo) {
+  lastBoard = info;
   const f = document.querySelector('#hud .flt');
   if (!f) return;
   const dest = $('.dest', f);
@@ -2650,6 +2659,11 @@ export function onBack(): boolean {
     return true;
   }
   const scr = $('#screen');
+  // The bag detail steps back to the shelf, like its own back arrow.
+  if (!scr.hidden && scr.className.includes('bagdetail')) {
+    showBags();
+    return true;
+  }
   if (!scr.hidden && scr.className !== 'home') {
     showHome();
     return true;
