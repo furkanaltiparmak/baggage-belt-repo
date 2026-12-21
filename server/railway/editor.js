@@ -7,9 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { unpack } from './core/pack.ts';
 import { tierFor } from './core/tier.ts';
 import { BANDS, cityName, postcardStats } from './pages.js';
-import { cityCard as handDrawn, CARD_COUNT as HAND_DRAWN } from './postcard/cities.ts';
-import { compose } from './postcard/kit.ts';
-import { SPECS } from './postcard/specs.ts';
+import { CARD_TOTAL, cardName, cardSvg } from './postcards.js';
 import { CITIES } from './pages.js';
 import { badge, dangerZone, empty, esc, flashOf, fmt, header, more, numField, page, table } from './ui.js';
 import { botName } from './terms.js';
@@ -726,13 +724,7 @@ export async function privacy(db, url) {
 
 // ---------------------------------------------------------------- postcards
 
-const CARD_TOTAL = HAND_DRAWN + SPECS.length;
 const PAGE = 30;
-const cardName = (i) => (i < HAND_DRAWN ? CITIES[i] : SPECS[i - HAND_DRAWN].n.split('|')[0]);
-const cardSvg = (i) => {
-  const c = i < HAND_DRAWN ? handDrawn(i) : compose(SPECS[i - HAND_DRAWN], i);
-  return `<svg class="lvsvg" viewBox="0 0 320 200" role="img" aria-label="${esc(cardName(i))}"><defs><linearGradient id="k${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.sky[0]}"/><stop offset="1" stop-color="${c.sky[1]}"/></linearGradient><clipPath id="q${i}"><rect width="320" height="200"/></clipPath></defs><g clip-path="url(#q${i})"><rect width="320" height="200" fill="url(#k${i})"/>${c.pieces.join('')}</g></svg>`;
-};
 
 /**
  * Postcards: all 300 ship in the app; players can build the open ones (first 10 by default).
@@ -740,13 +732,21 @@ const cardSvg = (i) => {
  */
 export async function postcards(db, url) {
   const a = await active(db);
+  // Card n is the n-th stop's postcard: the plan says which picture and name (Tug & Tag 1.3.0); stops not
+  // planned yet show the card with their number, as the game does.
+  const plan = await loadPlan(db);
   const p = Math.max(0, Math.min(Math.floor((CARD_TOTAL - 1) / PAGE), Number(url.searchParams.get('p')) || 0));
   const from = p * PAGE;
   const form = (n, label, cls = '', confirm = '') => `<form method="post" action="/cards/open" class="inline"${confirm ? ` data-confirm="${esc(confirm)}" data-confirm-ok="${esc(label)}" data-confirm-tone="calm"` : ''}><input type="hidden" name="cards" value="${n}"><button class="${cls}">${esc(label)}</button></form>`;
   const tiles = Array.from({ length: Math.min(PAGE, CARD_TOTAL - from) }, (_, k) => {
     const i = from + k, n = i + 1, open = n <= a.cards;
-    return `<div class="panel pcard" style="margin:0;padding:10px"><div style="background:#F4F1E8;padding:6px;border-radius:6px">${cardSvg(i)}</div>
-      <div class="row" style="justify-content:space-between;margin-top:8px"><b>${n}. ${esc(cardName(i))}</b>${open ? badge('green', 'açık') : badge('', 'kilitli')}</div>
+    const st = plan[i];
+    const art = st ? st.card : i % CARD_TOTAL;
+    const name = st ? st.name : cardName(i);
+    const where = st ? `<a href="/groups?c=${st.idx}" class="muted small">${n}. durak</a>${art !== i ? ` <span class="muted small" title="Bu durak ${art + 1}. kartpostalın çizimini gösteriyor">· çizim ${art + 1}. ${esc(cardName(art))}</span>` : ''}` : '<span class="muted small">durak planlanmadı</span>';
+    return `<div class="panel pcard" style="margin:0;padding:10px"><div style="background:#F4F1E8;padding:6px;border-radius:6px">${cardSvg(art)}</div>
+      <div class="row" style="justify-content:space-between;margin-top:8px"><b>${n}. ${esc(name)}</b>${open ? badge('green', 'açık') : badge('', 'kilitli')}</div>
+      <div>${where}</div>
       ${open ? '' : `<div class="upto">${form(n, 'Buraya kadar aç', '', `${a.cards + 1}–${n} arası ${n - a.cards} kartpostal oyunculara açılacak. Açılan kartpostal geri kapatılamaz.`)}</div>`}</div>`;
   }).join('');
   const pages = Array.from({ length: Math.ceil(CARD_TOTAL / PAGE) }, (_, i) => `<a class="btn ${i === p ? 'primary' : ''}" href="/cards?p=${i}">${i * PAGE + 1}–${Math.min(CARD_TOTAL, (i + 1) * PAGE)}</a>`).join(' ');

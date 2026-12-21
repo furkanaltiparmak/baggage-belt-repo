@@ -8,6 +8,7 @@ import { CITY_CODES, CITY_POOL, cityCodeFallback } from './citypool.js';
 import { bandFor, MULT_FIT_SCRIPT, MULT_MAX, MULT_MIN, presetsFor, TIER_KEYS, TIER_NAMES } from './difficulty.js';
 import { active, LANG_TR, LANGS, num, saveDraft, work } from './editor.js';
 import { autoLangs, autoTag, keepAuto } from './autotr.js';
+import { CARD_TOTAL, cardForName, cardName, cardOf, isCard, withRound } from './postcards.js';
 import { CITIES } from './pages.js';
 import { attention, badge, cards, dangerZone, esc, flashOf, fmt, header, numField, page, saveBar, setCard, settingRow, table, tabOf, tabs, toggle } from './ui.js';
 import { botName, botShort, STATE } from './terms.js';
@@ -24,6 +25,9 @@ CREATE TABLE IF NOT EXISTS city_plan (
 ALTER TABLE level_releases ADD COLUMN IF NOT EXISTS cities JSONB;
 -- Flight-board code per city ("IST 342"): 3 capital letters; null: from the city pool by name.
 ALTER TABLE city_plan ADD COLUMN IF NOT EXISTS code TEXT;
+-- Postcard the stop shows (0–299, the game's card list); null: the card drawn for its name, else the stop
+-- number. Sent as the third item of a release's cities ([len, names, card]); 1.2.0 and older read two.
+ALTER TABLE city_plan ADD COLUMN IF NOT EXISTS card INTEGER;
 -- The codes a release sends, one per city of its plan ("cities"); null in older releases.
 ALTER TABLE level_releases ADD COLUMN IF NOT EXISTS codes JSONB;
 -- Levels waiting to be generated (Duraklar page): kept in the database so a restart resumes them.
@@ -76,12 +80,12 @@ export async function rebuildRange(db) {
 
 /** The plan with start and end levels worked out. Missing shipped cities are filled in. */
 export async function loadPlan(db) {
-  let rows = (await db.query('SELECT idx, len, names, groups, points, code FROM city_plan ORDER BY idx')).rows;
+  let rows = (await db.query('SELECT idx, len, names, groups, points, code, card FROM city_plan ORDER BY idx')).rows;
   if (rows.length < SHIPPED_CITIES) {
     for (let i = rows.length; i < SHIPPED_CITIES; i++) {
       await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated) VALUES ($1, 20, NULL, $2, false, $3) ON CONFLICT (idx) DO NOTHING', [i, JSON.stringify([defGroup(), defGroup()]), now()]);
     }
-    rows = (await db.query('SELECT idx, len, names, groups, points, code FROM city_plan ORDER BY idx')).rows;
+    rows = (await db.query('SELECT idx, len, names, groups, points, code, card FROM city_plan ORDER BY idx')).rows;
   }
   let start = 1;
   return rows.map((r) => {
@@ -90,6 +94,9 @@ export async function loadPlan(db) {
     // Set by hand on the city's page, or the pool's code for its name.
     c.codeSet = r.code ?? null;
     c.code = r.code ?? codeFor(r.names, r.idx);
+    // Postcard: chosen on the city's page, or the one drawn for its name (cardOf).
+    c.cardSet = isCard(r.card) ? r.card : null;
+    c.card = cardOf({ idx: r.idx, names: r.names, card: r.card });
     start += r.len;
     return c;
   });
@@ -111,7 +118,7 @@ export function targetOf(plan, n, tier = tierFor(n)) {
 }
 
 /** What a release stores: [[len, names|null], …]. */
-export const planSnapshot = (plan) => plan.map((c) => [c.len, c.names ?? null]);
+export const planSnapshot = (plan) => plan.map((c) => [c.len, c.names ?? null, c.card]);
 
 // ---------------------------------------------------------------- flight-board codes
 
@@ -400,9 +407,29 @@ function codeForm(c) {
     <button>Kodu kaydet</button><span class="muted small">Boş bırakılırsa addan otomatik: <b>${esc(codeFor(c.names, c.idx))}</b>.</span></form>`;
 }
 
-function nameForm(c, auto) {
+// The card picker: every postcard by number and name; the pictures load only when the list is opened.
+let cardOptions = null;
+const cardOpts = () => (cardOptions ??= Array.from({ length: CARD_TOTAL }, (_, i) => `<option value="${i}">${i + 1}. ${esc(cardName(i))}</option>`).join(''));
+const cardImg = (i, w) => `<img src="/cards/svg/${i}.svg" width="${w}" height="${Math.round((w * 200) / 320)}" alt="" loading="lazy" style="border-radius:6px;background:#F4F1E8;padding:3px">`;
+const CARD_PICK_JS = `<script>(function(){document.querySelectorAll('[data-cardpick]').forEach(function(f){var s=f.querySelector('select[name=card]'),pv=f.querySelector('[data-cardpv]'),nm=f.querySelector('[data-cardname]');
+function show(){pv.src='/cards/svg/'+s.value+'.svg';nm.textContent=s.options[s.selectedIndex].text}
+s.addEventListener('change',show);f.querySelectorAll('[data-card]').forEach(function(b){b.addEventListener('click',function(){s.value=b.getAttribute('data-card');show();f.querySelector('details.cardall').open=false})})})})();</script>`;
+
+function nameForm(c, auto, plan = []) {
   const parts = (c.names ?? '').split('|');
-  return `<form method="post" action="/cities/name" class="row"><input type="hidden" name="c" value="${c.idx}">${LANGS.map((l, i) => `<label>${LANG_TR[l]}${autoTag(auto, l)}<input name="${l}" value="${esc(parts[i] ?? '')}" maxlength="40" dir="auto" ${i < 2 ? 'required' : ''}></label>`).join('')}<button class="primary">İsmi kaydet</button></form>`;
+  const also = plan.filter((x) => x.idx !== c.idx && x.card === c.card).map((x) => `${x.idx + 1}. durak (${x.name})`);
+  const byName = c.names ? cardForName(parts[0]) : null;
+  const note = byName !== null && c.card === byName ? 'Adın kendi çizimi (otomatik).' : c.cardSet !== null ? 'Elle seçildi.' : byName !== null ? 'Adın kendi çizimi (otomatik).' : c.names ? 'Bu ad için çizim yok: durak numarasının kartpostalı gösteriliyor, uygun olanı seç.' : 'Oyunun kendi adı ve çizimi.';
+  const grid = Array.from({ length: CARD_TOTAL }, (_, i) => `<button type="button" class="cpick" data-card="${i}" title="${i + 1}. ${esc(cardName(i))}">${cardImg(i, 120)}<span class="small">${i + 1}. ${esc(cardName(i))}</span></button>`).join('');
+  return `<form method="post" action="/cities/name" data-cardpick><input type="hidden" name="c" value="${c.idx}"><input type="hidden" name="card0" value="${c.card}">
+    <div class="row">${LANGS.map((l, i) => `<label>${LANG_TR[l]}${autoTag(auto, l)}<input name="${l}" value="${esc(parts[i] ?? '')}" maxlength="40" dir="auto" ${i < 2 ? 'required' : ''}></label>`).join('')}</div>
+    <div class="row" style="align-items:flex-start;gap:16px;margin-top:14px"><div>${cardImg(c.card, 200).replace('<img', '<img data-cardpv')}</div>
+      <div style="flex:1;min-width:240px"><label>Kartpostal<select name="card" data-plain>${cardOpts().replace(`value="${c.card}"`, `value="${c.card}" selected`)}</select></label>
+        <p class="muted small" style="margin:6px 0 0"><b data-cardname>${c.card + 1}. ${esc(cardName(c.card))}</b> · ${esc(note)}${also.length ? ` Bu çizim ${esc(also.join(', '))} için de kullanılıyor.` : ''}</p>
+        <p class="muted small" style="margin:6px 0 0">Havuzdaki bir şehrin adını yazınca çizimi kendiliğinden gelir. Başka bir durağın çizimi seçilirse ada "2" eklenir.</p></div></div>
+    <details class="cardall" style="margin-top:10px"><summary class="small">Bütün kartpostallar (resimli)</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-top:8px;max-height:420px;overflow:auto">${grid}</div></details>
+    <style>.cpick{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.cpick:hover{border-color:var(--line2)}</style>
+    <div class="row" style="margin-top:12px"><button class="primary">İsmi ve kartpostalı kaydet</button></div></form>${CARD_PICK_JS}`;
 }
 
 /** Everything a page needs about the cities: plan, release, drafts, players, queue. */
@@ -619,7 +646,7 @@ function cityPage(db, ctx, c, url) {
     ${cstep(1, 'Üret', madeDone, madeDone ? `✓ ${c.len} bölüm üretildi` : `${s.pub + s.dr}/${c.len} bölüm üretildi`, stepMake, !madeDone || anyEditable && !pubDone)}
     ${cstep(2, 'Yayınla', pubDone, pubDone ? `✓ ${c.len} bölüm hazır` : s.dr ? `${s.dr} taslak bekliyor` : `${s.pub}/${c.len} hazır`, stepPublish, madeDone && !pubDone)}
     ${cstep(3, 'Oyunculara aç', openDone, openDone ? `✓ ${c.end}. bölüme kadar oyunda` : s.openN ? `${s.openN}/${c.len} oyunda` : 'henüz oyunda değil', stepOpen, pubDone && !openDone)}
-    <details class="panel"><summary><b>Durağın adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · ${LANGS.length} dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c, ctx.autoName)}
+    <details class="panel"><summary><b>Durağın adı ve kodu</b><span class="muted small">${esc((c.names ?? '').split('|')[0] || c.name)} · ${LANGS.length} dil · kod ${esc(c.code)}</span></summary><p class="muted small" style="margin:0 0 12px">Boş diller İngilizce adı kullanır. Yayınlanınca oyunda görünür.${c.names ? '' : ' Şu an oyunun kendi adı kullanılıyor.'}</p>${nameForm(c, ctx.autoName, ctx.plan)}
       <h3 style="margin:18px 0 6px;font-size:15px">Uçuş kodu</h3><p class="muted small" style="margin:0 0 10px">Bölümdeki uçuş tablosunda görünür ("${esc(c.code)} 342"). 3 harfli IATA kodu: durağın kodu, yoksa ana havalimanı. Yayınlanınca oyuna gider.</p>${codeForm(c)}</details>
     <details class="panel" ${s.dr ? 'open' : ''}><summary><b>Bölümler</b><span class="muted small">${s.dr ? `${s.dr} taslak` : `${c.len} bölüm`}</span></summary>
       <label class="tick" style="margin-bottom:10px"><input type="checkbox" data-showbots>Bot sonuçlarını göster (Acemi · Dikkatli · Usta)</label>
@@ -690,7 +717,14 @@ export async function citiesAction(db, path, form) {
     const typed = cleanCode(form.get('code'));
     if (typed === null) return `/groups?new=1&msg=${encodeURIComponent('Uçuş kodu 3 harf olmalı (A–Z). Durak eklenmedi.')}`;
     const code = !typed || typed === String(form.get('code_auto') ?? '') ? codeFor(parts.join('|'), nidx) : typed;
-    await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated, code) VALUES ($1, $2, $3, $4, false, $5, $6)', [nidx, len, parts.join('|'), JSON.stringify(groups), now(), code]);
+    // Its own postcard when the game has one for the name (the pool only has such cities); a card another
+    // stop already shows puts " 2" on the name.
+    const first = cardForName(parts[0]);
+    const named = first === null ? parts : withRound(parts, plan.filter((x) => x.card === first).length);
+    // "Londra 2": the second Londra card when the game has one.
+    const card = named[0] !== parts[0] ? cardForName(named[0]) ?? first : first;
+    await db.query('INSERT INTO city_plan (idx, len, names, groups, points, updated, code, card) VALUES ($1, $2, $3, $4, false, $5, $6, $7)', [nidx, len, named.join('|'), JSON.stringify(groups), now(), code, card]);
+    parts.splice(0, parts.length, ...named);
     if (form.get('do') !== 'gen') return back(`${parts[0]} eklendi: bölüm ${last.end + 1}–${last.end + len}. Hazır olunca "Kaydet ve üret".`, nidx);
     if (await busyNow()) return back(`${parts[0]} eklendi ama başka bir üretim sürdüğü için üretim başlamadı. O bitince "Kaydet ve üret".`, nidx);
     await startLevels(db, `${parts[0]} ${last.end + 1}–${last.end + len}`, Array.from({ length: len }, (_, k) => last.end + 1 + k));
@@ -750,10 +784,20 @@ export async function citiesAction(db, path, form) {
   if (path === '/cities/name') {
     const parts = LANGS.map((l) => String(form.get(l) ?? '').replace(/[|<>]/g, '').trim().slice(0, 40));
     if (!parts[0] || !parts[1]) return back('Türkçe ve İngilizce isim gerekli.');
+    // Postcard: the one picked here; else, when the Turkish name changed, the one drawn for the new name.
+    const picked = Number(form.get('card')), was = Number(form.get('card0'));
+    let card = c.cardSet;
+    const byHand = isCard(picked) && picked !== was;
+    if (byHand) card = picked;
+    else if (parts[0] !== c.name) card = cardForName(parts[0]) ?? c.cardSet;
+    let shown = cardOf({ idx: c.idx, names: parts.join('|'), card });
+    const named = withRound(parts, plan.filter((x) => x.idx !== c.idx && x.card === shown).length);
+    // Took a number for sharing a picture: "Londra 2" gets the second Londra card when the game has one.
+    if (!byHand && named[0] !== parts[0]) { card = cardForName(named[0]) ?? card; shown = cardOf({ idx: c.idx, names: named.join('|'), card }); }
     const byLang = (s) => Object.fromEntries(String(s ?? '').split('|').map((x, i) => [LANGS[i], x]));
-    await keepAuto(db, `city:${c.idx}`, byLang(c.names), byLang(parts.join('|')));
-    await db.query('UPDATE city_plan SET names = $1, updated = $2 WHERE idx = $3', [parts.join('|'), now(), c.idx]);
-    return back('İsim kaydedildi. Yayınlar sayfasından yayınlayınca oyunda görünür.');
+    await keepAuto(db, `city:${c.idx}`, byLang(c.names), byLang(named.join('|')));
+    await db.query('UPDATE city_plan SET names = $1, card = $2, updated = $3 WHERE idx = $4', [named.join('|'), card, now(), c.idx]);
+    return back(`İsim${shown !== c.card ? ` ve kartpostal (${shown + 1}. ${cardName(shown)})` : ''} kaydedildi.${named[0] !== parts[0] ? ` Bu çizim başka bir durakta da olduğu için ad "${named[0]}" oldu.` : ''} Yayınlar sayfasından yayınlayınca oyunda görünür.`);
   }
   if (path === '/cities/remove') {
     if (c.idx !== plan.at(-1).idx || c.idx < SHIPPED_CITIES || openN > 0) return back('Bu durak silinemez.');

@@ -25,6 +25,7 @@ import { LOOK_IDS, shopAction, shopPage, SHOP_SCHEMA } from './shoppage.js';
 import { challengeAction, challengePage, CHALLENGE_SCHEMA } from './challengepage.js';
 import { claimGifts, giftAction, giftPage, giftsJson, GIFTS_SCHEMA } from './giftpage.js';
 import { flagsAction, PLAYER_FLAGS_SCHEMA } from './playerflags.js';
+import { cardSvg, isCard } from './postcards.js';
 import { citiesAction, citiesPage, citiesProgress, CITY_SCHEMA, runQueue } from './citiespage.js';
 import { alertsJson, autoOpen } from './alerts.js';
 import { difficultyPage } from './difficultypage.js';
@@ -223,7 +224,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && path === '/logout') return redirect(res, '/', { 'Set-Cookie': `bb_s=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure(req)}` });
     // Everything below is the panel: only with a session.
     const page = PAGES[path];
-    if (!loggedIn(req)) return page || req.method === 'POST' || path.startsWith('/play/') || path.startsWith('/looks/') || path === '/cities/progress' ? redirect(res, '/') : send(res, 404, 'not found');
+    if (!loggedIn(req)) return page || req.method === 'POST' || path.startsWith('/play/') || path.startsWith('/looks/') || path.startsWith('/cards/svg/') || path === '/cities/progress' ? redirect(res, '/') : send(res, 404, 'not found');
     if (req.method === 'GET' && page) {
       // Platform choice (Tümü / iOS / Android): a link sets it, a cookie keeps it for every page.
       const asked = url.searchParams.has('os');
@@ -241,6 +242,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/alerts') return await alertsJson(db, res);
     if (req.method === 'GET' && path.startsWith('/play/')) return servePlay(path, res);
     if (req.method === 'GET' && path.startsWith('/looks/')) return serveLook(path, res);
+    if (req.method === 'GET' && path.startsWith('/cards/svg/')) return serveCard(path, res);
     if (req.method === 'POST') {
       const body = await readBody(req, res, path === '/releases/import' ? IMPORT_MAX : MAX_BODY);
       if (body === null) return;
@@ -291,6 +293,27 @@ function servePlay(path, res) {
  * /looks/<id>.png and <id>@2x.png for the ids in the shop catalog, nothing else from the folder.
  */
 const LOOKS_DIR = new URL('./looks/', import.meta.url).pathname;
+/** One postcard's picture for the card picker (/cards/svg/41.svg), behind the login. */
+function serveCard(path, res) {
+  const m = /^\/cards\/svg\/(\d{1,3})\.svg$/.exec(path);
+  const i = m ? Number(m[1]) : -1;
+  if (!isCard(i)) return send(res, 404, 'not found');
+  res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'private, max-age=86400' });
+  res.end(standaloneSvg(cardSvg(i)));
+}
+/**
+ * The game's art is written for inline HTML, which forgives an attribute given twice (the first one
+ * counts); an SVG file is strict XML and would not show at all. Keeps each tag's first attribute.
+ */
+function standaloneSvg(svg) {
+  const once = svg.replace(/<([a-zA-Z][\w:-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g, (_, tag, attrs, self) => {
+    const seen = new Set();
+    const kept = [...attrs.matchAll(/\s+([\w:-]+)="([^"]*)"/g)].filter(([, n]) => !seen.has(n) && seen.add(n)).map(([, n, v]) => ` ${n}="${v}"`).join('');
+    return `<${tag}${kept}${self ? '/' : ''}>`;
+  });
+  return once.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+}
+
 function serveLook(path, res) {
   const m = /^\/looks\/([a-z]+-[a-z]+)(@2x)?\.png$/.exec(path);
   const file = m && LOOK_IDS.has(m[1]) ? `${LOOKS_DIR}${m[1]}${m[2] ?? ''}.png` : null;
