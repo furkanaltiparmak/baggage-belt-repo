@@ -1,6 +1,7 @@
 // Checks for version 1.1's city plan (src/core/cities.ts): run with
 // node --experimental-strip-types tests/cities.test.ts
-import { cityFirst, cityLen, cityOf, isFinale, planName, setCityPlan } from '../src/core/cities.ts';
+import { readFileSync } from 'node:fs';
+import { cardOf, cityFirst, cityLen, cityOf, cityPlanRaw, isFinale, planName, setCityPlan } from '../src/core/cities.ts';
 
 let fails = 0;
 const eq = (a: unknown, b: unknown, what: string) => {
@@ -26,6 +27,43 @@ eq(setCityPlan([['x', null]]), false, 'non-number refused');
 eq(setCityPlan('nope'), false, 'non-array refused');
 eq(setCityPlan(null), true, 'null accepted (no plan)');
 eq(cityOf(21), 1, 'after reset');
+
+// 1.3.0: the panel sets each stop's postcard ([len, names, card]); without it, the stop's own number (as before).
+const TOTAL = 300;
+const specs = [...readFileSync('src/ui/postcard/specs.ts', 'utf8').matchAll(/^  c\('([^']*)'/gm)].map((m) => m[1].split('|')[0]);
+setCityPlan([[20, 'İstanbul|Istanbul'], [20, null], [20, null], [20, null], [20, null], [20, 'Ankara|Ankara', 40], [20, 'Londra|London', 12], [20, null, 'x'], [20, null, -3]]);
+eq(cardOf(5, TOTAL), { k: 40, set: true }, 'Ankara stop → card 40');
+eq(specs[40 - 40], 'Ankara', 'card 40 is Ankara in specs.ts');
+const hand = readFileSync('src/ui/locales/tr.ts', 'utf8').match(/export const cities = (\[[^\]]*\])/)![1];
+eq((JSON.parse(hand) as string[])[12], 'Londra', 'card 12 is London (drawn by hand, the app\'s own city order)');
+eq(cardOf(6, TOTAL), { k: 12, set: true }, 'London stop → card 12');
+eq(cardOf(0, TOTAL), { k: 0, set: false }, 'no card: the stop number');
+eq([cardOf(7, TOTAL), cardOf(8, TOTAL)], [{ k: 7, set: false }, { k: 8, set: false }], 'a broken card is ignored');
+eq(cardOf(305, TOTAL), { k: 5, set: false }, 'past the plan: the stop number, starting over after 300');
+eq(cityPlanRaw()[5], [20, 'Ankara|Ankara', 40], 'kept on the device with the card');
+eq(cityPlanRaw()[1], [20, null], 'no card: kept as before');
+setCityPlan(cityPlanRaw());
+eq(cardOf(5, TOTAL), { k: 40, set: true }, 'the kept plan still has it');
+setCityPlan([[20, 'Ankara|Ankara']]);
+eq(cardOf(0, TOTAL), { k: 0, set: false }, 'an older panel (no card): unchanged behaviour');
+
+// The 1.2.0 app reads [len, names] and ignores the third value (its setCityPlan, kept here as it shipped).
+function setCityPlan120(list: unknown) {
+  if (!Array.isArray(list)) return list == null;
+  for (const e of list) {
+    if (!Array.isArray(e)) return false;
+    const [len] = e as [unknown, unknown];
+    if (!Number.isInteger(len) || (len as number) < 1 || (len as number) > 500) return false;
+  }
+  return true;
+}
+eq(setCityPlan120([[20, 'Ankara|Ankara', 40], [30, null, 51]]), true, '1.2.0 accepts a plan with cards');
+
+// Every place that draws or names a postcard goes through cardOf (home, Bags, bag detail, share).
+const pc = readFileSync('src/ui/postcard/postcard.ts', 'utf8');
+eq(/function cityCard\(i: number\): CityCard \{\n  const \{ k \} = cardOf\(i, CARD_TOTAL\);/.test(pc), true, 'drawing from cardOf');
+eq(/export function cityLabel\(i: number\) \{\n  const panel = cityNameFor\(i, LANG\);/.test(pc), true, 'name from the panel first');
+eq((pc.match(/i % CARD_TOTAL/g) ?? []).length, 0, 'no stop-number-only lookup left');
 
 console.log(fails ? `${fails} failures` : 'cities: all checks passed');
 if (fails) process.exit(1);

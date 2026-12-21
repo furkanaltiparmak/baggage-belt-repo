@@ -3,7 +3,7 @@ import { ECONOMY, LEVELS_URL } from '../config.ts';
 import { CONT_DEFAULT, parseAds, type AdRules } from '../core/revenue.ts';
 import type { Packed } from '../core/pack.ts';
 import { dph, loadDays, mergeDays } from './dpDays.ts';
-import { cityPlanRaw, PANEL_LANGS, planName, setCityPlan } from '../core/cities.ts';
+import { cityPlanRaw, PANEL_LANGS, planName, setCityPlan, type CityEntry } from '../core/cities.ts';
 
 /**
  * Levels published from the admin panel (server/railway): a small JSON file the game fetches at
@@ -12,7 +12,7 @@ import { cityPlanRaw, PANEL_LANGS, planName, setCityPlan } from '../core/cities.
  * offline; without any copy, the shipped levels are used.
  */
 interface Release {
-  v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string>; cities?: [number, string | null][];
+  v: number; id: string; levels: Record<string, Packed>; open: number; cards: number; names: Record<string, string>; cities?: CityEntry[];
   /** The cities' three-letter codes from the panel, in the plan's order (null: that one was not valid). */
   codes?: (string | null)[];
   /** 2 once a 1.1 app has read a full answer (with the city plan); a copy kept by 1.0 has none. */

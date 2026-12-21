@@ -1,12 +1,13 @@
 /**
  * Cities of the level path (version 1.1). The panel sets how long each city is (10–100 levels) and
  * may give it a name; the last level of every city is its "big departure". The plan comes with the
- * published set (/levels.json `cities`: [[length, "tr|en|…" or null], …]). Past the end of the plan,
+ * published set (/levels.json `cities`: [[length, "tr|en|…" or null, postcard?], …]; the postcard number came
+ * in 1.3.0, so a stop's drawing matches the name the panel gave it; 1.2.0 reads only the first two). Past the end of the plan,
  * and before the device has ever reached the server, cities are 20 levels long, as in 1.0.
  */
 export const DEFAULT_CITY = 20;
 
-interface City { first: number; len: number; names: string | null }
+interface City { first: number; len: number; names: string | null; card: number | null }
 let plan: City[] = [];
 
 /** Accepts the server's list; anything malformed keeps the 20-level cities. Returns false when rejected. */
@@ -19,9 +20,11 @@ export function setCityPlan(list: unknown): boolean {
   let first = 1;
   for (const e of list) {
     if (!Array.isArray(e)) return false;
-    const [len, names] = e as [unknown, unknown];
+    const [len, names, card] = e as [unknown, unknown, unknown];
     if (!Number.isInteger(len) || (len as number) < 1 || (len as number) > 500) return false;
-    out.push({ first, len: len as number, names: typeof names === 'string' && names.length < 600 ? names : null });
+    // The postcard (1.3.0): a whole number from 0; anything else (or none) keeps the stop's own number.
+    const pc = Number.isInteger(card) && (card as number) >= 0 && (card as number) < 100_000 ? (card as number) : null;
+    out.push({ first, len: len as number, names: typeof names === 'string' && names.length < 600 ? names : null, card: pc });
     first += len as number;
   }
   plan = out;
@@ -29,8 +32,18 @@ export function setCityPlan(list: unknown): boolean {
 }
 
 /** The plan as the server sent it (kept on the device with the published set). */
-export function cityPlanRaw(): [number, string | null][] {
-  return plan.map((c) => [c.len, c.names]);
+export function cityPlanRaw(): CityEntry[] {
+  return plan.map((c) => (c.card === null ? [c.len, c.names] : [c.len, c.names, c.card]));
+}
+export type CityEntry = [number, string | null] | [number, string | null, number];
+
+/**
+ * The postcard stop c shows: the number the panel set for it, or (none set, an older panel, or past the plan)
+ * the stop's own number, as before 1.3.0. `total` is how many postcards the game has (it starts over after).
+ */
+export function cardOf(c: number, total: number): { k: number; set: boolean } {
+  const set = plan[c]?.card ?? null;
+  return set === null ? { k: c % total, set: false } : { k: set % total, set: true };
 }
 
 /** Index of the city (0-based) level n belongs to. */

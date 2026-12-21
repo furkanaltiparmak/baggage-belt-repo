@@ -1,14 +1,16 @@
 import { CITIES, LANG, t } from '../i18n.ts';
 import { cityCard as handDrawn, type CityCard, CARD_COUNT as HAND_DRAWN } from './cities.ts';
-import { PANEL_LANGS } from '../../core/cities.ts';
+import { cardOf, PANEL_LANGS } from '../../core/cities.ts';
+import { cityNameFor } from '../../services/remoteLevels.ts';
 import { compose } from './kit.ts';
 import { SPECS } from './specs.ts';
 
 /** Every postcard in the game: 40 drawn by hand, then the ones described in specs.ts. */
 export const CARD_TOTAL = HAND_DRAWN + SPECS.length;
 const composed = new Map<number, CityCard>();
+/** The drawing of stop i's postcard: the one the panel set for the stop (1.3.0), else by the stop's number. */
 function cityCard(i: number): CityCard {
-  const k = i % CARD_TOTAL;
+  const { k } = cardOf(i, CARD_TOTAL);
   if (k < HAND_DRAWN) return handDrawn(k);
   let c = composed.get(k);
   if (!c) composed.set(k, (c = compose(SPECS[k - HAND_DRAWN], k)));
@@ -31,10 +33,16 @@ export function costOf(b: number) {
   return [3, 4, 5, 6, 8][b % PIECES_PER_CITY] + Math.min(card, 12);
 }
 
-/** Name on postcard `i`, in the player's language (an empty slot in specs.ts means English). */
+/**
+ * Name on stop i's postcard, in the player's language: the stop's name from the panel (the same as on the
+ * road and the bag, "İstanbul 2" included); without one, the card's own name (an empty slot in specs.ts means
+ * English), with " 2", " 3" once the cards start over when the stop has no card set.
+ */
 export function cityLabel(i: number) {
-  const k = i % CARD_TOTAL;
-  const round = i >= CARD_TOTAL ? ` ${Math.floor(i / CARD_TOTAL) + 1}` : '';
+  const panel = cityNameFor(i, LANG);
+  if (panel) return panel;
+  const { k, set } = cardOf(i, CARD_TOTAL);
+  const round = !set && i >= CARD_TOTAL ? ` ${Math.floor(i / CARD_TOTAL) + 1}` : '';
   if (k < HAND_DRAWN) return CITIES[k] + round;
   const names = SPECS[k - HAND_DRAWN].n.split('|');
   const order = PANEL_LANGS;
