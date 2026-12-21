@@ -122,6 +122,12 @@ export interface SaveData {
    * player), whether its home sheet was shown. Kept when progress is reset: a reset never offers it again.
    */
   starter: StarterState;
+  /**
+   * 1.3.0: interstitials switched off for this player from the panel (GET /gifts.json `noInt`); the last known
+   * value while offline. Not a purchase: no restore, the ad-free products stay on sale. A reset gives a new
+   * player id, which the panel has not switched, so it is not kept.
+   */
+  noInt: boolean;
   /** 1.2.0: the one-time install-source check (services/attr.ts). Kept when progress is reset: it is about the install. */
   attr: AttrState;
 }
@@ -189,6 +195,7 @@ function fresh(): SaveData {
     adConsent: null,
     plusGranted: false,
     starter: freshStarter(),
+    noInt: false,
     attr: freshAttr(),
   };
 }

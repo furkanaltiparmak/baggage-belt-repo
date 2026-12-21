@@ -66,6 +66,21 @@ export function plusContents(source: TxSource, purchasedAtMs: number, nowMs: num
   return Number.isFinite(purchasedAtMs) && nowMs - purchasedAtMs <= PLUS_FRESH_MS;
 }
 
+// ---------------------------------------------------------------- interstitials off for one player (1.3.0)
+
+/**
+ * The panel can switch interstitials off for one player, quietly (GET /gifts.json answers `noInt`, always a
+ * boolean). Only `true` switches them off; `false` or no field brings them back. An answer that is not an
+ * object keeps what was known (`prev`); a failed request never gets here, so the last known value stays.
+ */
+export function noIntFrom(data: unknown, prev: boolean): boolean {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return prev;
+  return (data as { noInt?: unknown }).noInt === true;
+}
+
+/** No interstitials: an ad-free purchase, or the panel's switch for this player. Rewarded ads are never affected. */
+export const interstitialsOff = (s: { noAds: boolean; noInt: boolean }) => s.noAds || s.noInt;
+
 // ---------------------------------------------------------------- install source (Bölüm 3)
 
 /** The only fields taken from Apple's AdServices answer. */

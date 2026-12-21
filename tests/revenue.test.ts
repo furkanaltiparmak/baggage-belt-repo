@@ -2,7 +2,7 @@
 // Run: node --experimental-strip-types tests/revenue.test.ts (part of `npm test`).
 import {
   asaFields, ATTR_MAX_TRIES, ATTR_WINDOW_MS, attrRetry, CONT_DEFAULT, contAllowed, cutRef, errFields, errNoise, fileOnly,
-  firstFrame, netName, parseAds, parseCont, plusContents, PLUS_FRESH_MS,
+  firstFrame, interstitialsOff, netName, noIntFrom, parseAds, parseCont, plusContents, PLUS_FRESH_MS,
 } from '../src/core/revenue.ts';
 import { readFileSync } from 'node:fs';
 
@@ -90,6 +90,47 @@ eq('noise', [errNoise('Script error.'), errNoise('ResizeObserver loop limit exce
   eq('new buyer: the contents', plusContents('buy', NOW, NOW, false), true);
   const cfg = readFileSync('src/config.ts', 'utf8');
   eq('pack: 4000 coins, 4 of each booster, $8.99', /kind: 'noadsplus', coins: 4000, boosters: 4, consumable: false, fallbackPrice: '\$8\.99'/.test(cfg), true);
+}
+
+// 1.3.0: the panel switches interstitials off for one player (GET /gifts.json `noInt`), quietly. Only true
+// switches them off; false or no field brings them back; a bad answer keeps the last known value. Rewarded ads
+// and the ad-free purchases are not touched.
+eq('noInt true', noIntFrom({ gifts: [], noInt: true }, false), true);
+eq('noInt false brings them back', noIntFrom({ gifts: [], noInt: false }, true), false);
+eq('no field brings them back', noIntFrom({ gifts: [] }, true), false);
+eq('not a boolean: on', noIntFrom({ noInt: 'yes' }, true), false);
+eq('bad answer keeps the last value (off)', noIntFrom(null, true), true);
+eq('bad answer keeps the last value (on)', noIntFrom([1, 2], false), false);
+eq('interstitials off: noInt', interstitialsOff({ noAds: false, noInt: true }), true);
+eq('interstitials off: ad-free', interstitialsOff({ noAds: true, noInt: false }), true);
+eq('interstitials on', interstitialsOff({ noAds: false, noInt: false }), false);
+{
+  // A player's day: switched off, stays off offline, switched on again.
+  let noInt = false;
+  const shown: boolean[] = [];
+  for (const answer of [{ gifts: [], noInt: true }, null, { gifts: [], noInt: false }]) {
+    noInt = noIntFrom(answer, noInt);
+    shown.push(!interstitialsOff({ noAds: false, noInt }));
+  }
+  eq('off, still off offline, back on', shown, [false, false, true]);
+}
+// The game goes through these rules: interstitials ask interstitialsOff, rewarded ads never do; the gifts answer
+// sets save.noInt; the ad-free purchase and its shop offer look only at save.noAds.
+{
+  const ads = readFileSync('src/services/ads.ts', 'utf8');
+  const fn = (src: string, name: string) => src.slice(src.indexOf(`export async function ${name}`), src.indexOf('\nexport ', src.indexOf(`export async function ${name}`) + 10));
+  const inter = fn(ads, 'maybeInterstitial');
+  const rewarded = fn(ads, 'showRewarded');
+  eq('interstitial checks the switch', /if \(interstitialsOff\(save\) \|\| !rules\.on/.test(inter), true);
+  eq('interstitial reload checks the switch', /if \(!interstitialsOff\(save\)\) setTimeout/.test(inter), true);
+  eq('warm-up checks the switch', /if \(!interstitialsOff\(save\) && rules\.on && level >= rules\.from - INTERSTITIAL_LEAD\)/.test(ads), true);
+  eq('rewarded ignores the switch', /interstitialsOff|noInt|noAds/.test(rewarded), false);
+  eq('no interstitial path left on noAds alone', /save\.noAds/.test(ads), false);
+  const gifts = readFileSync('src/services/gifts.ts', 'utf8');
+  eq('gifts answer sets the switch', /const noInt = noIntFrom\(data, save\.noInt\);/.test(gifts), true);
+  const iap = readFileSync('src/services/iap.ts', 'utf8');
+  eq('purchases ignore the switch', /noInt/.test(iap), false);
+  eq('ad-free still on sale for a switched player', /return !save\.noAds && !!priceOf/.test(iap), true);
 }
 
 console.log(`revenue: ${checks} checks, ${failures} failures`);

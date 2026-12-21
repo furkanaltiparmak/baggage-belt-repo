@@ -1,3 +1,4 @@
+import { interstitialsOff } from '../core/revenue.ts';
 import {
   AdMob,
   AdmobConsentStatus,
@@ -182,7 +183,7 @@ export function warmAds(level: number) {
   warmFor = null;
   whenQuiet(() => !rewardedReady && prepareRewarded());
   const rules = adRules();
-  if (!save.noAds && rules.on && level >= rules.from - INTERSTITIAL_LEAD) whenQuiet(() => !interstitialReady && !save.noAds && prepareInterstitial());
+  if (!interstitialsOff(save) && rules.on && level >= rules.from - INTERSTITIAL_LEAD) whenQuiet(() => !interstitialReady && !interstitialsOff(save) && prepareInterstitial());
 }
 
 export function needsPrivacyOptions() {
@@ -292,7 +293,8 @@ export function rewardedAvailable() {
 export async function maybeInterstitial(level: number, place = 'win'): Promise<void> {
   // Pacing comes from the panel ("Reklam ayarları") when the server has sent it.
   const rules = adRules();
-  if (save.noAds || !rules.on || level < rules.from) return;
+  // Off after an ad-free purchase, or when the panel switched them off for this player (no word to them).
+  if (interstitialsOff(save) || !rules.on || level < rules.from) return;
   save.winsSinceAd++;
   commit();
   if (save.winsSinceAd < rules.every) return;
@@ -310,7 +312,7 @@ export async function maybeInterstitial(level: number, place = 'win'): Promise<v
         handles.forEach((h) => void h.then((x) => x.remove()));
         setMuted(false, 'ad');
         interstitialReady = false;
-        if (!save.noAds) setTimeout(() => whenQuiet(() => !interstitialReady && !save.noAds && prepareInterstitial()), RELOAD_AFTER_MS);
+        if (!interstitialsOff(save)) setTimeout(() => whenQuiet(() => !interstitialReady && !interstitialsOff(save) && prepareInterstitial()), RELOAD_AFTER_MS);
         resolve();
       };
       handles.push(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, finish));

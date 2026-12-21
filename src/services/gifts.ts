@@ -1,3 +1,4 @@
+import { noIntFrom } from '../core/revenue.ts';
 import { ANALYTICS_URL } from '../config.ts';
 import { commit, save, type BoosterId } from './save.ts';
 
@@ -63,6 +64,12 @@ export async function checkGifts() {
     const data = (await res.json()) as { gifts?: unknown };
     // The ID changed while the answer was on its way (a reset): this list is not for the new one.
     if (pid !== save.pid) return;
+    // The panel's quiet switch for this player's interstitials (core/revenue.ts noIntFrom): kept, nothing shown.
+    const noInt = noIntFrom(data, save.noInt);
+    if (noInt !== save.noInt) {
+      save.noInt = noInt;
+      commit();
+    }
     waiting = (Array.isArray(data.gifts) ? data.gifts : []).map(clean).filter((g): g is Gift => !!g);
     waitingFor = pid;
     // Taken here but the server did not hear it: tell it again.
