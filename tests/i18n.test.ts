@@ -3,7 +3,7 @@
 // Run: node --experimental-strip-types tests/i18n.test.ts (part of `npm test`).
 import type { Dict, Plurals } from '../src/ui/locales/tr.ts';
 
-const LANGS = ['tr', 'en', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh'];
+const LANGS = ['tr', 'en', 'de', 'fr', 'es', 'pt', 'it', 'ru', 'ja', 'ko', 'zh', 'zh-Hant', 'id', 'pl', 'nl'];
 let failures = 0;
 let checks = 0;
 const ok = (what: string, cond: boolean) => {
@@ -29,6 +29,26 @@ for (const lang of LANGS) {
       ok(`${lang}.${key}.${cat} keeps the vars`, vars(text!) === vars(base));
     }
   }
+  // Every locale has every English key, with the same {vars}; 40 cities and 18 board destinations (1.3.0 added five).
+  const { strings: en } = (await import('../src/ui/locales/en.ts')) as { strings: Dict };
+  const loc = (await import(`../src/ui/locales/${lang}.ts`)) as { cities: string[]; destinations: string[] };
+  for (const k of Object.keys(en) as (keyof Dict)[]) {
+    if (typeof strings[k] !== 'string') { ok(`${lang}.${k} present`, false); continue; }
+    if (vars(strings[k]) !== vars(en[k])) ok(`${lang}.${k} has the vars of en (${vars(en[k])})`, false);
+  }
+  ok(`${lang} 40 cities`, loc.cities.length === 40);
+  ok(`${lang} 18 destinations`, loc.destinations.length === 18);
+  if (lang === 'pl') {
+    ok('pl 1 moneta', /monet[aę]\b/.test(pick(strings, plurals, 'pl', 'coinPack', 1)));
+    ok('pl 3 monety', /monety\b/.test(pick(strings, plurals, 'pl', 'coinPack', 3)));
+    ok('pl 5 monet', /monet\b/.test(pick(strings, plurals, 'pl', 'coinPack', 5)));
+    ok('pl 22 monety', /monety\b/.test(pick(strings, plurals, 'pl', 'coinPack', 22)));
+  }
+  if (lang === 'ar') {
+    const f = (n: number) => pick(strings, plurals, 'ar', 'coinPack', n);
+    ok('ar 3 coins: plural noun (few)', f(3) !== f(100) && f(3).includes('عملات'));
+    ok('ar 11 days: accusative (many)', pick(strings, plurals, 'ar', 'daysLeft', 11) !== pick(strings, plurals, 'ar', 'daysLeft', 100));
+  }
   if (lang === 'en') {
     ok('en 1 day', pick(strings, plurals, 'en', 'streakDays', 1) === 'Won {n} day in a row');
     ok('en 2 days', pick(strings, plurals, 'en', 'streakDays', 2) === 'Won {n} days in a row');
@@ -38,6 +58,15 @@ for (const lang of LANGS) {
     ok('ru 3 звезды', pick(strings, plurals, 'ru', 'needStars', 3).endsWith('звезды'));
     ok('ru 5 звёзд', pick(strings, plurals, 'ru', 'needStars', 5).endsWith('звёзд'));
   }
+}
+// Device language → game language (i18n.ts langOf): Taiwan, Hong Kong, Macau and Hant → Traditional Chinese,
+// Indonesian's old code `in`, any Arabic.
+{
+  const { langOf } = await import('../src/ui/i18n.ts');
+  const M: [string, string | null][] = [['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-MO', 'zh-Hant'], ['zh-Hant', 'zh-Hant'], ['zh-Hant-TW', 'zh-Hant'], ['zh_TW', 'zh-Hant'],
+    ['zh-CN', 'zh'], ['zh-Hans-CN', 'zh'], ['zh-SG', 'zh'], ['zh', 'zh'], ['id-ID', 'id'], ['in-ID', 'id'], ['in', 'id'], ['pl-PL', 'pl'], ['nl-NL', 'nl'], ['nl-BE', 'nl'],
+    ['tr-TR', 'tr'], ['sv-SE', null]];
+  for (const [tag, want] of M) ok(`langOf ${tag} → ${want}`, langOf(tag) === want);
 }
 // The word before a city name (i18n.ts beforeCity): French elision and contraction, Spanish and Italian articles.
 {

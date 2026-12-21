@@ -9,6 +9,11 @@ import * as pt from './locales/pt.ts';
 import * as ru from './locales/ru.ts';
 import * as tr from './locales/tr.ts';
 import * as zh from './locales/zh.ts';
+// 1.3.0: more languages (Traditional Chinese for Taiwan and Hong Kong, Indonesian, Polish, Dutch).
+import * as id from './locales/id.ts';
+import * as pl from './locales/pl.ts';
+import * as nl from './locales/nl.ts';
+import * as zhHant from './locales/zh-Hant.ts';
 import type { Dict, Plurals } from './locales/tr.ts';
 
 interface Locale {
@@ -18,24 +23,46 @@ interface Locale {
   destinations: string[];
 }
 
-const LOCALES = { en, tr, de, fr, es, pt, it, ru, ja, ko, zh } satisfies Record<string, Locale>;
+const LOCALES = { en, tr, de, fr, es, pt, it, ru, ja, ko, zh, 'zh-Hant': zhHant, id, pl, nl } satisfies Record<string, Locale>;
 export type Lang = keyof typeof LOCALES;
 
 /** Language names as their own speakers write them, for the settings picker. */
 export const LANG_NAMES: Record<Lang, string> = {
   en: 'English', tr: 'Türkçe', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português',
-  it: 'Italiano', ru: 'Русский', ja: '日本語', ko: '한국어', zh: '简体中文',
+  it: 'Italiano', ru: 'Русский', ja: '日本語', ko: '한국어', zh: '简体中文', 'zh-Hant': '繁體中文',
+  id: 'Bahasa Indonesia', pl: 'Polski', nl: 'Nederlands',
 };
 export const LANGS = Object.keys(LOCALES) as Lang[];
+
+/**
+ * The game's language for one device language tag: Chinese for Taiwan, Hong Kong and Macau or written in
+ * Traditional script → zh-Hant (other Chinese → zh); Indonesian also under its old code `in`; any Arabic → ar;
+ * otherwise the base language when the game has it. null when it has none.
+ */
+export function langOf(tag: string): Lang | null {
+  const p = tag.toLowerCase().replace(/_/g, '-');
+  const base = p.split('-')[0];
+  if (base === 'zh') return /-(hant|tw|hk|mo)\b/.test(p) ? 'zh-Hant' : 'zh';
+  if (base === 'in') return 'id';
+  return base in LOCALES ? (base as Lang) : null;
+}
 
 /** Best match for the device's preferred languages; English when none is supported. */
 export function deviceLang(): Lang {
   const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || 'en'];
   for (const p of prefs) {
-    const base = p.toLowerCase().split(/[-_]/)[0];
-    if (base in LOCALES) return base as Lang;
+    const l = langOf(p);
+    if (l) return l;
   }
   return 'en';
+}
+
+/**
+ * The tag Intl formats with: Simplified Chinese as in mainland China, Traditional as in Taiwan; Arabic with
+ * Western digits (the game shows 0-9 everywhere, also on the board).
+ */
+export function intlTag(l: Lang = LANG): string {
+  return l === 'zh' ? 'zh-CN' : l === 'zh-Hant' ? 'zh-TW' : (l as string) === 'ar' ? 'ar-u-nu-latn' : l;
 }
 
 export let LANG: Lang = deviceLang();
@@ -56,6 +83,8 @@ export function setLang(choice: Lang | 'auto') {
   CITIES = LOCALES[l].cities;
   DESTINATIONS = LOCALES[l].destinations;
   document.documentElement.lang = l === 'zh' ? 'zh-Hans' : l;
+  // Arabic reads right to left: the HTML screens mirror (the board does not, see GameScene).
+  document.documentElement.dir = (l as string) === 'ar' ? 'rtl' : 'ltr';
   document.title = dict.title;
 }
 
@@ -98,6 +127,6 @@ export function trSuffix(name: string, kind: 'acc' | 'gen'): string {
 
 /** Numbers with the language's digit grouping (1.000 / 1,000 / 1 000). */
 export function num(n: number): string {
-  return n.toLocaleString(LANG === 'zh' ? 'zh-CN' : LANG);
+  return n.toLocaleString(intlTag());
 }
 

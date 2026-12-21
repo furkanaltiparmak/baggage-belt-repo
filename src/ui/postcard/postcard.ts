@@ -1,5 +1,6 @@
 import { CITIES, LANG, t } from '../i18n.ts';
 import { cityCard as handDrawn, type CityCard, CARD_COUNT as HAND_DRAWN } from './cities.ts';
+import { PANEL_LANGS } from '../../core/cities.ts';
 import { compose } from './kit.ts';
 import { SPECS } from './specs.ts';
 
@@ -36,7 +37,7 @@ export function cityLabel(i: number) {
   const round = i >= CARD_TOTAL ? ` ${Math.floor(i / CARD_TOTAL) + 1}` : '';
   if (k < HAND_DRAWN) return CITIES[k] + round;
   const names = SPECS[k - HAND_DRAWN].n.split('|');
-  const order = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+  const order = PANEL_LANGS;
   return (names[order.indexOf(LANG)] || names[1] || names[0]) + round;
 }
 

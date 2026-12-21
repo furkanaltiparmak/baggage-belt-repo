@@ -18,7 +18,7 @@ import { adFreeOffered, buy, onGrant, priceOf, restore, storeReady, type Restore
 import { plusCardHtml, plusCelebrationHtml, rescueCardHtml, type Pack } from './offers/offers.ts';
 import { commit, onSave, resetSave, save, type BoosterId } from '../services/save.ts';
 import { cjkPhrases } from './cjk.ts';
-import { CITIES, DESTINATIONS, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
+import { CITIES, DESTINATIONS, intlTag, LANG, LANG_NAMES, LANGS, num, setLang, t, type Lang } from './i18n.ts';
 import { cityCode, cityFirst, cityLen, cityOf, isFinale } from '../core/cities.ts';
 import { bagState, canBuild, currentStop, pieceCost, tagColor, unpaidBags } from '../core/bags.ts';
 import { clearEvents, noteLevel, track, trackScreen } from '../services/analytics.ts';
@@ -1789,7 +1789,7 @@ async function onWin() {
 
 // ---------------------------------------------------------------- daily puzzle (1.2.0)
 
-const intlLang = () => (LANG === 'zh' ? 'zh-CN' : LANG);
+const intlLang = () => intlTag();
 /** Noon of a puzzle's calendar date (so no time zone moves it to another day). */
 const dateOf = (p: Puzzle) => new Date(`${p.date}T12:00:00`);
 
@@ -2265,7 +2265,7 @@ function showChallenge() {
  * languages: nothing.
  */
 function cjkBreaks(root: ParentNode, sel: string) {
-  if ((LANG !== 'ja' && LANG !== 'zh') || typeof Intl.Segmenter !== 'function') return;
+  if ((LANG !== 'ja' && LANG !== 'zh' && LANG !== 'zh-Hant') || typeof Intl.Segmenter !== 'function') return;
   const seg = new Intl.Segmenter(LANG, { granularity: 'word' });
   const keep = [...CITIES, ...DESTINATIONS]; // city names never split across lines
   const els = root instanceof HTMLElement && root.matches(sel) ? [root] : [...root.querySelectorAll<HTMLElement>(sel)];

@@ -76,6 +76,9 @@ html:lang(ko) { word-break: keep-all; }
    auto-phrase finds a phrase boundary (Chrome, Android). */
 html:lang(ja) .fit2, html:lang(zh) .fit2, html:lang(ja) .cjk, html:lang(zh) .cjk { word-break: keep-all !important; word-break: auto-phrase !important; }
 html:lang(ru) { --cond: 'BB Ru Cond', sans-serif-condensed, 'Arial Narrow', system-ui, -apple-system, sans-serif; }
+/* Traditional Chinese (Taiwan, Hong Kong): iOS's Traditional face before the Simplified one (the same characters
+   drawn the Taiwan way); Android picks Noto Sans CJK TC from lang="zh-Hant". */
+html:lang(zh-Hant) { --font: 'Barlow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; --cond: 'Barlow Condensed', 'Arial Narrow', system-ui, -apple-system, 'PingFang TC', 'Hiragino Sans', sans-serif; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;

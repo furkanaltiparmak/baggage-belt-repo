@@ -196,7 +196,7 @@ export const strings: Dict = {
   newDiag: "Neu: Diagonales Fahrzeug",
   newDiagDesc: "Fährt schräg; sein Weg und beide Seiten müssen frei sein",
   newBest: "Neuer Rekord! +{n} Sterne",
-  replayNoReward: "Du hast dieses Level schon mit {n} Sternen geschafft. Belohnung gibt es nur für mehr Sterne.",
+  replayNoReward: "Belohnung nur für neue Sterne",
   retrySub: "Du kannst es so oft versuchen, wie du willst.",
   quitTitle: "Level verlassen?",
   resetTitle: "Alles löschen?",

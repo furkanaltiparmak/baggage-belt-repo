@@ -4,6 +4,7 @@
 import { cjkPhrases } from '../src/ui/cjk.ts';
 import * as ja from '../src/ui/locales/ja.ts';
 import * as zh from '../src/ui/locales/zh.ts';
+import * as zhHant from '../src/ui/locales/zh-Hant.ts';
 
 let failures = 0;
 let checks = 0;
@@ -16,7 +17,7 @@ const ok = (what: string, cond: boolean) => {
 };
 const KANA = /[\p{Script=Katakana}ー]/u;
 
-for (const [lang, loc] of [['ja', ja], ['zh', zh]] as const) {
+for (const [lang, loc] of [['ja', ja], ['zh', zh], ['zh-Hant', zhHant]] as const) {
   const seg = new Intl.Segmenter(lang, { granularity: 'word' });
   const d = loc.strings as unknown as Record<string, string>;
   const keep = [...loc.cities, ...loc.destinations];

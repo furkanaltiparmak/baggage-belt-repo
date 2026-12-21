@@ -60,7 +60,13 @@ export function isFinale(n: number): boolean {
   return n >= 1 && n === cityLast(cityOf(n));
 }
 
-const ORDER = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+/**
+ * The languages of a panel name written "tr|en|de|…" (city plan, postcards), in that order. 1.3.0's five new
+ * languages come after the first eleven, so older apps keep reading theirs; a slot left empty (or missing) means
+ * English, then Turkish.
+ */
+export const PANEL_LANGS = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh', 'id', 'pl', 'nl', 'zh-Hant', 'ar'];
+const ORDER = PANEL_LANGS;
 /** Name the panel gave city c in this language (English, then Turkish, when that one is empty), or null. */
 export function planName(c: number, lang: string): string | null {
   const s = plan[c]?.names;

@@ -3,7 +3,7 @@ import { ECONOMY, LEVELS_URL } from '../config.ts';
 import { CONT_DEFAULT, parseAds, type AdRules } from '../core/revenue.ts';
 import type { Packed } from '../core/pack.ts';
 import { dph, loadDays, mergeDays } from './dpDays.ts';
-import { cityPlanRaw, planName, setCityPlan } from '../core/cities.ts';
+import { cityPlanRaw, PANEL_LANGS, planName, setCityPlan } from '../core/cities.ts';
 
 /**
  * Levels published from the admin panel (server/railway): a small JSON file the game fetches at
@@ -271,7 +271,7 @@ export function cardsLimit(): number {
   return release.cards;
 }
 
-const ORDER = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'ja', 'ko', 'zh'];
+const ORDER = PANEL_LANGS;
 /** Name the panel gave city group `g` (0-based) in language `lang`, or null. */
 export function cityNameFor(g: number, lang: string): string | null {
   // With a city plan (1.1 server), its names count; the per-20 names are for the 1.0 app.

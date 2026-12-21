@@ -29,7 +29,8 @@ export function cjkPhrases(text: string, seg: Intl.Segmenter, lang: string, keep
             /^\d/.test(s) || // 第25
             (lang === 'ja' && KANA.test(prev.slice(-1)) && KANA.test(s[0])) || // ポスト+カード
             (lang === 'ja' && /^[\p{Script=Hiragana}ー]+$/u.test(s)) || // の, を, まで, okurigana
-            (lang === 'zh' && /^[的了之与和及地得着过]$/.test(s)))));
+            (lang === 'zh' && /^[的了之与和及地得着过]$/.test(s)) ||
+            (lang === 'zh-Hant' && /^[的了之與和及地得著過]$/.test(s)))));
     if (glue) out[out.length - 1] = prev + s;
     else out.push(s);
     pos += s.length;
