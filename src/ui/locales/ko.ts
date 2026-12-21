@@ -452,7 +452,7 @@ export const strings: Dict = {
   bagRewardLbl: "가방 보상",
   starterTitle: "스타터 팩",
   starterDesc: "코인 {coins}개, 부스터 각 {n}개, {look} 외형",
-  starterOwned: "{look}이 이미 있으면 대신 코인 {coins}개.",
+  starterOwned: "{look}을(를) 이미 갖고 있어 대신 코인 {coins}개.",
   starterLeft: "{t} 남음",
   starterCoinsLbl: "코인",
   starterLookLbl: "차량 외형",

@@ -452,7 +452,7 @@ export const strings: Dict = {
   bagRewardLbl: "Premio della borsa",
   starterTitle: "Pacchetto iniziale",
   starterDesc: "{coins} monete, {n} di ogni jolly e l'aspetto {look}",
-  starterOwned: "Hai già {look}? Al suo posto {coins} monete.",
+  starterOwned: "Hai già {look}: al suo posto {coins} monete.",
   starterLeft: "ancora {t}",
   starterCoinsLbl: "monete",
   starterLookLbl: "aspetto veicolo",

@@ -333,8 +333,8 @@ function starterTabText(): string {
   const c = starterTabCount(starterTimeLeft());
   return !c ? '' : t(c.unit === 'h' ? 'starterTabH' : 'starterTabM', { n: c.n });
 }
-/** Keeps the shop tab's countdown current (every 20 s; it goes when the offer ends or is bought). */
-setInterval(() => {
+/** Puts the shop tab's countdown right (or takes it away) now: when the offer's sheet opens or closes, and every 20 s. */
+function refreshShopTabCount() {
   const btn = document.querySelector<HTMLElement>('.tabbar .tab[data-tab="shop"]');
   if (!btn) return;
   const cd = starterTabText();
@@ -347,7 +347,8 @@ setInterval(() => {
     btn.appendChild(el);
   }
   if (el.textContent !== cd) el.textContent = cd;
-}, 20_000);
+}
+setInterval(refreshShopTabCount, 20_000);
 
 function onTab(e: Event): boolean {
   const id = ((e.target as HTMLElement).closest('[data-tab]') as HTMLElement | null)?.dataset.tab as Tab | undefined;
@@ -2867,7 +2868,10 @@ function showStarterSheet(place: 'sheet' | 'showcase', closeShop?: () => void) {
     <button class="btn green sp-buy" data-a="buy" ${s.price ? '' : 'disabled'}>${esc(s.price || '—')}</button>
     <p class="sp-foot">${esc(t('starterFoot', { h: starterRules().hours }))}</p>`, true, () => {
     starterSheetClose = null;
+    refreshShopTabCount();
   }, 'sheet', { cls: 'starter' });
+  // The offer's time may have just started (its first sheet): the tab shows "24 sa" behind it at once (QA B-11).
+  refreshShopTabCount();
   starterSheetClose = () => m.close();
   fitText(m.el, '.sp-title');
   startStarterTicks();

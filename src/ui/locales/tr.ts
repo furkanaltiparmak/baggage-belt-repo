@@ -449,10 +449,10 @@ export const strings = {
   bagLabel: "Etiket",
   bagLabelLv: "{a}/{b} bölüm",
   bagRewardLbl: "Çanta ödülü",
-  // 1.3.0 starter pack (services/starter.ts): {look} is the pack's vehicle look; the second line is for a player who owns it.
+  // 1.3.0 starter pack (services/starter.ts): {look} is the pack's vehicle look; starterOwned shows only to a player who owns it.
   starterTitle: "Başlangıç Paketi",
   starterDesc: "{coins} jeton, her jokerden {n} ve {look} görünümü",
-  starterOwned: "{look} sende varsa yerine {coins} jeton",
+  starterOwned: "{look} sende var: yerine {coins} jeton",
   starterLeft: "{t} kaldı",
   starterCoinsLbl: "jeton",
   starterLookLbl: "araç kılığı",

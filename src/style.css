@@ -1306,7 +1306,8 @@ svg { width: 1em; height: 1em; flex: none; }
 
 /* ---------- shop: Look tab ---------- */
 .shoptabs.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.lchips { display: flex; gap: calc(6 * var(--p)); margin-top: calc(10 * var(--p)); overflow-x: auto; scrollbar-width: none; }
+/* The Look tab's filter chips wrap onto a second line when they do not fit (long words in Russian on narrow phones). */
+.lchips { display: flex; flex-wrap: wrap; gap: calc(6 * var(--p)); margin-top: calc(10 * var(--p)); }
 .lchip { flex: none; padding: calc(7 * var(--p)) calc(14 * var(--p)); border-radius: 999px; background: var(--panel-2); color: var(--muted-2); font-weight: 700; font-size: .9em; min-height: calc(36 * var(--p)); }
 .lchip.on { background: var(--text); color: var(--ink); }
 .lookimg { display: block; width: 100%; height: 100%; object-fit: cover; }
