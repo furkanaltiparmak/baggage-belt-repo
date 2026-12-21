@@ -1,13 +1,13 @@
 // Fills city_plan.card (the postcard each stop shows, Tug & Tag 1.3.0) for stops that have none:
 // the card drawn for the stop's name, else the stop number (the game's old rule). Names stay as they are.
 //
-//   DATABASE_URL=… node server/railway/tools/card-migrate.js            dry run: prints, writes nothing
-//   DATABASE_URL=… node server/railway/tools/card-migrate.js --write    writes the cards (only where empty)
+//   DATABASE_URL=… node card-migrate.js            dry run: prints, writes nothing
+//   DATABASE_URL=… node card-migrate.js --write    writes the cards (only where empty)
 //
-// Run it with the 1.3.0 server deployed (it adds the column on start). The cards reach the game only
+// On Railway: railway ssh … -- node card-migrate.js (the server folder is the app's root). Run it with the 1.3.0 server deployed (it adds the column on start). The cards reach the game only
 // with the next release: publish from Yayınlar afterwards. Stops whose card was chosen by hand are left alone.
 import pg from 'pg';
-import { CARD_TOTAL, cardForName, cardName, isCard } from '../postcards.js';
+import { CARD_TOTAL, cardForName, cardName, isCard } from './postcards.js';
 
 const write = process.argv.includes('--write');
 if (!process.env.DATABASE_URL) {
