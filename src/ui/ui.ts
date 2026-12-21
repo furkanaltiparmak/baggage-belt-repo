@@ -1012,9 +1012,16 @@ function showLevels(focus = save.level) {
     const head = `<button class="sthead ${b.label ? 'done' : ''}" data-stop="${c}" aria-expanded="${open}"><span class="st-l"><small>${b.label ? `${icon.check}${esc(code)} · ${esc(t('stopDone').toLocaleUpperCase(LANG))}` : `${esc(code)} · ${b.first}–${b.last}`}</small><b>${esc(cityName(c).toLocaleUpperCase(LANG))}</b><span class="st-sub">${b.done}/${b.len} <span class="stg">${icon.star}${got}${b.label ? `/${b.len * 3}` : ''}</span></span></span>
       ${b.label ? `<span class="minitag" style="--tc:${tagColor(c)}"><b>${esc(code)}</b></span>` : ''}<span class="st-ic chev">${icon.next}</span></button>`;
     if (!open) return `<section class="lvstop closed">${head}</section>`;
-    // The road: nodes 84 px apart down a gentle wave; the big departure a little further.
+    // The road: nodes 84 p apart down a gentle wave; the big departure a little further. Heights are in
+    // --p units so the spacing grows with the nodes on tablets (B-9); the width follows the column.
     const nums = Array.from({ length: b.len }, (_, i) => b.first + i);
-    const pts = nums.map((n, i) => ({ x: Math.round(W0 / 2 + Math.sin(i * 0.85) * 92), y: 50 + i * 84 + (n === b.last ? 30 : 0) }));
+    // A level with a ZOR / ÇOK ZOR tag above it gets a little more room, so the tag clears the stars above.
+    let y = 50 - 84;
+    const pts = nums.map((n, i) => {
+      const tier = tierOf(n);
+      y += 84 + (n === b.last ? 30 : tier === 'hard' || tier === 'super' ? 14 : 0);
+      return { x: Math.round(W0 / 2 + Math.sin(i * 0.85) * 92), y };
+    });
     const h = pts[pts.length - 1].y + 120;
     const doneTo = pts[Math.min(pts.length - 1, Math.max(0, top - b.first))];
     const passed = pts.filter((_, i) => b.first + i <= top);
@@ -1029,12 +1036,12 @@ function showLevels(focus = save.level) {
       const tag = fin ? `<span class="ntag fin"><b>${esc(t('finaleLevel').toLocaleUpperCase(LANG))}</b><small>${esc(t('finaleOf', { city: cityName(c) }))}</small></span>`
         : n === top ? `<span class="ntag now ${p.x > W0 / 2 ? 'l' : 'r'}">${esc(t('nodeNext').toLocaleUpperCase(LANG))}</span>`
           : tier === 'hard' || tier === 'super' ? `<span class="ntag ${tier}">${esc(t(tier).toLocaleUpperCase(LANG))}</span>` : '';
-      return `<button class="${cls}" data-lv="${n}" style="left:${(p.x / W0) * 100}%;top:${p.y}px" aria-label="${esc(t('level', { n }))}"><b>${n}</b>${stars}${tag}</button>`;
+      return `<button class="${cls}" data-lv="${n}" style="left:${(p.x / W0) * 100}%;top:calc(${p.y} * var(--p))" aria-label="${esc(t('level', { n }))}"><b>${n}</b>${stars}${tag}</button>`;
     }).join('');
     const road = roadPath(pts);
     const done = roadPath(passed.length > 1 ? passed : [pts[0], doneTo]);
     return `<section class="lvstop open">${head}
-      <div class="road" style="height:${h}px"><svg viewBox="0 0 ${W0} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${road}" class="rd"/><path d="${road}" class="rdl"/>${passed.length > 1 ? `<path d="${done}" class="rdd"/>` : ''}</svg>${nodes}</div></section>`;
+      <div class="road" style="height:calc(${h} * var(--p))"><svg viewBox="0 0 ${W0} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${road}" class="rd"/><path d="${road}" class="rdl"/>${passed.length > 1 ? `<path d="${done}" class="rdd"/>` : ''}</svg>${nodes}</div></section>`;
   };
   const cities = Array.from({ length: cur + 2 }, (_, c) => section(c)).join('');
   const scr = $('#screen');
