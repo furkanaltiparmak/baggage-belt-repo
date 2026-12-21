@@ -53,7 +53,7 @@ export const LENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
  * app_settings 'bag' as {reward}; sent in /levels.json as `bagReward`. Older apps ignore it.
  * The game also reads `shop.bagReward`; the panel sends only the top-level field.
  */
-export const BAG_REWARD_DEFAULT = 300; // the game's own default (src/services/panel.ts BAG_REWARD_DEFAULT)
+export const BAG_REWARD_DEFAULT = 150; // lowered from 300 (user decision, 21 Dec 2026); the game's own fallback is src/services/panel.ts BAG_REWARD_DEFAULT
 export const BAG_REWARD_LIMITS = [0, 100000]; // the range the game accepts
 export async function bagSetting(db) {
   const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'bag'")).rows[0];

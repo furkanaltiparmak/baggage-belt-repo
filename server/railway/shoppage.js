@@ -159,6 +159,17 @@ export function setPriceOf(full, pct) {
   const cut = Math.floor(raw / step + 1e-9) * step;
   return cut > 0 ? cut : full;
 }
+// Starter pack (Tug & Tag 1.3.0): offered once, after road level `from`, for `hours` hours. Sent as shop.starter.
+export const STARTER_DEFAULTS = { on: true, from: 15, hours: 48 };
+export const STARTER_LIMITS = { from: [1, 500], hours: [1, 720] };
+/** What the pack holds comes from the game's code (src/config.ts); the panel only shows it. */
+export const STARTER_CONTENT = '2.500 jeton, her jokerden 3 (Vinç, Ayırıcı, Rampa) ve bir araç kılığı';
+async function starterSetting(db) {
+  const r = (await db.query("SELECT value, updated FROM app_settings WHERE key = 'starter'")).rows[0];
+  const v = r?.value ?? {};
+  const ok = (k) => Number.isInteger(v[k]) && v[k] >= STARTER_LIMITS[k][0] && v[k] <= STARTER_LIMITS[k][1];
+  return { on: typeof v.on === 'boolean' ? v.on : STARTER_DEFAULTS.on, from: ok('from') ? v.from : STARTER_DEFAULTS.from, hours: ok('hours') ? v.hours : STARTER_DEFAULTS.hours, updated: r ? Number(r.updated) : 0 };
+}
 const now = () => Math.floor(Date.now() / 1000);
 const parseTime = (v) => (v ? Math.floor(Date.parse(`${v}:00+03:00`) / 1000) || null : null);
 const toInput = (ts) => (ts ? new Date((Number(ts) + 3 * 3600) * 1000).toISOString().slice(0, 16) : '');
@@ -214,7 +225,8 @@ export async function shopForGame(db) {
   const c = (await db.query('SELECT * FROM shop_campaigns WHERE starts <= $1 AND ends > $1 ORDER BY id DESC LIMIT 1', [t])).rows[0];
   const next = Number((await db.query('SELECT MIN(starts) AS s FROM shop_campaigns WHERE starts > $1', [t])).rows[0]?.s) || Infinity;
   const { updated: _u, ...disc } = await discover(db);
-  const value = { items: it, sale: c ? { id: c.id, ends: Number(c.ends), banner: c.banner, prices: c.prices } : undefined, discover: disc };
+  const { updated: _s, ...starter } = await starterSetting(db);
+  const value = { items: it, sale: c ? { id: c.id, ends: Number(c.ends), banner: c.banner, prices: c.prices } : undefined, discover: disc, starter };
   cache = { value, until: Math.min(t + 60, next, c ? Number(c.ends) : Infinity) };
   return value;
 }
@@ -325,6 +337,7 @@ export async function shopPage(db, url) {
     const effects = CATALOG.filter((c) => EFFECT_KINDS.includes(c.kind));
     const effectRows = EFFECT_KINDS.map((k) => `<tr class="grp"><td colspan="6">${esc(KIND_PLURAL[k])}</td></tr>${effects.filter((c) => c.kind === k).map((c) => row(c, false)).join('')}`).join('');
     const bag = await bagSetting(db);
+    const sp = await starterSetting(db);
     body = `${SHOP_CSS}<form method="post" action="/shop/items" id="itemsform" data-savebar>
       ${setCard('Ödül ve set indirimi', `${settingRow({ label: 'Çanta ödülü', help: `Bir durağın çantası tamamlanınca (etiket ve kartpostal) verilen jeton. Duraklar → Ayarlar'daki alanla aynı ayar. Tug &amp; Tag (1.3.0) ve sonrası okur. ${bag.updated ? `Son değişiklik: ${esc(when(bag.updated))}.` : 'Henüz kaydedilmedi.'}`,
         def: `Varsayılan ${BAG_REWARD_DEFAULT} · ${BAG_REWARD_LIMITS[0]}–${n(BAG_REWARD_LIMITS[1])}`, changed: bag.reward !== BAG_REWARD_DEFAULT,
@@ -332,6 +345,14 @@ export async function shopPage(db, url) {
         ${settingRow({ label: 'Set indirimi', help: `Set fiyatı = parça toplamı × (1 − indirim/100); 1000 ve üstü 100'ün katına, altı 10'un katına aşağı yuvarlanır. Parçalardan bazılarına sahip oyuncu yalnızca eksik parçalar için aynı hesapla öder. Tug &amp; Tag (1.3.0) ve sonrası okur. ${disc.updated ? `Son değişiklik: ${esc(when(disc.updated))}.` : 'Henüz kaydedilmedi.'}`,
         def: `Varsayılan %${SET_DISCOUNT_DEFAULT} · ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]}`, changed: disc.pct !== SET_DISCOUNT_DEFAULT,
         control: numField({ name: 'setDiscount', value: disc.pct, unit: '%', min: SET_DISCOUNT_LIMITS[0], max: SET_DISCOUNT_LIMITS[1], step: 1, required: true, extra: { 'data-what': 'Set indirimi (%)' } }) })}`)}
+      ${setCard('Başlangıç paketi', `${settingRow({ label: 'Durum', help: `Yeni oyuncuya bir kez, süreli sunulan paket. Tug &amp; Tag (1.3.0) ve sonrası okur. ${sp.updated ? `Son değişiklik: ${esc(when(sp.updated))}.` : 'Henüz kaydedilmedi.'}`,
+        def: `Varsayılan ${STARTER_DEFAULTS.on ? 'Açık' : 'Kapalı'}`, changed: sp.on !== STARTER_DEFAULTS.on,
+        control: `<label class="tick" style="padding:0"><input type="checkbox" name="starter_on" value="1" data-what="Başlangıç paketi: durum" ${sp.on ? 'checked' : ''}>açık</label>` })}
+        ${settingRow({ label: 'Hangi bölümden sonra', help: 'Ana yolda bu bölümü bitiren oyuncuya sunulur.', def: `Varsayılan ${STARTER_DEFAULTS.from} · ${STARTER_LIMITS.from[0]}–${n(STARTER_LIMITS.from[1])}`, changed: sp.from !== STARTER_DEFAULTS.from,
+        control: numField({ name: 'starterFrom', value: sp.from, unit: 'bölüm', min: STARTER_LIMITS.from[0], max: STARTER_LIMITS.from[1], step: 1, required: true, extra: { 'data-what': 'Başlangıç paketi: bölüm' } }) })}
+        ${settingRow({ label: 'Kaç saat', help: 'İlk gösterildiği andan itibaren alınabileceği süre.', def: `Varsayılan ${STARTER_DEFAULTS.hours} · ${STARTER_LIMITS.hours[0]}–${STARTER_LIMITS.hours[1]}`, changed: sp.hours !== STARTER_DEFAULTS.hours,
+        control: numField({ name: 'starterHours', value: sp.hours, unit: 'saat', min: STARTER_LIMITS.hours[0], max: STARTER_LIMITS.hours[1], step: 1, required: true, extra: { 'data-what': 'Başlangıç paketi: saat' } }) })}
+        ${settingRow({ label: 'İçerik', help: 'Oyunun kodundan gelir; panelden değişmez. Fiyatı mağaza (App Store / Google Play) belirler.', wide: true, control: `<span>${esc(STARTER_CONTENT)}</span>` })}`)}
       <div class="fbar"><span class="seg sm" role="radiogroup" aria-label="Göster">${[['all', 'Hepsi'], ['on', 'Satışta'], ['off', 'Satışta değil'], ['new', 'YENİ işaretli']].map(([v, l], i) => `<label><input type="radio" name="sf" value="${v}" form="nofilter" ${i === 0 ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>
         <input type="search" id="sq" form="nofilter" placeholder="Ürün ara" aria-label="Ürün ara" style="max-width:220px"></div>
       ${lookSec('Araç')}${lookSec('Valiz')}${lookSec('Bant')}
@@ -410,12 +431,20 @@ async function shopChange(db, path, f) {
   const back = (m, c, bad, tab = 'kampanyalar') => `/shop?${tab ? `tab=${tab}&` : ''}${c ? `c=${c}&` : ''}${bad ? `bad=${bad}&` : ''}msg=${encodeURIComponent(m)}${c !== undefined ? '#kampanya' : ''}`;
   if (path === '/shop/items') {
     const out = {};
-    // The two settings above the lists (same form): bag reward and set discount, checked before anything is saved.
+    // The settings above the lists (same form): bag reward, set discount and starter pack, checked before anything is saved.
     const num = (k, [lo, hi], digits) => { const raw = String(f.get(k) ?? '').trim(); const v = Number(raw); return new RegExp(`^\\d{1,${digits}}$`).test(raw) && v >= lo && v <= hi ? v : null; };
     const bag = f.has('bagReward') ? num('bagReward', BAG_REWARD_LIMITS, 6) : undefined;
     if (bag === null) return back(`Kaydedilmedi: çanta ödülü ${BAG_REWARD_LIMITS[0]}–${BAG_REWARD_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'bagReward', '');
     const pct = f.has('setDiscount') ? num('setDiscount', SET_DISCOUNT_LIMITS, 2) : undefined;
     if (pct === null) return back(`Kaydedilmedi: set indirimi ${SET_DISCOUNT_LIMITS[0]}–${SET_DISCOUNT_LIMITS[1]} arası tam sayı olmalı.`, undefined, 'setDiscount', '');
+    let starter;
+    if (f.has('starterFrom') || f.has('starterHours')) {
+      const from = num('starterFrom', STARTER_LIMITS.from, 3);
+      if (from === null) return back(`Kaydedilmedi: başlangıç paketi bölümü ${STARTER_LIMITS.from[0]}–${STARTER_LIMITS.from[1]} arası tam sayı olmalı.`, undefined, 'starterFrom', '');
+      const hours = num('starterHours', STARTER_LIMITS.hours, 3);
+      if (hours === null) return back(`Kaydedilmedi: başlangıç paketi süresi ${STARTER_LIMITS.hours[0]}–${STARTER_LIMITS.hours[1]} saat arası tam sayı olmalı.`, undefined, 'starterHours', '');
+      starter = { on: f.get('starter_on') === '1', from, hours };
+    }
     for (const c of CATALOG) {
       if (c.fixed || c.parts) continue;
       const p = Number(String(f.get(`price_${c.id}`) ?? '').trim());
@@ -427,10 +456,11 @@ async function shopChange(db, path, f) {
     const pctNow = pct ?? (await discountSetting(db)).pct;
     for (const c of CATALOG.filter((x) => x.parts)) out[c.id] = { on: f.get(`on_${c.id}`) === '1', price: setPriceOf(c.parts.reduce((t, p) => t + out[p].price, 0), pctNow), new: f.get(`new_${c.id}`) === '1' };
     await db.query("INSERT INTO app_settings (key, value, updated) VALUES ('shop', $1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [JSON.stringify(out), now()]);
-    // The two settings are written only when they changed, so their "last change" stays true.
+    // The settings are written only when they changed, so their "last change" stays true.
     const put = async (key, value) => db.query("INSERT INTO app_settings (key, value, updated) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated = EXCLUDED.updated", [key, JSON.stringify(value), now()]);
     if (bag !== undefined && bag !== (await bagSetting(db)).reward) await put('bag', { reward: bag });
     if (pct !== undefined && pct !== (await discountSetting(db)).pct) await put('setdisc', { pct });
+    if (starter) { const { updated: _u, ...was } = await starterSetting(db); if (JSON.stringify(was) !== JSON.stringify(starter)) await put('starter', starter); }
     return back('Mağaza kaydedildi; set fiyatları parçalardan yeniden hesaplandı. Oyuncular bir sonraki açılışta görür.', undefined, undefined, '');
   }
   if (path === '/shop/discover') {
