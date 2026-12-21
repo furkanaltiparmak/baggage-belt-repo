@@ -104,7 +104,8 @@ export function t(key: keyof Dict, vars?: Record<string, string | number>): stri
  * left to right, so its sign stays in front ("9+" otherwise). Other languages: unchanged.
  */
 export function signed(s: string): string {
-  return LANG === 'ar' ? s.replace(/(?<![\w\u2066])([+×−]\s?\d[\d,.\u00a0\u202f]*)/g, '\u2066$1\u2069') : s;
+  // No RegExp lookbehind: Safari reads it only from iOS 16.4, and the game runs from iOS 15.
+  return LANG === 'ar' ? s.replace(/(^|[^\w\u2066])([+×−]\s?\d[\d,.\u00a0\u202f]*)/g, '$1\u2066$2\u2069') : s;
 }
 
 /**

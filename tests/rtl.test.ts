@@ -61,5 +61,14 @@ const icons = readFileSync('src/ui/icons.ts', 'utf8');
 for (const k of ['back', 'next', 'arrow']) ok(`icon ${k} mirrors`, new RegExp(`\\n  ${k}: svg\\([^\\n]*'fl'\\),`).test(icons));
 for (const k of ['coin', 'crane', 'sorter', 'dock', 'star']) ok(`icon ${k} does not mirror`, !new RegExp(`\\n  ${k}: svg\\([^\\n]*'fl'\\),`).test(icons));
 
+// The game runs from iOS 15 (Safari 15): no RegExp lookbehind anywhere in the code (Safari 16.4+), or the
+// whole bundle fails to load on older iPhones.
+{
+  const { readdirSync } = await import('node:fs');
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.ts$/.test(f));
+  const bad = files.filter((f) => /\(\?<[!=]/.test(readFileSync(`src/${f}`, 'utf8')));
+  ok(`no RegExp lookbehind in src (${bad.join(', ')})`, bad.length === 0);
+}
+
 console.log(`rtl: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);
