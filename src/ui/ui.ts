@@ -88,6 +88,18 @@ type BoosterSrc = 'stock' | 'coins' | 'ad' | 'help';
 let craneActive = false;
 /** The booster bubble is open: its two boosters are shown above it. */
 let boostOpen = false;
+/**
+ * A tap anywhere outside the booster bubble (a cart, the board, empty space) closes it. Listened in the
+ * capture phase and never stopped, so that tap still does what it does (a cart still goes to its bay);
+ * taps on a pop-up or sheet are left to it.
+ */
+document.addEventListener('pointerdown', (e) => {
+  if (!boostOpen) return;
+  const el = e.target as HTMLElement | null;
+  if (!el || el.closest('#boosters') || el.closest('.mwrap')) return;
+  boostOpen = false;
+  renderBoosters();
+}, true);
 /** A booster's button while the bubble is open, else the bubble itself (where tips and cards point). */
 const boosterEl = (id: string) => document.querySelector(boostOpen ? `#boosters [data-b="${id}"]` : '#boosters .bubble');
 /** The level being played is one of the weekly challenge's (k = 1…), not a level of the path. */
