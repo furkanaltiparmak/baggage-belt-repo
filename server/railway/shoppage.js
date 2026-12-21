@@ -160,7 +160,7 @@ export function setPriceOf(full, pct) {
   return cut > 0 ? cut : full;
 }
 // Starter pack (Tug & Tag 1.3.0): offered once, after road level `from`, for `hours` hours. Sent as shop.starter.
-export const STARTER_DEFAULTS = { on: true, from: 15, hours: 48 };
+export const STARTER_DEFAULTS = { on: true, from: 15, hours: 24 };
 export const STARTER_LIMITS = { from: [1, 500], hours: [1, 720] };
 /** What the pack holds comes from the game's code (src/core/starter.ts STARTER); the panel only shows it. */
 export const STARTER_CONTENT = { coins: 2500, boosters: 3, look: 'car-van' };
