@@ -41,8 +41,38 @@ function gameSize(): [number, number] {
   return [Math.round(ww * k), Math.round(wh * k)];
 }
 
+/**
+ * The first screen (index.html #boot) is the system launch screen drawn again in HTML, in the same place.
+ * Once its logo font is ready (a short wait at most) the native splash goes at once and the tag's swing and
+ * the loading bar start, so the hand-over shows no jump; when the game is ready the bar fills and it fades.
+ */
+let bootGo = 0;
+async function showBoot() {
+  const el = document.getElementById('boot');
+  if (!el) return;
+  await Promise.race([document.fonts.load('700 44px "Barlow Condensed"').catch(() => {}), new Promise((r) => setTimeout(r, 600))]);
+  await new Promise((r) => requestAnimationFrame(r));
+  el.classList.add('go');
+  bootGo = performance.now();
+  if (IS_NATIVE) void SplashScreen.hide({ fadeOutDuration: 0 });
+}
+function endBoot() {
+  const el = document.getElementById('boot');
+  if (IS_NATIVE) void SplashScreen.hide({ fadeOutDuration: 0 });
+  if (!el) return;
+  el.classList.add('go', 'done');
+  // The tag's one swing (0.8 s) plays to its end before the screen fades; with reduced motion there is none.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const swingLeft = still || !bootGo ? 0 : Math.max(0, bootGo + 850 - performance.now());
+  setTimeout(() => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 220);
+  }, Math.max(200, swingLeft));
+}
+
 async function boot() {
   watchScale();
+  void showBoot();
   // The bag colours as CSS variables (palette.ts): the HTML screens use the game's own tones.
   for (const [k, v] of Object.entries(paletteVars())) document.documentElement.style.setProperty(k, v);
   await loadSave();
@@ -99,8 +129,7 @@ async function boot() {
     });
     // Development-only test hook (stripped from production builds by Vite).
     if (import.meta.env.DEV) Object.assign(window, { __dbg: { game, save, commit } });
-    document.getElementById('boot')?.remove();
-    if (IS_NATIVE) void SplashScreen.hide({ fadeOutDuration: 250 });
+    endBoot();
     // Consent / ATT prompts and store setup after the first screen is up.
     setTimeout(() => void initAds(), 800);
     void initIap();

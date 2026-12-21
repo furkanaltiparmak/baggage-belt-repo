@@ -96,9 +96,34 @@ svg { width: 1em; height: 1em; flex: none; }
   font-size: calc(15 * var(--p));
 }
 #game, #game canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
-#boot { position: absolute; inset: 0; display: grid; place-items: center; background: var(--asphalt); z-index: 100; }
+/*
+ * First screen (index.html #boot), laid out exactly as the system launch screens (iOS LaunchScreen, layout A):
+ * the drawing across the safe area's full width (390:404 with the logo), the block's middle 12 pt above the
+ * safe area's middle (as the storyboard's constant), u = width / 390. The logo's tag swings once from its hole when the native splash goes
+ * (main.ts adds .go), then lies level; a thin yellow bar fills under it. Landscape: the block is kept inside.
+ */
+#boot { position: fixed; inset: 0; z-index: 100; background: #181A2E; transition: opacity .2s;
+  --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --sw: calc(100vw - var(--sl) - var(--sr)); --sh: calc(100dvh - var(--st) - var(--sb));
+  --bw: min(var(--sw), calc(var(--sh) * .8)); --u: calc(var(--bw) / 390); --bh: calc(var(--u) * 404); }
+#boot.out { opacity: 0; }
+/* The panel's test player (play.html) keeps its plain spinner (and its error line) in the middle. */
+#boot:not(:has(.bt-block)) { display: grid; place-items: center; }
 .spinner { width: 3em; height: 3em; border-radius: 50%; border: .3em solid var(--panel-2); border-top-color: var(--sign); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.bt-block { position: absolute; width: var(--bw); height: var(--bh); left: calc(var(--sl) + (var(--sw) - var(--bw)) / 2); top: calc(var(--st) + (var(--sh) - var(--bh)) / 2 - 12px); }
+.bt-art { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--u) * 327.6); }
+.bt-logo { position: absolute; left: calc(var(--u) * 80); top: calc(var(--u) * 347.9); width: calc(var(--u) * 230); height: calc(var(--u) * 60); overflow: visible; }
+.bt-logo text { font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; }
+.bt-tag { transform-box: view-box; transform-origin: 103.2px 30px; }
+#boot.go .bt-tag { animation: btSwing .8s ease-out both; }
+@keyframes btSwing { 0% { transform: rotate(0); } 20% { transform: rotate(-16deg); } 45% { transform: rotate(9deg); } 68% { transform: rotate(-4deg); } 86% { transform: rotate(1.5deg); } 100% { transform: rotate(0); } }
+.bt-bar { position: absolute; left: calc(var(--u) * 135); top: calc(var(--bh) + var(--u) * 22); width: calc(var(--u) * 120); height: calc(var(--u) * 4); border-radius: calc(var(--u) * 2); background: rgba(255, 255, 255, .1); overflow: hidden; }
+.bt-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: #FFC72C; transition: width .25s ease-out; }
+#boot.go .bt-bar i { animation: btLoad 4s cubic-bezier(.15, .7, .3, 1) forwards; }
+#boot.done .bt-bar i { animation: none; width: 100%; }
+@keyframes btLoad { to { width: 88%; } }
+@media (prefers-reduced-motion: reduce) { #boot.go .bt-tag { animation: none; } }
 
 /* ---------- chrome: top bar, pills, square buttons ---------- */
 .topbar {
