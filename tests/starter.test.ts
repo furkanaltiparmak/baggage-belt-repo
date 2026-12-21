@@ -1,5 +1,5 @@
 // Starter pack (src/core/starter.ts): the offer opens at the first win of level 15 (panel `shop.starter.from`)
-// and lasts 48 hours (`hours`), never again once bought or run out, never when the panel switches it off; its
+// and lasts 24 hours (`hours`), never again once bought or run out, never when the panel switches it off; its
 // contents are given once per player (never on a restore), and a look already owned comes as its coin value.
 // Run: node --experimental-strip-types tests/starter.test.ts (part of `npm test`).
 import { STARTER, STARTER_DEFAULT, freshStarter, parseStarter, starterActive, starterContents, starterLeft, starterOpen, starterSheetDue } from '../src/core/starter.ts';
@@ -18,11 +18,11 @@ const H = 3_600_000;
 const T0 = Date.UTC(2026, 11, 21, 12);
 
 // Panel rules.
-eq('defaults', parseStarter(undefined), { on: true, from: 15, hours: 48 });
-eq('default constant', STARTER_DEFAULT, { on: true, from: 15, hours: 48 });
+eq('defaults', parseStarter(undefined), { on: true, from: 15, hours: 24 });
+eq('default constant', STARTER_DEFAULT, { on: true, from: 15, hours: 24 });
 eq('panel values', parseStarter({ on: true, from: 20, hours: 24 }), { on: true, from: 20, hours: 24 });
 eq('switched off', parseStarter({ on: false }).on, false);
-eq('bad values fall back', parseStarter({ from: 0, hours: 9999 }), { on: true, from: 15, hours: 48 });
+eq('bad values fall back', parseStarter({ from: 0, hours: 9999 }), { on: true, from: 15, hours: 24 });
 eq('not an object', parseStarter('x'), STARTER_DEFAULT);
 
 // Opening.
@@ -36,13 +36,13 @@ eq('a later first win opens too', starterOpen(freshStarter(), R, 22, T0).at, T0)
 eq('panel off: never opens', starterOpen(freshStarter(), { ...R, on: false }, 30, T0).at, 0);
 eq('panel level 20', starterOpen(freshStarter(), { ...R, from: 20 }, 19, T0).at, 0);
 
-// Duration: 48 hours from the win.
+// Duration: 24 hours from the win.
 eq('runs right after', starterActive(s, R, T0), true);
-eq('47 h left at 1 h', Math.round(starterLeft(s, R, T0 + H) / H), 47);
-eq('runs at 47:59', starterActive(s, R, T0 + 48 * H - 60_000), true);
-eq('ends at 48 h', starterActive(s, R, T0 + 48 * H), false);
-eq('ended: 0 left', starterLeft(s, R, T0 + 50 * H), 0);
-eq('panel hours 24', starterActive(s, { ...R, hours: 24 }, T0 + 30 * H), false);
+eq('23 h left at 1 h', Math.round(starterLeft(s, R, T0 + H) / H), 23);
+eq('runs at 23:59', starterActive(s, R, T0 + 24 * H - 60_000), true);
+eq('ends at 24 h', starterActive(s, R, T0 + 24 * H), false);
+eq('ended: 0 left', starterLeft(s, R, T0 + 26 * H), 0);
+eq('panel hours 48', starterActive(s, { ...R, hours: 48 }, T0 + 30 * H), true);
 eq('panel off later: hidden', starterActive(s, { ...R, on: false }, T0 + H), false);
 eq('bought: hidden', starterActive({ ...s, granted: true }, R, T0 + H), false);
 eq('ended stays ended (no reopen)', starterOpen(s, R, 40, T0 + 60 * H).at, T0);
@@ -50,7 +50,7 @@ eq('ended stays ended (no reopen)', starterOpen(s, R, 40, T0 + 60 * H).at, T0);
 // The home sheet: once, while the offer runs.
 eq('sheet due', starterSheetDue(s, R, T0 + H), true);
 eq('sheet once', starterSheetDue({ ...s, sheet: true }, R, T0 + H), false);
-eq('no sheet after the end', starterSheetDue(s, R, T0 + 49 * H), false);
+eq('no sheet after the end', starterSheetDue(s, R, T0 + 25 * H), false);
 
 // Contents: once per player, never on a restore; an owned look as its coin value.
 eq('buy', starterContents('buy', false, false, 2500), { coins: 2500, boosters: 3, look: 'car-van' });

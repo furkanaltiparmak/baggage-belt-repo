@@ -1,7 +1,7 @@
 import { Browser } from '@capacitor/browser';
 import { initPressHit } from './presshit.ts';
 import type Phaser from 'phaser';
-import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, NOADS_PLUS, PRIVACY_URL, PRODUCTS, RESCUE, shopId, SUPPORT_URL, type ProductDef } from '../config.ts';
+import { APP_VERSION_FULL, ECONOMY, IS_NATIVE, NOADS_PLUS, PRIVACY_URL, PRODUCTS, RESCUE, shopId, STARTER_PACK, SUPPORT_URL, type ProductDef } from '../config.ts';
 import { contAllowed } from '../core/revenue.ts';
 import { getLevel, LevelUnavailable, prefetchLevel, tierOf } from '../core/levels.ts';
 import { clearFeatureMemo, introducedIn, type Feature } from '../core/features.ts';
@@ -34,7 +34,8 @@ import { isKzWin, kzCelebrate } from './kz/wins.ts';
 import { isNewCard, showcaseHtml, unseen, watchSeen } from './kz/showcase.ts';
 import { canTryOnce, featuredId, hintLook, isLookKind, markTried } from '../core/discover.ts';
 import { grantLook, isSet, lookKind, outfitOf, ownsLook, SET_PARTS, type Outfit, type Slot } from '../core/cosmetics.ts';
-import { starterNoteWin } from '../services/starter.ts';
+import { starterLookCoins, starterNoteWin, starterOwnsLook, starterRules, starterSheetNow, starterSheetShown, starterShow, starterTimeLeft } from '../services/starter.ts';
+import { STARTER, starterValue } from '../core/starter.ts';
 import { lookArt, drawLookArt } from './lookArt.ts';
 import { bagIcon, chestIcon, icon } from './icons.ts';
 import { BAG_HEX as BAG_COLORS, setSymbols } from '../game/palette.ts';
@@ -630,6 +631,13 @@ function homePopups() {
   if (scene || $('#screen').className !== 'home' || $('#modal').childElementCount) return;
   const u = updateState();
   if (u.kind === 'force') return showUpdate(true, u.latest, u.url);
+  // The starter pack's sheet: once, on the first return home after the offer opened (level 15 won),
+  // whatever else showed this session; nothing else pops up after it this session.
+  if (starterSheetNow()) {
+    homePopupDone = true;
+    starterSheetShown();
+    return showStarterSheet('sheet');
+  }
   if (homePopupDone) return;
   const before = $('#modal').childElementCount;
   homePopupsPick(u);
@@ -2764,6 +2772,97 @@ const offText = (it: ShopItem) => {
   return LANG === 'tr' ? `-%${n}` : `-${n}%`;
 };
 
+// ---------------------------------------------------------------- starter pack (1.3.0)
+
+/** "23:59:59": the offer's time left. */
+const hms = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${pad2(Math.floor(s / 3600))}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)}`;
+};
+
+/** What the sheet and the card show: the price (from the store), the look, its coins if owned, the value bought one by one. */
+function starterInfo() {
+  const owned = starterOwnsLook();
+  const lookCoins = starterLookCoins();
+  const value = starterValue(BOOSTERS.map((b) => ECONOMY.price[b.id]), lookCoins);
+  return { owned, lookCoins, value, price: priceOf(STARTER_PACK.id) ?? '', look: STARTER.look as string };
+}
+
+/** "One-time" and the live countdown ("23:59:59 left", the words around the time from the locale). */
+function starterChips() {
+  const [before, after] = esc(t('starterLeft', { t: '\u0000' })).split('\u0000');
+  return `<span class="spchips"><span class="sp-once">${esc(t('oneTime'))}</span><span class="sp-left">${icon.clock}${before ? `<small>${before}</small>` : ''}<b data-left>${hms(starterTimeLeft())}</b>${after ? `<small>${after}</small>` : ''}</span></span>`;
+}
+
+/** The Showcase's first card while the offer runs (docs: canvas BP11): a tap opens the sheet, its price button buys. */
+function starterCardHtml() {
+  if (starterTimeLeft() <= 0 || !priceOf(STARTER_PACK.id)) return '';
+  const s = starterInfo();
+  return `<div class="spcard" data-starter role="button" tabindex="0" aria-label="${esc(`${t('starterTitle')} · ${t('starterDesc', { coins: num(STARTER.coins), n: STARTER.boosters, look: itemName(s.look) })}`)}">
+    <span class="spc-art">${lookArt(s.look, 'card')}</span>
+    <span class="spc-body">${starterChips()}<b class="spc-title">${esc(t('starterTitle'))}</b><small class="spc-line">${esc(t('starterCardLine', { coins: num(STARTER.coins), b: s.value.boosterCount }))}</small>
+      <span class="spc-row"><small>${esc(t('starterValue', { n: num(s.value.total) }))}</small><button class="spc-buy" data-buy="${STARTER_PACK.id}">${esc(s.price)}</button></span></span></div>`;
+}
+
+/** The live countdowns on screen tick each second; when the offer ends its card and sheet go. */
+let starterTimer: ReturnType<typeof setInterval> | null = null;
+function startStarterTicks() {
+  if (starterTimer || !document.querySelector('[data-left]')) return;
+  starterTimer = setInterval(() => {
+    const left = starterTimeLeft();
+    const els = document.querySelectorAll<HTMLElement>('[data-left]');
+    els.forEach((el) => (el.textContent = hms(left)));
+    if (left <= 0) {
+      document.querySelectorAll('.spcard').forEach((c) => c.remove());
+      starterSheetClose?.();
+    }
+    if (!els.length || left <= 0) {
+      clearInterval(starterTimer!);
+      starterTimer = null;
+    }
+  }, 1000);
+}
+let starterSheetClose: (() => void) | null = null;
+
+/**
+ * The starter pack's sheet (docs: canvas BP10): one-time and the countdown, its three parts (coins, a booster
+ * of each kind ×3, the vehicle look; an owned look says it comes as coins), what it is worth bought one by one,
+ * the store's price and when it goes. `place`: opened by itself on the home screen, or from the Showcase card.
+ */
+function showStarterSheet(place: 'sheet' | 'showcase', closeShop?: () => void) {
+  const s = starterInfo();
+  const lookName = itemName(s.look);
+  const m = modal(`${starterChips()}
+    <h2 class="sp-title">${esc(t('starterTitle'))}</h2>
+    <div class="sp-grid">
+      <div class="sp-tile sp-coins">${icon.coin}<span><b>${num(STARTER.coins)}</b><small>${esc(t('starterCoinsLbl'))}</small></span></div>
+      <div class="sp-tile sp-look"><span class="sp-lookart">${lookArt(s.look, 'card')}</span><b>${esc(lookName)}</b><small>${esc(s.owned ? t('starterOwned', { look: lookName, coins: num(s.lookCoins) }) : t('starterLookLbl'))}</small></div>
+      <div class="sp-tile sp-boost"><span class="sp-bs">${BOOSTERS.map((b) => `<span class="sp-b">${b.icon}<i>${STARTER.boosters}</i></span>`).join('')}</span><span><b>${esc(t('eachBooster', { n: STARTER.boosters }))}</b><small>${esc(BOOSTERS.map((b) => b.name()).join(' · '))}</small></span></div>
+    </div>
+    <div class="sp-value"><b>${icon.coin}${esc(t('starterValue', { n: num(s.value.total) }))}</b><small>${esc(t('starterValueSub', { coins: num(STARTER.coins), b: s.value.boosterCount, bc: num(s.value.boosters), lc: num(s.value.look) }))}</small></div>
+    <button class="btn green sp-buy" data-a="buy" ${s.price ? '' : 'disabled'}>${esc(s.price || '—')}</button>
+    <p class="sp-foot">${esc(t('starterFoot', { h: starterRules().hours }))}</p>`, true, () => {
+    starterSheetClose = null;
+  }, 'sheet', { cls: 'starter' });
+  starterSheetClose = () => m.close();
+  fitText(m.el, '.sp-title');
+  startStarterTicks();
+  m.on('buy', async () => {
+    const btn = m.el.querySelector<HTMLButtonElement>('.sp-buy');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    const r = await buy(STARTER_PACK.id);
+    btn.disabled = false;
+    track('shop', { act: 'buy', id: shopId(STARTER_PACK.id), r, lv: save.level, place });
+    if (r === 'error') toast(t('buyFailed'));
+    if (r === 'ok') {
+      m.close();
+      closeShop?.();
+      if (!scene) showHome();
+    }
+  });
+}
+
 /**
  * Shop: coin packs and "no ads" (store purchases), then looks (vehicles, bags, belts, sets) and effects
  * bought with coins. Prices, what is for sale and campaigns (a discount, or free to claim) come from the panel;
@@ -2860,13 +2959,20 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
     return `${saleHere ? `<div class="salebar"><b>${esc(st.sale!.banner || t('saleTitle'))}</b><span>${esc(leftText(st.sale!.ends))}</span></div>` : ''}
       ${kinds.map((k) => `${kinds.length > 1 ? `<h3 class="cs-sec">${esc(t(SEC[k]))}</h3>` : ''}<div class="cosmgrid">${shown(k).map(cardHtml).join('')}</div>`).join('')}`;
   };
+  let starterCounted = false;
   const render = (next: ShopTab) => {
     cur = next;
     m.el.querySelectorAll<HTMLElement>('[data-tab-s]').forEach((b) => {
       b.classList.toggle('on', b.dataset.tabS === next);
       b.setAttribute('aria-selected', String(b.dataset.tabS === next));
     });
-    body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? showcase() : cosmHtml(next === 'look' ? 'look' : 'trail');
+    body.innerHTML = next === 'coins' ? coinsHtml() : next === 'showcase' ? starterCardHtml() + showcase() : cosmHtml(next === 'look' ? 'look' : 'trail');
+    // The starter pack's card leads the Showcase while the offer runs (counted once per shop opening).
+    if (next === 'showcase' && body.querySelector('.spcard') && !starterCounted) {
+      starterCounted = true;
+      starterShow('showcase');
+    }
+    startStarterTicks();
     // In the Showcase the effect previews play 4 s each (one at a time) when they come into view, then hold
     // still: the shop opens there, and opening it should cost little (the Effects tab keeps them moving).
     startTrailPreviews(body, next === 'showcase' ? 4000 : 0);
@@ -2954,13 +3060,15 @@ function showShop(tab: ShopTab = 'coins', open?: string) {
       return showItem(id, refreshCards, (to) => render(to), m.close);
     }
     const b = el.closest('[data-buy]') as HTMLButtonElement | null;
+    if (!b && el.closest('[data-starter]')) return showStarterSheet('showcase', () => m.close());
     if (!b || b.disabled) return;
     b.disabled = true;
     const isPlus = b.dataset.buy === NOADS_PLUS.id;
+    const isStarter = b.dataset.buy === STARTER_PACK.id;
     plusBuying = isPlus;
     const r = await buy(b.dataset.buy!).finally(() => (plusBuying = false));
     b.disabled = false;
-    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level, ...(isPlus ? { place: cur === 'showcase' ? 'showcase' : 'card' } : {}) });
+    track('shop', { act: 'buy', id: shopId(b.dataset.buy!), r, lv: save.level, ...(isPlus ? { place: cur === 'showcase' ? 'showcase' : 'card' } : isStarter ? { place: 'showcase' } : {}) });
     if (r === 'error') toast(t('buyFailed'));
     if (r === 'ok') {
       m.close();

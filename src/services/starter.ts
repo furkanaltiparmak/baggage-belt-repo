@@ -7,7 +7,7 @@ import { shopState } from './panel.ts';
 import { track } from './analytics.ts';
 import { commit, save } from './save.ts';
 
-/** Panel `shop.starter` ({on, from, hours}); the defaults (on, level 15, 48 hours) when the panel does not say. */
+/** Panel `shop.starter` ({on, from, hours}); the defaults (on, level 15, 24 hours) when the panel does not say. */
 export function starterRules(): StarterRules {
   return parseStarter((liveSettings().shop as { starter?: unknown } | undefined)?.starter);
 }

@@ -9,7 +9,7 @@ export const STARTER = { coins: 2500, boosters: 3, look: 'car-van' } as const;
 
 /** Panel `shop.starter`: on, the level whose win opens the offer, how long it lasts. */
 export interface StarterRules { on: boolean; from: number; hours: number }
-export const STARTER_DEFAULT: StarterRules = { on: true, from: 15, hours: 48 };
+export const STARTER_DEFAULT: StarterRules = { on: true, from: 15, hours: 24 };
 
 export function parseStarter(raw: unknown): StarterRules {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -56,4 +56,14 @@ export function starterContents(source: TxSource, granted: boolean, ownsLook: bo
   return ownsLook
     ? { coins: STARTER.coins + Math.max(0, lookCoins), boosters: STARTER.boosters, look: null }
     : { coins: STARTER.coins, boosters: STARTER.boosters, look: STARTER.look as string };
+}
+
+/**
+ * What the pack's contents cost bought one by one in the shop (the sheet's "worth … if bought separately"
+ * line, no made-up discount): its coins, each booster at its shop price times the count, and the look at its
+ * price (or, owned already, the coins given for it: the same number).
+ */
+export function starterValue(boosterPrices: number[], lookCoins: number) {
+  const boosters = boosterPrices.reduce((a, p) => a + p, 0) * STARTER.boosters;
+  return { boosters, look: Math.max(0, lookCoins), total: STARTER.coins + boosters + Math.max(0, lookCoins), boosterCount: boosterPrices.length * STARTER.boosters };
 }
