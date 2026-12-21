@@ -4,14 +4,14 @@ const config: CapacitorConfig = {
   appId: 'com.sixfin.bagajbandi',
   appName: 'Tug & Tag',
   webDir: 'dist',
-  backgroundColor: '#161B26',
+  backgroundColor: '#181A2E',
   ios: {
     contentInset: 'never',
     scrollEnabled: false,
-    backgroundColor: '#161B26',
+    backgroundColor: '#181A2E',
   },
   plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#161B26', showSpinner: false },
+    SplashScreen: { launchAutoHide: false, backgroundColor: '#181A2E', showSpinner: false },
     NativePurchases: { autoFinishTransactions: false },
   },
 };

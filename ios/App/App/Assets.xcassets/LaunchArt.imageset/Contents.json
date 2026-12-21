@@ -1,0 +1,9 @@
+{
+  "images" : [
+    { "filename" : "LaunchArt.png", "idiom" : "universal", "scale" : "1x" },
+    { "filename" : "LaunchArt@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "LaunchArt@3x.png", "idiom" : "universal", "scale" : "3x" },
+    { "filename" : "LaunchArt~ipad@2x.png", "idiom" : "ipad", "scale" : "2x" }
+  ],
+  "info" : { "author" : "xcode", "version" : 1 }
+}
