@@ -8,7 +8,7 @@ Dallar: `gorev/gelir-ortak`, `gorev/gelir-ios`, `gorev/gelir-android`, `gorev/ge
 | Kimlik | Tür | İçerik | Fiyat | Not |
 |---|---|---|---|---|
 | `com.sixfin.bagajbandi.rescue2` | tüketilir, `kind: 'rescue'` | kaybettiğin yerden devam + 3.000 jeton + 3 joker | 4,99 $ | Kaybetme ekranında artık bu sunulur. |
-| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 1.500 jeton + 2 joker | 8,99 $ (1.3.0; önce 4,99 $) | Yalnızca mağazada: Jeton sekmesinin en üstünde, Vitrin açıksa Vitrin'in jeton satırlarının üstünde (kullanıcı kararı, 16 Aralık). |
+| `com.sixfin.bagajbandi.noadsplus` | tüketilmez, `kind: 'noadsplus'` | reklamsız + 4.000 jeton + her jokerden 4 (1.3.0; önce 1.500 + 2) | 8,99 $ (1.3.0; önce 4,99 $) | Yalnızca mağazada: Jeton sekmesinin en üstünde, Vitrin açıksa Vitrin'in jeton satırlarının üstünde (kullanıcı kararı, 16 Aralık). |
 | `com.sixfin.bagajbandi.rescue` | tüketilir | değişmez (1.000 + 1, 2,99 $) | 2,99 $ | 1.1.0 için mağazada kalır. 1.2.0 sunmaz ama listede tutar (yarım kalan işlem gelirse içeriği verilir). |
 | `com.sixfin.bagajbandi.noads` | tüketilmez | değişmez | 5,99 $ (1.3.0; önce 3,99 $) | Kalır. |
 | `com.sixfin.bagajbandi.starter` | tüketilir, `kind: 'starter'` | 2.500 jeton + her jokerden 3 + bir araç görünümü (`car-van`) | 1,99 $ | 1.3.0, tek seferlik teklif (aşağıda). |

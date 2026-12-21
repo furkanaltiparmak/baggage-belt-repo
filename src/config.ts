@@ -72,7 +72,7 @@ export const PRODUCTS: ProductDef[] = [
   { id: `${BUNDLE_ID}.noads`, kind: 'noads', coins: 0, boosters: 0, consumable: false, fallbackPrice: '$5.99' },
   // 1.2.0 (docs/GELIR-OLCUM.md): the fail card's rescue pack, and "no ads plus" (coins and boosters once, see iap.ts).
   { id: `${BUNDLE_ID}.rescue2`, kind: 'rescue', coins: 3000, boosters: 3, consumable: true, fallbackPrice: '$4.99' },
-  { id: `${BUNDLE_ID}.noadsplus`, kind: 'noadsplus', coins: 1500, boosters: 2, consumable: false, fallbackPrice: '$8.99' },
+  { id: `${BUNDLE_ID}.noadsplus`, kind: 'noadsplus', coins: 4000, boosters: 4, consumable: false, fallbackPrice: '$8.99' },
   // 1.3.0: the starter pack (core/starter.ts): a one-time offer after level 15, 2500 coins, 3 of each booster and a
   // vehicle look; its contents are given by iap.ts through starterContents, not from these numbers.
   { id: `${BUNDLE_ID}.starter`, kind: 'starter', coins: 2500, boosters: 3, consumable: true, fallbackPrice: '$1.99' },

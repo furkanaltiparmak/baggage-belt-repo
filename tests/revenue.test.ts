@@ -4,6 +4,7 @@ import {
   asaFields, ATTR_MAX_TRIES, ATTR_WINDOW_MS, attrRetry, CONT_DEFAULT, contAllowed, cutRef, errFields, errNoise, fileOnly,
   firstFrame, netName, parseAds, parseCont, plusContents, PLUS_FRESH_MS,
 } from '../src/core/revenue.ts';
+import { readFileSync } from 'node:fs';
 
 let failures = 0;
 let checks = 0;
@@ -76,6 +77,20 @@ eq('err from stack', errFields('Error: x', '', 0, 0, 'f@capacitor://localhost/as
 eq('err msg cut', errFields('m'.repeat(300), '', 0, 0).msg.length, 200);
 eq('err no path at all', errFields('x', '/var/mobile/Containers/Data/App/x/public/a.js', 1, 1).src, 'a.js');
 eq('noise', [errNoise('Script error.'), errNoise('ResizeObserver loop limit exceeded'), errNoise(''), errNoise('TypeError')], [true, true, true, false]);
+
+// 1.3.0: the pack now holds 4000 coins and 4 of each booster. A player who bought it in 1.2.0 (save.plusGranted)
+// gets nothing more: not on a restore, a reinstall, another device or the store reporting the old purchase again;
+// nor does an old purchase without the flag (a fresh install) count as new. Only a new buyer gets the new contents.
+{
+  const DAY = 86_400_000;
+  const bought120 = NOW - 40 * DAY;
+  for (const src of ['buy', 'unfinished', 'update', 'restore'] as const) eq(`1.2.0 buyer, ${src}: nothing more`, plusContents(src, bought120, NOW, true), false);
+  eq('old purchase on a fresh install: nothing', plusContents('update', bought120, NOW, false), false);
+  eq('old purchase, unfinished: nothing', plusContents('unfinished', bought120, NOW, false), false);
+  eq('new buyer: the contents', plusContents('buy', NOW, NOW, false), true);
+  const cfg = readFileSync('src/config.ts', 'utf8');
+  eq('pack: 4000 coins, 4 of each booster, $8.99', /kind: 'noadsplus', coins: 4000, boosters: 4, consumable: false, fallbackPrice: '\$8\.99'/.test(cfg), true);
+}
 
 console.log(`revenue: ${checks} checks, ${failures} failures`);
 if (failures) process.exit(1);

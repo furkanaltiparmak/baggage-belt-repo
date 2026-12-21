@@ -81,7 +81,7 @@ const cfg = readFileSync('src/config.ts', 'utf8');
 const row = (k: string) => cfg.match(new RegExp(`\\{ id: \`\\$\\{BUNDLE_ID\\}\\.${k}\`[^}]*\\}`))?.[0] ?? '';
 eq('starter product', /kind: 'starter', coins: 2500, boosters: 3, consumable: true, fallbackPrice: '\$1\.99'/.test(row('starter')), true);
 eq('no ads $5.99', /fallbackPrice: '\$5\.99'/.test(row('noads')), true);
-eq('no ads plus $8.99, contents unchanged', /coins: 1500, boosters: 2, consumable: false, fallbackPrice: '\$8\.99'/.test(row('noadsplus')), true);
+eq('no ads plus $8.99: 4000 coins, 4 of each booster', /coins: 4000, boosters: 4, consumable: false, fallbackPrice: '\$8\.99'/.test(row('noadsplus')), true);
 eq('shop event id', /k === 'starter'/.test(cfg), true);
 
 console.log(`starter: ${checks} checks, ${failures} failures`);

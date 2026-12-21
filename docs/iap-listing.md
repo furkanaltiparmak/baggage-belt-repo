@@ -27,7 +27,7 @@ Her ürün için ayrıca:
 - **Coins (3 ürün):** `Coins are spent in the in-game Shop (bottom tab "Shop") on boosters: Crane, Belt Sorter and Extra Dock. Medium and Large packs also add 2 / 5 of each booster. Purchases are delivered instantly.`
 - **Rescue Pack:** `Offered on the fail card when the player runs out of docks during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 1000 coins plus one of each booster. To see it: start any level and fill all docks.`
 - **Rescue Pack (rescue2):** `Offered on the fail card when the player runs out of moves during a level. It lets the level continue (depending on the board: an extra dock, a crane lift of a blocked cart, or a belt sort), and adds 3000 coins plus 3 of each booster. To see it: start any level and fill all docks.`
-- **No-Ads Pack (noadsplus):** `Removes the interstitial ads shown between levels, permanently, and adds 1500 coins plus 2 of each booster once. Rewarded ads stay optional. Restoring on another device brings back the ad-free play only (the coins and boosters are a one-time bonus with the purchase). Not offered to players who already own Remove Ads. Shown in the Shop (bottom tab "Shop").`
+- **No-Ads Pack (noadsplus):** `Removes the interstitial ads shown between levels, permanently, and adds 4000 coins plus 4 of each booster once. Rewarded ads stay optional. Restoring on another device brings back the ad-free play only (the coins and boosters are a one-time bonus with the purchase). Not offered to players who already own Remove Ads. Shown in the Shop (bottom tab "Shop").`
 - **Starter Pack (starter):** `A one-time offer for new players: it appears after winning level 15 and lasts 48 hours, then it is not offered again. It adds 2500 coins, 3 of each booster and a vehicle look (if the player already owns that look, they get its coin value instead). It is shown once on the home screen and at the top of the Shop's Showcase tab while the offer runs. Delivered instantly.`
 - **Remove Ads:** `Removes the interstitial ads shown between levels, permanently. Rewarded ads stay optional. Use "Restore purchases" in Settings to restore it on another device.`
 
@@ -135,19 +135,21 @@ Oyun ürün adını ve açıklamasını mağazadan almıyor; kendi dil dosyalar�
 
 ## No-Ads Pack (`noadsplus`)
 
+1.3.0: içerik 4000 jeton ve her güçlendiriciden 4 (önce 1500 ve 2), fiyat $8.99. App Store ve Play'deki metni kullanıcı günceller.
+
 | Dil | Display Name | Description |
 |---|---|---|
-| Türkçe | Reklamsız Paket | Reklamsız oyna, 1500 jeton ve her güçlendiriciden 2. |
-| English (U.S.) | No-Ads Pack | No ads, plus 1500 coins and 2 of each booster. |
-| Deutsch | Werbefrei-Paket | Werbefrei, dazu 1500 Münzen und je 2 Booster. |
-| Français | Pack sans pub | Sans pub, avec 1500 pièces et 2 bonus de chaque. |
-| Español (España) | Pack sin anuncios | Sin anuncios + 1500 monedas y 2 de cada potenciador. |
-| Português (Brasil) | Pacote sem anúncios | Sem anúncios + 1500 moedas e 2 de cada reforço. |
-| Italiano | Pacchetto senza pubblicità | Senza pubblicità + 1500 monete e 2 per potenziamento. |
-| Русский | Набор без рекламы | Без рекламы + 1500 монет и по 2 каждого бустера. |
-| 日本語 | 広告なしパック | 広告なし＋コイン1500枚、ブースター各2個。 |
-| 한국어 | 광고 제거 패키지 | 광고 제거 + 코인 1500개, 부스터 각 2개. |
-| 简体中文 | 免广告礼包 | 免广告，另得1500金币和每种道具各2个。 |
+| Türkçe | Reklamsız Paket | Reklamsız oyna, 4000 jeton ve her güçlendiriciden 4. |
+| English (U.S.) | No-Ads Pack | No ads, plus 4000 coins and 4 of each booster. |
+| Deutsch | Werbefrei-Paket | Werbefrei, dazu 4000 Münzen und je 4 Booster. |
+| Français | Pack sans pub | Sans pub, avec 4000 pièces et 4 bonus de chaque. |
+| Español (España) | Pack sin anuncios | Sin anuncios + 4000 monedas y 4 de cada potenciador. |
+| Português (Brasil) | Pacote sem anúncios | Sem anúncios + 4000 moedas e 4 de cada reforço. |
+| Italiano | Pacchetto senza pubblicità | Senza pubblicità + 4000 monete e 4 per potenziamento. |
+| Русский | Набор без рекламы | Без рекламы + 4000 монет и по 4 каждого бустера. |
+| 日本語 | 広告なしパック | 広告なし＋コイン4000枚、ブースター各4個。 |
+| 한국어 | 광고 제거 패키지 | 광고 제거 + 코인 4000개, 부스터 각 4개. |
+| 简体中文 | 免广告礼包 | 免广告，另得4000金币和每种道具各4个。 |
 
 ## Starter Pack (`starter`, 1.3.0)
 
