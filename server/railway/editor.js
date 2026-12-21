@@ -92,15 +92,29 @@ CREATE TABLE IF NOT EXISTS name_drafts (
 );`;
 
 let cache = null;
+let checkedAt = 0;
+/**
+ * How long the kept release is trusted before a small query checks it is still the active one. A publish
+ * from this panel clears the cache at once; this catches a release changed outside this process (a
+ * script such as copy-from-live.js, another instance during a deploy), which otherwise stayed until restart.
+ */
+export const RELEASE_RECHECK_MS = 15_000;
+const idOf = (row) => (row ? `${row.version}-${row.created}` : '0');
 /** The published set the game downloads: {v, levels}; v = 0 when nothing is published. */
 export async function active(db) {
-  if (cache) return cache;
+  if (cache && Date.now() - checkedAt < RELEASE_RECHECK_MS) return cache;
+  if (cache) {
+    const head = (await db.query('SELECT version, created FROM level_releases WHERE active ORDER BY version DESC LIMIT 1')).rows[0];
+    checkedAt = Date.now();
+    if (idOf(head) === cache.id) return cache;
+  }
   const r = await db.query('SELECT version, created, levels, open, cards, names, cities, codes FROM level_releases WHERE active ORDER BY version DESC LIMIT 1');
   const row = r.rows[0];
   cache = row ? { v: row.version, levels: row.levels, open: row.open ?? OPEN_DEFAULT, cards: row.cards ?? CARDS_DEFAULT, names: row.names ?? {}, cities: row.cities ?? null, codes: row.codes ?? null } : { v: 0, levels: {}, open: OPEN_DEFAULT, cards: CARDS_DEFAULT, names: {}, cities: null, codes: null };
   // Release id: version plus publish time, so a copy kept on a device is never taken as current
   // by mistake (for example after the database was rebuilt and numbering started again).
-  cache.id = row ? `${row.version}-${row.created}` : '0';
+  cache.id = idOf(row);
+  checkedAt = Date.now();
   chunkCache.clear();
   return cache;
 }
