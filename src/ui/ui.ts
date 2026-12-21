@@ -358,12 +358,12 @@ const stopCode = (c: number) => cityCodeFor(c) ?? cityCode(c, cityNameFor(c, 'en
 /** The Tug & Tag logo: bold "TUG" and "& TAG" in a yellow luggage tag. */
 /**
  * The Tug & Tag logo: bold "TUG" and "& TAG" in a short, slightly tilted yellow luggage tag (hole,
- * dashed tear line). One inline SVG: no CSS transform or clip-path, which made a compositing layer that
- * Android's WebView left painted under the navigation bar (QA A-1).
+ * dashed tear line). The tag is its own element and swings down into place once when the screen opens,
+ * as 1.3.0's first logo did: Android's WebView (QA A-1) left stale paint under the navigation bar
+ * without that animated layer (a still logo, CSS or SVG, showed it; the swinging one never did).
  */
-const LOGO = `<div class="logo" aria-hidden="true"><svg class="logosvg" viewBox="0 0 156 36"><text x="0" y="29" class="lg-tug" textLength="50" lengthAdjust="spacingAndGlyphs">TUG</text>
-  <g transform="rotate(-6 104 18)"><path d="M70 7h80a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H70l-11-11z" fill="#FFC72C"/><circle cx="68.5" cy="18" r="2.6" fill="#181A2E"/>
-  <path d="M76 9.5v17" stroke="rgba(17,19,24,.45)" stroke-width="1.4" stroke-dasharray="2.2 2"/><text x="81" y="25.5" class="lg-tag" textLength="66" lengthAdjust="spacingAndGlyphs">&amp; TAG</text></g></svg></div>`;
+const LOGO = `<div class="logo" aria-hidden="true"><b>TUG</b><span class="lgswing"><svg class="lgtagsvg" viewBox="0 0 98 26"><path d="M12 2h80a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4H12L1 13z" fill="#FFC72C"/><circle cx="10.5" cy="13" r="2.6" fill="#181A2E"/>
+  <path d="M18 4.5v17" stroke="rgba(17,19,24,.45)" stroke-width="1.4" stroke-dasharray="2.2 2"/><text x="23" y="20.5" textLength="66" lengthAdjust="spacingAndGlyphs">&amp; TAG</text></svg></span></div>`;
 
 /**
  * Home (1.3.0): the stop the player is at (code, name, how far along) and its postcard; the next
