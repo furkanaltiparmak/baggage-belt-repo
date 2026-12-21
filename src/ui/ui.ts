@@ -2182,7 +2182,7 @@ function showChallenge() {
     const st = pr.stars[k - 1] ?? 0;
     const tier = ch.levels[k - 1].t === 'h' ? 'hard' : ch.levels[k - 1].t === 's' ? 'super' : '';
     const stars = [0, 1, 2].map((i) => `<i class="${i < st ? 'on' : ''}">${icon.star}</i>`).join('');
-    return `<button class="lv ${st ? 'done' : ''} ${k - 1 === next ? 'current' : ''} ${tier}" data-k="${k}" aria-label="${esc(t('chalLevelN', { k }))}"><b>${k}</b><span class="lvst">${stars}</span>${pr.clean[k - 1] ? '<i class="x2">×2</i>' : ''}</button>`;
+    return `<button class="lv ${st ? 'done' : ''} ${tier}" data-k="${k}" aria-label="${esc(t('chalLevelN', { k }))}"><b>${k}</b><span class="lvst">${stars}</span>${pr.clean[k - 1] ? '<i class="x2">×2</i>' : ''}</button>`;
   };
   const scr = $('#screen');
   scr.hidden = false;
